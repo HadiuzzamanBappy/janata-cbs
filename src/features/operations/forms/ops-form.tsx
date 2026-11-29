@@ -3,6 +3,7 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { CbsErrorState, CbsScreenScaffold } from "@/components/cbs-screen";
+import { resolveRecordStatus } from "@/lib/cbs-access";
 import {
   type CbsScreenProps,
   createCopyPasteActions,
@@ -46,20 +47,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     revertForm,
   } = useFormState({ schema, tabId });
 
-  // 3. CBS Transactional Mutations (Commit, Hold, Delete, Authorize/Reverse)
-  const mutations = useFormMutations({
-    modelCode,
-    schema,
-    searchRecordId,
-    screenMode,
-    values,
-    baseline,
-    validate,
-    rebaseline,
-    clearForm,
-  });
-
-  // 4. CBS Navigation & Operator Actions
+  // 3. CBS Navigation & Operator Actions
   const actions = useFormActions({
     modelCode,
     schema,
@@ -70,6 +58,36 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     hydrate,
     clearForm,
     validate,
+  });
+
+  // The record's audit as the core sent it, and its effective status (`resolveRecordStatus`: NEW
+  // for an entry with no audit yet, AU / UA worked out when the core sends an empty status). The
+  // panel shows that status, and the Authorize / Reverse choice reads it, as the action bar does.
+  const loadedAudit = values.auditData as AuditData | undefined;
+  const recordStatus = resolveRecordStatus(loadedAudit, screenMode);
+  const shownAudit: AuditData = {
+    ...loadedAudit,
+    recStatus: (recordStatus || undefined) as AuditData["recStatus"],
+  };
+
+  // 4. CBS Transactional Mutations (Commit, Hold, Delete, Authorize/Reverse)
+  const { loadRecordData } = actions;
+  const reloadRecord = React.useCallback(
+    (recordId: string) => loadRecordData(recordId, screenMode, { quiet: true }),
+    [loadRecordData, screenMode],
+  );
+  const mutations = useFormMutations({
+    modelCode,
+    schema,
+    searchRecordId,
+    screenMode,
+    values,
+    baseline,
+    recordStatus,
+    validate,
+    rebaseline,
+    clearForm,
+    reloadRecord,
   });
 
   const validationErrors = React.useMemo(() => {
@@ -102,7 +120,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       mode={screenMode}
       recordId={searchRecordId}
       isDirty={isDirty}
-      auditContext={values.auditData as AuditData | undefined}
+      auditContext={loadedAudit}
       onRecordIdChange={setSearchRecordId}
       onRecordSearch={(query: string) => actions.handleAmend(query)}
       onCreateNew={actions.handleCreateNew}
@@ -140,7 +158,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
         errors={errors}
         disabled={mutations.submitting || screenMode === CbsRecordFunction.SEE}
         mode={screenMode}
-        auditData={values.auditData as AuditData}
+        auditData={shownAudit}
         showAuditSection
       />
     </CbsScreenScaffold>

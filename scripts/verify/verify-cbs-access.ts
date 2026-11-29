@@ -25,6 +25,7 @@ import {
   hasAccessibilityRight,
   isAuthorizeRequest,
   isRecordEditable,
+  resolveRecordStatus,
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
 import type { ApiResponse, GrpcEnvelope } from "@/lib/data-schemas";
@@ -189,6 +190,58 @@ recordTest(
     !reversedAccess.canReverse &&
     !reversedAccess.canDelete &&
     reversedAccess.isReadOnly,
+);
+
+// --- 4.3 New entry (NEW): never saved, so nothing to delete; it can still be held ---
+const newEntryAccess = evaluateCbsAccess({
+  recordStatus: "NEW",
+  mode: CbsRecordFunction.INPUT,
+  grantedRights: fullRights,
+});
+recordTest(
+  "4.3 New Entry (NEW): Delete blocked with a reason (never saved); Hold and Input allowed",
+  '{ recordStatus: "NEW", mode: "I" }',
+  {
+    canDelete: newEntryAccess.canDelete,
+    deleteReason: newEntryAccess.getDisableReason(CbsRecordFunction.DELETE),
+    canHold: newEntryAccess.canHold,
+    canInput: newEntryAccess.canInput,
+  },
+  !newEntryAccess.canDelete &&
+    (newEntryAccess.getDisableReason(CbsRecordFunction.DELETE) ?? "").includes("never saved") &&
+    newEntryAccess.canHold &&
+    newEntryAccess.canInput,
+);
+
+// --- 4.4 Effective status (resolveRecordStatus): the core mostly sends recStatus "" ---
+const statusCases = {
+  sent: resolveRecordStatus({ recStatus: " ua ", recAuthorizer: "X" }, "S"),
+  newEntry: resolveRecordStatus(undefined, CbsRecordFunction.INPUT),
+  emptyNewEntry: resolveRecordStatus({}, CbsRecordFunction.INPUT),
+  noAuditSee: resolveRecordStatus(undefined, CbsRecordFunction.SEE),
+  pendingRead: resolveRecordStatus({ recStatus: "", recAuthorizer: "OLD" }, "A"),
+  authorized: resolveRecordStatus({ recStatus: "", recAuthorizer: "IA0263640" }, "S"),
+  unknown: resolveRecordStatus({ recStatus: "", recAuthorizer: "" }, CbsRecordFunction.INPUT),
+};
+recordTest(
+  "4.4 resolveRecordStatus: sent status wins; no audit in Input is NEW; empty in Authorize is UA; empty with an authorizer is AU; otherwise unknown",
+  [
+    "UA sent",
+    "no audit, I",
+    "{} , I",
+    "no audit, S",
+    '"" + authorizer, A',
+    '"" + authorizer, S',
+    '"" no authorizer, I',
+  ],
+  statusCases,
+  statusCases.sent === "UA" &&
+    statusCases.newEntry === "NEW" &&
+    statusCases.emptyNewEntry === "NEW" &&
+    statusCases.noAuditSee === "" &&
+    statusCases.pendingRead === "UA" &&
+    statusCases.authorized === "AU" &&
+    statusCases.unknown === "",
 );
 
 // --- 5. Read-Only / Lookup Profile (R, S, L) ---

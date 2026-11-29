@@ -3,7 +3,7 @@
 import { Code, Columns, Eye, FileText, Filter, MousePointerClick } from "lucide-react";
 import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
-import { isRecordEditable } from "@/lib/cbs-access";
+import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
 import type { CbsScreenProps, CbsScreenTab } from "@/lib/cbs-screen";
 import { CBS_IDLE_MODE, CbsControlTable, CbsRecordFunction, CbsRecordStatus } from "@/types";
 import { IcActionsTab } from "./components/ic-actions-tab";
@@ -163,7 +163,8 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
       onDelete={() => handleSubmit(CbsRecordFunction.DELETE)}
       onAuthorizeReverse={() =>
         handleSubmit(
-          formData.auditData?.recStatus === CbsRecordStatus.AU || mode === CbsRecordFunction.REVERSE
+          resolveRecordStatus(formData.auditData, mode) === CbsRecordStatus.AU ||
+            mode === CbsRecordFunction.REVERSE
             ? CbsRecordFunction.REVERSE
             : CbsRecordFunction.AUTHORIZE,
         )

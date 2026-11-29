@@ -2,7 +2,7 @@
 
 import { Eye, Pencil, Play, ShieldCheck } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { evaluateCbsAccess } from "@/lib/cbs-access";
+import { evaluateCbsAccess, resolveRecordStatus } from "@/lib/cbs-access";
 import { cbsCommand } from "@/lib/cbs-command";
 import type { InquiryRowAction } from "@/lib/cbs-inquiry-spec";
 import { cn } from "@/lib/core-utils";
@@ -27,7 +27,8 @@ function disableReason(
   if (!action.command) return "This row has no value for the command's fields";
   if (!action.func) return null;
   const audit = auditDataSchema.safeParse(row.auditData);
-  const recordStatus = audit.success ? audit.data.recStatus : undefined;
+  // A result row is live data, not the answer to an Authorize read, so no mode is passed
+  const recordStatus = audit.success ? resolveRecordStatus(audit.data) : "";
   const access = evaluateCbsAccess({
     user,
     recordStatus,

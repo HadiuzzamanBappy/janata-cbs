@@ -15,6 +15,7 @@
  */
 
 import { z } from "zod";
+import { evaluateCbsAccess } from "@/lib/cbs-access";
 import {
   clearAllWorkbenchDrafts,
   clearWorkbenchDraft,
@@ -23,6 +24,7 @@ import {
   getWorkbenchDraft,
   makePopupTabId,
   mapZodIssuesToTabs,
+  resolveCbsActionBar,
   resolveInitialFormData,
   resolveInitialRecordId,
   resolveInitialScreenMode,
@@ -287,6 +289,36 @@ async function runSuite() {
     { keys: [session.draft("popup_a"), session.criteria("popup_b"), session.workbenchTabs] },
     { remaining: [...leftover.keys()] },
     leftover.size === 1 && leftover.has(session.workbenchTabs),
+  );
+
+  // ── 9. Action bar Delete: a loaded draft can be deleted in Input mode, a NEW entry can't ──
+  console.log("\n── 9. Action Bar Delete in Input Mode (resolveCbsActionBar) ──");
+  const fullRights: CbsRecordFunction[] = ["R", "I", "D", "A", "S", "H", "L"];
+  const deleteFor = (recordStatus: string) => {
+    const access = evaluateCbsAccess({
+      grantedRights: fullRights,
+      recordStatus,
+      mode: CbsRecordFunction.INPUT,
+    });
+    return resolveCbsActionBar({
+      mode: CbsRecordFunction.INPUT,
+      recordStatus,
+      access,
+      onDelete: () => {},
+    }).delete;
+  };
+  const pendingDelete = deleteFor("UA");
+  const newDelete = deleteFor("NEW");
+  const liveDelete = deleteFor("AU");
+  recordTest(
+    "9.1 Delete in Input mode: enabled for a loaded UA draft (no search value needed), disabled for NEW and AU with their reasons",
+    ["UA", "NEW", "AU"],
+    { pendingDelete, newDelete, liveDelete },
+    pendingDelete.enabled &&
+      !newDelete.enabled &&
+      newDelete.reason === "Cannot delete an unsaved new record" &&
+      !liveDelete.enabled &&
+      (liveDelete.reason ?? "").includes("already authorized"),
   );
 
   // Consolidated Summary

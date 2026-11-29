@@ -1,6 +1,7 @@
 "use client";
 
 import { InquiryPreview } from "@/components/cbs-inquiry-engine";
+import { resolveRecordStatus } from "@/lib/cbs-access";
 import type { InquiryConfigRecord } from "@/lib/data-schemas";
 import { CbsRecordStatus } from "@/types";
 
@@ -16,7 +17,7 @@ export function IcPreviewTab({ inquiryId, formData, isDirty }: IcPreviewTabProps
     <InquiryPreview
       inquiryId={inquiryId}
       config={formData}
-      draftDiffers={isDirty || formData.auditData?.recStatus !== CbsRecordStatus.AU}
+      draftDiffers={isDirty || resolveRecordStatus(formData.auditData) !== CbsRecordStatus.AU}
     />
   );
 }

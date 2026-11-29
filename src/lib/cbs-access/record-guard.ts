@@ -39,6 +39,37 @@ export function isRecordMaker(userId?: string | null, recordInputter?: string | 
   );
 }
 
+/** The audit fields a record's status is worked out from. */
+export interface RecordStatusSource {
+  readonly recStatus?: string | null;
+  readonly recAuthorizer?: string | null;
+}
+
+/**
+ * The record's effective lifecycle status: the one rule the audit panel, the action bar and the
+ * Authorize/Reverse choice all read, so they never disagree. The core mostly sends an empty
+ * `recStatus`, so it is worked out in this order:
+ * 1. A status the core sent is used as it is.
+ * 2. No audit at all in Input mode: a NEW entry, never saved.
+ * 3. Empty status in Authorize mode: UA (the core answered the read of the pending copy).
+ * 4. Empty status with an authorizer: AU (someone authorized it).
+ * 5. Otherwise "" (unknown); the rules then stay as strict as for a record with no status.
+ * The core stays the authority: `/api/proxy` and the core refuse a wrong action whatever this says.
+ */
+export function resolveRecordStatus(
+  audit: RecordStatusSource | null | undefined,
+  mode?: CbsScreenMode | string,
+): string {
+  const sent = (audit?.recStatus ?? "").trim().toUpperCase();
+  if (sent) return sent;
+  if (!audit || Object.keys(audit).length === 0) {
+    return mode === CbsRecordFunction.INPUT ? CbsRecordStatus.NEW : "";
+  }
+  if (mode === CbsRecordFunction.AUTHORIZE) return CbsRecordStatus.UA;
+  if ((audit.recAuthorizer ?? "").trim()) return CbsRecordStatus.AU;
+  return "";
+}
+
 /**
  * Pure, deterministic banking capability evaluator.
  * Evaluates user profile rights against record lifecycle state and Four-Eyes Maker-Checker compliance.
@@ -65,13 +96,12 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
   // 2. Can Input / Amend: Requires 'I' right
   const canInput = hasRight(CbsRecordFunction.INPUT);
 
-  // 3. Can Delete: Requires 'D' right and an active pending/new draft (cannot delete live AU records)
+  // 3. Can Delete: Requires 'D' right and a pending draft the core holds (never a live AU record,
+  //    and never a NEW entry: it was never saved, so the core has nothing to delete)
   const canDelete =
     hasRight(CbsRecordFunction.DELETE) &&
     !isIdle &&
-    (cleanStatus === CbsRecordStatus.UA ||
-      cleanStatus === CbsRecordStatus.NEW ||
-      cleanStatus === "");
+    (cleanStatus === CbsRecordStatus.UA || cleanStatus === "");
 
   // 4. Can Hold: Requires the 'H' right (as the proxy does) on non-authorized drafts
   const canHold = hasRight(CbsRecordFunction.HOLD) && !isIdle && cleanStatus !== CbsRecordStatus.AU;
@@ -119,6 +149,9 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
     if (action === CbsRecordFunction.DELETE) {
       if (cleanStatus === CbsRecordStatus.AU) {
         return "Cannot Delete: Record is already authorized. Use Reverse ('R') instead.";
+      }
+      if (cleanStatus === CbsRecordStatus.NEW) {
+        return "Cannot Delete: The new record was never saved.";
       }
     }
 

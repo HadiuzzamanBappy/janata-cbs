@@ -11,7 +11,7 @@
 import { Database, Eye, FileCode, FileText } from "lucide-react";
 import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
-import { isRecordEditable } from "@/lib/cbs-access";
+import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
 import { CBS_SCREEN_MODES, CbsControlTable, CbsRecordFunction, CbsRecordStatus } from "@/types";
 import { McGeneralTab } from "./components/mc-general-tab";
@@ -143,7 +143,8 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       onHold={handleHold}
       onDelete={handleDelete}
       onAuthorizeReverse={
-        formData.auditData?.recStatus === CbsRecordStatus.AU || mode === CbsRecordFunction.REVERSE
+        resolveRecordStatus(formData.auditData, mode) === CbsRecordStatus.AU ||
+        mode === CbsRecordFunction.REVERSE
           ? handleReverse
           : handleAuthorize
       }

@@ -2,6 +2,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCbsAccess } from "@/hooks";
+import { resolveRecordStatus } from "@/lib/cbs-access";
 import { useCbsHotkeys } from "@/lib/cbs-hotkeys";
 import type { CbsScreenScaffoldProps } from "@/lib/cbs-screen";
 import { CBS_IDLE_MODE, CBS_INQUIRY_STEP } from "@/types";
@@ -76,8 +77,10 @@ export function CbsScreenScaffold<TTab extends string = string>({
   // ===========================================================================
   // 1. ACCESS & CAPABILITY GATE (RIDASHL & Four-Eyes Principle)
   // ===========================================================================
+  // One effective status for the access rules and the action bar (`resolveRecordStatus`)
+  const recordStatus = resolveRecordStatus(auditContext, mode);
   const access = useCbsAccess({
-    recordStatus: auditContext?.recStatus,
+    recordStatus,
     recordInputter: auditContext?.recInputter,
     mode,
   });
@@ -157,7 +160,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
           }
           onProcessAction={onProcessAction}
           mode={mode}
-          recordStatus={auditContext?.recStatus}
+          recordStatus={recordStatus}
           recordInputter={auditContext?.recInputter}
           submitting={submitting}
           access={access}

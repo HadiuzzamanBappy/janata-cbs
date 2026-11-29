@@ -6,12 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { recordSaveData } from "@/lib/cbs-record";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
-import {
-  type ApiResponse,
-  type AuditData,
-  type FormConfigRecord,
-  isApiSuccess,
-} from "@/lib/data-schemas";
+import { type ApiResponse, type FormConfigRecord, isApiSuccess } from "@/lib/data-schemas";
 import { CBS_IDLE_MODE, CbsRecordFunction, CbsRecordStatus, type CbsScreenMode } from "@/types";
 
 export interface UseFormMutationsProps {
@@ -22,9 +17,13 @@ export interface UseFormMutationsProps {
   values: Record<string, unknown>;
   /** The record as loaded (empty for a new entry); a save sends what differs from it. */
   baseline: Record<string, unknown>;
+  /** The record's effective status (`resolveRecordStatus`): AU means Reverse, otherwise Authorize. */
+  recordStatus: string;
   validate: () => boolean;
   rebaseline: () => void;
   clearForm: () => void;
+  /** Re-reads the record from the core (quietly), so its audit shows what the core now holds. */
+  reloadRecord: (recordId: string) => Promise<void>;
 }
 
 /**
@@ -37,16 +36,19 @@ export function useFormMutations({
   screenMode,
   values,
   baseline,
+  recordStatus,
   validate,
   rebaseline,
   clearForm,
+  reloadRecord,
 }: UseFormMutationsProps) {
   const [submitting, setSubmitting] = React.useState<boolean>(false);
   const { sendMutation } = useIdempotentSend();
 
   /**
    * Sends one mutation. On success other windows are told, then the screen returns to idle, or
-   * (`stayOnRecord`, for Hold) keeps the record with the sent values as its new baseline.
+   * (`stayOnRecord`, for Hold) keeps the record: the sent values become the baseline, then the
+   * record is re-read so its audit (status HLD, maker, revision) is the core's, not the old one.
    */
   const executeTransaction = React.useCallback(
     async (
@@ -59,13 +61,15 @@ export function useFormMutations({
         const json = await operation();
         if (!isApiSuccess(json)) return;
         broadcastRecordMutation(modelCode, targetId);
-        if (options.stayOnRecord) rebaseline();
-        else clearForm();
+        if (options.stayOnRecord) {
+          rebaseline();
+          await reloadRecord(targetId);
+        } else clearForm();
       } finally {
         setSubmitting(false);
       }
     },
-    [modelCode, rebaseline, clearForm],
+    [modelCode, rebaseline, clearForm, reloadRecord],
   );
 
   const handleSubmit = React.useCallback(
@@ -155,9 +159,8 @@ export function useFormMutations({
         return;
       }
 
-      // Same source as the action bar's label: the core keeps the status in auditData.recStatus
-      const recStatus = (values.auditData as AuditData | undefined)?.recStatus;
-      const isLive = recStatus?.trim().toUpperCase() === CbsRecordStatus.AU;
+      // The same effective status the action bar reads (`resolveRecordStatus`)
+      const isLive = recordStatus === CbsRecordStatus.AU;
       const payload = isLive
         ? cbs.model(modelCode).reverse(targetId)
         : cbs.model(modelCode).authorize(targetId);
@@ -171,7 +174,16 @@ export function useFormMutations({
         }),
       );
     };
-  }, [screenMode, schema, modelCode, searchRecordId, values, executeTransaction, sendMutation]);
+  }, [
+    screenMode,
+    schema,
+    modelCode,
+    searchRecordId,
+    values.id,
+    recordStatus,
+    executeTransaction,
+    sendMutation,
+  ]);
 
   return {
     submitting,

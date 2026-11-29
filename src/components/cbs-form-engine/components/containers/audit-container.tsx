@@ -19,11 +19,14 @@ export interface AuditContainerProps {
   variant?: "inline" | "card";
 }
 
+/**
+ * Each row shows only what the core sent. A missing value is "—", never a stand-in: an audit
+ * trail that invents a status, branch or maker misleads the operator about a real record.
+ */
 interface AuditFieldSpec {
   key: keyof AuditData;
   label?: string;
   enrichText: string;
-  defaultFallback?: string;
 }
 
 const RECORD_STATUS_LEGEND = Object.values(CBS_RECORD_STATUS_DEFINITIONS)
@@ -36,26 +39,22 @@ const AUDIT_FIELD_SPECS: readonly AuditFieldSpec[] = [
     key: "recStatus",
     label: "Record Status",
     enrichText: `Lifecycle status of this record (${RECORD_STATUS_LEGEND}).`,
-    defaultFallback: CbsRecordStatus.AU,
   },
   {
     key: "recCurrNumber",
     label: "Revision No",
     enrichText: "Sequential version counter incremented on every record amendment.",
-    defaultFallback: "1",
   },
   {
     key: "recBranchCode",
     label: "Branch Code",
     enrichText: "Originating bank branch code where this record was booked.",
-    defaultFallback: "JB0001",
   },
   {
     key: "recInputter",
     label: "Inputter",
     enrichText:
       "User ID of the maker who created or last modified this record under Four-Eyes control.",
-    defaultFallback: "Current User",
   },
   {
     key: "recInputTime",
@@ -86,13 +85,13 @@ export function AuditContainer({ auditData, className, variant = "card" }: Audit
 
   const rows = (
     <div className="flex flex-col gap-2 text-xs">
-      {AUDIT_FIELD_SPECS.map(({ key, label: customLabel, enrichText, defaultFallback }) => {
+      {AUDIT_FIELD_SPECS.map(({ key, label: customLabel, enrichText }) => {
         const label = customLabel || formatNameToLabel(key.replace(/^rec/, ""));
         const rawVal = audit[key];
-        const text = rawVal !== undefined && rawVal !== null ? String(rawVal) : "";
+        const text = rawVal !== undefined && rawVal !== null ? String(rawVal).trim() : "";
         // Audit times arrive as ISO (converted at the proxy); show them in bank time
         const shown = TIME_KEYS.has(key) ? formatDateTime(text) : text;
-        const displayValue = shown || defaultFallback || "—";
+        const displayValue = shown || "—";
 
         return (
           <FieldRow

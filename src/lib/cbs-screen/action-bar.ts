@@ -75,8 +75,10 @@ export function resolveCbsActionBar({
   const isSee = mode === CbsRecordFunction.SEE;
   const isAuth = mode === CbsRecordFunction.AUTHORIZE;
   const { isViewOnly } = access; // See/Authorize lock Commit/Validate/Hold (rule lives in cbs-access)
-  const isCreate = mode === CbsRecordFunction.INPUT && !hasTargetId;
-  const isEdit = mode === CbsRecordFunction.INPUT && hasTargetId;
+  // A new entry is told by its status (NEW, from `resolveRecordStatus`), not by the search box:
+  // the header never passes `searchVal` here, and a new entry often has an allocated ID already.
+  const isCreate = mode === CbsRecordFunction.INPUT && cleanStatus === CbsRecordStatus.NEW;
+  const isEdit = mode === CbsRecordFunction.INPUT && !isCreate;
 
   // 1. Idle Amend (Pencil)
   const amendEnabled = Boolean(isIdle && onAmend && !submitting && hasTargetId && access.canInput);

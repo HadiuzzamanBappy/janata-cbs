@@ -36,8 +36,9 @@ export function useFormActions({
   validate,
 }: UseFormActionsProps) {
   // Query record by ID. Only a loaded record changes the screen: a failure keeps it as it is.
+  // `quiet` skips the "Loaded record" toast (a re-read after Hold already told the operator).
   const loadRecordData = React.useCallback(
-    async (recordIdToLoad: string, modeToSet: CbsScreenMode) => {
+    async (recordIdToLoad: string, modeToSet: CbsScreenMode, { quiet = false } = {}) => {
       const cleanId = recordIdToLoad?.trim();
       if (!schema || !cleanId || !modelCode) return;
 
@@ -54,6 +55,7 @@ export function useFormActions({
           if (cleanId !== searchRecordId) {
             setSearchRecordId(cleanId);
           }
+          if (quiet) return;
           const toastTitle =
             modeToSet === CbsRecordFunction.AUTHORIZE
               ? "Authorizing Record"
@@ -181,6 +183,7 @@ export function useFormActions({
   }, [screenMode, schema, validate]);
 
   return {
+    loadRecordData,
     handleCreateNew,
     handleAmend,
     handleView,

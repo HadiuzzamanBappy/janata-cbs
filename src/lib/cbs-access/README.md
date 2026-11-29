@@ -10,7 +10,7 @@ The React wrapper is `useCbsAccess()` in `src/hooks/use-cbs-access.ts`. It fills
 
 | File               | Exports                                                                                                                                                                                                                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `record-guard.ts`  | `evaluateCbsAccess(context)`: the single evaluator. `isRecordEditable(mode)`: a designer field is editable only in Input (`I`) mode.                                                                                           |
+| `record-guard.ts`  | `evaluateCbsAccess(context)`: the single evaluator. `resolveRecordStatus(audit, mode)`: the effective status it reads. `isRecordEditable(mode)`: a designer field is editable only in Input (`I`) mode.                        |
 | `accessibility.ts` | `verifyUserRecordAccess(user, requestType, recordFunction)`: the server-side rights gate. `verifyZeroAuthAccess(user, requestType, authLevel)`: a level-0 mutation also needs `A`. `hasAccessibilityRight(granted, required)`. |
 | `types.ts`         | `CbsAccessContext` (input) and `CbsAccessResult` (output)                                                                                                                                                                      |
 
@@ -18,15 +18,15 @@ The React wrapper is `useCbsAccess()` in `src/hooks/use-cbs-access.ts`. It fills
 
 ## 🏛️ Rules evaluated by `evaluateCbsAccess()`
 
-| Capability     | Needs right | And the record must be                                                 | Never in `IDLE` |
-| -------------- | ----------- | ---------------------------------------------------------------------- | --------------- |
-| `canSee`       | `S`         | —                                                                      |                 |
-| `canInput`     | `I`         | —                                                                      |                 |
-| `canDelete`    | `D`         | `UA`, `NEW` or no status yet (an `AU` record is reversed, not deleted) | ✓               |
-| `canHold`      | `H`         | anything except `AU`                                                   | ✓               |
-| `canAuthorize` | `A`         | `UA`, **and** the user is not the record's inputter                    | ✓               |
-| `canReverse`   | `R`         | `AU`                                                                   | ✓               |
-| `canList`      | `L`         | —                                                                      |                 |
+| Capability     | Needs right | And the record must be                                                                         | Never in `IDLE` |
+| -------------- | ----------- | ---------------------------------------------------------------------------------------------- | --------------- |
+| `canSee`       | `S`         | —                                                                                              |                 |
+| `canInput`     | `I`         | —                                                                                              |                 |
+| `canDelete`    | `D`         | `UA` or no status yet (an `AU` record is reversed, not deleted; a `NEW` entry was never saved) | ✓               |
+| `canHold`      | `H`         | anything except `AU`                                                                           | ✓               |
+| `canAuthorize` | `A`         | `UA`, **and** the user is not the record's inputter                                            | ✓               |
+| `canReverse`   | `R`         | `AU`                                                                                           | ✓               |
+| `canList`      | `L`         | —                                                                                              |                 |
 
 Flags:
 
@@ -37,6 +37,20 @@ Flags:
 `getDisableReason(fn)` returns the sentence to show when an action is disabled, or `null` if it's enabled. For Four-Eyes it returns:
 
 > _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_
+
+### The record's status: `resolveRecordStatus(audit, mode?)`
+
+The core mostly sends `recStatus: ""`, so the status these rules read is worked out once, by `resolveRecordStatus`, and the screen scaffold, the audit panel and every Authorize/Reverse choice use it. First match wins:
+
+| The audit                                 | Status                                    |
+| ----------------------------------------- | ----------------------------------------- |
+| has a `recStatus`                         | that status                               |
+| is missing or empty, in Input (`I`) mode  | `NEW` (an entry never saved)              |
+| has an empty status, in Authorize (`A`)   | `UA` (the core answered the pending read) |
+| has an empty status and a `recAuthorizer` | `AU`                                      |
+| anything else                             | `""` (unknown: the strictest rules apply) |
+
+Inquiry result rows are live data, so their row actions resolve without a mode. The proxy and the core remain the authority: a wrong action is refused there whatever the screen shows.
 
 ---
 

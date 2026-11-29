@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cbs, type SendCbsOptions } from "@/lib/cbs-client";
 import { generateIdempotencyKey } from "@/lib/core-utils";
-import type { ApiResponse, CbsWirePayload } from "@/lib/data-schemas";
+import { type ApiResponse, CBS_API_STATUS, type CbsWirePayload } from "@/lib/data-schemas";
 import { isCbsMutationRequest } from "@/types";
 import { useCbsAuthLevel } from "../cbs-auth-level";
 
@@ -60,8 +60,11 @@ export function useIdempotentSend() {
         options,
       );
 
-      // Clear only on definitive outcome (success or 4xx); keep on 5xx or thrown network errors so retry reuses key
-      if (!res.statusCode || res.statusCode < 500) {
+      // Clear only on a definitive outcome (success or a 4xx FAIL). Keep the key on 5xx, on an ERROR
+      // whatever its code (the core may have committed before failing), or on a thrown network
+      // error, so the retry reuses it and the core can't post twice.
+      const definitive = res.status !== CBS_API_STATUS.ERROR && (res.statusCode ?? 0) < 500;
+      if (definitive) {
         attemptRef.current = null;
       }
 

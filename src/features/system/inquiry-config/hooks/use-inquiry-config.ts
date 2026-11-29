@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { parseInquiryConfig } from "@/lib/data-parsers";
-import { isApiSuccess } from "@/lib/data-schemas";
+import { isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
 import { CBS_IDLE_MODE, CbsRecordFunction, type CbsScreenMode } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
 import { useIcActionOps } from "./use-ic-action-ops";
@@ -96,13 +96,14 @@ export function useInquiryConfig(tabId?: string) {
           return;
         }
 
-        if (res.statusCode === 404 && targetMode === CbsRecordFunction.INPUT) {
+        const notFound = isApiNotFound(res);
+        if (notFound && targetMode === CbsRecordFunction.INPUT) {
           initDraft(cleanId);
           return;
         }
 
         toast.add({
-          title: res.statusCode === 404 ? "Record Not Found" : "Load Failed",
+          title: notFound ? "Record Not Found" : "Load Failed",
           description: res.message || `Inquiry configuration "${cleanId}" could not be loaded.`,
           type: "error",
         });

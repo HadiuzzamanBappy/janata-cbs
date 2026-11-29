@@ -447,6 +447,30 @@ async function runSuite() {
       networkToasts.length === 1 && schemaToasts.length === 1,
     );
 
+    // E2. A gateway's HTML error page becomes an ERROR envelope with one toast, never a parse crash
+    const htmlNotices: string[] = [];
+    const unregisterHtml = registerCommandAdapter({ notify: (n) => htmlNotices.push(n.title) });
+    globalThis.fetch = async () =>
+      new Response("<html><body>502 Bad Gateway</body></html>", { status: 502 });
+    let htmlRes: { status: string; statusCode: number } | undefined;
+    let htmlThrew = "";
+    try {
+      htmlRes = await cbs.send(account.get("101"));
+    } catch (err: unknown) {
+      htmlThrew = err instanceof Error ? err.message : String(err);
+    }
+    unregisterHtml();
+    recordTest(
+      "6.6b cbs.send: A non-JSON reply (gateway HTML page) is an ERROR envelope carrying the HTTP status, toasted once",
+      "HTTP 502 with an HTML body",
+      { status: htmlRes?.status, statusCode: htmlRes?.statusCode, htmlThrew, htmlNotices },
+      htmlRes?.status === "ERROR" &&
+        htmlRes.statusCode === 502 &&
+        !htmlThrew &&
+        htmlNotices.length === 1 &&
+        htmlNotices[0] === "Service Unavailable",
+    );
+
     // F. An operational form is a CONFIG.FORM entry read only by GFC: no separate model read, never a model-only form
     const gfcModel = {
       TABLENAME: "ACCOUNT",

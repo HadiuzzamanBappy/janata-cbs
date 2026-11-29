@@ -12,7 +12,7 @@
  * 8. Sequence ID Allocation (GNI)
  * 9. Key ID List & Wildcard Search (SBI)
  * 10. Single Record Read in View Mode (S / SEE)
- * 11. Maker-Checker Lifecycle Status Mutation (PUT -> UA)
+ * 11. Maker-Checker Lifecycle Status Mutation (PUT -> UA; PUT + 'D' -> DEL)
  * 12. Full Unary gRPC Wire Envelope Dispatch (mockProcess)
  *
  * Usage:
@@ -386,6 +386,21 @@ async function runSuite() {
       putInput,
       putOut,
       putRes.status === "SUCCESS" && putOut.RECORD_STATUS === "UA",
+    );
+
+    // 11b. The screens delete with PUT + function 'D' (cbs.model().delete): that is a delete, not a save
+    const delRes = getMockProxyResponse({
+      requestType: "PUT",
+      controlName: "ACCOUNT",
+      recordFunction: "D",
+      recordId: "AC9999",
+    });
+    const delStatus = (delRes.data as Record<string, unknown> | undefined)?.RECORD_STATUS;
+    recordTest(
+      "11b. Delete sent as PUT + 'D' writes DEL (not a UA re-save)",
+      { requestType: "PUT", recordFunction: "D", recordId: "AC9999" },
+      { status: delRes.status, RECORD_STATUS: delStatus },
+      delRes.status === "SUCCESS" && delStatus === "DEL",
     );
 
     // 12. Full Unary gRPC Wire Envelope Dispatch (mockProcess)

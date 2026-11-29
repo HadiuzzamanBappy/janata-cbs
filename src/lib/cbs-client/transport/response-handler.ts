@@ -1,5 +1,5 @@
 import { type CbsNotification, notifyUser } from "@/lib/cbs-command";
-import { type ApiResponse, isApiSuccess } from "@/lib/data-schemas";
+import { type ApiResponse, CBS_API_STATUS, isApiSuccess } from "@/lib/data-schemas";
 
 export interface ResponseHandlerOptions {
   readonly silent?: boolean;
@@ -60,6 +60,11 @@ export function handleCbsResponseSemantics<T>(
         "Business rule rejected this operation. Please do not retry unchanged.",
       type: "error",
     },
+    403: {
+      title: "Access Denied",
+      description: customOrMessage || detail || "You are not allowed to perform this operation.",
+      type: "error",
+    },
     400: {
       title: "Validation Error",
       description:
@@ -69,10 +74,24 @@ export function handleCbsResponseSemantics<T>(
   };
 
   const current: CbsNotification = errorSpecs[statusCode] || {
-    title: "CBS Error",
+    title: statusCode >= 500 ? "Service Unavailable" : "CBS Error",
     description: customOrMessage || detail || "Request failed",
     type: "error",
   };
 
   notifyUser(current);
+}
+
+/**
+ * Reads a BFF reply as an `ApiResponse`. A body that isn't JSON (a gateway's HTML error page, a
+ * crashed server) becomes an ERROR envelope carrying the HTTP status, never a parse exception.
+ */
+export async function readApiResponse<T>(res: Response): Promise<ApiResponse<T>> {
+  return res.json().catch(() => ({
+    status: CBS_API_STATUS.ERROR,
+    statusCode: res.status,
+    message: `Request failed (HTTP ${res.status})`,
+    errors: [`Request failed (HTTP ${res.status})`],
+    timestamp: new Date().toISOString(),
+  }));
 }

@@ -7,9 +7,9 @@ import {
   parseMNU,
 } from "@/lib/data-parsers";
 import {
-  CBS_API_STATUS,
   type FormConfigRecord,
   type InquiryConfigRecord,
+  isApiNotFound,
   isApiSuccess,
   type MenuItem,
   type ModelConfigRecord,
@@ -85,10 +85,7 @@ export const schemaQueries = {
         const record = isApiSuccess(res) ? extractModelConfigRecord(res.data) : null;
         if (!record) {
           const message = res.message || `Failed to load MODEL.CONFIG for "${cleanId}"`;
-          const notFound =
-            isApiSuccess(res) ||
-            res.status === CBS_API_STATUS.RECORD_NOT_FOUND ||
-            res.statusCode === 404;
+          const notFound = isApiSuccess(res) || isApiNotFound(res);
           throw notFound ? new ModelConfigNotFoundError(message) : new Error(message);
         }
         // Not schema-validated on purpose: designers must be able to open invalid records to fix them.

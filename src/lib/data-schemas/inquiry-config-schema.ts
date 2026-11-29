@@ -154,15 +154,40 @@ export interface InquiryCriteriaParam {
   [key: string]: unknown;
 }
 
-/** One of the operator's filter values, as the browser sends it. Name, type and lock come from the config. */
-const inquiryOperatorCriterionSchema = z.looseObject({
-  selectFieldName: z
-    .string()
-    .trim()
-    .regex(INQUIRY_FIELD_NAME_PATTERN, "Filter field names are letters, digits, _ and ."),
-  selectFieldOperator: selectionOperandSchema,
-  selectFieldValue: z.string().trim().min(1, "A filter value is required"),
-});
+const CRITERION_KEYS: ReadonlySet<string> = new Set([
+  "selectFieldName",
+  "selectFieldOperator",
+  "selectFieldValue",
+]);
+
+/**
+ * One of the operator's filter values, as the browser sends it. Name, type and lock come from the
+ * config. The only extra key allowed is the field's own name holding the same value
+ * (`{ ..., accountNumber: "1001" }`, see `serializeCriteriaToWire`); any other key is refused.
+ */
+const inquiryOperatorCriterionSchema = z
+  .looseObject({
+    selectFieldName: z
+      .string()
+      .trim()
+      .regex(INQUIRY_FIELD_NAME_PATTERN, "Filter field names are letters, digits, _ and ."),
+    selectFieldOperator: selectionOperandSchema,
+    selectFieldValue: z.string().trim().min(1, "A filter value is required"),
+  })
+  .superRefine((criterion, ctx) => {
+    for (const [key, value] of Object.entries(criterion)) {
+      if (CRITERION_KEYS.has(key)) continue;
+      if (key !== criterion.selectFieldName) {
+        ctx.addIssue({ code: "custom", message: `Unknown filter key "${key}"`, path: [key] });
+      } else if (typeof value !== "string" || value.trim() !== criterion.selectFieldValue) {
+        ctx.addIssue({
+          code: "custom",
+          message: `"${key}" must repeat the filter value`,
+          path: [key],
+        });
+      }
+    }
+  });
 
 export type InquiryOperatorCriterion = z.infer<typeof inquiryOperatorCriterionSchema>;
 

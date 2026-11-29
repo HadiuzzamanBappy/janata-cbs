@@ -67,7 +67,7 @@ Client Request via /api/proxy (HTTP JSON)
 2. **Non-Financial Operations (`nonFinancialProcess`)**:
    - All other verbs (`GET`, `PUT`, `AUT`, `GRL`, `GFC`, `INQ`, etc.).
 3. **Official Banking Idempotency Key Flow (Pure UUIDv4)**:
-   - Attempt-scoped UUIDv4 keys are generated at the UI origin via `useIdempotentSend()` (reused across transient network/5xx retries, rotated on success or payload change), enforced on mutations by `cbsWirePayloadSchema` & `/api/proxy`, and forwarded untouched by `dispatch()`. Read operations pass without fake keys.
+   - Attempt-scoped UUIDv4 keys are generated at the UI origin via `useIdempotentSend()` (reused across retries after a network failure, a 5xx or any `ERROR`; rotated on success, a 4xx `FAIL` or a payload change), enforced on mutations by `cbsWirePayloadSchema` & `/api/proxy`, and forwarded untouched by `dispatch()`. Read operations pass without fake keys.
 
 ---
 
@@ -118,7 +118,7 @@ When `serverConfig.dataSource === "static"`, `isStaticMode()` returns `true`:
 1. **Strict Server Boundary (`import "server-only"`):** Keeps `@grpc/grpc-js` out of browser bundles.
 2. **Connection Channel Pooling (`__grpcClientPool`):** Reuses persistent HTTP/2 channels per normalized `host:port` target.
 3. **Message Limits, Keepalive & Deadlines:** 16 MB max send/receive message size, `60s / 20s` keepalive, and `serverConfig.grpc.timeoutMs` call deadlines on all RPCs including `loginProcess`.
-4. **gRPC-to-HTTP Status Mapping:** `grpcStatusToHttp()` translates `@grpc/grpc-js` error codes (`CANCELLED` → `499`, `INVALID_ARGUMENT` → `400`, `UNAUTHENTICATED` → `401`, `PERMISSION_DENIED` → `403`, `NOT_FOUND` → `404`, `ALREADY_EXISTS` / `ABORTED` → `409`, `FAILED_PRECONDITION` → `412`, `RESOURCE_EXHAUSTED` → `429`, `UNIMPLEMENTED` → `501`, `UNAVAILABLE` → `503`, `DEADLINE_EXCEEDED` → `504`, `INTERNAL` / `DATA_LOSS` → `500`).
+4. **gRPC-to-HTTP Status Mapping:** `grpcStatusToHttp()` translates `@grpc/grpc-js` error codes (`CANCELLED` → `499`, `INVALID_ARGUMENT` → `400`, `UNAUTHENTICATED` → `401`, `PERMISSION_DENIED` → `403`, `NOT_FOUND` → `404`, `ALREADY_EXISTS` / `ABORTED` → `409`, `FAILED_PRECONDITION` → `412`, `RESOURCE_EXHAUSTED` → `429`, `UNIMPLEMENTED` → `501`, `UNAVAILABLE` → `503`, `DEADLINE_EXCEEDED` → `504`, `INTERNAL` / `DATA_LOSS` → `500`). A downstream 401 also ends the BFF session in `/api/proxy` and `/api/change-password`, so the login page never sends the user back with a token the core rejects. Any failure code outside 400–599 is sent as 400 (FAIL) or 502 (ERROR) by `failureHttpStatus()` (`src/app/api/_lib/response.ts`).
 
 ---
 

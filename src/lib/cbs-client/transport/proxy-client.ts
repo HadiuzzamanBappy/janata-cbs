@@ -8,7 +8,7 @@ import {
   cbsWirePayloadSchema,
   isApiSuccess,
 } from "@/lib/data-schemas";
-import { handleCbsResponseSemantics } from "./response-handler";
+import { handleCbsResponseSemantics, readApiResponse } from "./response-handler";
 
 export interface SendCbsOptions<T = unknown> {
   readonly silent?: boolean;
@@ -67,7 +67,7 @@ export async function sendCbsRequest<T = unknown>(
       throw new Error("UNAUTHORIZED");
     }
 
-    const json = (await res.json()) as ApiResponse<T>;
+    const json = await readApiResponse<T>(res);
 
     // Optional response schema validation
     if (res.ok && isApiSuccess(json) && options?.responseSchema && json.data !== undefined) {

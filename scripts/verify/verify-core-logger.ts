@@ -7,6 +7,7 @@
  * 2. Sensitive Key Detection (isSensitiveKey: catches passwords, tokens, secrets)
  * 3. Deep Object & Array PII Redaction (redactSensitiveData: recursive sanitation)
  * 4. Circular Reference Safe Handling (prevents infinite recursion)
+ * 5. Change-password fields (currPass / newPass) are redacted
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-core-logger.ts
@@ -117,6 +118,18 @@ async function runSuite() {
     { circularStructure: "{ name: 'Root', self: [Circular] }" },
     { circularHandled: circularSafe },
     circularSafe === true,
+  );
+
+  // 5. Change-password fields (CPW sends currPass / newPass) never reach the logs
+  const cpwLog = redactSensitiveData({
+    request: { data: { currPass: "Old@1234", newPass: "New@5678", oldPass: "x", confPass: "y" } },
+  }) as { request: { data: Record<string, unknown> } };
+  const cpwData = cpwLog.request.data;
+  recordTest(
+    "5. Password Change Redaction: currPass, newPass, oldPass and confPass are masked",
+    { keys: ["currPass", "newPass", "oldPass", "confPass"] },
+    cpwData,
+    Object.values(cpwData).every((v) => v === "[REDACTED]"),
   );
 
   // Final Summary

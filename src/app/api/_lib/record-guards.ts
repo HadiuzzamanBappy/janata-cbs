@@ -2,9 +2,9 @@ import { FOUR_EYES_REASON, isAuthorizeRequest, isRecordMaker } from "@/lib/cbs-a
 import { extractModelConfigRecord, extractRecordInputter } from "@/lib/data-parsers";
 import {
   type ApiResponse,
-  CBS_API_STATUS,
   DEFAULT_SERVICE,
   type GrpcEnvelope,
+  isApiNotFound,
   isApiSuccess,
   type ModelConfigRecord,
   savedModelIssues,
@@ -47,9 +47,6 @@ const readOf = (request: GrpcEnvelope, recordFunction: CbsRecordFunction): GrpcE
   data: {},
 });
 
-const isNotFound = (res: ApiResponse): boolean =>
-  res.status === CBS_API_STATUS.RECORD_NOT_FOUND || res.statusCode === 404;
-
 /**
  * Four-Eyes, enforced here and not only in the screen: an authorize is refused when the session
  * user is the pending record's maker. It fails closed: when the pending record can't be read, or
@@ -64,7 +61,7 @@ export async function verifyFourEyes(
   const res = await load(readOf(request, CbsRecordFunction.AUTHORIZE));
   if (!isApiSuccess(res) || !res.data) {
     return {
-      status: isNotFound(res) ? 404 : 503,
+      status: isApiNotFound(res) ? 404 : 503,
       message: `Cannot authorize #${request.recordId}: the pending record could not be loaded to check its maker.`,
     };
   }
@@ -101,7 +98,7 @@ export async function verifySavedModel(
     servicePath: DEFAULT_SERVICE,
   });
   if (!isApiSuccess(res)) {
-    if (isNotFound(res)) return null;
+    if (isApiNotFound(res)) return null;
     return {
       status: 503,
       message: `Cannot save #${request.recordId}: the saved model could not be loaded to check its columns.`,

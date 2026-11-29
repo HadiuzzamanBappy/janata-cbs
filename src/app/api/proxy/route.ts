@@ -22,6 +22,7 @@ import {
 import { dispatch } from "@/lib/infra-grpc";
 import {
   autoInvalidateOnMutation,
+  destroySession,
   getOrSet,
   getSession,
   resolveCacheDescriptor,
@@ -36,7 +37,7 @@ import {
   verifySavedModel,
   withoutClientAudit,
 } from "../_lib/record-guards";
-import { apiError, apiFail } from "../_lib/response";
+import { apiError, apiFail, failureHttpStatus, parseJsonBody } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +55,7 @@ const SAVE_DATA_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
   [CbsRequestType.SMC]: modelConfigSaveSchema,
   [CbsRequestType.SFC]: formConfigSaveSchema,
   [`${CbsRequestType.PUT}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigSaveSchema,
+  [`${CbsRequestType.PUT}:${CbsControlTable.FORM_CONFIG}`]: formConfigSaveSchema,
   [`${CbsRequestType.PUT}:${CbsControlTable.INQUIRY_CONFIG}`]: inquiryConfigSaveSchema,
   [`${CbsRequestType.HLD}:${CbsControlTable.FORM_CONFIG}`]: formConfigRecordSchema,
   [`${CbsRequestType.HLD}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigRecordSchema,
@@ -97,20 +99,8 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       return apiFail("No active branch assigned to user session.", 403);
     }
 
-    let rawBody: unknown;
-    try {
-      rawBody = await req.json();
-    } catch {
-      return apiFail("Invalid JSON request body", 400);
-    }
-    const parsed = cbsWirePayloadSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return apiFail(
-        parsed.error.issues[0]?.message || "Invalid proxy request payload",
-        400,
-        parsed.error.issues.map((i) => i.message),
-      );
-    }
+    const parsed = await parseJsonBody(req, cbsWirePayloadSchema, "Invalid proxy request payload");
+    if (!parsed.ok) return parsed.response;
 
     const { token, currUser } = session;
     const body = parsed.data;
@@ -204,6 +194,12 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
         return NextResponse.json(response, { status: 200 });
       }
 
+      // The core no longer accepts this session's token (expired, or the core restarted). End the
+      // session too, or the login page would send the user straight back here with a dead token.
+      if (response.statusCode === 401) {
+        await destroySession();
+      }
+
       // Handle Downstream Core Failures
       const fallbackMessage = `CBS host returned ${response.status} (${response.statusCode}) for ${envelope.requestType} on ${envelope.controlName || "default"}`;
       proxyLogger.warn(`Proxy downstream returned non-success (${response.statusCode})`, {
@@ -212,13 +208,16 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
         message: response.message || fallbackMessage,
       });
 
+      // The body carries the same code as the HTTP status, so the browser reads one code
+      const httpStatus = failureHttpStatus(response.statusCode, response.status);
       return NextResponse.json(
         {
           ...response,
+          statusCode: httpStatus,
           message: response.message || fallbackMessage,
           errors: response.errors?.length ? response.errors : [fallbackMessage],
         },
-        { status: response.statusCode || 400 },
+        { status: httpStatus },
       );
     } catch (dispatchErr: unknown) {
       proxyLogger.error("CBS Host communication failed", dispatchErr);

@@ -10,6 +10,7 @@ const SENSITIVE_KEY_PATTERNS = [
   /authorization/i,
   /bearer/i,
   /confpass/i,
+  /(curr|new|old)pass/i,
   /pin/i,
   /cvv/i,
   /ssn/i,

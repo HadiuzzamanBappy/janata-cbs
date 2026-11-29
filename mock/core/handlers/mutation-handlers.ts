@@ -3,7 +3,7 @@ import "server-only";
 import { SC_MODEL_CONFIG } from "@mock/db";
 import { nowIsoDateTime } from "@/lib/core-utils";
 import type { ApiResponse, CbsWirePayload, GrpcEnvelope } from "@/lib/data-schemas";
-import { CbsControlTable } from "@/types";
+import { CbsControlTable, CbsRecordFunction } from "@/types";
 import { resolveTable } from "../database-router";
 import { errorResult, successResult } from "../response-factory";
 
@@ -97,7 +97,12 @@ export function handleMutation(
     AFT: { label: "executed", code: "AU" },
   };
 
-  const transition = statusMap[reqType] || { label: "saved", code: "UA" };
+  // The screens delete with PUT + function 'D' (`cbs.model().delete`), not only with DEL
+  const isDelete = (payload.recordFunction || "").trim().toUpperCase() === CbsRecordFunction.DELETE;
+  const transition = (isDelete ? statusMap.DEL : statusMap[reqType]) || {
+    label: "saved",
+    code: "UA",
+  };
   // Zero-auth (authLevel 0, trailing-comma screen): the save is authorized in the same step
   const isZeroAuthSave = payload.authLevel === 0 && transition.code === "UA";
   const { label, code } = isZeroAuthSave

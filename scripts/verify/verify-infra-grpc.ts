@@ -8,6 +8,7 @@
  * 3. Financial Transaction Classification (financial vs non-financial pipeline)
  * 4. gRPC Protocol to HTTP Status Error Translation (standard mapping matrix)
  * 5. Inquiry Branch Pinning (pinInquiryBranch: branch criteria forced to EQ the session branch)
+ * 6. BFF reply status (failureHttpStatus) and JSON body parsing (parseJsonBody)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-infra-grpc.ts
@@ -372,6 +373,52 @@ async function runSuite() {
     { noId: "recordId ' '", missing: "RECORD_NOT_FOUND 404" },
     { noId, missing },
     !noId.ok && noId.status === 400 && !missing.ok && missing.status === 404,
+  );
+
+  // --- 6. BFF reply status: the core's code becomes a valid HTTP failure status ---
+  console.log("\n── 6. BFF Reply Status & Body Parsing (app/api/_lib/response) ──");
+  const { failureHttpStatus, parseJsonBody, apiFail } = await import(
+    "../../src/app/api/_lib/response"
+  );
+  const statusCases = {
+    kept404: failureHttpStatus(404, "FAIL"),
+    kept503: failureHttpStatus(503, "ERROR"),
+    business1001: failureHttpStatus(1001, "FAIL"),
+    zeroError: failureHttpStatus(0, "ERROR"),
+    failAs200: failureHttpStatus(200, "FAIL"),
+    missing: failureHttpStatus(undefined),
+    apiFail1001: apiFail("Insufficient balance", 1001).status,
+  };
+  recordTest(
+    "6.1 failureHttpStatus: keeps 400–599, turns 0 / 200 / business codes into 400 (FAIL) or 502 (ERROR), and apiFail never throws",
+    "404 FAIL, 503 ERROR, 1001 FAIL, 0 ERROR, 200 FAIL, undefined, apiFail(…, 1001)",
+    statusCases,
+    statusCases.kept404 === 404 &&
+      statusCases.kept503 === 503 &&
+      statusCases.business1001 === 400 &&
+      statusCases.zeroError === 502 &&
+      statusCases.failAs200 === 400 &&
+      statusCases.missing === 400 &&
+      statusCases.apiFail1001 === 400,
+  );
+
+  const { z } = await import("zod");
+  const bodySchema = z.object({ branchCode: z.string().min(1, "Branch code is required") });
+  const postBody = (body: string) =>
+    new Request("http://localhost/api/session", { method: "POST", body });
+  const notJson = await parseJsonBody(postBody("{not json"), bodySchema, "bad");
+  const invalid = await parseJsonBody(postBody('{"branchCode":""}'), bodySchema, "bad");
+  const valid = await parseJsonBody(postBody('{"branchCode":"JB0001"}'), bodySchema, "bad");
+  const bodyResult = {
+    notJson: notJson.ok ? "ok" : notJson.response.status,
+    invalid: invalid.ok ? "ok" : invalid.response.status,
+    valid: valid.ok ? valid.data.branchCode : "refused",
+  };
+  recordTest(
+    "6.2 parseJsonBody: a body that isn't JSON or fails the schema is a 400 (never a 500); a valid one passes",
+    ["{not json", '{"branchCode":""}', '{"branchCode":"JB0001"}'],
+    bodyResult,
+    bodyResult.notJson === 400 && bodyResult.invalid === 400 && bodyResult.valid === "JB0001",
   );
 
   // Consolidated Summary

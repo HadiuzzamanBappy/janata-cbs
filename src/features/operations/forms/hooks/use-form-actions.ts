@@ -6,7 +6,7 @@ import { recordFunctionOfMode } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
-import { CBS_API_STATUS, type FormConfigRecord, isApiSuccess } from "@/lib/data-schemas";
+import { type FormConfigRecord, isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
 import { CBS_IDLE_MODE, CbsRecordFunction, type CbsScreenMode } from "@/types";
 
 export interface UseFormActionsProps {
@@ -70,10 +70,7 @@ export function useFormActions({
         }
 
         // A missing record and a failed read are told apart, so an outage never reads as "not found"
-        const notFound =
-          isApiSuccess(res) ||
-          res.status === CBS_API_STATUS.RECORD_NOT_FOUND ||
-          res.statusCode === 404;
+        const notFound = isApiSuccess(res) || isApiNotFound(res);
         toast.add(
           notFound
             ? {

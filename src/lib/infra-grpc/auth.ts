@@ -1,14 +1,10 @@
 import "server-only";
 
+import { ZodError } from "zod";
 import { serverConfig } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
-import { parseAuthWirePayload } from "@/lib/data-parsers";
-import {
-  type CurrentUser,
-  currentUserSchema,
-  isApiSuccess,
-  type LoginInput,
-} from "@/lib/data-schemas";
+import { type ParsedUserAuthResult, parseAuthWirePayload } from "@/lib/data-parsers";
+import { type CurrentUser, isApiSuccess, type LoginInput } from "@/lib/data-schemas";
 import { createSession, destroySession } from "@/lib/infra-redis";
 import { grpcStatusToHttp, loginProcess } from "./client";
 import type { GrpcResponse } from "./generated/service";
@@ -59,19 +55,21 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
     };
   }
 
-  const { currUser, token } = parseAuthWirePayload(res.data);
-
-  // Strict Invariant: Validate bearer token & parsed user against schema (requires non-empty userId & branchCode)
-  const validation = currentUserSchema.safeParse(currUser);
-  if (!token || !validation.success) {
-    const errorDetails = [
-      ...(!token ? ["Core authentication response missing bearer token"] : []),
-      ...(validation.success ? [] : validation.error.issues.map((issue) => issue.message)),
-    ];
-    log.error(`Login payload validation failed for "${input.username}"`, {
-      errors: errorDetails,
-      currUser,
-    });
+  // Strict Invariant: a bearer token and a valid user (non-empty userId & branchCode). The parser
+  // validates the user and throws on a bad one; that is the core's fault, so it's a 502, not a 500.
+  let parsed: ParsedUserAuthResult | undefined;
+  let errorDetails: string[] = [];
+  try {
+    parsed = parseAuthWirePayload(res.data);
+    if (!parsed.token) errorDetails = ["Core authentication response missing bearer token"];
+  } catch (err: unknown) {
+    errorDetails =
+      err instanceof ZodError
+        ? err.issues.map((issue) => issue.message)
+        : ["Core authentication response could not be read"];
+  }
+  if (!parsed || errorDetails.length > 0) {
+    log.error(`Login payload validation failed for "${input.username}"`, { errors: errorDetails });
     return {
       success: false,
       error: errorDetails[0],
@@ -80,7 +78,7 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
     };
   }
 
-  const validUser = validation.data;
+  const { currUser: validUser, token } = parsed;
   await createSession({ userId: validUser.userId, token, currUser: validUser });
   log.info(`User "${validUser.userId}" authenticated successfully. Session created.`);
 

@@ -25,6 +25,7 @@ import {
   inquiryConfigSaveSchema,
   inquiryResultSchema,
   inquiryRunDataSchema,
+  isApiNotFound,
   isWidgetCompatibleWithType,
   loginSchema,
   type ModelConfigRecord,
@@ -911,6 +912,17 @@ async function runSuite() {
       { selectFieldName: " accountNumber ", selectFieldOperator: "EQ", selectFieldValue: "1001" },
     ],
   });
+  // The browser mirrors each filter as { [name]: value } (serializeCriteriaToWire): allowed
+  const runMirror = inquiryRunDataSchema.safeParse({
+    queryString: [
+      {
+        selectFieldName: "accountNumber",
+        selectFieldOperator: "EQ",
+        selectFieldValue: "1001",
+        accountNumber: "1001",
+      },
+    ],
+  });
   const runBad = [
     { queryString: [], perPage: 1000000 },
     { queryString: "branchCode EQ JB0002" },
@@ -927,16 +939,36 @@ async function runSuite() {
         },
       ],
     },
+    // The mirror key must repeat the value, not smuggle another one
+    {
+      queryString: [
+        {
+          selectFieldName: "accountNumber",
+          selectFieldOperator: "EQ",
+          selectFieldValue: "1001",
+          accountNumber: "9999",
+        },
+      ],
+    },
   ].map((data) => inquiryRunDataSchema.safeParse(data).success);
   const result = inquiryResultSchema.safeParse({ rows: [{ recordId: "", NAME: "A" }], total: 7 });
   recordTest(
-    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value); results carry rows and the matched total",
+    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, only the matching { [name]: value } mirror); results carry rows and the matched total",
     {
-      ok: "accountNumber EQ 1001",
-      bad: ["perPage", "string query", "a;b", "XX", "blank", "selectFieldType"],
+      ok: ["accountNumber EQ 1001", "with mirror key accountNumber: 1001"],
+      bad: [
+        "perPage",
+        "string query",
+        "a;b",
+        "XX",
+        "blank",
+        "selectFieldType",
+        "mirror key with another value",
+      ],
     },
-    { ok: runOk.data, bad: runBad, result: result.success },
+    { ok: runOk.data, mirror: runMirror.success, bad: runBad, result: result.success },
     runOk.success &&
+      runMirror.success &&
       runOk.data.queryString[0].selectFieldName === "accountNumber" &&
       runBad.every((passed) => !passed) &&
       result.success &&
@@ -971,6 +1003,23 @@ async function runSuite() {
       popupTampered.data.step === undefined &&
       popupTampered.data.page === undefined &&
       popupTampered.data.recordId === "1001",
+  );
+
+  // isApiNotFound: one predicate for "the core has no such record", by status or by code
+  const notFoundCases = {
+    byStatus: isApiNotFound({ status: "RECORD_NOT_FOUND", statusCode: 200 }),
+    byCode: isApiNotFound({ status: "FAIL", statusCode: 404 }),
+    outage: isApiNotFound({ status: "ERROR", statusCode: 503 }),
+    success: isApiNotFound({ status: "SUCCESS", statusCode: 200 }),
+  };
+  recordTest(
+    "isApiNotFound: RECORD_NOT_FOUND or a 404 is not-found; an outage or a success is not",
+    ["RECORD_NOT_FOUND/200", "FAIL/404", "ERROR/503", "SUCCESS/200"],
+    notFoundCases,
+    notFoundCases.byStatus &&
+      notFoundCases.byCode &&
+      !notFoundCases.outage &&
+      !notFoundCases.success,
   );
 
   // Final Summary

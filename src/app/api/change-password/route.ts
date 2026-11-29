@@ -6,12 +6,20 @@ import { dispatch } from "@/lib/infra-grpc";
 import {
   clearInitialLoginRequirement,
   clearRateLimit,
+  destroySession,
   getSession,
   rateLimit,
 } from "@/lib/infra-redis";
 import { CbsRequestType } from "@/types";
 import { buildGrpcEnvelope } from "../_lib/envelope";
-import { apiError, apiFail, apiSuccess, apiTooManyRequests } from "../_lib/response";
+import {
+  apiError,
+  apiFail,
+  apiSuccess,
+  apiTooManyRequests,
+  failureHttpStatus,
+  parseJsonBody,
+} from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,16 +37,8 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       return apiFail("Session expired. Please sign in again.", 401);
     }
 
-    const rawBody = await req.json();
-    const parsed = changePasswordSchema.safeParse(rawBody);
-
-    if (!parsed.success) {
-      return apiFail(
-        parsed.error.issues[0]?.message || "Invalid password data.",
-        400,
-        parsed.error.issues.map((i) => i.message),
-      );
-    }
+    const parsed = await parseJsonBody(req, changePasswordSchema, "Invalid password data.");
+    if (!parsed.ok) return parsed.response;
 
     // Limit current-password guesses from a signed-in session (an unattended terminal).
     const limitKey = `cpw:${session.userId}`;
@@ -58,7 +58,9 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     if (!isApiSuccess(res)) {
       const message = res.message || "The core rejected the password change.";
       pwdLogger.warn(`Password change rejected for user ${session.userId}: ${message}`);
-      return apiFail(message, Math.max(res.statusCode, 400), res.errors);
+      // A token the core no longer accepts ends the session, as in the proxy
+      if (res.statusCode === 401) await destroySession();
+      return apiFail(message, failureHttpStatus(res.statusCode, res.status), res.errors);
     }
 
     // Only after the core accepted the new password: lift the first-login lock

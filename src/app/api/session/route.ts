@@ -11,7 +11,7 @@ import {
 } from "@/lib/infra-redis";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
 import { buildGrpcEnvelope } from "../_lib/envelope";
-import { apiError, apiFail, apiSuccess } from "../_lib/response";
+import { apiError, apiFail, apiSuccess, parseJsonBody } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,15 +70,12 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       return apiFail("Password change required before switching branch.", 403);
     }
 
-    const body = await req.json();
-    const parsed = updateBranchSessionSchema.safeParse(body);
-    if (!parsed.success) {
-      return apiFail(
-        parsed.error.issues[0]?.message || "Invalid branch update parameters",
-        400,
-        parsed.error.issues.map((i) => i.message),
-      );
-    }
+    const parsed = await parseJsonBody(
+      req,
+      updateBranchSessionSchema,
+      "Invalid branch update parameters",
+    );
+    if (!parsed.ok) return parsed.response;
 
     const branchCode = parsed.data.branchCode;
     const branchName = await resolveBranchName(session, branchCode);

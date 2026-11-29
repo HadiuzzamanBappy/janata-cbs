@@ -21,6 +21,14 @@ export function isApiSuccess(response: { readonly status: string }): boolean {
   return response.status === CBS_API_STATUS.SUCCESS;
 }
 
+/** The one not-found predicate: the core says so by status or by a 404 code. */
+export function isApiNotFound(response: {
+  readonly status: string;
+  readonly statusCode?: number;
+}): boolean {
+  return response.status === CBS_API_STATUS.RECORD_NOT_FOUND || response.statusCode === 404;
+}
+
 const cbsRecordStatusSchema = z.enum(CBS_RECORD_STATUSES);
 
 /* -------------------------------------------------------------------------- */

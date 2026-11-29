@@ -1,11 +1,6 @@
 import { clientConfig } from "@/lib/core-config";
-import {
-  type ApiResponse,
-  CBS_API_STATUS,
-  type ChangePasswordInput,
-  type CurrentUser,
-  type LoginInput,
-} from "@/lib/data-schemas";
+import type { ApiResponse, ChangePasswordInput, CurrentUser, LoginInput } from "@/lib/data-schemas";
+import { readApiResponse } from "./response-handler";
 
 /** POSTs JSON to a BFF route; a non-JSON reply (e.g. a gateway error page) becomes an ERROR envelope. */
 async function postJson<T>(url: string, body?: unknown): Promise<ApiResponse<T>> {
@@ -14,12 +9,7 @@ async function postJson<T>(url: string, body?: unknown): Promise<ApiResponse<T>>
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return res.json().catch(() => ({
-    status: CBS_API_STATUS.ERROR,
-    statusCode: res.status,
-    message: `Request failed (HTTP ${res.status})`,
-    timestamp: new Date().toISOString(),
-  }));
+  return readApiResponse<T>(res);
 }
 
 /**
@@ -41,8 +31,7 @@ export const cbsAuth = {
    * Hydrates active user profile from `/api/session`.
    */
   async getSession(): Promise<ApiResponse<CurrentUser>> {
-    const res = await fetch(clientConfig.routes.api.session);
-    return res.json();
+    return readApiResponse(await fetch(clientConfig.routes.api.session));
   },
 
   /**

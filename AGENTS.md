@@ -45,6 +45,8 @@ Before saving any file:
 ## 2. Commands
 
 ```bash
+pnpm install            # Node 20+
+cp .env.example .env.local  # offline: DATA_SOURCE=static + CACHE_ENABLED=false
 pnpm dev                # dev server
 pnpm build              # production build
 pnpm start              # serve the production build

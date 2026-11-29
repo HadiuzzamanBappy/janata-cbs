@@ -45,14 +45,14 @@ Flags:
 `/api/proxy` calls `verifyUserRecordAccess(currUser, body.requestType, body.recordFunction)` before every dispatch. The request needs every right it implies, and gets **403** if the session user lacks one:
 
 - the controlled function it sends (`CBS_CONTROLLED_FUNCTIONS`: `I`, `A`, `D`, `R`, `H`);
-- the right its verb carries by itself: `AUT` needs `A`, `DEL` needs `D`, `REV`/`TRV` need `R`, `HLD` needs `H`, whatever function is sent;
+- the right its verb carries by itself: `AUT`/`AMC` need `A`, `DEL` needs `D`, `REV`/`TRV` need `R`, `HLD` needs `H`, whatever function is sent;
 - `I` for any other mutation that names no controlled function, so leaving `recordFunction` out (or sending `S` with a `PUT`) never skips the check.
 
 Reads (`GET`, `INQ` with `S`) need no controlled right.
 
 It then calls `verifyZeroAuthAccess(currUser, body.requestType, body.authLevel)`. A mutation sent at `authLevel: 0` (a zero-auth, trailing-comma screen) authorizes the record in the same step, so the user must also hold `A`, or the request gets **403**. The command gateway applies the same rule before a comma screen opens (`validateSecurityPermissions`), so the operator is told at once rather than at save.
 
-**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `AUT`, or any mutation sent with `A`), the proxy reads the pending record first and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a pending record it can't read is refused, and so is one that names no maker. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
+**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `AUT`, `AMC`, or any mutation sent with `A`), the proxy reads the pending record first and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a pending record it can't read is refused, and so is one that names no maker. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
 
 > [!IMPORTANT]
 > Record-status rules (Delete only on `UA`, Reverse only on `AU`, and so on) are still enforced only in the UI by `evaluateCbsAccess()`. On the server they depend on the Java core.

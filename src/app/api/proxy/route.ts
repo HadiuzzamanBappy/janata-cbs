@@ -45,11 +45,13 @@ const proxyLogger = logger.withContext("PROXY_API");
 
 /**
  * Config saves whose `data` is checked here too, so a direct API call can't skip the screen's rules.
- * A dedicated verb (SFC) is keyed by request type; a generic PUT or HLD by `<VERB>:<CONTROL>`.
- * Hold parks work in progress, so it gets the lenient read schema: no save rules, but the draft
- * must be readable and keys the schema doesn't know are stripped.
+ * A dedicated verb (SMC, SFC) is keyed by request type; a generic PUT or HLD by `<VERB>:<CONTROL>`.
+ * The screen saves a model with SMC; a generic PUT to MODEL.CONFIG is checked too, so a direct
+ * call can't write a model past the rules. Hold parks work in progress, so it gets the lenient
+ * read schema: no save rules, but the draft must be readable and unknown keys are stripped.
  */
 const SAVE_DATA_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
+  [CbsRequestType.SMC]: modelConfigSaveSchema,
   [CbsRequestType.SFC]: formConfigSaveSchema,
   [`${CbsRequestType.PUT}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigSaveSchema,
   [`${CbsRequestType.PUT}:${CbsControlTable.INQUIRY_CONFIG}`]: inquiryConfigSaveSchema,

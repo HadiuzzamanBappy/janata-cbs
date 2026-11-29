@@ -32,10 +32,16 @@ export function actsOnStoredRecord(recordFunction?: string | null): boolean {
   return NO_DEFINITION_FUNCTIONS.has((recordFunction ?? "").trim().toUpperCase());
 }
 
-/** The same record, read as `GET` with `recordFunction` (no key, no data). */
+const isModelConfig = (request: GrpcEnvelope): boolean =>
+  request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_CONFIG;
+
+/**
+ * The same record, read with `recordFunction` (no key, no data): as `GMC` on MODEL.CONFIG, whose
+ * models the core reads only under that verb, and as `GET` everywhere else.
+ */
 const readOf = (request: GrpcEnvelope, recordFunction: CbsRecordFunction): GrpcEnvelope => ({
   ...request,
-  requestType: CbsRequestType.GET,
+  requestType: isModelConfig(request) ? CbsRequestType.GMC : CbsRequestType.GET,
   recordFunction,
   idempotencyKey: undefined,
   data: {},
@@ -84,16 +90,14 @@ export async function verifySavedModel(
   request: GrpcEnvelope,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
-  if (
-    request.requestType !== CbsRequestType.PUT ||
-    request.controlName.trim().toUpperCase() !== CbsControlTable.MODEL_CONFIG ||
-    actsOnStoredRecord(request.recordFunction)
-  ) {
-    return null;
-  }
+  const isModelSave =
+    request.requestType === CbsRequestType.SMC ||
+    (request.requestType === CbsRequestType.PUT && isModelConfig(request));
+  if (!isModelSave || actsOnStoredRecord(request.recordFunction)) return null;
 
+  // Always the live model on the core, whatever control or service the save names
   const res = await load({
-    ...readOf(request, CbsRecordFunction.SEE),
+    ...readOf({ ...request, controlName: CbsControlTable.MODEL_CONFIG }, CbsRecordFunction.SEE),
     servicePath: DEFAULT_SERVICE,
   });
   if (!isApiSuccess(res)) {

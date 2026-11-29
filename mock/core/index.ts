@@ -91,10 +91,11 @@ export function getMockProxyResponse(
     return handleRecordList(normalizedPayload);
   }
 
-  // 7. S / SEE / GET / GRV (Read / View Single Record in View Mode)
+  // 7. S / SEE / GET / GRV / GMC (Read / View Single Record in View Mode; GMC reads a model)
   if (
     reqType === CbsRequestType.GET ||
     reqType === CbsRequestType.GRV ||
+    reqType === CbsRequestType.GMC ||
     reqType === "S" ||
     reqType === "SEE" ||
     payload.recordFunction === CbsRecordFunction.SEE
@@ -102,7 +103,7 @@ export function getMockProxyResponse(
     return handleSeeRecord(normalizedPayload);
   }
 
-  // 8. Transactional Mutations (PUT, AUT, DEL, HLD, REV, TRV, SFC, SMR, DTR, ATT, CTT, AFT)
+  // 8. Transactional Mutations (PUT, AUT, DEL, HLD, REV, TRV, SMC, AMC, SFC, SMR, DTR, ATT, CTT, AFT)
   const isMutation =
     reqType === CbsRequestType.PUT ||
     reqType === CbsRequestType.AUT ||
@@ -110,6 +111,8 @@ export function getMockProxyResponse(
     reqType === CbsRequestType.HLD ||
     reqType === CbsRequestType.REV ||
     reqType === CbsRequestType.TRV ||
+    reqType === CbsRequestType.SMC ||
+    reqType === CbsRequestType.AMC ||
     reqType === CbsRequestType.SFC ||
     reqType === CbsRequestType.SMR ||
     reqType === CbsRequestType.DTR ||

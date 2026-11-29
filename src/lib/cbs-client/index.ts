@@ -1,8 +1,10 @@
-import { CbsControlTable } from "@/types";
+import type { CbsControlTable } from "@/types";
 import { createModelPayloads } from "./payloads/base-model";
 import { formConfigPayloads } from "./payloads/form-config";
-import { inquiryPayloads } from "./payloads/inquiry";
+import { inquiryConfigPayloads, inquiryPayloads } from "./payloads/inquiry";
 import { menuTreePayloads } from "./payloads/menu-tree";
+import { modelConfigPayloads } from "./payloads/model-config";
+import { branchPayloads, controlPayloads, menuPayloads } from "./payloads/system-directories";
 import { lookupQueries } from "./queries/lookups";
 import {
   ModelConfigNotFoundError,
@@ -67,15 +69,15 @@ export const cbs = {
   model: createModelPayloads,
 
   // Fixed system directories
-  branch: createModelPayloads(CbsControlTable.BRANCH),
-  control: createModelPayloads(CbsControlTable.CONTROL),
-  menu: createModelPayloads(CbsControlTable.MENU),
+  branch: branchPayloads,
+  control: controlPayloads,
+  menu: menuPayloads,
   menuTree: menuTreePayloads,
 
   // Meta-configuration designers
-  modelConfig: createModelPayloads(CbsControlTable.MODEL_CONFIG),
+  modelConfig: modelConfigPayloads,
   formConfig: formConfigPayloads,
-  inquiryConfig: createModelPayloads(CbsControlTable.INQUIRY_CONFIG),
+  inquiryConfig: inquiryConfigPayloads,
 
   // Query & security engines
   inquiry: inquiryPayloads,

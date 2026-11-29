@@ -1,9 +1,16 @@
 import type { CbsWirePayload, InquiryOperatorCriterion } from "@/lib/data-schemas";
-import { CbsRecordFunction, CbsRequestType } from "@/types";
+import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import { createModelPayloads } from "./base-model";
+
+/**
+ * INQUIRY definition maintenance (get, list, save, authorize...) under the base record verbs:
+ * one instance shared by the inquiry-schema query and `cbs.inquiryConfig`.
+ */
+export const inquiryConfigPayloads = createModelPayloads(CbsControlTable.INQUIRY_CONFIG);
 
 /**
  * Runtime inquiry payload builder. Table definition maintenance (get, list, save) is handled by
- * `cbs.inquiryConfig`.
+ * `inquiryConfigPayloads` above (`cbs.inquiryConfig`).
  */
 export const inquiryPayloads = {
   /**

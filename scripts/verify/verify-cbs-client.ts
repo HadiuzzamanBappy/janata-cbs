@@ -210,23 +210,32 @@ async function runSuite() {
   // --- 3. Meta-Configuration Protocol ---
   console.log("\n── 3. Meta-Configuration Protocol ──");
   const mcGet = cbs.modelConfig.get("branch");
+  const mcGetPending = cbs.modelConfig.get("BRANCH", { recordFunction: CbsRecordFunction.HOLD });
   const mcSave = cbs.modelConfig.save({ TABLENAME: "BRANCH" }, { recordId: "BRANCH" });
   const mcAuth = cbs.modelConfig.authorize("BRANCH");
+  const mcHold = cbs.modelConfig.hold("BRANCH", { TABLENAME: "BRANCH" });
   recordTest(
-    "3.1 cbs.modelConfig: Base record verbs GET (SEE), PUT and AUT on MODEL.CONFIG, keyed by model",
-    'cbs.modelConfig.{get("branch"), save(…, { recordId: "BRANCH" }), authorize("BRANCH")}',
+    "3.1 cbs.modelConfig: Model verbs GMC (SEE, or the screen's function), SMC and AMC on MODEL.CONFIG, keyed by model; Hold stays HLD",
+    'cbs.modelConfig.{get("branch"), get(…, H), save(…, { recordId: "BRANCH" }), authorize("BRANCH"), hold("BRANCH")}',
     {
       get: [mcGet.requestType, mcGet.recordFunction, mcGet.recordId],
-      save: [mcSave.requestType, mcSave.recordId],
-      auth: mcAuth.requestType,
+      getPending: [mcGetPending.requestType, mcGetPending.recordFunction],
+      save: [mcSave.requestType, mcSave.recordFunction, mcSave.recordId],
+      auth: [mcAuth.requestType, mcAuth.recordFunction],
+      hold: mcHold.requestType,
     },
-    mcGet.requestType === CbsRequestType.GET &&
+    mcGet.requestType === CbsRequestType.GMC &&
       mcGet.recordFunction === CbsRecordFunction.SEE &&
       mcGet.recordId === "BRANCH" &&
-      mcSave.requestType === CbsRequestType.PUT &&
+      mcGetPending.requestType === CbsRequestType.GMC &&
+      mcGetPending.recordFunction === CbsRecordFunction.HOLD &&
+      mcSave.requestType === CbsRequestType.SMC &&
+      mcSave.recordFunction === CbsRecordFunction.INPUT &&
       mcSave.recordId === "BRANCH" &&
-      mcAuth.requestType === CbsRequestType.AUT &&
-      [mcGet, mcSave, mcAuth].every((p) => p.controlName === CbsControlTable.MODEL_CONFIG),
+      mcAuth.requestType === CbsRequestType.AMC &&
+      mcAuth.recordFunction === CbsRecordFunction.AUTHORIZE &&
+      mcHold.requestType === CbsRequestType.HLD &&
+      [mcGet, mcSave, mcAuth, mcHold].every((p) => p.controlName === CbsControlTable.MODEL_CONFIG),
   );
 
   const fcGet = cbs.formConfig.get("USER.MGT,V1");

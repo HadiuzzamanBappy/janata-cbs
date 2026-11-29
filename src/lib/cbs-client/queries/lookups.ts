@@ -8,8 +8,9 @@ import {
   type MenuCatalogActionItem,
   type MenuType,
 } from "@/lib/data-schemas";
-import { CbsControlTable } from "@/types";
+import type { CbsControlTable } from "@/types";
 import { createModelPayloads } from "../payloads/base-model";
+import { branchPayloads, controlPayloads, menuPayloads } from "../payloads/system-directories";
 import { sendCbsRequest } from "../transport/proxy-client";
 
 export interface BranchDirectoryItem {
@@ -17,10 +18,6 @@ export interface BranchDirectoryItem {
   name: string;
   type: string;
 }
-
-const branchPayloads = createModelPayloads(CbsControlTable.BRANCH);
-const menuPayloads = createModelPayloads(CbsControlTable.MENU);
-const controlPayloads = createModelPayloads(CbsControlTable.CONTROL);
 
 /**
  * Tier: Master Reference Directories & Form Dropdown Lookups (`BRANCH`, `SC.LOOKUP`, etc.).

@@ -412,9 +412,16 @@ async function verifyServerFourEyes() {
           madeByTeller,
         )
       )?.status ?? "allowed",
+    // A model authorize (AMC) reads its pending model with GMC, the only verb the core serves it on
+    modelMaker: (
+      await verifyFourEyes(
+        authorize("TELLER01", { requestType: "AMC", controlName: "MODEL.CONFIG" }),
+        madeByTeller,
+      )
+    )?.status,
   };
   recordTest(
-    "12.2 The maker's own authorize gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked",
+    "12.2 The maker's own authorize (AUT, or AMC on a model) gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads },
     results.maker === 403 &&
@@ -422,8 +429,8 @@ async function verifyServerFourEyes() {
       results.noMaker === 409 &&
       results.notFound === 404 &&
       results.save === "allowed" &&
-      reads.length === 4 &&
-      reads.every((r) => r === "GET A"),
+      results.modelMaker === 403 &&
+      JSON.stringify(reads) === JSON.stringify(["GET A", "GET A", "GET A", "GET A", "GMC A"]),
   );
 
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name

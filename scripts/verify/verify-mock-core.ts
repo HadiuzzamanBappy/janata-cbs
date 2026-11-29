@@ -5,7 +5,7 @@
  * 1. Gateway Runtime Mode Switch (isStaticMode)
  * 2. Database Router Table Resolution (resolveTable)
  * 3. Operator Authentication & Session Minting (loginProcess)
- * 4. Metamodel Form Schema Introspection (GET on MODEL.CONFIG, GFC)
+ * 4. Metamodel Form Schema Introspection (GMC on MODEL.CONFIG, GFC)
  * 5. Navigation Menu Tree Hierarchy (GUM)
  * 6. Versioned Presentation Configuration (FORM.CONFIG)
  * 7. Tabular Inquiry Rows (INQ)
@@ -158,15 +158,15 @@ async function runSuite() {
     );
 
     // 4. Metamodel Form Schema Introspection
-    // 4a. Model record: a plain GET on MODEL.CONFIG keyed by the model name
-    const modelGetInput = { requestType: "GET", controlName: "MODEL.CONFIG", recordId: "ACCOUNT" };
-    const modelGetRes = getMockProxyResponse("GET", "MODEL.CONFIG", "ACCOUNT");
+    // 4a. Model record: GMC on MODEL.CONFIG keyed by the model name
+    const modelGetInput = { requestType: "GMC", controlName: "MODEL.CONFIG", recordId: "ACCOUNT" };
+    const modelGetRes = getMockProxyResponse("GMC", "MODEL.CONFIG", "ACCOUNT");
     const modelGetData = modelGetRes.data as Record<string, unknown> | undefined;
     const modelGetProps = (modelGetData?.PROPERTIES ?? modelGetData?.properties) as
       | unknown[]
       | undefined;
     recordTest(
-      "4a. Model Record Read (GET -> MODEL.CONFIG)",
+      "4a. Model Record Read (GMC -> MODEL.CONFIG)",
       modelGetInput,
       {
         tableName: modelGetData?.TABLENAME ?? modelGetData?.tableName,

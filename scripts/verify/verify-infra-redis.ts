@@ -162,7 +162,7 @@ async function runSuite() {
   );
 
   const modelDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
+    requestType: CbsRequestType.GMC,
     controlName: CbsControlTable.MODEL_CONFIG,
     recordFunction: CbsRecordFunction.SEE,
     recordId: "CUSTOMER",

@@ -14,19 +14,17 @@ import {
   type MenuItem,
   type ModelConfigRecord,
 } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction } from "@/types";
-import { createModelPayloads } from "../payloads/base-model";
+import { CbsRecordFunction } from "@/types";
 import { formConfigPayloads } from "../payloads/form-config";
+import { inquiryConfigPayloads } from "../payloads/inquiry";
 import { menuTreePayloads } from "../payloads/menu-tree";
+import { modelConfigPayloads } from "../payloads/model-config";
 import { sendCbsRequest } from "../transport/proxy-client";
 
 export const SCHEMA_ROOT_KEYS = {
   formConfig: ["cbs", "form-schema"] as const,
   inquiryConfig: ["cbs", "inquiry-schema"] as const,
 } as const;
-
-const modelConfigPayloads = createModelPayloads(CbsControlTable.MODEL_CONFIG);
-const inquiryConfigPayloads = createModelPayloads(CbsControlTable.INQUIRY_CONFIG);
 
 /**
  * The core answered that the model does not exist (an empty success, or RECORD_NOT_FOUND / 404).

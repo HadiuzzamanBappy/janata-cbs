@@ -157,7 +157,7 @@ async function runSuite() {
     modelSchemaResult.success === true,
   );
 
-  // 4b. Save rules (PUT on MODEL.CONFIG): stricter than reads, so stored models still load
+  // 4b. Save rules (SMC): stricter than reads, so stored models still load
   const saveIssues = modelConfigSaveSchema
     .safeParse({
       ...sampleModel,
@@ -290,11 +290,13 @@ async function runSuite() {
     "PROPERTIES",
   ];
   const { verifySavedModel } = await import("../../src/app/api/_lib/record-guards");
-  const modelSave = (data: unknown, live: ApiResponse) =>
+  // The guard's reads, to check it loads the live model as GMC / S on MODEL.CONFIG
+  const guardReads: string[] = [];
+  const modelSave = (data: unknown, live: ApiResponse, requestType = "SMC") =>
     verifySavedModel(
       {
         servicePath: "default",
-        requestType: "PUT",
+        requestType,
         controlName: "MODEL.CONFIG",
         branchCode: "001",
         recordFunction: "I",
@@ -304,7 +306,10 @@ async function runSuite() {
         clientId: "verify",
         data: data as Record<string, unknown>,
       },
-      async () => live,
+      async (read) => {
+        guardReads.push(`${read.requestType}/${read.recordFunction}/${read.controlName}`);
+        return live;
+      },
     );
   const liveOk = {
     status: "SUCCESS",
@@ -326,18 +331,21 @@ async function runSuite() {
     shrunk: (await modelSave(shrunk, liveOk))?.status,
     newModel: (await modelSave(shrunk, liveMissing))?.status ?? "allowed",
     coreDown: (await modelSave(savedModel, liveDown))?.status,
+    directPut: (await modelSave(shrunk, liveOk, "PUT"))?.status,
   };
   recordTest(
-    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking save, and any save it can't check",
+    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking SMC (or direct PUT), and any save it can't check, reading the live model with GMC",
     { saved: "BRANCH: code(String 10), lines[txt], flag" },
-    { ...savedCases, proxyCases },
+    { ...savedCases, proxyCases, guardReads: [...new Set(guardReads)] },
     savedCases.unchanged.length === 0 &&
       savedCases.grownAndAdded.length === 0 &&
       JSON.stringify(savedCases.broken) === JSON.stringify(expectedBroken) &&
       proxyCases.unchanged === "allowed" &&
       proxyCases.shrunk === 409 &&
       proxyCases.newModel === "allowed" &&
-      proxyCases.coreDown === 503,
+      proxyCases.coreDown === 503 &&
+      proxyCases.directPut === 409 &&
+      guardReads.every((read) => read === "GMC/S/MODEL.CONFIG"),
   );
 
   // 5. Versioned Form Presentation Specification Contract
@@ -643,7 +651,15 @@ async function runSuite() {
   );
 
   // 7b. Known verbs only: a verb the proxy has no save rules or rights for never passes
-  const retiredVerbs = ["SMC", "GMC", "AMC"].map(
+  const unknownVerbs = ["XMC", "GETX", "SAVE"].map(
+    (requestType) =>
+      cbsWirePayloadSchema.safeParse({
+        ...validMutationWire,
+        requestType,
+        controlName: "MODEL.CONFIG",
+      }).success,
+  );
+  const modelVerbs = ["GMC", "SMC", "AMC"].map(
     (requestType) =>
       cbsWirePayloadSchema.safeParse({
         ...validMutationWire,
@@ -653,10 +669,17 @@ async function runSuite() {
   );
   const lowerGet = cbsWirePayloadSchema.safeParse({ ...readWire, requestType: " get " });
   recordTest(
-    "7b. Wire Schema: Rejects verbs outside CbsRequestType; known verbs are trimmed and uppercased",
-    { rejected: ["SMC", "GMC", "AMC"], normalized: " get " },
-    { retiredVerbsAccepted: retiredVerbs, lowerGet: lowerGet.success && lowerGet.data.requestType },
-    retiredVerbs.every((ok) => !ok) && lowerGet.success && lowerGet.data.requestType === "GET",
+    "7b. Wire Schema: Rejects verbs outside CbsRequestType, accepts the model verbs; known verbs are trimmed and uppercased",
+    { rejected: ["XMC", "GETX", "SAVE"], accepted: ["GMC", "SMC", "AMC"], normalized: " get " },
+    {
+      unknownVerbsAccepted: unknownVerbs,
+      modelVerbsAccepted: modelVerbs,
+      lowerGet: lowerGet.success && lowerGet.data.requestType,
+    },
+    unknownVerbs.every((ok) => !ok) &&
+      modelVerbs.every(Boolean) &&
+      lowerGet.success &&
+      lowerGet.data.requestType === "GET",
   );
 
   // 8. Metamodel Inheritance Defense: FormElement inherits baseFieldSchema + presentation overrides

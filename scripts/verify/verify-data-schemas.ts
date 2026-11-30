@@ -354,9 +354,10 @@ async function runSuite() {
     title: "Test Form",
     version: "1.0.0",
     frmElements: {
-      sections: [
+      elements: [
         {
           id: "sec_main",
+          containerType: "card",
           title: "Main Section",
           type: "standard",
           zone: "standard",
@@ -378,21 +379,22 @@ async function runSuite() {
   const formSchemaResult = formConfigRecordSchema.safeParse(sampleForm);
   recordTest(
     "5. Form Schema: Validates screen presentation layout, sections, and fields",
-    { title: sampleForm.title, sectionsCount: sampleForm.frmElements.sections.length },
+    { title: sampleForm.title, sectionsCount: sampleForm.frmElements.elements.length },
     { conforms: formSchemaResult.success },
     formSchemaResult.success === true,
   );
 
   // 5b. Form save rules (SFC) and layout flags left unset on read
-  const mainField = sampleForm.frmElements.sections[0].fields[0];
+  const mainField = sampleForm.frmElements.elements[0].fields[0];
   const badFormIssues = formConfigSaveSchema
     .safeParse({
       ...sampleForm,
       frmElements: {
-        sections: [
-          sampleForm.frmElements.sections[0],
+        elements: [
+          sampleForm.frmElements.elements[0],
           {
             id: "sec_main",
+            containerType: "card",
             title: "Second",
             fields: [
               {
@@ -423,7 +425,7 @@ async function runSuite() {
   const ghostConfig = formConfigRecordSchema.parse({
     ...sampleForm,
     frmElements: {
-      sections: [{ ...sampleForm.frmElements.sections[0], containerConfig: { variant: "ghost" } }],
+      elements: [{ ...sampleForm.frmElements.elements[0], containerConfig: { variant: "ghost" } }],
     },
   }).frmElements.sections[0].containerConfig;
   recordTest(
@@ -438,22 +440,22 @@ async function runSuite() {
   // 5c. Untitled cards save, tabs need a title, legacy date offsets still load
   const untitledCard = formConfigSaveSchema.safeParse({
     ...sampleForm,
-    frmElements: { sections: [{ ...sampleForm.frmElements.sections[0], title: "" }] },
+    frmElements: { elements: [{ ...sampleForm.frmElements.elements[0], title: "" }] },
   });
   const untitledTabIssues = formConfigSaveSchema
     .safeParse({
       ...sampleForm,
       frmElements: {
-        sections: [{ ...sampleForm.frmElements.sections[0], title: "", containerType: "tab" }],
+        elements: [{ ...sampleForm.frmElements.elements[0], title: "", containerType: "tab" }],
       },
     })
     .error?.issues.map((i) => i.path.join("."));
   const legacyDateConfig = formConfigRecordSchema.parse({
     ...sampleForm,
     frmElements: {
-      sections: [
+      elements: [
         {
-          ...sampleForm.frmElements.sections[0],
+          ...sampleForm.frmElements.elements[0],
           fields: [{ ...mainField, DATE_CONFIG: { minDateOffset: "", maxDateOffset: "-3" } }],
         },
       ],
@@ -474,9 +476,9 @@ async function runSuite() {
     .safeParse({
       ...sampleForm,
       frmElements: {
-        sections: [
+        elements: [
           {
-            ...sampleForm.frmElements.sections[0],
+            ...sampleForm.frmElements.elements[0],
             fields: [
               mainField,
               {
@@ -531,7 +533,7 @@ async function runSuite() {
   const lookupForm = (condition?: string) => ({
     title: "Lookup Form",
     frmElements: {
-      sections: [
+      elements: [
         {
           id: "sec_lookup",
           containerType: "card",

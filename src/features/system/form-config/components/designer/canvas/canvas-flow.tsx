@@ -1,7 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { getBlockGapSectionIndex, type RenderBlock } from "@/lib/cbs-form-spec";
+import {
+  getBlockGapSectionIndex,
+  isLooseFieldSection,
+  type RenderBlock,
+} from "@/lib/cbs-form-spec";
 import type { DesignerDragPayload, FormSection } from "@/lib/data-schemas";
 import { useDesignerContext } from "../context/designer-context";
 import { CardContainerBlock } from "./canvas-card-container-block";
@@ -99,11 +103,10 @@ export function CanvasFlow(props: CanvasFlowProps) {
           );
         }
 
-        // Single Block: Determine if Standalone Field or Card Container
+        // Single block: a loose field or a card
         const sec = block.section;
-        const isStandalone = !sec.title?.trim() && (sec.fields?.length || 0) <= 1;
 
-        if (isStandalone) {
+        if (isLooseFieldSection(sec)) {
           return (
             <React.Fragment key={`standalone-${sec.id}`}>
               <div data-canvas-block={idx} className="w-full">

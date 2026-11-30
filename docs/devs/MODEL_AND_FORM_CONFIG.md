@@ -54,17 +54,20 @@ FormConfigRecord                (record ID = MODEL,VERSION, e.g. CUSTOMER,GENERA
 ├── frmRoutine { rtnValidate[], rtnBeforeAuth[], rtnAfterAuth[] }
 ├── frmElements
 │     ├── layout  horizontal | stacked,  density  compact | normal | spacious
-│     └── sections[]
-│           ├── id, title, containerType card | tab, groupId, groupTitle
-│           ├── columns 1-4, collapsible, containerConfig
-│           └── fields[]  FormElement
-│                 ├── copied from the model: SN, NAME, TYPE, LENGTH, STRUCTURE, REQUIRED, MODELNAME
-│                 ├── look: LABEL, WIDGET, WIDTH, ENRICHTEXT, DEFAULTVALUE, FIXEDVALUE, *_CONFIG
-│                 ├── options: PARAMETER { type O | M | A, data, modelName, condition … }
-│                 ├── rules: VISIBLE_WHEN, DISABLED_WHEN, CASCADE, ON_CHANGE, TRANSFORM, VALIDATION
-│                 └── PROP[]  inner fields of an object group
+│     └── elements[]   in screen order, each one of:
+│           ├── a bare FormElement (a loose field, no wrapper)
+│           │     ├── copied from the model: SN, NAME, TYPE, LENGTH, STRUCTURE, REQUIRED, MODELNAME
+│           │     ├── look: LABEL, WIDGET, WIDTH, ENRICHTEXT, DEFAULTVALUE, FIXEDVALUE, *_CONFIG
+│           │     ├── options: PARAMETER { type O | M | A, data, modelName, condition … }
+│           │     ├── rules: VISIBLE_WHEN, DISABLED_WHEN, CASCADE, ON_CHANGE, TRANSFORM, VALIDATION
+│           │     └── PROP[]  inner fields of an object group
+│           └── a container (it has containerType card | tab)
+│                 ├── id, title, groupId, groupTitle, columns 1-4, collapsible, containerConfig
+│                 └── fields[]  FormElement (as above)
 └── auditData
 ```
+
+A loose field is stored as itself, so it costs only its own JSON. On read, `formElementsContainerSchema` turns `elements[]` into the in-memory `sections[]` the compiler, renderer and designer work on: each loose field becomes a one-field section with `containerType: "field"`, which is never stored. `serializeFormConfigRecord` writes it back. On screen and in the designer each loose field is its own full-width row with no frame; only a card with `columns` set places fields side by side.
 
 `CUSTOMER` and `CUSTOMER,` read the base form `CUSTOMER`; `CUSTOMER,V2` reads only that version. The part before the comma is the **model key**: caches, copy/paste and running forms use it, never `TABLENAME` (which can differ, e.g. model `USER.MGT` has table `USER_MGT`).
 

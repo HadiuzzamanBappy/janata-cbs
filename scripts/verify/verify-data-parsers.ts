@@ -16,6 +16,7 @@
  *   pnpm tsx scripts/verify/verify-data-parsers.ts
  */
 
+import { buildRenderBlocks } from "@/lib/cbs-form-spec";
 import {
   decodeProtobufValue,
   parseAuthWirePayload,
@@ -25,9 +26,10 @@ import {
   sanitizeFormConfigRecord,
   sanitizeInquiryConfigRecord,
   sanitizeMenuTreeRecord,
+  serializeFormConfigRecord,
   unwrapRecordsPayload,
 } from "@/lib/data-parsers";
-import type { FormConfigRecord } from "@/lib/data-schemas";
+import { type FormConfigRecord, formConfigRecordSchema } from "@/lib/data-schemas";
 
 interface TestCase {
   title: string;
@@ -171,7 +173,7 @@ async function runSuite() {
       title: "Test Account Layout",
       version: "1.0.0",
       frmElements: {
-        sections: [
+        elements: [
           {
             id: "sec_1",
             label: "Basic Details",
@@ -234,6 +236,41 @@ async function runSuite() {
     { rawTitle: dirtyForm.title },
     { sanitizedTitle: sanitizedForm?.title },
     sanitizedForm?.title === "Account Form",
+  );
+
+  // 5b. Loose fields: stored bare in `elements`, read as one-field "field" sections, written back
+  const looseField = (SN: string, NAME: string) => ({
+    SN,
+    NAME,
+    LABEL: NAME,
+    TYPE: "String" as const,
+    STRUCTURE: "S" as const,
+    LENGTH: 10,
+  });
+  const storedLayout = {
+    title: "Loose",
+    frmElements: {
+      elements: [
+        looseField("1", "A"),
+        { id: "c1", containerType: "card", title: "Grp", fields: [looseField("2", "B")] },
+        looseField("3", "C"),
+      ],
+    },
+  };
+  const readLoose = formConfigRecordSchema.parse(storedLayout);
+  const storedBack = serializeFormConfigRecord(readLoose) as {
+    frmElements: { elements: Array<{ NAME?: string; containerType?: string }> };
+  };
+  const readTypes = readLoose.frmElements.sections.map((s) => s.containerType);
+  const backShape = storedBack.frmElements.elements.map((e) => e.containerType ?? e.NAME);
+  const blocks = buildRenderBlocks(readLoose.frmElements.sections).map((b) => b.type);
+  recordTest(
+    "5b. Loose fields: bare entries read as 'field' sections, are written back bare, and each renders as its own full-width block",
+    { elements: ["A", "card", "C"] },
+    { readTypes, backShape, blocks },
+    JSON.stringify(readTypes) === JSON.stringify(["field", "card", "field"]) &&
+      JSON.stringify(backShape) === JSON.stringify(["A", "card", "C"]) &&
+      JSON.stringify(blocks) === JSON.stringify(["single", "single", "single"]),
   );
 
   // ----------------------------------------------------------------------------

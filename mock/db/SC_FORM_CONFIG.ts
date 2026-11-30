@@ -1,4 +1,4 @@
-import type { FormConfigRecord } from "@/lib/data-schemas";
+import type { StoredFormConfigRecord } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 /**
@@ -10,13 +10,13 @@ import type { CbsVersionedTable } from "./types";
  * - Employs semantic width tokens (sm, md, lg, xl, full)
  * - Pure sparse representation without noise
  */
-export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
+export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
   "USER,1.0.0": {
     title: "User Management Registration Form",
     description: "Standard operator creation and credential provisioning form",
     authNumber: 1.0,
     frmElements: {
-      sections: [
+      elements: [
         {
           id: "sec_user_identity",
           title: "User Identity",
@@ -68,7 +68,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_ac_identity",
           title: "Account Identity",
@@ -1037,7 +1037,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_cu_identity",
           title: "Customer Identity",
@@ -1869,7 +1869,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_ft_txn",
           title: "Transaction",
@@ -2582,7 +2582,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_us_identity",
           title: "User Identity",
@@ -3014,7 +3014,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_identity",
           title: "Customer Identity",
@@ -3826,7 +3826,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_identity",
           title: "Corporate Identity",
@@ -4310,7 +4310,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_identity",
           title: "Government Identity",
@@ -4776,7 +4776,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_identity",
           title: "Staff Identity",
@@ -5584,7 +5584,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_identity",
           title: "User Identity",
@@ -5939,7 +5939,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_employee",
           title: "Employee",
@@ -6343,7 +6343,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_employee",
           title: "Employee",
@@ -6755,7 +6755,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_employee",
           title: "Employee",
@@ -6966,7 +6966,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_employee",
           title: "Employee",
@@ -7179,7 +7179,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_reset",
           title: "Operators",
@@ -7287,7 +7287,7 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
     frmElements: {
       layout: "horizontal",
       density: "compact",
-      sections: [
+      elements: [
         {
           id: "sec_identity",
           title: "Branch Identity",
@@ -7544,11 +7544,11 @@ export const SC_FORM_CONFIG: Record<string, FormConfigRecord> = {
 /* Versioned CBS Table Associates (INAU, HIS, DEL)                            */
 /* -------------------------------------------------------------------------- */
 
-export const SC_FORM_CONFIG_INAU: Record<string, FormConfigRecord> = {};
-export const SC_FORM_CONFIG_HIS: Record<string, FormConfigRecord[]> = {};
-export const SC_FORM_CONFIG_DEL: Record<string, FormConfigRecord> = {};
+export const SC_FORM_CONFIG_INAU: Record<string, StoredFormConfigRecord> = {};
+export const SC_FORM_CONFIG_HIS: Record<string, StoredFormConfigRecord[]> = {};
+export const SC_FORM_CONFIG_DEL: Record<string, StoredFormConfigRecord> = {};
 
-export const SC_FORM_CONFIG_TABLE: CbsVersionedTable<FormConfigRecord> = {
+export const SC_FORM_CONFIG_TABLE: CbsVersionedTable<StoredFormConfigRecord> = {
   LIVE: SC_FORM_CONFIG,
   INAU: SC_FORM_CONFIG_INAU,
   HIS: SC_FORM_CONFIG_HIS,

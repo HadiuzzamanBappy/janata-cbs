@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { isLooseFieldSection } from "@/lib/cbs-form-spec";
 import type { FormElement } from "@/lib/data-schemas";
 import { createDesignerField, findFieldDeep } from "../../../hooks/fc-field-tree";
 import { dispatchPaletteDrop } from "../canvas/canvas-drop-dispatcher";
@@ -102,16 +103,14 @@ export function DesignerProvider({
       }
       if (selectedSectionId) {
         const selSec = sections.find((s) => s.id === selectedSectionId);
-        // Only add directly if selected section is an explicit container (Card with title or Tab)
-        const isExplicitContainer =
-          Boolean(selSec?.title?.trim()) || selSec?.containerType === "tab";
-        if (isExplicitContainer) {
+        // Into the selected card or tab; with a loose field selected it becomes another loose field
+        if (selSec && !isLooseFieldSection(selSec)) {
           onAddFieldToSection(selectedSectionId, template);
           return;
         }
       }
       const newField = createDesignerField(template, sections);
-      onAddSection("card", { fields: [newField], title: "" });
+      onAddSection("field", { fields: [newField] });
     },
     [isCompact, selectedSectionId, sections, onAddFieldToSection, onAddSection],
   );

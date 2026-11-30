@@ -8,6 +8,7 @@
 "use client";
 
 import * as React from "react";
+import { isLooseFieldSection } from "@/lib/cbs-form-spec";
 import { generateClientToken } from "@/lib/core-utils";
 import type { FormConfigRecord, FormElement, FormSection } from "@/lib/data-schemas";
 import { isCanvasGapId } from "../components/designer/canvas/canvas-types";
@@ -68,10 +69,14 @@ export function useFcFieldMovement(
     ) => {
       // Within one section this would drop the field (the source copy wins): that is reorderFields
       if (sourceSecId === targetSecId) return;
-      // A drop on a gap makes the field its own card there; its id is made before the update
-      const toGap = isCanvasGapId(targetSecId);
+      // A drop on a gap, or on a loose field, makes the field a loose field there (never a card
+      // around two fields); its id is made before the update
+      const latest = readSections();
+      const toGap =
+        isCanvasGapId(targetSecId) ||
+        latest.some((s) => s.id === targetSecId && isLooseFieldSection(s));
       const newCardId = toGap
-        ? generateClientToken("sec_field", takenContainerIds(readSections()))
+        ? generateClientToken("sec_field", takenContainerIds(latest))
         : undefined;
       setFormData((prev) => {
         const sections = prev.frmElements?.sections || [];
@@ -86,11 +91,7 @@ export function useFcFieldMovement(
         if (newCardId) {
           const newCardSec: FormSection = {
             id: newCardId,
-            title: "",
-            containerType: "card",
-            columns: 1,
-            collapsible: false,
-            isCollapsed: false,
+            containerType: "field",
             fields: [fieldToMove],
           };
 
@@ -110,10 +111,12 @@ export function useFcFieldMovement(
                 (s.fields && s.fields.length > 0),
             );
 
-          // The drag handler gives the gap's section index; without one the card goes last
+          // After the loose field it was dropped on, else at the gap the drag handler gives
+          const looseAt = newSections.findIndex((s) => s.id === targetSecId);
+          const gapIndex = looseAt >= 0 ? looseAt + 1 : insertAtIndex;
           const insertAt = Math.max(
             0,
-            Math.min(insertAtIndex ?? newSections.length, newSections.length),
+            Math.min(gapIndex ?? newSections.length, newSections.length),
           );
 
           newSections.splice(insertAt, 0, newCardSec);
@@ -144,10 +147,13 @@ export function useFcFieldMovement(
 
         updatedTargetFields.splice(targetIdx, 0, fieldToMove);
 
-        const newSections = sections.map((s) => {
-          if (s.id === sourceSecId) return { ...s, fields: updatedSourceFields };
-          if (s.id === targetSecId) return { ...s, fields: updatedTargetFields };
-          return s;
+        // A loose field leaves no empty section behind
+        const newSections = sections.flatMap((s) => {
+          if (s.id === sourceSecId) {
+            return isLooseFieldSection(s) ? [] : [{ ...s, fields: updatedSourceFields }];
+          }
+          if (s.id === targetSecId) return [{ ...s, fields: updatedTargetFields }];
+          return [s];
         });
 
         return {

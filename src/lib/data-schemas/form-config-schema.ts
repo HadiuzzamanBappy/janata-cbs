@@ -60,6 +60,8 @@ export const formConfigRecordSchema = z.object({
   auditData: auditDataSchema.optional(),
 });
 export type FormConfigRecord = z.infer<typeof formConfigRecordSchema>;
+/** A form config as the core stores it (`frmElements.elements`); read into `FormConfigRecord`. */
+export type StoredFormConfigRecord = z.input<typeof formConfigRecordSchema>;
 
 /* ========================================================================== */
 /* 3. SAVE RULES (SFC): what may be written to CONFIG.FORM                    */
@@ -115,7 +117,7 @@ export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ct
 
   const sections = form.frmElements.sections;
   if (sections.length === 0) {
-    issue(["frmElements", "sections"], "At least one section must be configured");
+    issue(["frmElements", "sections"], "Place at least one field on the form");
     return;
   }
 
@@ -130,9 +132,12 @@ export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ct
 
   sections.forEach((section, sIdx) => {
     const secPath = ["frmElements", "sections", sIdx];
-    const secDisplay = section.title?.trim() || `Section #${sIdx + 1}`;
+    const secDisplay =
+      section.containerType === "field"
+        ? "a loose field"
+        : section.title?.trim() || `Section #${sIdx + 1}`;
 
-    // Cards may be untitled (standalone fields, ghost cards); a tab needs a label for its strip
+    // Cards may be untitled (ghost cards); a tab needs a label for its strip
     if (section.containerType === "tab" && !section.title?.trim()) {
       issue([...secPath, "title"], "Tab Title is required");
     }

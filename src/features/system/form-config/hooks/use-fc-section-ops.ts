@@ -68,21 +68,27 @@ export function useFcSectionOps(
             ? sections.find((s) => s.containerType === "tab" && s.groupId === targetGroupId)
             : undefined;
 
-        const newSection: FormSection = {
-          id: newId,
-          title: defaultTitle,
-          containerType,
-          groupId: targetGroupId,
-          groupTitle:
-            containerType === "tab" ? groupTitle || defaultTitle || `Tab ${nextIndex}` : groupTitle,
-          columns: columns ?? 1,
-          collapsible: false,
-          isCollapsed: false,
-          containerConfig: existingTabInGroup?.containerConfig
-            ? { ...existingTabInGroup.containerConfig, ...containerConfig }
-            : containerConfig,
-          fields: initialFields,
-        };
+        // A loose field is only its field: no title, columns or container settings
+        const newSection: FormSection =
+          containerType === "field"
+            ? { id: newId, containerType, fields: initialFields }
+            : {
+                id: newId,
+                title: defaultTitle,
+                containerType,
+                groupId: targetGroupId,
+                groupTitle:
+                  containerType === "tab"
+                    ? groupTitle || defaultTitle || `Tab ${nextIndex}`
+                    : groupTitle,
+                columns: columns ?? 1,
+                collapsible: false,
+                isCollapsed: false,
+                containerConfig: existingTabInGroup?.containerConfig
+                  ? { ...existingTabInGroup.containerConfig, ...containerConfig }
+                  : containerConfig,
+                fields: initialFields,
+              };
 
         // A field placed in the new section leaves wherever it was; only an untitled card this
         // emptied goes with it (an empty card the user made stays)

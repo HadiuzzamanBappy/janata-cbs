@@ -9,6 +9,7 @@
 import type { ZodError } from "zod";
 import { modelPropertyMatcher } from "@/lib/cbs-form-spec";
 import type { CbsScreenValidationError } from "@/lib/cbs-screen";
+import { toStoredFormConfig } from "@/lib/data-parsers";
 import {
   CBS_PROPERTY_STRUCTURE,
   type FormConfigRecord,
@@ -89,7 +90,7 @@ export function validateFormConfig(
   formData: FormConfigRecord,
   model?: ModelConfigRecord | null,
 ): FormConfigValidationError[] {
-  const parsed = formConfigSaveSchema.safeParse(formData);
+  const parsed = formConfigSaveSchema.safeParse(toStoredFormConfig(formData));
   const issues = parsed.success
     ? []
     : mapZodIssuesToFcValidationErrors(parsed.error.issues, formData);

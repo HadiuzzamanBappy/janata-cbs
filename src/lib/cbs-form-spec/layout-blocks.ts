@@ -11,11 +11,16 @@
 import type { ContainerConfig, FormSection } from "@/lib/data-schemas";
 
 /**
- * Union type representing an isolated section or an aggregated tab cluster.
+ * Union type representing an isolated section (a card or one loose field) or an aggregated tab cluster.
  */
 export type RenderBlock =
   | { type: "single"; section: FormSection }
   | { type: "tab-group"; groupId: string; tabSections: FormSection[] };
+
+/** A loose field (no card or tab around it), stored bare in `frmElements.elements`. */
+export function isLooseFieldSection(section: FormSection): boolean {
+  return section.containerType === "field";
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Render Block Clustering
@@ -97,10 +102,15 @@ export function getBlockGapSectionIndex(
   const targetBlock = blocks[gapIndex];
   if (!targetBlock) return sections.length;
 
-  const targetSec =
-    targetBlock.type === "single" ? targetBlock.section : targetBlock.tabSections[0];
+  const targetSec = blockLeadSection(targetBlock);
   if (!targetSec) return sections.length;
 
   const rawIdx = sections.findIndex((s) => s.id === targetSec.id);
   return rawIdx >= 0 ? rawIdx : sections.length;
+}
+
+/** The first section of a block: where it starts in the raw `sections` array. */
+export function blockLeadSection(block: RenderBlock): FormSection | undefined {
+  if (block.type === "single") return block.section;
+  return block.tabSections[0];
 }

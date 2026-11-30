@@ -9,6 +9,7 @@
 
 import { ArrowLeft, Layers, LayoutList, Settings, Type } from "lucide-react";
 import * as React from "react";
+import { isLooseFieldSection } from "@/lib/cbs-form-spec";
 import { fieldErrorMap } from "@/lib/cbs-screen";
 import { cn } from "@/lib/core-utils";
 import type { FormElement, FormSection, ModelProperty } from "@/lib/data-schemas";
@@ -76,11 +77,7 @@ export function PropertyInspector(props: PropertyInspectorProps) {
       ctx?.onSelectField(parentObjectField.SN || parentObjectField.NAME);
       return;
     }
-    if (
-      selectedField &&
-      parentContainer &&
-      (parentContainer.containerType === "tab" || parentContainer.title?.trim())
-    ) {
+    if (selectedField && parentContainer && !isLooseFieldSection(parentContainer)) {
       ctx?.onSelectSection(parentContainer.id);
       ctx?.onSelectField(null);
     } else {

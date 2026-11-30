@@ -145,15 +145,7 @@ export function useFcSectionZones(
         if (fields.length !== newIds.length) return prev;
         const standaloneSections: FormSection[] = fields.map((f, idx) => {
           const newId = newIds[idx];
-          return {
-            id: newId,
-            title: "",
-            containerType: "card" as const,
-            columns: 1,
-            collapsible: false,
-            isCollapsed: false,
-            fields: [f],
-          };
+          return { id: newId, containerType: "field" as const, fields: [f] };
         });
 
         const updatedSections = [...sections];

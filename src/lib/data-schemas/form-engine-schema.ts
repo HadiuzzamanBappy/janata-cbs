@@ -224,9 +224,14 @@ export const formElementSchema: z.ZodType<FormElement> = baseFormElementSchema.e
  * Universal Container Type:
  * - 'card': Standard elevated card box with title bar and optional collapse
  * - 'tab': Tab pane clustered inside a TabGroup header
+ * - 'field': a loose field with no container. Only in memory: it is stored as the bare field in
+ *   `frmElements.elements`, and takes a full row on screen.
  */
-export const formContainerTypeSchema = z.enum(["card", "tab"]);
+export const formContainerTypeSchema = z.enum(["card", "tab", "field"]);
 export type FormContainerType = z.infer<typeof formContainerTypeSchema>;
+
+/** The container types stored in `frmElements.elements` (a loose field is stored bare). */
+const storedContainerTypeSchema = z.enum(["card", "tab"]);
 
 /** Spacing presets for a form or one container. */
 export const FORM_DENSITIES = ["compact", "normal", "spacious"] as const;
@@ -293,9 +298,41 @@ const formSectionSchema = z.object({
 });
 export type FormSection = z.infer<typeof formSectionSchema>;
 
-export const formElementsContainerSchema = z.object({
-  layout: z.enum(FORM_LAYOUTS).optional(),
-  density: z.enum(FORM_DENSITIES).optional(),
-  sections: z.array(formSectionSchema).default([]),
+/** A card or tab in `frmElements.elements`; its fields live inside it. */
+const storedContainerSchema = formSectionSchema.extend({
+  containerType: storedContainerTypeSchema,
 });
-export type FormElementsContainer = z.infer<typeof formElementsContainerSchema>;
+
+/** One entry of `frmElements.elements`: a container (it has `containerType`) or a bare field. */
+const storedFormElementSchema = z.union([storedContainerSchema, formElementSchema]);
+
+/** The in-memory section of a loose field read from `elements[index]`. */
+const looseFieldSection = (field: FormElement, index: number): FormSection => ({
+  id: `fld_${index}`,
+  containerType: "field",
+  fields: [field],
+});
+
+/**
+ * The stored layout: one ordered `elements` list of bare fields and containers, so a loose field
+ * costs only its own JSON. Read into `sections` (a loose field becomes a one-field `"field"`
+ * section) for the compiler, renderer and designer; `serializeFormConfigRecord` writes it back.
+ */
+export const formElementsContainerSchema = z
+  .object({
+    layout: z.enum(FORM_LAYOUTS).optional(),
+    density: z.enum(FORM_DENSITIES).optional(),
+    elements: z.array(storedFormElementSchema).default([]),
+  })
+  .transform(({ elements, ...rest }) => ({
+    ...rest,
+    sections: elements.map(
+      (el, idx): FormSection => ("containerType" in el ? el : looseFieldSection(el, idx)),
+    ),
+  }));
+/** The in-memory layout (`sections`) every screen renders and the designer edits. */
+export type FormElementsContainer = {
+  layout?: FormLayout;
+  density?: FormDensity;
+  sections: FormSection[];
+};

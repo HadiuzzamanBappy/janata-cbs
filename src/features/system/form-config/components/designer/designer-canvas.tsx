@@ -16,7 +16,7 @@ import {
 import { PanelLeft } from "lucide-react";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { buildRenderBlocks, getBlockGapSectionIndex } from "@/lib/cbs-form-spec";
+import { blockLeadSection, buildRenderBlocks, getBlockGapSectionIndex } from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
 import { BlockDragOverlay, CanvasCompactBar, EmptyCanvasSplash } from "./canvas/canvas-chrome";
 import { CanvasFlow } from "./canvas/canvas-flow";
@@ -71,11 +71,7 @@ export function DesignerCanvas(props: DesignerCanvasProps = {}) {
 
   const blocks = React.useMemo(() => buildRenderBlocks(sections), [sections]);
   const sortableCardIds = React.useMemo(
-    () =>
-      blocks.map((b) => {
-        if (b.type === "single") return b.section.id;
-        return b.tabSections[0]?.id || b.groupId;
-      }),
+    () => blocks.map((b) => blockLeadSection(b)?.id || (b.type === "tab-group" ? b.groupId : "")),
     [blocks],
   );
 

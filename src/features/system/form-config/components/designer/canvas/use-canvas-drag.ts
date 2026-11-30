@@ -1,6 +1,6 @@
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/core";
 import * as React from "react";
-import { getBlockGapSectionIndex, type RenderBlock } from "@/lib/cbs-form-spec";
+import { blockLeadSection, getBlockGapSectionIndex, type RenderBlock } from "@/lib/cbs-form-spec";
 import type { FormElement, FormSection } from "@/lib/data-schemas";
 import { canvasGapId, type DesignerCanvasProps } from "./canvas-types";
 
@@ -170,8 +170,7 @@ export function useCanvasDrag({
           onReorderSections(activeId, "", sections.length);
         } else {
           const targetBlock = blocks[gapIndex];
-          const targetSec =
-            targetBlock.type === "single" ? targetBlock.section : targetBlock.tabSections[0];
+          const targetSec = blockLeadSection(targetBlock);
           if (targetSec) {
             const rawTargetIndex = sections.findIndex((s) => s.id === targetSec.id);
             onReorderSections(

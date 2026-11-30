@@ -210,3 +210,23 @@ export function sanitizeFormConfigRecord(record: FormConfigRecord): FormConfigRe
 
   return result as FormConfigRecord;
 }
+
+/**
+ * The record in its stored shape: `frmElements.sections` becomes the ordered `elements` list, a
+ * loose (`"field"`) section written as its bare field(s) and every card or tab as itself. Shape only,
+ * in the same order, so a save-rule issue still points at the designer's section and field.
+ */
+export function toStoredFormConfig(record: FormConfigRecord): Record<string, unknown> {
+  const { frmElements, ...rest } = record;
+  if (!frmElements) return rest;
+  const { sections, ...layout } = frmElements;
+  const elements = sections.flatMap<FormElement | FormSection>((section) =>
+    section.containerType === "field" ? section.fields : [section],
+  );
+  return { ...rest, frmElements: { ...layout, elements } };
+}
+
+/** What SFC and HLD send: the clean, sparse record in its stored shape. */
+export function serializeFormConfigRecord(record: FormConfigRecord): Record<string, unknown> {
+  return toStoredFormConfig(sanitizeFormConfigRecord(record));
+}

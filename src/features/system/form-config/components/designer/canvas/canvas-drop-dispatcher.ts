@@ -38,9 +38,8 @@ export function dispatchPaletteDrop({
     if (target.kind === "section") {
       onAddFieldToSection(target.sectionId, payload.element, target.insertIndex);
     } else if (target.kind === "canvas") {
-      onAddSection("card", {
+      onAddSection("field", {
         fields: [createDesignerField(payload.element, sections)],
-        title: "",
         insertIndex: target.insertIndex,
       });
     }

@@ -6,7 +6,12 @@ import { AlertTriangle, ChevronDown, ChevronUp, GripVertical, Minus } from "luci
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { buildRenderBlocks, getBlockGapSectionIndex } from "@/lib/cbs-form-spec";
+import {
+  blockLeadSection,
+  buildRenderBlocks,
+  getBlockGapSectionIndex,
+  isLooseFieldSection,
+} from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
 import type { FormElement } from "@/lib/data-schemas";
 import { findModelPropDeep } from "../../../hooks/fc-field-tree";
@@ -67,9 +72,7 @@ export function CanvasFieldCard({
   const { canMoveUp, canMoveDown, moveField } = React.useMemo(() => {
     const sections = ctx?.sections ?? [];
     const currentSection = sections.find((s) => s.id === sectionId);
-    const isStandalone = Boolean(
-      currentSection && !currentSection.title?.trim() && currentSection.containerType !== "tab",
-    );
+    const isStandalone = Boolean(currentSection && isLooseFieldSection(currentSection));
 
     if (isStandalone) {
       const blocks = buildRenderBlocks(sections);
@@ -78,8 +81,7 @@ export function CanvasFieldCard({
         if (!ctx || blockIdx < 0) return;
         const targetBlock = blocks[blockIdx + dir];
         if (!targetBlock) return;
-        const targetSecId =
-          targetBlock.type === "single" ? targetBlock.section.id : targetBlock.tabSections[0]?.id;
+        const targetSecId = blockLeadSection(targetBlock)?.id;
         if (!targetSecId) return;
         const insertIdx =
           dir === 1

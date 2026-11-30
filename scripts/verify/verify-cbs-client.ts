@@ -260,7 +260,7 @@ async function runSuite() {
 
   // Regression: FORM.CONFIG and MODEL.CONFIG held without the draft, so unsaved edits were lost
   // (and the form designer marked them saved). Hold parks the draft the screen sends with it.
-  const heldForm = { title: "User Form", frmElements: { sections: [] } };
+  const heldForm = { title: "User Form", frmElements: { elements: [] } };
   const heldModel = { TABLENAME: "BRANCH", PROPERTIES: [] };
   const holds = {
     form: cbs.formConfig.hold("USER.MGT,V1", heldForm),
@@ -482,7 +482,7 @@ async function runSuite() {
     const gfcLayout = {
       title: "Account Maintenance",
       frmElements: {
-        sections: [
+        elements: [
           {
             id: "sec_1",
             containerType: "card",

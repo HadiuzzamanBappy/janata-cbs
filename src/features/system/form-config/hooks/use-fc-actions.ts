@@ -13,7 +13,7 @@ import * as React from "react";
 import { useIdempotentSend } from "@/components/cbs-screen";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
-import { sanitizeFormConfigRecord } from "@/lib/data-parsers";
+import { serializeFormConfigRecord } from "@/lib/data-parsers";
 import { type CbsWirePayload, type FormConfigRecord, isApiSuccess } from "@/lib/data-schemas";
 import { CbsControlTable } from "@/types";
 
@@ -71,7 +71,7 @@ export function useFcActions({
     if (!validateBeforeSave()) return;
     const targetId = recordId.trim().toUpperCase();
     await executeMutation(
-      cbs.formConfig.save(sanitizeFormConfigRecord(formData), { recordId: targetId }),
+      cbs.formConfig.save(serializeFormConfigRecord(formData), { recordId: targetId }),
       {
         successTitle: "Form Saved",
         successMessage: `Form ${targetId || "configuration"} successfully saved`,
@@ -90,7 +90,7 @@ export function useFcActions({
   // Hold parks the work in progress: the draft is sent (unvalidated) and the screen stays on it
   const handleHold = React.useCallback(async () => {
     if (!recordId) return;
-    await executeMutation(cbs.formConfig.hold(recordId, sanitizeFormConfigRecord(formData)), {
+    await executeMutation(cbs.formConfig.hold(recordId, serializeFormConfigRecord(formData)), {
       successTitle: "Record Held",
       successMessage: `${recordId} placed on hold`,
       stayOnRecord: true,

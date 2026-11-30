@@ -9,7 +9,7 @@
 
 import * as React from "react";
 import { CbsJsonViewerTab } from "@/components/cbs-screen";
-import { sanitizeFormConfigRecord } from "@/lib/data-parsers";
+import { serializeFormConfigRecord } from "@/lib/data-parsers";
 import type { FormConfigRecord } from "@/lib/data-schemas";
 
 export interface FcJsonTabProps {
@@ -25,9 +25,9 @@ export function FcJsonTab({ formData, baseline, raw }: FcJsonTabProps) {
     ? `${formData.title} — Layout Specification (JSON)`
     : "Form Layout Presentation Specification (JSON)";
 
-  const cleanData = React.useMemo(() => sanitizeFormConfigRecord(formData), [formData]);
+  const cleanData = React.useMemo(() => serializeFormConfigRecord(formData), [formData]);
   const cleanBaseline = React.useMemo(
-    () => (baseline ? sanitizeFormConfigRecord(baseline) : undefined),
+    () => (baseline ? serializeFormConfigRecord(baseline) : undefined),
     [baseline],
   );
 

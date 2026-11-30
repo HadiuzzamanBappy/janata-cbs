@@ -70,7 +70,8 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   onView?: () => void;
   onAmend?: () => void;
   onPerformAction?: () => void;
-  onAuthorizeReverse?: () => void;
+  onAuthorize?: () => void;
+  onReverse?: () => void;
   onProcessAction?: () => void;
   submitting?: boolean;
   availableItems?: RecordLookupItem[];

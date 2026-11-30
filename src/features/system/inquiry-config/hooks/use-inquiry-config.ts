@@ -101,6 +101,11 @@ export function useInquiryConfig(tabId?: string) {
           initDraft(cleanId);
           return;
         }
+        // Nothing to act on in A/S/H/R/D: back to idle, keeping the ID in the search box
+        if (notFound) {
+          resetToIdle();
+          setRecordId(cleanId);
+        }
 
         toast.add({
           title: notFound ? "Record Not Found" : "Load Failed",
@@ -117,7 +122,7 @@ export function useInquiryConfig(tabId?: string) {
         setLoading(false);
       }
     },
-    [hydrate, initDraft, setMode, setRecordId],
+    [hydrate, initDraft, resetToIdle, setMode, setRecordId],
   );
 
   // 4. Initial auto-load

@@ -18,15 +18,15 @@ The React wrapper is `useCbsAccess()` in `src/hooks/use-cbs-access.ts`. It fills
 
 ## 🏛️ Rules evaluated by `evaluateCbsAccess()`
 
-| Capability     | Needs right | And the record must be                                                                         | Never in `IDLE` |
-| -------------- | ----------- | ---------------------------------------------------------------------------------------------- | --------------- |
-| `canSee`       | `S`         | —                                                                                              |                 |
-| `canInput`     | `I`         | —                                                                                              |                 |
-| `canDelete`    | `D`         | `UA` or no status yet (an `AU` record is reversed, not deleted; a `NEW` entry was never saved) | ✓               |
-| `canHold`      | `H`         | anything except `AU`                                                                           | ✓               |
-| `canAuthorize` | `A`         | `UA`, **and** the user is not the record's inputter                                            | ✓               |
-| `canReverse`   | `R`         | `AU`                                                                                           | ✓               |
-| `canList`      | `L`         | —                                                                                              |                 |
+| Capability     | Needs right | And the record must be                                                                | Never in `IDLE` |
+| -------------- | ----------- | ------------------------------------------------------------------------------------- | --------------- |
+| `canSee`       | `S`         | —                                                                                     |                 |
+| `canInput`     | `I`         | —                                                                                     |                 |
+| `canDelete`    | `D`         | `D` mode on `UA` or `AU`, or Authorize mode on the maker's own `UA` (withdraw)        | ✓               |
+| `canHold`      | `H`         | anything except `AU`                                                                  | ✓               |
+| `canAuthorize` | `A`         | `UA`, **and** the user is not the record's inputter                                   | ✓               |
+| `canReverse`   | `R`         | `AU`, or `UA` in Authorize mode (the checker rejects the request with the same `REV`) | ✓               |
+| `canList`      | `L`         | —                                                                                     |                 |
 
 Flags:
 
@@ -36,7 +36,7 @@ Flags:
 
 `getDisableReason(fn)` returns the sentence to show when an action is disabled, or `null` if it's enabled. For Four-Eyes it returns:
 
-> _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_
+> _"Four-Eyes Compliance: The Maker/Inputter cannot authorize or reverse their own transaction."_
 
 ### The record's status: `resolveRecordStatus(audit, mode?)`
 
@@ -66,10 +66,10 @@ Reads (`GET`, `INQ` with `S`) need no controlled right.
 
 It then calls `verifyZeroAuthAccess(currUser, body.requestType, body.authLevel)`. A mutation sent at `authLevel: 0` (a zero-auth, trailing-comma screen) authorizes the record in the same step, so the user must also hold `A`, or the request gets **403**. The command gateway applies the same rule before a comma screen opens (`validateSecurityPermissions`), so the operator is told at once rather than at save.
 
-**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `AUT`, `AMC`, or any mutation sent with `A`), the proxy reads the pending record first and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a pending record it can't read is refused, and so is one that names no maker. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
+**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `AUT`, `AMC`, or any mutation sent with `A`) and every reverse (`isReverseRequest`: `REV`, `TRV`, or any mutation sent with `R`; a reject of a pending record or a reversal of a live one), the proxy reads the record first (a reverse reads the pending copy, then the live one) and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a pending record it can't read is refused, and so is one that names no maker. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
 
 > [!IMPORTANT]
-> Record-status rules (Delete only on `UA`, Reverse only on `AU`, and so on) are still enforced only in the UI by `evaluateCbsAccess()`. On the server they depend on the Java core.
+> Record-status rules (Delete in `D` mode on `UA` or `AU` (or by the maker on their own `UA` in Authorize mode), Reverse on `AU` or, as a reject, on `UA` in Authorize mode) are still enforced only in the UI by `evaluateCbsAccess()`. On the server they depend on the Java core.
 
 ---
 

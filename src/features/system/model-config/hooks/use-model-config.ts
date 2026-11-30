@@ -87,6 +87,9 @@ export function useModelConfig(tabId?: string) {
           initDraft(cleanId);
           return;
         }
+        // Nothing to act on in A/S/H/R/D: back to idle, keeping the ID in the search box
+        resetToIdle();
+        setRecordId(cleanId);
         toast.add({
           title: "Model Not Found",
           description: `No model #${cleanId} in MODEL.CONFIG`,
@@ -131,7 +134,7 @@ export function useModelConfig(tabId?: string) {
         setLoading(false);
       }
     },
-    [hydrate, initDraft, queryClient, setMode, setRecordId],
+    [hydrate, initDraft, queryClient, resetToIdle, setMode, setRecordId],
   );
 
   // One check for Validate and Save: the errors go to the checklist, a warning says how many

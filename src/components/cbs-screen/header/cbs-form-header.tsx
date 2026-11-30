@@ -31,7 +31,8 @@ export interface CbsFormHeaderProps {
   onAmend?: () => void;
   onView?: () => void;
   onPerformAction?: () => void;
-  onAuthorizeReverse?: () => void;
+  onAuthorize?: () => void;
+  onReverse?: () => void;
   onProcessAction?: () => void;
   onReturnToSearch?: () => void;
   onCreateNew?: (newId?: string) => void;
@@ -65,7 +66,8 @@ export function CbsFormHeader({
   onAmend,
   onView,
   onPerformAction,
-  onAuthorizeReverse,
+  onAuthorize,
+  onReverse,
   onProcessAction,
   onReturnToSearch,
   onCreateNew,
@@ -196,7 +198,8 @@ export function CbsFormHeader({
               onValidate={onValidate}
               onHold={onHold}
               onDelete={onDelete}
-              onAuthorizeReverse={onAuthorizeReverse}
+              onAuthorize={onAuthorize}
+              onReverse={onReverse}
               onProcessAction={onProcessAction}
               onReturnToSearch={onReturnToSearch}
             />

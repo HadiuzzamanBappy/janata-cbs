@@ -5,7 +5,7 @@ import { useCbsAccess } from "@/hooks";
 import { resolveRecordStatus } from "@/lib/cbs-access";
 import { useCbsHotkeys } from "@/lib/cbs-hotkeys";
 import type { CbsScreenScaffoldProps } from "@/lib/cbs-screen";
-import { CBS_IDLE_MODE, CBS_INQUIRY_STEP } from "@/types";
+import { CBS_IDLE_MODE, CBS_INQUIRY_STEP, CbsRecordStatus } from "@/types";
 import { CbsFormHeader } from "./header/cbs-form-header";
 import { CbsInquiryHeader } from "./header/cbs-inquiry-header";
 import { useGuardedAction } from "./hooks/use-guarded-action";
@@ -44,7 +44,8 @@ export function CbsScreenScaffold<TTab extends string = string>({
   onValidate,
   onHold,
   onDelete,
-  onAuthorizeReverse,
+  onAuthorize,
+  onReverse,
   onProcessAction,
   onView,
   onAmend,
@@ -110,7 +111,12 @@ export function CbsScreenScaffold<TTab extends string = string>({
       onCommit: !isReadOnly && access.canInput ? onSubmit : undefined,
       onHold: access.canHold ? onHold : undefined,
       onValidate: !isReadOnly ? onValidate : undefined,
-      onAuthorize: access.canAuthorize || access.canReverse ? onAuthorizeReverse : undefined,
+      // The hotkey authorizes a pending record or reverses a live one; it never rejects
+      onAuthorize: access.canAuthorize
+        ? onAuthorize
+        : access.canReverse && recordStatus === CbsRecordStatus.AU
+          ? onReverse
+          : undefined,
       onDelete: access.canDelete ? onDelete : undefined,
       onReturn: handleGuardedReturn,
     },
@@ -155,9 +161,8 @@ export function CbsScreenScaffold<TTab extends string = string>({
           onView={onView}
           onAmend={onAmend}
           onPerformAction={onPerformAction}
-          onAuthorizeReverse={
-            access.canAuthorize || access.canReverse ? onAuthorizeReverse : undefined
-          }
+          onAuthorize={access.canAuthorize ? onAuthorize : undefined}
+          onReverse={access.canReverse ? onReverse : undefined}
           onProcessAction={onProcessAction}
           mode={mode}
           recordStatus={recordStatus}

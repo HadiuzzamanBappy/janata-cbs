@@ -129,7 +129,8 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       onPerformAction={actions.handlePerformAction}
       onHold={mutations.handleHold}
       onDelete={mutations.handleDelete}
-      onAuthorizeReverse={mutations.handleAuthorizeReverse}
+      onAuthorize={mutations.handleAuthorize}
+      onReverse={mutations.handleReverse}
       onReturnToSearch={clearForm}
       onReset={screenMode !== CBS_IDLE_MODE ? revertForm : undefined}
       onSubmit={mutations.handleSubmit}

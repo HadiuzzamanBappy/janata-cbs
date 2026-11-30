@@ -35,7 +35,7 @@ In an enterprise banking system, data corruption and security breaches originate
 
 - [ ] **Strict Segregation of Duties**: A user whose `userId` matches the transaction's `recordInputter` or who authored the current working draft can **never** authorize that same transaction.
 - [ ] **Centralized Logic**: Four-Eyes validation must exclusively evaluate through `@/lib/cbs-access` (`evaluateCbsAccess`).
-- [ ] **UI Explanations**: When authorization is locked due to Four-Eyes, surface an explicit `<Tooltip>`: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_
+- [ ] **UI Explanations**: When authorization is locked due to Four-Eyes, surface an explicit `<Tooltip>`: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize or reverse their own transaction."_
 - [ ] **Dual-Gate Verification**: Even if a compromised client toggles a disabled button in DevTools, the authorization must be rejected on the server.
   > [!IMPORTANT]
   > **Met.** Before every authorize, `/api/proxy` reads the pending record and refuses with 403 when the session user is its maker (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). It fails closed: a record it can't read, or one that names no maker, is refused too.

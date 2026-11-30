@@ -222,7 +222,7 @@ Every request goes through `POST /api/proxy` (`src/app/api/proxy/route.ts`). For
 | 4    | Save rules on the data (`SAVE_DATA_SCHEMAS`)                                                                                                                      | `SMC` → `modelConfigSaveSchema`   | `SFC` → `formConfigSaveSchema`   |
 | 4b   | Hold: the lenient read schema (no save rules, unknown keys stripped)                                                                                              | `HLD` → `modelConfigRecordSchema` | `HLD` → `formConfigRecordSchema` |
 | 5    | Authorize, Delete, Reverse forward **no** data                                                                                                                    | ✓                                 | ✓                                |
-| 6    | A save never forwards the browser's audit fields; only `recCurrNumber` (`withoutClientAudit`)                                                                     | ✓                                 | ✓                                |
+| 6    | A save never forwards the browser's audit fields; only `recCurrNumber`, in an `auditData` always sent (`{}` when new; `withoutClientAudit`)                       | ✓                                 | ✓                                |
 | 7    | **Four-Eyes** before every authorize: reads the pending record and refuses its maker (403), or any record it can't read or that names no maker (`verifyFourEyes`) | ✓                                 | ✓                                |
 | 8    | **Saved-model rules** against the live model (`verifySavedModel`, 409)                                                                                            | ✓                                 | —                                |
 | 9    | Cache: reads with `S` are cached in Redis; a change clears the record's keys (and a model change clears every form of that model)                                 | ✓                                 | ✓                                |
@@ -242,6 +242,8 @@ flowchart LR
   UA -->|"Hold"| HLD["Held (HLD)"]
   HLD -->|"Save"| UA
   UA -->|"Delete"| DEL["Deleted"]
+  UA -->|"Reject (Reverse, authorizer)"| REV["Reversed"]
+  AU -->|"Delete"| DEL
   AU -->|"Reverse"| REV["Reversed"]
   AU -->|"Amend + Save"| UA
 ```
@@ -346,7 +348,7 @@ All clean except `verify:schemas` case `10d`, kept failing by choice: it expects
 
 - [ ] **`pnpm verify:api` against a live core** (`DATA_SOURCE=grpc`, dev server running) before shipping.
 - [ ] **`GET CONFIG.FORM` with function `A` on the live core.** The proxy's Four-Eyes check reads a pending form that way (the mock supports it). If the core serves forms only through GFC, every form authorize is refused, and the check must read the layout's own audit block from `FORMCONTROL` instead (GFC's top-level audit block is the model's).
-- [ ] **Core team: audit fields on save.** The proxy forwards only `recCurrNumber` from a save's audit block; confirm the core needs nothing else.
+- [ ] **Core team: audit fields on save.** The core reads `auditData` on every save and fails (500, `jnAuditData` is null) without it, so the proxy always sends one: `{}` for a new record, `{ recCurrNumber }` for an amendment. Confirm the core accepts an empty block for a new record.
 - [ ] **`authNumber`** on CONFIG.FORM is edited but read by nothing in the frontend (authorization comes from the model's `AUTHLEVEL`); waiting on the core team.
 - [ ] **`10d`**: decide whether to fix the schema, the test, or keep it red.
 - [ ] **A shared designer kit.** Model, Form, Inquiry and Menu Design each still have their own actions hook and issue-to-tab mapper; one unit in `src/lib/cbs-screen` would remove that duplication.

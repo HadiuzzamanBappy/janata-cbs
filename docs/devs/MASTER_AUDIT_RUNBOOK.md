@@ -255,7 +255,7 @@ pnpm verify:redis
 
 - **`cbs-access` (Four-Eyes & Permissions):**
   - Evaluates whether an operator has RIDASHL rights for the record.
-  - Enforces the **Four-Eyes (Maker-Checker)** principle: If `currentUserId === recordInputter`, the Authorization button (`A`) is strictly disabled with the message: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_
+  - Enforces the **Four-Eyes (Maker-Checker)** principle: If `currentUserId === recordInputter`, the Authorization button (`A`) is strictly disabled with the message: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize or reverse their own transaction."_
 - **`cbs-record` (Delta Mutations):**
   - Compares original record with user modifications (`diffRecord`).
   - Emits only changed fields to minimize payload size and avoid race-condition overwrites.

@@ -43,7 +43,8 @@ export interface CbsActionBarOptions {
   readonly onValidate?: () => void;
   readonly onHold?: () => void;
   readonly onDelete?: () => void;
-  readonly onAuthorizeReverse?: () => void;
+  readonly onAuthorize?: () => void;
+  readonly onReverse?: () => void;
   readonly onProcessAction?: () => void;
   readonly onReturnToSearch?: () => void;
 }
@@ -65,7 +66,8 @@ export function resolveCbsActionBar({
   onValidate,
   onHold,
   onDelete,
-  onAuthorizeReverse,
+  onAuthorize,
+  onReverse,
   onProcessAction,
   onReturnToSearch,
 }: CbsActionBarOptions): CbsActionBarCapabilities {
@@ -78,7 +80,6 @@ export function resolveCbsActionBar({
   // A new entry is told by its status (NEW, from `resolveRecordStatus`), not by the search box:
   // the header never passes `searchVal` here, and a new entry often has an allocated ID already.
   const isCreate = mode === CbsRecordFunction.INPUT && cleanStatus === CbsRecordStatus.NEW;
-  const isEdit = mode === CbsRecordFunction.INPUT && !isCreate;
 
   // 1. Idle Amend (Pencil)
   const amendEnabled = Boolean(isIdle && onAmend && !submitting && hasTargetId && access.canInput);
@@ -129,21 +130,17 @@ export function resolveCbsActionBar({
         "Requires Input ('I') permission to hold draft"
       : undefined;
 
-  // 7. Delete (✕) - Allowed in Edit ('I') or Authorize ('A') mode to discard/reject unapproved draft
-  const deleteEnabled = Boolean((isEdit || isAuth) && onDelete && !submitting && access.canDelete);
-  const deleteReason = isSee
-    ? "Disabled in View mode"
-    : isCreate
-      ? "Cannot delete an unsaved new record"
-      : !access.canDelete
-        ? access.getDisableReason(CbsRecordFunction.DELETE) || "Requires Delete ('D') permission"
-        : undefined;
+  // 7. Delete (✕) - Only in Delete ('D') mode, on a pending (UA) or live (AU) record (`canDelete`)
+  const deleteEnabled = Boolean(onDelete && !submitting && access.canDelete);
+  const deleteReason = !access.canDelete
+    ? access.getDisableReason(CbsRecordFunction.DELETE) || "Requires Delete ('D') permission"
+    : undefined;
 
   // 8. Authorize (✓✓) - Only permitted in Authorize ('A') mode for unauthorized records (UA)
   const isPendingAuth =
     !cleanStatus || cleanStatus === CbsRecordStatus.UA || cleanStatus === CbsRecordStatus.NEW;
   const authorizeEnabled = Boolean(
-    isAuth && onAuthorizeReverse && !submitting && access.canAuthorize && isPendingAuth,
+    isAuth && onAuthorize && !submitting && access.canAuthorize && isPendingAuth,
   );
   const authorizeReason = isSee
     ? "Disabled in View mode"
@@ -156,22 +153,17 @@ export function resolveCbsActionBar({
             "Requires Authorize ('A') permission"
           : undefined;
 
-  // 9. Reverse (✕✓) - Only permitted in Authorize ('A') or Reverse ('R') mode for live authorized records (AU)
-  const isLiveAU = cleanStatus === CbsRecordStatus.AU;
+  // 9. Reverse (✕✓) - Authorize ('A') or Reverse ('R') mode: reverses a live AU record, or (in
+  //    Authorize mode) rejects the pending UA request beside Authorize. Status rules: `canReverse`.
   const isRevOrAuth = isAuth || mode === CbsRecordFunction.REVERSE;
-  const reverseEnabled = Boolean(
-    isRevOrAuth && onAuthorizeReverse && !submitting && access.canReverse && isLiveAU,
-  );
+  const reverseEnabled = Boolean(isRevOrAuth && onReverse && !submitting && access.canReverse);
   const reverseReason = isSee
     ? "Disabled in View mode"
     : isCreate
       ? "Cannot reverse an uncommitted record"
-      : cleanStatus !== CbsRecordStatus.AU
-        ? `Cannot Reverse: Record status is '${cleanStatus || CbsRecordStatus.NEW}' (must be live 'AU').`
-        : !access.canReverse
-          ? access.getDisableReason(CbsRecordFunction.REVERSE) ||
-            "Requires Reverse ('R') permission"
-          : undefined;
+      : !access.canReverse
+        ? access.getDisableReason(CbsRecordFunction.REVERSE) || "Requires Reverse ('R') permission"
+        : undefined;
 
   // 10. Process (▶)
   const processEnabled = Boolean(!submitting && onProcessAction);

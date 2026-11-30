@@ -50,6 +50,14 @@ export function isAuthorizeRequest(requestType: string, recordFunction?: string 
   );
 }
 
+/** A mutation that reverses or rejects a record (`REV`, `TRV`, or any mutation sent with `R`). */
+export function isReverseRequest(requestType: string, recordFunction?: string | null): boolean {
+  return (
+    isCbsMutationRequest(requestType) &&
+    requiredRights(requestType, recordFunction).includes(CbsRecordFunction.REVERSE)
+  );
+}
+
 /**
  * Server-side gate for API route handlers (e.g. /api/proxy): the user must hold every right the
  * request needs (`requiredRights`). Returns null if allowed, or the first missing right.

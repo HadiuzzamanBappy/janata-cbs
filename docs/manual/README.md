@@ -10,15 +10,15 @@ Every officer, teller, branch manager and administrator with a sign-on name.
 
 What you can do on each screen depends on the rights your administrator gives you:
 
-| Right            | Lets you                                       |
-| ---------------- | ---------------------------------------------- |
-| See / View       | Open and read a record                         |
-| Insert / Update  | Create a new record or change an existing one  |
-| Delete           | Delete a record that has not been approved yet |
-| Authorize        | Approve a colleague's record                   |
-| Reverse          | Reverse an approved transaction                |
-| Hold / Park      | Save an unfinished record to complete later    |
-| List / Directory | Browse lists of records                        |
+| Right            | Lets you                                                              |
+| ---------------- | --------------------------------------------------------------------- |
+| See / View       | Open and read a record                                                |
+| Insert / Update  | Create a new record or change an existing one                         |
+| Delete           | Delete a pending or an approved record (screen opened in Delete mode) |
+| Authorize        | Approve a colleague's record                                          |
+| Reverse          | Reverse an approved record, or reject a pending one while authorizing |
+| Hold / Park      | Save an unfinished record to complete later                           |
+| List / Directory | Browse lists of records                                               |
 
 If a button is greyed out, hold the mouse over it to see why.
 
@@ -61,14 +61,15 @@ You can also type a screen code with an action and a record number. For example,
 2. Choose **Edit Record** to change it, or **View Details** to read it only.
 3. Fill in the fields, then use the buttons at the top of the screen. The buttons are icons; hold the mouse over one to see its name.
 
-| Button                     | Key | What it does                                   |
-| -------------------------- | --- | ---------------------------------------------- |
-| Validate Rules & Integrity | F7  | Checks the record for errors without saving it |
-| Save / Commit Record       | F5  | Saves the record and sends it for approval     |
-| Hold Draft                 | F6  | Saves an unfinished record to complete later   |
-| Delete / Reverse Record    | F10 | Deletes an unapproved record                   |
-| Authorize Record           | F8  | Approves a colleague's record                  |
-| —                          | Esc | Returns to the record search                   |
+| Button                     | Key | What it does                                                                     |
+| -------------------------- | --- | -------------------------------------------------------------------------------- |
+| Validate Rules & Integrity | F7  | Checks the record for errors without saving it                                   |
+| Save / Commit Record       | F5  | Saves the record and sends it for approval                                       |
+| Hold Draft                 | F6  | Saves an unfinished record to complete later                                     |
+| Delete / Reverse Record    | F10 | Deletes the record: in Delete mode, or your own pending record in Authorize mode |
+| Authorize Record           | F8  | Approves a colleague's record                                                    |
+| Authorize Reversal (✕✓)    | —   | Reverses an approved record; while authorizing, rejects the pending request      |
+| —                          | Esc | Returns to the record search                                                     |
 
 **Expected result:** after **Save / Commit Record**, the record's status becomes **Pending Approval** until a colleague with the Authorize right approves it. It then becomes **Authorized**.
 
@@ -79,7 +80,7 @@ You can also type a screen code with an action and a record number. For example,
 | Pending Approval | Saved and waiting for a colleague to approve it |
 | Authorized       | Approved and live                               |
 | Reversed         | An approved transaction that has been reversed  |
-| Deleted          | An unapproved record that was deleted           |
+| Deleted          | A record that was deleted                       |
 
 ### 4.4 Work with tabs and windows
 
@@ -100,14 +101,14 @@ In a popped-out window, select the **Back to tab bar** button (the arrow at the 
 
 ## 5. Troubleshooting & Validation Errors
 
-| You see                                                                              | What it means                                                                       | What to do                                                                                      |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction.** | You entered or changed this record, so you can't approve it.                        | Ask a colleague with the Authorize right to approve it.                                         |
-| A greyed-out button                                                                  | You don't have the right for that action, or the record's status doesn't allow it.  | Hold the mouse over the button to see the reason. Ask your administrator if you need the right. |
-| **Inactivity Timeout Warning** with a countdown                                      | You have been inactive. You'll be signed out when the 60-second countdown ends.     | Select **Stay Logged In** to continue.                                                          |
-| **Active in Another Tab**                                                            | The Workbench is open in another browser tab. Only one tab may be active at a time. | Select **Take Over Session Here** to work in this tab. Your unsaved work in this tab is kept.   |
-| **Session Inactive** in a popped-out window                                          | Your session ended while the window was open.                                       | Sign on again in your main Workbench tab, then select **Check Session & Refresh**.              |
-| **Invalid command syntax.** in the search box                                        | The screen code was typed incorrectly.                                              | Check the code and try again, or search by the screen's name.                                   |
+| You see                                                                                         | What it means                                                                       | What to do                                                                                      |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Four-Eyes Compliance: The Maker/Inputter cannot authorize or reverse their own transaction.** | You entered or changed this record, so you can't approve, reject or reverse it.     | Ask a colleague with the Authorize or Reverse right to do it.                                   |
+| A greyed-out button                                                                             | You don't have the right for that action, or the record's status doesn't allow it.  | Hold the mouse over the button to see the reason. Ask your administrator if you need the right. |
+| **Inactivity Timeout Warning** with a countdown                                                 | You have been inactive. You'll be signed out when the 60-second countdown ends.     | Select **Stay Logged In** to continue.                                                          |
+| **Active in Another Tab**                                                                       | The Workbench is open in another browser tab. Only one tab may be active at a time. | Select **Take Over Session Here** to work in this tab. Your unsaved work in this tab is kept.   |
+| **Session Inactive** in a popped-out window                                                     | Your session ended while the window was open.                                       | Sign on again in your main Workbench tab, then select **Check Session & Refresh**.              |
+| **Invalid command syntax.** in the search box                                                   | The screen code was typed incorrectly.                                              | Check the code and try again, or search by the screen's name.                                   |
 
 ## 6. Related Tasks
 

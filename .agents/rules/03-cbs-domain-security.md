@@ -16,9 +16,9 @@ Which modules are `server-only`, and the rule to validate everything from outsid
 
 Each user has a 7-character rights profile:
 
-- **`R`**: Reverse authorized live record (`AU`)
+- **`R`**: Reverse authorized live record (`AU`), or reject a pending one (`UA`) in Authorize mode
 - **`I`**: Input new record or modify draft (Maker)
-- **`D`**: Delete pending unauthorized record (`UA`)
+- **`D`**: Delete a pending (`UA`) or live (`AU`) record, only from a screen opened in Delete (`D`) mode, or by its maker on their own pending record in Authorize mode
 - **`A`**: Authorize pending record into ledger (Checker)
 - **`S`**: See / View record details
 - **`H`**: Hold record

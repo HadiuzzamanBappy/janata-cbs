@@ -3,9 +3,9 @@
 import { Code, Columns, Eye, FileText, Filter, MousePointerClick } from "lucide-react";
 import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
-import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
+import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenProps, CbsScreenTab } from "@/lib/cbs-screen";
-import { CBS_IDLE_MODE, CbsControlTable, CbsRecordFunction, CbsRecordStatus } from "@/types";
+import { CBS_IDLE_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { IcActionsTab } from "./components/ic-actions-tab";
 import { IcColumnsTab } from "./components/ic-columns-tab";
 import { IcFilterTab } from "./components/ic-filter-tab";
@@ -161,14 +161,8 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
       onSubmit={() => handleSubmit(CbsRecordFunction.INPUT)}
       onHold={() => handleSubmit(CbsRecordFunction.HOLD)}
       onDelete={() => handleSubmit(CbsRecordFunction.DELETE)}
-      onAuthorizeReverse={() =>
-        handleSubmit(
-          resolveRecordStatus(formData.auditData, mode) === CbsRecordStatus.AU ||
-            mode === CbsRecordFunction.REVERSE
-            ? CbsRecordFunction.REVERSE
-            : CbsRecordFunction.AUTHORIZE,
-        )
-      }
+      onAuthorize={() => handleSubmit(CbsRecordFunction.AUTHORIZE)}
+      onReverse={() => handleSubmit(CbsRecordFunction.REVERSE)}
       submitting={submitting || loading}
       availableItems={[]}
       variant="system"

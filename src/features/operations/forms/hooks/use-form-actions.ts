@@ -73,6 +73,12 @@ export function useFormActions({
 
         // A missing record and a failed read are told apart, so an outage never reads as "not found"
         const notFound = isApiSuccess(res) || isApiNotFound(res);
+        // A mode that acts on a stored copy (A, S, H, R, D) has nothing to act on: back to idle,
+        // keeping the ID in the search box. An outage keeps the screen as it is.
+        if (notFound && modeToSet !== CbsRecordFunction.INPUT) {
+          clearForm();
+          setSearchRecordId(cleanId);
+        }
         toast.add(
           notFound
             ? {
@@ -90,7 +96,7 @@ export function useFormActions({
         // cbs.send already reported it (session expiry) or it was aborted; keep the screen as it is
       }
     },
-    [schema, modelCode, setScreenMode, hydrate, searchRecordId, setSearchRecordId],
+    [schema, modelCode, setScreenMode, hydrate, searchRecordId, setSearchRecordId, clearForm],
   );
 
   // Auto-fetch record data when opened with initial query/mode

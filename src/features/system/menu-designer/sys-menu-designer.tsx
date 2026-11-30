@@ -121,7 +121,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       onView={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.SEE)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
-      onAuthorizeReverse={handleAuthorize}
+      onAuthorize={handleAuthorize}
       submitting={submitting || loading}
       availableItems={[]}
       variant="system"

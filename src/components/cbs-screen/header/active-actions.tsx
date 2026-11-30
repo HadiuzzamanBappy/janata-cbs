@@ -19,7 +19,8 @@ export interface ActiveActionsProps {
   onValidate?: () => void;
   onHold?: () => void;
   onDelete?: () => void;
-  onAuthorizeReverse?: () => void;
+  onAuthorize?: () => void;
+  onReverse?: () => void;
   onProcessAction?: () => void;
   onReturnToSearch?: () => void;
 }
@@ -39,7 +40,8 @@ export function ActiveActions({
   onValidate,
   onHold,
   onDelete,
-  onAuthorizeReverse,
+  onAuthorize,
+  onReverse,
   onProcessAction,
   onReturnToSearch,
 }: ActiveActionsProps) {
@@ -54,7 +56,8 @@ export function ActiveActions({
     onValidate,
     onHold,
     onDelete,
-    onAuthorizeReverse,
+    onAuthorize,
+    onReverse,
     onProcessAction,
     onReturnToSearch,
   });
@@ -113,7 +116,7 @@ export function ActiveActions({
 
       {/* 5. Authorize Record (✓✓) */}
       <ActionBtn
-        onClick={onAuthorizeReverse}
+        onClick={onAuthorize}
         enabled={actions.authorize.enabled}
         reason={actions.authorize.reason}
         commandPreview={baseCmd && cleanId ? `${baseCmd} A ${cleanId}` : undefined}
@@ -126,7 +129,7 @@ export function ActiveActions({
 
       {/* 6. Authorize Reversal (✕✓) */}
       <ActionBtn
-        onClick={onAuthorizeReverse}
+        onClick={onReverse}
         enabled={actions.reverse.enabled}
         reason={actions.reverse.reason}
         commandPreview={baseCmd && cleanId ? `${baseCmd} R ${cleanId}` : undefined}

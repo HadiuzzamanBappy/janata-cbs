@@ -1,4 +1,9 @@
-import { FOUR_EYES_REASON, isAuthorizeRequest, isRecordMaker } from "@/lib/cbs-access";
+import {
+  FOUR_EYES_REASON,
+  isAuthorizeRequest,
+  isRecordMaker,
+  isReverseRequest,
+} from "@/lib/cbs-access";
 import { extractModelConfigRecord, extractRecordInputter } from "@/lib/data-parsers";
 import {
   type ApiResponse,
@@ -48,28 +53,33 @@ const readOf = (request: GrpcEnvelope, recordFunction: CbsRecordFunction): GrpcE
 });
 
 /**
- * Four-Eyes, enforced here and not only in the screen: an authorize is refused when the session
- * user is the pending record's maker. It fails closed: when the pending record can't be read, or
- * names no maker, nobody can authorize it.
+ * Four-Eyes, enforced here and not only in the screen: an authorize, and a reverse (a reversal of
+ * a live record or a reject of a pending one), is refused when the session user is the record's
+ * maker. An authorize reads the pending copy; a reverse reads the pending copy, then the live one,
+ * since `REV` doesn't say which it acts on. It fails closed: when the record can't be read, or
+ * names no maker, nobody can authorize or reverse it.
  */
 export async function verifyFourEyes(
   request: GrpcEnvelope,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
-  if (!isAuthorizeRequest(request.requestType, request.recordFunction)) return null;
+  const isReverse = isReverseRequest(request.requestType, request.recordFunction);
+  if (!isReverse && !isAuthorizeRequest(request.requestType, request.recordFunction)) return null;
+  const verb = isReverse ? "reverse" : "authorize";
 
-  const res = await load(readOf(request, CbsRecordFunction.AUTHORIZE));
+  let res = await load(readOf(request, CbsRecordFunction.AUTHORIZE));
+  if (isReverse && isApiNotFound(res)) res = await load(readOf(request, CbsRecordFunction.SEE));
   if (!isApiSuccess(res) || !res.data) {
     return {
       status: isApiNotFound(res) ? 404 : 503,
-      message: `Cannot authorize #${request.recordId}: the pending record could not be loaded to check its maker.`,
+      message: `Cannot ${verb} #${request.recordId}: the record could not be loaded to check its maker.`,
     };
   }
   const inputter = extractRecordInputter(res.data);
   if (!inputter) {
     return {
       status: 409,
-      message: `Cannot authorize #${request.recordId}: the pending record names no maker.`,
+      message: `Cannot ${verb} #${request.recordId}: the record names no maker.`,
     };
   }
   if (isRecordMaker(request.userId, inputter)) {
@@ -126,21 +136,22 @@ const CLIENT_AUDIT_FIELDS: ReadonlySet<string> = new Set(["recCurrNumber"]);
  * The record a mutation forwards, without the audit fields the core stamps itself: maker,
  * authorizer, their times, status and branch come from the session and the core, never from the
  * browser. Otherwise a maker could name someone else as inputter and pass Four-Eyes on their own
- * record. Only `recCurrNumber` is kept; an audit block left empty is removed.
+ * record. Only `recCurrNumber` is kept, under `auditData`. The block is always sent, empty for a
+ * new record: the core reads `auditData` on every save and fails (500) when it is missing.
  */
 export function withoutClientAudit(
   data: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined {
-  if (!data || !AUDIT_BLOCK_KEYS.some((key) => key in data)) return data;
+): Record<string, unknown> {
   const clean: Record<string, unknown> = { ...data };
+  const kept: Record<string, unknown> = {};
   for (const key of AUDIT_BLOCK_KEYS) {
     const block = clean[key];
     delete clean[key];
     if (!block || typeof block !== "object" || Array.isArray(block)) continue;
-    const kept = Object.fromEntries(
-      Object.entries(block).filter(([field]) => CLIENT_AUDIT_FIELDS.has(field)),
-    );
-    if (Object.keys(kept).length > 0) clean[key] = kept;
+    for (const [field, value] of Object.entries(block)) {
+      if (CLIENT_AUDIT_FIELDS.has(field)) kept[field] = value;
+    }
   }
+  clean.auditData = kept;
   return clean;
 }

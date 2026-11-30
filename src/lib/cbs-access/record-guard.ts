@@ -27,7 +27,7 @@ export function recordFunctionOfMode(mode: CbsScreenMode): CbsRecordFunction {
 
 /** Why the maker can't authorize: the Authorize tooltip and the proxy's 403 message. */
 export const FOUR_EYES_REASON =
-  "Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction.";
+  "Four-Eyes Compliance: The Maker/Inputter cannot authorize or reverse their own transaction.";
 
 /**
  * Four-Eyes: true when `userId` is the record's maker (`recInputter`), compared without case or
@@ -87,7 +87,7 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
   const cleanStatus = (recordStatus || "").toUpperCase().trim();
   const isIdle = mode === CBS_IDLE_MODE;
 
-  // Four-Eyes Rule: If the record has an inputter, the Maker cannot authorize their own transaction
+  // Four-Eyes Rule: If the record has an inputter, the Maker cannot authorize or reverse their own transaction
   const isFourEyesViolation = isRecordMaker(userId, recordInputter);
 
   // 1. Can See: Requires 'S' right
@@ -96,12 +96,18 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
   // 2. Can Input / Amend: Requires 'I' right
   const canInput = hasRight(CbsRecordFunction.INPUT);
 
-  // 3. Can Delete: Requires 'D' right and a pending draft the core holds (never a live AU record,
-  //    and never a NEW entry: it was never saved, so the core has nothing to delete)
+  // 3. Can Delete: Requires 'D' right and either the Delete ('D') record function on a record the
+  //    core holds (UA or AU), or Authorize mode on the maker's own pending (UA) record: Four-Eyes
+  //    stops them authorizing it, so they may withdraw it. Never NEW, never an unknown status.
+  const isDeleteMode = mode === CbsRecordFunction.DELETE;
+  const isMakerWithdraw =
+    mode === CbsRecordFunction.AUTHORIZE &&
+    cleanStatus === CbsRecordStatus.UA &&
+    isFourEyesViolation;
   const canDelete =
     hasRight(CbsRecordFunction.DELETE) &&
-    !isIdle &&
-    (cleanStatus === CbsRecordStatus.UA || cleanStatus === "");
+    ((isDeleteMode && (cleanStatus === CbsRecordStatus.UA || cleanStatus === CbsRecordStatus.AU)) ||
+      isMakerWithdraw);
 
   // 4. Can Hold: Requires the 'H' right (as the proxy does) on non-authorized drafts
   const canHold = hasRight(CbsRecordFunction.HOLD) && !isIdle && cleanStatus !== CbsRecordStatus.AU;
@@ -113,9 +119,14 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
     cleanStatus === CbsRecordStatus.UA &&
     !isFourEyesViolation;
 
-  // 6. Can Reverse: Requires 'R' right on live authorized 'AU' records
+  // 6. Can Reverse: Requires 'R' right on a live 'AU' record, or in Authorize mode on the pending
+  //    'UA' request the checker rejects (the same REV verb). Four-Eyes applies as for Authorize.
+  const isRejectable = mode === CbsRecordFunction.AUTHORIZE && cleanStatus === CbsRecordStatus.UA;
   const canReverse =
-    hasRight(CbsRecordFunction.REVERSE) && !isIdle && cleanStatus === CbsRecordStatus.AU;
+    hasRight(CbsRecordFunction.REVERSE) &&
+    !isIdle &&
+    (cleanStatus === CbsRecordStatus.AU || isRejectable) &&
+    !isFourEyesViolation;
 
   // 7. Can List: Requires 'L' right
   const canList = hasRight(CbsRecordFunction.LIST);
@@ -147,17 +158,24 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
     }
 
     if (action === CbsRecordFunction.DELETE) {
-      if (cleanStatus === CbsRecordStatus.AU) {
-        return "Cannot Delete: Record is already authorized. Use Reverse ('R') instead.";
+      if (isMakerWithdraw) return null;
+      if (!isDeleteMode) {
+        return "Delete is available only in Delete ('D') mode, or to the maker of a pending record in Authorize mode.";
       }
       if (cleanStatus === CbsRecordStatus.NEW) {
         return "Cannot Delete: The new record was never saved.";
       }
+      if (cleanStatus !== CbsRecordStatus.UA && cleanStatus !== CbsRecordStatus.AU) {
+        return `Cannot Delete: Record status is '${cleanStatus}' (must be '${CbsRecordStatus.UA}' or '${CbsRecordStatus.AU}').`;
+      }
     }
 
     if (action === CbsRecordFunction.REVERSE) {
-      if (cleanStatus !== CbsRecordStatus.AU) {
-        return `Cannot Reverse: Record status is '${cleanStatus}' (must be live '${CbsRecordStatus.AU}').`;
+      if (isFourEyesViolation) {
+        return FOUR_EYES_REASON;
+      }
+      if (cleanStatus !== CbsRecordStatus.AU && !isRejectable) {
+        return `Cannot Reverse: Record status is '${cleanStatus}' (must be live '${CbsRecordStatus.AU}', or pending '${CbsRecordStatus.UA}' in Authorize mode).`;
       }
     }
 

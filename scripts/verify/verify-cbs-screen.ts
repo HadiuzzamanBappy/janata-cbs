@@ -291,34 +291,52 @@ async function runSuite() {
     leftover.size === 1 && leftover.has(session.workbenchTabs),
   );
 
-  // ── 9. Action bar Delete: a loaded draft can be deleted in Input mode, a NEW entry can't ──
-  console.log("\n── 9. Action Bar Delete in Input Mode (resolveCbsActionBar) ──");
+  // ── 9. Action bar Delete: only the Delete ('D') record function enables ✕ ──
+  console.log("\n── 9. Action Bar Delete Only in Delete Mode (resolveCbsActionBar) ──");
   const fullRights: CbsRecordFunction[] = ["R", "I", "D", "A", "S", "H", "L"];
-  const deleteFor = (recordStatus: string) => {
-    const access = evaluateCbsAccess({
-      grantedRights: fullRights,
+  const deleteFor = (recordStatus: string, mode: CbsRecordFunction) =>
+    resolveCbsActionBar({
+      mode,
       recordStatus,
-      mode: CbsRecordFunction.INPUT,
-    });
-    return resolveCbsActionBar({
-      mode: CbsRecordFunction.INPUT,
-      recordStatus,
-      access,
+      access: evaluateCbsAccess({ grantedRights: fullRights, recordStatus, mode }),
       onDelete: () => {},
     }).delete;
-  };
-  const pendingDelete = deleteFor("UA");
-  const newDelete = deleteFor("NEW");
-  const liveDelete = deleteFor("AU");
+  const pendingDelete = deleteFor("UA", CbsRecordFunction.DELETE);
+  const liveDelete = deleteFor("AU", CbsRecordFunction.DELETE);
+  const inputDelete = deleteFor("UA", CbsRecordFunction.INPUT);
+  const authDelete = deleteFor("UA", CbsRecordFunction.AUTHORIZE);
   recordTest(
-    "9.1 Delete in Input mode: enabled for a loaded UA draft (no search value needed), disabled for NEW and AU with their reasons",
-    ["UA", "NEW", "AU"],
-    { pendingDelete, newDelete, liveDelete },
+    "9.1 Delete: enabled in D mode for UA and AU; disabled in Input and Authorize modes with the D-mode reason",
+    ["UA/D", "AU/D", "UA/I", "UA/A"],
+    { pendingDelete, liveDelete, inputDelete, authDelete },
     pendingDelete.enabled &&
-      !newDelete.enabled &&
-      newDelete.reason === "Cannot delete an unsaved new record" &&
-      !liveDelete.enabled &&
-      (liveDelete.reason ?? "").includes("already authorized"),
+      liveDelete.enabled &&
+      !inputDelete.enabled &&
+      !authDelete.enabled &&
+      (inputDelete.reason ?? "").includes("Delete ('D') mode"),
+  );
+
+  // ── 10. Authorize mode on a pending record: ✓✓ and ✕✓ (reject) both enabled, each its own handler ──
+  console.log("\n── 10. Authorize and Reject in Authorize Mode (resolveCbsActionBar) ──");
+  const barFor = (recordStatus: string, mode: CbsRecordFunction) =>
+    resolveCbsActionBar({
+      mode,
+      recordStatus,
+      access: evaluateCbsAccess({ grantedRights: fullRights, recordStatus, mode }),
+      onAuthorize: () => {},
+      onReverse: () => {},
+    });
+  const pendingAuth = barFor("UA", CbsRecordFunction.AUTHORIZE);
+  const pendingInput = barFor("UA", CbsRecordFunction.INPUT);
+  recordTest(
+    "10.1 UA in Authorize mode: Authorize and Reverse (reject) enabled; UA outside Authorize mode: Reverse disabled",
+    ["UA/A", "UA/I"],
+    {
+      authorize: pendingAuth.authorize,
+      reverse: pendingAuth.reverse,
+      inputReverse: pendingInput.reverse,
+    },
+    pendingAuth.authorize.enabled && pendingAuth.reverse.enabled && !pendingInput.reverse.enabled,
   );
 
   // Consolidated Summary

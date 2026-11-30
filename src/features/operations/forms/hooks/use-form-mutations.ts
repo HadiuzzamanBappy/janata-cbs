@@ -17,7 +17,7 @@ export interface UseFormMutationsProps {
   values: Record<string, unknown>;
   /** The record as loaded (empty for a new entry); a save sends what differs from it. */
   baseline: Record<string, unknown>;
-  /** The record's effective status (`resolveRecordStatus`): AU means Reverse, otherwise Authorize. */
+  /** The record's effective status (`resolveRecordStatus`): names a Reverse a reversal (AU) or rejection. */
   recordStatus: string;
   validate: () => boolean;
   rebaseline: () => void;
@@ -146,26 +146,30 @@ export function useFormMutations({
     };
   }, [screenMode, schema, modelCode, searchRecordId, values.id, executeTransaction, sendMutation]);
 
-  const handleAuthorizeReverse = React.useMemo(() => {
-    if (screenMode === CBS_IDLE_MODE || !schema || !modelCode) return undefined;
-    return async () => {
+  // Authorize (✓✓) and Reverse (✕✓) are separate buttons: on a pending record both are offered,
+  // Reverse then rejecting the request. Reverse of a live (AU) record is a reversal.
+  const { handleAuthorize, handleReverse } = React.useMemo(() => {
+    if (screenMode === CBS_IDLE_MODE || !schema || !modelCode) return {};
+    const run = (reverse: boolean) => async () => {
       const targetId = (searchRecordId || (values.id as string) || "").trim();
       if (!targetId) {
         toast.add({
           title: "Record ID Required",
-          description: "Cannot authorize or reverse without a Record ID.",
+          description: "Cannot authorize, reject or reverse without a Record ID.",
           type: "warning",
         });
         return;
       }
 
-      // The same effective status the action bar reads (`resolveRecordStatus`)
-      const isLive = recordStatus === CbsRecordStatus.AU;
-      const payload = isLive
+      const payload = reverse
         ? cbs.model(modelCode).reverse(targetId)
         : cbs.model(modelCode).authorize(targetId);
-
-      const actionName = isLive ? "Reversal" : "Authorization";
+      // The same effective status the action bar reads (`resolveRecordStatus`)
+      const actionName = !reverse
+        ? "Authorization"
+        : recordStatus === CbsRecordStatus.AU
+          ? "Reversal"
+          : "Rejection";
 
       await executeTransaction(targetId, () =>
         sendMutation(payload, {
@@ -174,6 +178,7 @@ export function useFormMutations({
         }),
       );
     };
+    return { handleAuthorize: run(false), handleReverse: run(true) };
   }, [
     screenMode,
     schema,
@@ -190,6 +195,7 @@ export function useFormMutations({
     handleSubmit,
     handleHold,
     handleDelete,
-    handleAuthorizeReverse,
+    handleAuthorize,
+    handleReverse,
   };
 }

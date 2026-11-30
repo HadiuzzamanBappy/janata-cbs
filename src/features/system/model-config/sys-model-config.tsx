@@ -11,9 +11,9 @@
 import { Database, Eye, FileCode, FileText } from "lucide-react";
 import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
-import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
+import { isRecordEditable } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
-import { CBS_SCREEN_MODES, CbsControlTable, CbsRecordFunction, CbsRecordStatus } from "@/types";
+import { CBS_SCREEN_MODES, CbsControlTable, CbsRecordFunction } from "@/types";
 import { McGeneralTab } from "./components/mc-general-tab";
 import { McJsonTab } from "./components/mc-json-tab";
 import { McPreviewTab } from "./components/mc-preview-tab";
@@ -142,12 +142,8 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       onSubmit={handleSubmit}
       onHold={handleHold}
       onDelete={handleDelete}
-      onAuthorizeReverse={
-        resolveRecordStatus(formData.auditData, mode) === CbsRecordStatus.AU ||
-        mode === CbsRecordFunction.REVERSE
-          ? handleReverse
-          : handleAuthorize
-      }
+      onAuthorize={handleAuthorize}
+      onReverse={handleReverse}
       onView={() => recordId && fetchRecord(recordId, CbsRecordFunction.SEE)}
       onAmend={() => recordId && fetchRecord(recordId, CbsRecordFunction.INPUT)}
       submitting={submitting || loading}

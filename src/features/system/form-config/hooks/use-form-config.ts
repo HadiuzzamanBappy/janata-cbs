@@ -115,6 +115,15 @@ export function useFormConfig(tabId?: string) {
     [hydrate, setMode],
   );
 
+  const resetToIdle = React.useCallback(() => {
+    setSelectedSectionId(null);
+    setSelectedFieldId(null);
+    setValidationErrors([]);
+    setTargetModelRecord(null);
+    setRawRecord(undefined);
+    reset();
+  }, [reset]);
+
   const fetchRecord = React.useCallback(
     async (id: string, targetMode: CbsScreenMode = CbsRecordFunction.INPUT) => {
       const cleanId = (id || "").trim().toUpperCase();
@@ -176,6 +185,9 @@ export function useFormConfig(tabId?: string) {
           initDraft(cleanId);
           return;
         }
+        // Nothing to act on in A/S/H/R/D: back to idle, keeping the ID in the search box
+        resetToIdle();
+        setRecordId(cleanId);
         toast.add({
           title: "Form Not Found",
           description: `No stored layout for #${cleanId} in CONFIG.FORM.`,
@@ -187,7 +199,7 @@ export function useFormConfig(tabId?: string) {
         setLoading(false);
       }
     },
-    [hydrate, initDraft, setMode, setRecordId],
+    [hydrate, initDraft, resetToIdle, setMode, setRecordId],
   );
 
   /** Shows the checklist and warns on issues. Returns true when the draft is valid. */
@@ -206,15 +218,6 @@ export function useFormConfig(tabId?: string) {
       type: "success",
     });
   }, [runValidation]);
-
-  const resetToIdle = React.useCallback(() => {
-    setSelectedSectionId(null);
-    setSelectedFieldId(null);
-    setValidationErrors([]);
-    setTargetModelRecord(null);
-    setRawRecord(undefined);
-    reset();
-  }, [reset]);
 
   const actions = useFcActions({
     formData,

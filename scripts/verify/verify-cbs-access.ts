@@ -22,6 +22,7 @@
 
 import {
   evaluateCbsAccess,
+  FOUR_EYES_REASON,
   hasAccessibilityRight,
   isAuthorizeRequest,
   isRecordEditable,
@@ -118,7 +119,7 @@ const pendingAccess = evaluateCbsAccess({
   grantedRights: fullRights,
 });
 recordTest(
-  "3.1 Pending Record (UA): Permits Authorize, Hold, and Delete; Blocks Reverse",
+  "3.1 Pending Record (UA) in Input mode: Permits Authorize and Hold; Blocks Delete (D mode only) and Reverse",
   '{ recordStatus: "UA", recordInputter: "TELLER01", userId: "TELLER02", mode: "I" }',
   {
     canAuthorize: pendingAccess.canAuthorize,
@@ -128,8 +129,79 @@ recordTest(
   },
   pendingAccess.canAuthorize &&
     pendingAccess.canHold &&
-    pendingAccess.canDelete &&
+    !pendingAccess.canDelete &&
     !pendingAccess.canReverse,
+);
+
+// 3.1b In Authorize mode the checker may reject the pending request (Reverse beside Authorize)
+const rejectAccess = evaluateCbsAccess({
+  userId: "TELLER02",
+  recordInputter: "TELLER01",
+  recordStatus: "UA",
+  mode: CbsRecordFunction.AUTHORIZE,
+  grantedRights: fullRights,
+});
+recordTest(
+  "3.1b Pending Record (UA) in Authorize mode: Authorize and Reject (Reverse) both permitted",
+  '{ recordStatus: "UA", mode: "A" }',
+  {
+    canAuthorize: rejectAccess.canAuthorize,
+    canReverse: rejectAccess.canReverse,
+    reverseReason: rejectAccess.getDisableReason(CbsRecordFunction.REVERSE),
+  },
+  rejectAccess.canAuthorize &&
+    rejectAccess.canReverse &&
+    rejectAccess.getDisableReason(CbsRecordFunction.REVERSE) === null,
+);
+
+// 3.1d The maker of a pending record, opened in Authorize mode, may delete (withdraw) it; a
+// checker in the same mode may not (Delete needs 'D' mode for them)
+const makerWithdraw = evaluateCbsAccess({
+  userId: "TELLER01",
+  recordInputter: "TELLER01",
+  recordStatus: "UA",
+  mode: CbsRecordFunction.AUTHORIZE,
+  grantedRights: fullRights,
+});
+recordTest(
+  "3.1d Maker withdraw: Delete enabled for the maker's own UA record in Authorize mode, not for a checker",
+  '{ mode: "A", recordStatus: "UA", maker vs checker }',
+  {
+    makerDelete: makerWithdraw.canDelete,
+    makerReason: makerWithdraw.getDisableReason(CbsRecordFunction.DELETE),
+    checkerDelete: rejectAccess.canDelete,
+  },
+  makerWithdraw.canDelete &&
+    makerWithdraw.getDisableReason(CbsRecordFunction.DELETE) === null &&
+    !rejectAccess.canDelete,
+);
+
+// 3.1c Four-Eyes also guards Reverse: the maker can neither reject nor reverse their own record
+const makerReject = evaluateCbsAccess({
+  userId: "TELLER01",
+  recordInputter: "TELLER01",
+  recordStatus: "UA",
+  mode: CbsRecordFunction.AUTHORIZE,
+  grantedRights: fullRights,
+});
+const makerReverse = evaluateCbsAccess({
+  userId: "TELLER01",
+  recordInputter: "TELLER01",
+  recordStatus: "AU",
+  mode: CbsRecordFunction.REVERSE,
+  grantedRights: fullRights,
+});
+recordTest(
+  "3.1c Four-Eyes on Reverse: the maker can't reject (UA/A) or reverse (AU/R) their own record, with the Four-Eyes reason",
+  '{ userId: "TELLER01", recordInputter: "TELLER01" }',
+  {
+    rejectAllowed: makerReject.canReverse,
+    reverseAllowed: makerReverse.canReverse,
+    reason: makerReverse.getDisableReason(CbsRecordFunction.REVERSE),
+  },
+  !makerReject.canReverse &&
+    !makerReverse.canReverse &&
+    makerReverse.getDisableReason(CbsRecordFunction.REVERSE) === FOUR_EYES_REASON,
 );
 
 // 3.2 Hold needs the 'H' right, as the proxy's HLD check does: Input alone is not enough
@@ -160,7 +232,7 @@ const liveAccess = evaluateCbsAccess({
   grantedRights: fullRights,
 });
 recordTest(
-  "4.1 Live Record (AU): Permits Reversal; Blocks Authorize, Delete, and Hold",
+  "4.1 Live Record (AU) in See mode: Permits Reversal; Blocks Authorize, Hold, and Delete (D mode only)",
   '{ recordStatus: "AU", mode: "S" }',
   {
     canReverse: liveAccess.canReverse,
@@ -199,7 +271,7 @@ const newEntryAccess = evaluateCbsAccess({
   grantedRights: fullRights,
 });
 recordTest(
-  "4.3 New Entry (NEW): Delete blocked with a reason (never saved); Hold and Input allowed",
+  "4.3 New Entry (NEW) in Input mode: Delete blocked with a reason; Hold and Input allowed",
   '{ recordStatus: "NEW", mode: "I" }',
   {
     canDelete: newEntryAccess.canDelete,
@@ -208,7 +280,9 @@ recordTest(
     canInput: newEntryAccess.canInput,
   },
   !newEntryAccess.canDelete &&
-    (newEntryAccess.getDisableReason(CbsRecordFunction.DELETE) ?? "").includes("never saved") &&
+    (newEntryAccess.getDisableReason(CbsRecordFunction.DELETE) ?? "").includes(
+      "Delete ('D') mode",
+    ) &&
     newEntryAccess.canHold &&
     newEntryAccess.canInput,
 );
@@ -305,19 +379,19 @@ recordTest(
 // --- 8. getDisableReason Diagnostic Tooltip Explanations ---
 console.log("\n── 8. Diagnostic Tooltip Explanations (getDisableReason) ──");
 const lackingUser = evaluateCbsAccess({ grantedRights: [CbsRecordFunction.SEE] });
-const deleteOnAu = evaluateCbsAccess({
+const deleteOnUnknown = evaluateCbsAccess({
   userId: "TELLER02",
-  recordStatus: "AU",
+  recordStatus: "",
   mode: "D",
   grantedRights: fullRights,
 });
 const validAuth = pendingAccess.getDisableReason(CbsRecordFunction.AUTHORIZE);
 recordTest(
-  "8.1 Tooltip Diagnostics: Explains missing rights, directs live delete to reverse, and returns null when permitted",
-  "getDisableReason for missing rights, AU delete, and valid pending auth",
+  "8.1 Tooltip Diagnostics: Explains missing rights, blocks delete with no loaded record, and returns null when permitted",
+  "getDisableReason for missing rights, delete on an unknown status, and valid pending auth",
   {
     missingRightReason: lackingUser.getDisableReason(CbsRecordFunction.AUTHORIZE),
-    deleteOnAuReason: deleteOnAu.getDisableReason(CbsRecordFunction.DELETE),
+    deleteOnUnknownReason: deleteOnUnknown.getDisableReason(CbsRecordFunction.DELETE),
     validAuthReason: validAuth,
   },
   Boolean(
@@ -326,7 +400,7 @@ recordTest(
       ?.includes("Access Denied: Missing 'A' capability"),
   ) &&
     Boolean(
-      deleteOnAu.getDisableReason(CbsRecordFunction.DELETE)?.includes("Use Reverse ('R') instead"),
+      deleteOnUnknown.getDisableReason(CbsRecordFunction.DELETE)?.includes("must be 'UA' or 'AU'"),
     ) &&
     validAuth === null,
 );
@@ -486,6 +560,44 @@ async function verifyServerFourEyes() {
       JSON.stringify(reads) === JSON.stringify(["GET A", "GET A", "GET A", "GET A", "GMC A"]),
   );
 
+  // 12.2b A reverse (reject of a pending record, or reversal of a live one) gets the same check.
+  // REV doesn't say which copy it acts on: the pending copy is read first, then the live one.
+  const reverse = (userId: string) =>
+    authorize(userId, { requestType: "REV", recordFunction: "R" });
+  const liveOnly =
+    (inputter: string): StoredRecordLoader =>
+    async (envelope) => {
+      revReads.push(`${envelope.requestType} ${envelope.recordFunction}`);
+      return (
+        envelope.recordFunction === "A"
+          ? { status: "RECORD_NOT_FOUND", statusCode: 404, message: "not found", data: null }
+          : {
+              status: "SUCCESS",
+              statusCode: 200,
+              message: "",
+              data: { auditData: { recInputter: inputter } },
+            }
+      ) as ApiResponse;
+    };
+  const revReads: string[] = [];
+  const revResults = {
+    rejectByMaker: (await verifyFourEyes(reverse("TELLER01"), madeByTeller))?.status ?? "allowed",
+    rejectByChecker: (await verifyFourEyes(reverse("TELLER02"), madeByTeller))?.status ?? "allowed",
+    reversalByMaker: (await verifyFourEyes(reverse("TELLER01"), liveOnly("TELLER01")))?.status,
+    reversalByChecker:
+      (await verifyFourEyes(reverse("TELLER02"), liveOnly("TELLER01")))?.status ?? "allowed",
+  };
+  recordTest(
+    "12.2b The maker's own reverse (reject or reversal) gets 403; another user passes; a live record is read when no pending copy exists",
+    { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
+    { ...revResults, revReads },
+    revResults.rejectByMaker === 403 &&
+      revResults.rejectByChecker === "allowed" &&
+      revResults.reversalByMaker === 403 &&
+      revResults.reversalByChecker === "allowed" &&
+      JSON.stringify(revReads) === JSON.stringify(["GET A", "GET S", "GET A", "GET S"]),
+  );
+
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name
   // someone else as inputter and then pass Four-Eyes on their own record. Only the edited
   // version (recCurrNumber) may reach the core.
@@ -505,14 +617,14 @@ async function verifyServerFourEyes() {
     noAudit: withoutClientAudit({ title: "x" }),
   };
   recordTest(
-    "12.3 A save's audit block keeps only recCurrNumber: maker, authorizer, times, status and branch never reach the core",
+    "12.3 A save's audit block keeps only recCurrNumber (maker, authorizer, times, status and branch never reach the core) and is always sent, empty for a new record (the core NPEs without it)",
     { auditData: forged, auditFields: { recInputter: "SOMEONE.ELSE" } },
     stripped,
     JSON.stringify(stripped) ===
       JSON.stringify({
         withVersion: { title: "x", auditData: { recCurrNumber: 4 } },
-        coreName: { title: "x" },
-        noAudit: { title: "x" },
+        coreName: { title: "x", auditData: {} },
+        noAudit: { title: "x", auditData: {} },
       }),
   );
 }

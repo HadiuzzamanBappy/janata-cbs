@@ -27,6 +27,7 @@ import {
   sanitizeInquiryConfigRecord,
   sanitizeMenuTreeRecord,
   serializeFormConfigRecord,
+  toStoredFormConfig,
   unwrapRecordsPayload,
 } from "@/lib/data-parsers";
 import { type FormConfigRecord, formConfigRecordSchema } from "@/lib/data-schemas";
@@ -264,12 +265,17 @@ async function runSuite() {
   const readTypes = readLoose.frmElements.sections.map((s) => s.containerType);
   const backShape = storedBack.frmElements.elements.map((e) => e.containerType ?? e.NAME);
   const blocks = buildRenderBlocks(readLoose.frmElements.sections).map((b) => b.type);
+  // What /api/proxy forwards after its check: the stored shape again, never in-memory sections
+  const forwarded = formConfigRecordSchema.transform(toStoredFormConfig).parse(storedLayout)
+    .frmElements as { elements?: Array<{ NAME?: string; containerType?: string }> };
+  const forwardedShape = (forwarded.elements ?? []).map((e) => e.containerType ?? e.NAME);
   recordTest(
     "5b. Loose fields: bare entries read as 'field' sections, are written back bare, and each renders as its own full-width block",
     { elements: ["A", "card", "C"] },
-    { readTypes, backShape, blocks },
+    { readTypes, backShape, forwardedShape, blocks },
     JSON.stringify(readTypes) === JSON.stringify(["field", "card", "field"]) &&
       JSON.stringify(backShape) === JSON.stringify(["A", "card", "C"]) &&
+      JSON.stringify(forwardedShape) === JSON.stringify(["A", "card", "C"]) &&
       JSON.stringify(blocks) === JSON.stringify(["single", "single", "single"]),
   );
 

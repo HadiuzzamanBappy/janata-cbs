@@ -139,7 +139,7 @@ export function EmptyCanvasSplash(props: EmptyCanvasSplashProps) {
   const handleImportAllProperties = () => {
     if (!onAddSection || importableProperties.length === 0) return;
     for (const prop of importableProperties) {
-      onAddSection("card", { fields: [modelPropToFormElement(prop)], title: "" });
+      onAddSection("field", { fields: [modelPropToFormElement(prop)] });
     }
   };
 

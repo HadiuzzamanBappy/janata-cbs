@@ -3,7 +3,12 @@ import type { ZodType } from "zod";
 import { verifyUserRecordAccess, verifyZeroAuthAccess } from "@/lib/cbs-access";
 import { logger } from "@/lib/core-logger";
 import { normalizeAuditTimes } from "@/lib/core-utils";
-import { decodeProtobufValue, extractInquiryTotal, parseInquiryRecords } from "@/lib/data-parsers";
+import {
+  decodeProtobufValue,
+  extractInquiryTotal,
+  parseInquiryRecords,
+  toStoredFormConfig,
+} from "@/lib/data-parsers";
 import {
   type ApiResponse,
   type CbsWirePayload,
@@ -44,6 +49,10 @@ export const dynamic = "force-dynamic";
 
 const proxyLogger = logger.withContext("PROXY_API");
 
+/** A form is checked in its in-memory shape (`sections`), then forwarded in its stored one (`elements`). */
+const formConfigSave = formConfigSaveSchema.transform(toStoredFormConfig);
+const formConfigHold = formConfigRecordSchema.transform(toStoredFormConfig);
+
 /**
  * Config saves whose `data` is checked here too, so a direct API call can't skip the screen's rules.
  * A dedicated verb (SMC, SFC) is keyed by request type; a generic PUT or HLD by `<VERB>:<CONTROL>`.
@@ -53,11 +62,11 @@ const proxyLogger = logger.withContext("PROXY_API");
  */
 const SAVE_DATA_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
   [CbsRequestType.SMC]: modelConfigSaveSchema,
-  [CbsRequestType.SFC]: formConfigSaveSchema,
+  [CbsRequestType.SFC]: formConfigSave,
   [`${CbsRequestType.PUT}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigSaveSchema,
-  [`${CbsRequestType.PUT}:${CbsControlTable.FORM_CONFIG}`]: formConfigSaveSchema,
+  [`${CbsRequestType.PUT}:${CbsControlTable.FORM_CONFIG}`]: formConfigSave,
   [`${CbsRequestType.PUT}:${CbsControlTable.INQUIRY_CONFIG}`]: inquiryConfigSaveSchema,
-  [`${CbsRequestType.HLD}:${CbsControlTable.FORM_CONFIG}`]: formConfigRecordSchema,
+  [`${CbsRequestType.HLD}:${CbsControlTable.FORM_CONFIG}`]: formConfigHold,
   [`${CbsRequestType.HLD}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigRecordSchema,
   [`${CbsRequestType.HLD}:${CbsControlTable.INQUIRY_CONFIG}`]: inquiryConfigRecordSchema,
 };

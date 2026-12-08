@@ -1,0 +1,133 @@
+[
+    {
+        "context": {
+            "controlName": "USERS",
+            "servicePath": "URM",
+            "requestType": "GET",
+            "recordFunction": "Q",
+            "userId": "MA0329900",
+            "branchCode": "001",
+            "authLevel": 1,
+            "clientId": "URM-CLIENT",
+            "dateTime": "2026-11-12T13:25:00+06:00",
+            "ip": "192.168.1.100"
+        },
+        "data": {
+            "inqType": "DFA",
+            "perPage": 20,
+            "curPage": 1,
+            "queryData": [
+                {
+                    "queryField": "userName",
+                    "queryOperator": "eq",
+                    "queryValue": "Bappy"
+                }
+            ]
+        }
+    },
+    {
+        "status": "SUCCESS",
+        "statusCode": 200,
+        "idempotencyKey": null,
+        "message": "Transaction completed successfully.",
+        "data": {
+            "records": [
+                {
+                    "recordId": "ZZ0284570",
+                    "record": {
+                        "userName": "Bappy",
+                        "signOnName": "ZZ028459",
+                        "classification": null,
+                        "branchCode": null,
+                        "departmentCode": "JB0999",
+                        "startDateProfile": null,
+                        "endDateProfile": null,
+                        "startTime": null,
+                        "endTime": null,
+                        "timeOutMinutes": null,
+                        "maxAttempts": null,
+                        "roleId": null,
+                        "orgUnitId": null,
+                        "userPermission": null,
+                        "signOnOffLog": null,
+                        "securityMgmtL": null,
+                        "applicationLog": null,
+                        "functionIdLog": null,
+                        "inputDayMonth": null,
+                        "deactivationDate": null,
+                        "reactivationDate": null,
+                        "clearScreen": null,
+                        "dealerDesk": null,
+                        "maxSessions": null,
+                        "featureAccess": null,
+                        "dispoOfficer": null,
+                        "dispoRights": null,
+                        "signOnItem": null,
+                        "signOffItem": null,
+                        "processDept": null,
+                        "othBookAccess": null,
+                        "othBookBlock": null,
+                        "allowedDays": null,
+                        "dayStTime": null,
+                        "dayEndTime": null,
+                        "dateFormat": null,
+                        "offlineSmsProfile": null,
+                        "signOnRtn": null,
+                        "empBankId": null,
+                        "mobileNumber": null,
+                        "email": null,
+                        "userMgt": null
+                    }
+                },
+                {
+                    "recordId": "ZZ0284580",
+                    "record": {
+                        "userName": "Bappy",
+                        "signOnName": "ZZ028459",
+                        "classification": null,
+                        "branchCode": null,
+                        "departmentCode": "JB0999",
+                        "startDateProfile": null,
+                        "endDateProfile": null,
+                        "startTime": null,
+                        "endTime": null,
+                        "timeOutMinutes": null,
+                        "maxAttempts": null,
+                        "roleId": null,
+                        "orgUnitId": null,
+                        "userPermission": null,
+                        "signOnOffLog": null,
+                        "securityMgmtL": null,
+                        "applicationLog": null,
+                        "functionIdLog": null,
+                        "inputDayMonth": null,
+                        "deactivationDate": null,
+                        "reactivationDate": null,
+                        "clearScreen": null,
+                        "dealerDesk": null,
+                        "maxSessions": null,
+                        "featureAccess": null,
+                        "dispoOfficer": null,
+                        "dispoRights": null,
+                        "signOnItem": null,
+                        "signOffItem": null,
+                        "processDept": null,
+                        "othBookAccess": null,
+                        "othBookBlock": null,
+                        "allowedDays": null,
+                        "dayStTime": null,
+                        "dayEndTime": null,
+                        "dateFormat": null,
+                        "offlineSmsProfile": null,
+                        "signOnRtn": null,
+                        "empBankId": null,
+                        "mobileNumber": null,
+                        "email": null,
+                        "userMgt": null
+                    }
+                }
+            ]
+        },
+        "timestamp": "Tue, 08 Dec 2026 10:50:19 GMT+06:00"
+    }
+]

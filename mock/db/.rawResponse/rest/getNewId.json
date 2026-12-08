@@ -1,0 +1,26 @@
+[
+    {
+        "context": {
+            "controlName": "ACCOUNT",
+            "servicePath": "URM",
+            "requestType": "GET",
+            "recordFunction": "ID",
+            "userId": "MA0329900",
+            "branchCode": "001",
+            "authLevel": 1,
+            "clientId": "URM-CLIENT",
+            "dateTime": "2026-11-12T13:25:00+06:00",
+            "ip": "192.168.169.61"
+        }
+    },
+    {
+        "status": "SUCCESS",
+        "statusCode": 200,
+        "idempotencyKey": null,
+        "message": "Transaction completed successfully.",
+        "data": {
+            "recordId": "0100000000820"
+        },
+        "timestamp": "Tue, 08 Dec 2026 10:48:26 GMT+06:00"
+    }
+]

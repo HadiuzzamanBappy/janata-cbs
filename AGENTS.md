@@ -52,6 +52,7 @@ pnpm build              # production build
 pnpm start              # serve the production build
 pnpm lint               # Biome check only (no writes)
 pnpm lint:fix           # Biome format + safe fixes
+pnpm format             # Biome format only (writes)
 pnpm format:check       # Biome format check only (no writes)
 pnpm typecheck          # tsc --noEmit
 pnpm proto:gen          # regenerate src/lib/infra-grpc/generated/ (never hand-edit)

@@ -1,13 +1,20 @@
 import "server-only";
 
 import { ZodError } from "zod";
-import { serverConfig } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
-import { type ParsedUserAuthResult, parseAuthWirePayload } from "@/lib/data-parsers";
-import { type CurrentUser, isApiSuccess, type LoginInput } from "@/lib/data-schemas";
+import {
+  LoginRefusedError,
+  type ParsedUserAuthResult,
+  parseAuthWirePayload,
+} from "@/lib/data-parsers";
+import {
+  type CoreReply,
+  type CurrentUser,
+  isApiSuccess,
+  type LoginInput,
+} from "@/lib/data-schemas";
 import { createSession, destroySession } from "@/lib/infra-redis";
-import { grpcStatusToHttp, loginProcess } from "./client";
-import type { GrpcResponse } from "./generated/service";
+import { RestTransportError, restLogin } from "./rest-client";
 
 const log = logger.withContext("AUTH_SERVICE");
 
@@ -20,25 +27,24 @@ export interface LoginResult {
 }
 
 /**
- * Universal authentication service for CBS core login and session creation.
+ * Universal authentication service for CBS core login and session creation. `restLogin` signs in
+ * at the live core (`CORE_URL`) whatever `DATA_SOURCE` says.
  */
 export async function loginUser(input: LoginInput): Promise<LoginResult> {
-  let res: GrpcResponse;
+  let res: CoreReply;
   try {
     log.info(`Attempting login for user "${input.username}"`);
-    res = await loginProcess({
-      clientId: serverConfig.grpc.clientId,
-      username: input.username,
-      password: input.password,
-    });
+    res = await restLogin(input);
   } catch (err: unknown) {
     log.error(`Login process error for user "${input.username}"`, err);
-    const { status, message } = grpcStatusToHttp(err);
+    // Unreachable (503), timeout (504) or no CBS reply (502); anything else is a fault here
+    const isTransport = err instanceof RestTransportError;
+    const message = isTransport ? err.message : "Login could not be completed";
     return {
       success: false,
       error: message,
       errors: [message],
-      statusCode: status,
+      statusCode: isTransport ? err.status : 500,
     };
   }
 
@@ -50,31 +56,38 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
     return {
       success: false,
       error: res.message || "Invalid credentials",
-      errors: res.errors,
+      errors: res.errors ?? undefined,
       statusCode: failureStatus,
     };
   }
 
-  // Strict Invariant: a bearer token and a valid user (non-empty userId & branchCode). The parser
-  // validates the user and throws on a bad one; that is the core's fault, so it's a 502, not a 500.
+  // The parser refuses an unauthenticated or inactive user (403) and throws on a reply without
+  // userId, branchCode or token: that is the core's fault, so it's a 502, not a 500.
   let parsed: ParsedUserAuthResult | undefined;
   let errorDetails: string[] = [];
+  let failureStatus = 502;
   try {
     parsed = parseAuthWirePayload(res.data);
-    if (!parsed.token) errorDetails = ["Core authentication response missing bearer token"];
   } catch (err: unknown) {
-    errorDetails =
-      err instanceof ZodError
-        ? err.issues.map((issue) => issue.message)
-        : ["Core authentication response could not be read"];
+    if (err instanceof LoginRefusedError) {
+      failureStatus = 403;
+      errorDetails = [err.message];
+    } else {
+      errorDetails =
+        err instanceof ZodError
+          ? err.issues.map((issue) => issue.message)
+          : ["Core authentication response could not be read"];
+    }
   }
-  if (!parsed || errorDetails.length > 0) {
-    log.error(`Login payload validation failed for "${input.username}"`, { errors: errorDetails });
+  if (!parsed) {
+    log.error(`Login refused or unreadable for "${input.username}" (${failureStatus})`, {
+      errors: errorDetails,
+    });
     return {
       success: false,
       error: errorDetails[0],
       errors: errorDetails,
-      statusCode: 502,
+      statusCode: failureStatus,
     };
   }
 

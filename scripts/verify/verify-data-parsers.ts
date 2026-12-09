@@ -5,7 +5,7 @@
  * parser capability exposed by `@/lib/data-parsers` with explicit Input and Output visualization:
  * 1. Protobuf Value Decoding (decodeProtobufValue: decodes string_value, struct_value, list_value)
  * 2. Record Envelope Unwrapping (unwrapRecordsPayload: extracts arrays; never re-decodes)
- * 3. Operator Auth Response Parsing (parseAuthWirePayload: maps session fields & RIDASHL rights)
+ * 3. Operator Auth Response Parsing (parseAuthWirePayload: the REST login reply to the session user)
  * 4. Combined GFC Specification Parsing (parseGfcResponse: extracts model and presentation)
  * 5. Form Config Spec Sanitization (sanitizeFormConfigRecord: cleans sparse database wire layout)
  * 6. Model Config Spec Sanitization (sanitizeModelConfigRecord: cleans table metadata)
@@ -19,6 +19,7 @@
 import { buildRenderBlocks } from "@/lib/cbs-form-spec";
 import {
   decodeProtobufValue,
+  LoginRefusedError,
   parseAuthWirePayload,
   parseGfcResponse,
   parseInquiryConfig,
@@ -31,6 +32,7 @@ import {
   unwrapRecordsPayload,
 } from "@/lib/data-parsers";
 import { type FormConfigRecord, formConfigRecordSchema } from "@/lib/data-schemas";
+import { DEFAULT_ACCESSIBILITY } from "@/types";
 
 interface TestCase {
   title: string;
@@ -124,34 +126,78 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 3. Authentication Wire Payload Parser
+  // 3. Authentication Wire Payload Parser (the `data` of the REST core's login reply)
   // ----------------------------------------------------------------------------
   const authPayload = {
-    userId: "OP100",
-    fullName: "Chief Teller",
-    branchCode: "001",
-    branchName: "Corporate Branch",
-    txnDate: "2026-11-03",
-    userRole: ["TELLER"],
-    accessibility: ["R", "S"],
-    commandLine: true,
-    token: "mock-jwt-session-token",
+    user: {
+      userName: "MD. MARUF HOSSAIN",
+      signOnName: "MA032990",
+      branchCode: "JB9999",
+      txnDate: "2026-01-07",
+      timeOutMinutes: 10.0,
+      roleId: "DEVELOPER",
+    },
+    userActivity: { roleId: "DEVELOPER", isActive: true },
+    authenticated: true,
+    jwtToken: "core-jwt-token",
   };
   const authResult = parseAuthWirePayload(authPayload);
+  const authUser = authResult.currUser;
+  const withUser = (user: Record<string, unknown>) =>
+    parseAuthWirePayload({ ...authPayload, user: { ...authPayload.user, ...user } }).currUser;
+  const sentFlags = withUser({ commandLine: false, initLogin: true });
+  const noTimeout = withUser({ timeOutMinutes: null });
+  const zeroTimeout = withUser({ timeOutMinutes: 0 });
+  const outcomeOf = (data: unknown) => {
+    try {
+      parseAuthWirePayload(data);
+      return "accepted";
+    } catch (error) {
+      return error instanceof LoginRefusedError ? "refused" : "invalid";
+    }
+  };
+  const authOutcomes = {
+    inactive: outcomeOf({ ...authPayload, userActivity: { isActive: false } }),
+    unauthenticated: outcomeOf({ ...authPayload, authenticated: false }),
+    noToken: outcomeOf({ ...authPayload, jwtToken: "" }),
+    noBranch: outcomeOf({ ...authPayload, user: { ...authPayload.user, branchCode: "" } }),
+    noSignOn: outcomeOf({ ...authPayload, user: { ...authPayload.user, signOnName: "" } }),
+  };
 
   recordTest(
-    "3. Auth Wire Parsing: Extracts CurrentUser session profile and parses 'RS' rights",
-    authPayload,
+    "3. Auth Wire Parsing: the core's login reply becomes the session user (signOnName as userId, defaults, refusals)",
+    { signOnName: authPayload.user.signOnName },
     {
-      userId: authResult.currUser.userId,
-      accessibility: authResult.currUser.accessibility,
-      token: authResult.token,
+      userId: authUser.userId,
+      branchCode: authUser.branchCode,
+      txnDate: authUser.txnDate,
+      userRole: authUser.userRole,
+      idleTimeoutMinutes: authUser.idleTimeoutMinutes,
+      commandLine: authUser.commandLine,
+      initLogin: authUser.initLogin,
+      rights: authUser.accessibility?.length,
+      sentFlags: { commandLine: sentFlags.commandLine, initLogin: sentFlags.initLogin },
+      ...authOutcomes,
     },
-    authResult.currUser.userId === "OP100" &&
-      Boolean(authResult.currUser.accessibility?.includes("R")) &&
-      Boolean(authResult.currUser.accessibility?.includes("S")) &&
-      !authResult.currUser.accessibility?.includes("I") &&
-      authResult.token === "mock-jwt-session-token",
+    authUser.userId === "MA032990" &&
+      authUser.fullName === "MD. MARUF HOSSAIN" &&
+      authUser.branchCode === "JB9999" &&
+      authUser.txnDate === "2026-01-07" &&
+      authUser.userRole?.[0] === "DEVELOPER" &&
+      authUser.idleTimeoutMinutes === 10 &&
+      authUser.commandLine === true &&
+      authUser.initLogin === false &&
+      DEFAULT_ACCESSIBILITY.every((right) => authUser.accessibility?.includes(right)) &&
+      authResult.token === "core-jwt-token" &&
+      sentFlags.commandLine === false &&
+      sentFlags.initLogin === true &&
+      noTimeout.idleTimeoutMinutes === undefined &&
+      zeroTimeout.idleTimeoutMinutes === undefined &&
+      authOutcomes.inactive === "refused" &&
+      authOutcomes.unauthenticated === "refused" &&
+      authOutcomes.noToken === "invalid" &&
+      authOutcomes.noBranch === "invalid" &&
+      authOutcomes.noSignOn === "invalid",
   );
 
   // ----------------------------------------------------------------------------

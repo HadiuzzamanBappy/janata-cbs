@@ -54,13 +54,9 @@ export function AuthSplitCard({ currentDate, children }: AuthSplitCardProps) {
 
         {/* Center Hero Statement */}
         <div className="relative z-10 my-auto max-w-xl py-12">
-          <p className="text-xs font-medium text-primary mb-4 tracking-wide">
-            JBPLC — Core Banking System
-          </p>
           <h1 className="text-4xl xl:text-5xl tracking-tight leading-[1.12] text-foreground">
-            <span className="block font-light">Trusted</span>
-            <span className="block font-light">banking,</span>
-            <span className="block font-bold">at every counter.</span>
+            <span className="block font-light">Trusted banking</span>
+            <span className="block font-thin">at every counter.</span>
           </h1>
         </div>
 

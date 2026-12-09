@@ -78,7 +78,7 @@ Every unit is imported through its `index.ts` (or `server.ts` for server-only co
 
 **Take away:** the session lives in Redis on the server, and the browser holds only a cookie. User and branch are always read from the server session, never trusted from the client. A first sign-on (`initLogin`) is sent to `/change-password` before anything else works.
 
-**Exercise:** draw the sign-on sequence on paper: form → `/api/login` → core (or mock) → session → redirect.
+**Exercise:** draw the sign-on sequence on paper: form → `/api/login` → core (`POST {CORE_URL}/auth/login`) → session → redirect.
 
 ---
 

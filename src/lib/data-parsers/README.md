@@ -9,7 +9,7 @@ Layer L1: turns what the core sends into typed domain records (checked against `
 | File                           | Direction | Contents                                                                                                                                                                                                                                                                                                             |
 | ------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `protobuf-decoder.ts`          | in        | `decodeProtobufValue()` unwraps Protobuf `Value` / `Struct` / `ListValue` into plain JSON. `unwrapRecordsPayload()` pulls the list out of `data.records`, `data.list` or a bare array. `extractRecordInputter()` finds a single record's maker (`recInputter`) for the proxy's Four-Eyes check.                      |
-| `auth-parser.ts`               | in        | `parseAuthWirePayload()`: login response → `CurrentUser` + token (used by `infra-grpc/auth.ts`)                                                                                                                                                                                                                      |
+| `auth-parser.ts`               | in        | `parseAuthWirePayload()`: the REST core's login reply (plain JSON) → `CurrentUser` + token, with the login defaults and all rights; refuses an unauthenticated or inactive user (used by `infra-grpc/auth.ts`)                                                                                                       |
 | `inquiry-rows-parser.ts`       | in        | `parseInquiryRecords()`: INQ result set → `InquiryRow[]`. Runs **only** in `/api/proxy`.                                                                                                                                                                                                                             |
 | `form-config-parser.ts`        | in        | `parseGfcResponse()`: form-config response → `ModelConfigRecord` + `FormConfigRecord`. Any non-empty `FORMCONTROL` is a stored layout; one that fails the read schema is repaired (each invalid part dropped and listed in `repairs`) so the designer can open and fix it. Running screens refuse a repaired layout. |
 | `form-config-serializer.ts`    | out       | `sanitizeFormConfigRecord()`                                                                                                                                                                                                                                                                                         |
@@ -23,7 +23,7 @@ Layer L1: turns what the core sends into typed domain records (checked against `
 ## ⚙️ Where each stage runs
 
 ```text
-core response ──► decodeProtobufValue()      server only, once: /api/proxy (+ parseInquiryRecords for INQ), and login
+core response ──► decodeProtobufValue()      server only, once: /api/proxy (+ parseInquiryRecords for INQ)
                          │
                          ▼  plain JSON reaches the browser
                   unwrapRecordsPayload() + *-parser.ts    client or server: map keys, apply defaults, safeParse
@@ -41,7 +41,7 @@ designer state ──► sanitize*Record()          before a save: drop client-o
 
 ## 🔒 Rules
 
-1. **Decode once, on the server.** `decodeProtobufValue()` is called only in `/api/proxy` and in the login parser. Client-side parsers receive decoded data and must never decode again. Decoding twice is not safe: a real record attribute named `fields` would be flattened.
+1. **Decode once, on the server.** `decodeProtobufValue()` is called only in `/api/proxy` (the REST login reply is plain JSON). Client-side parsers receive decoded data and must never decode again. Decoding twice is not safe: a real record attribute named `fields` would be flattened.
 2. **Parsers report failure, they don't throw.** `parseGfcResponse()`, `parseInquiryConfig()`, `parseMNU()` and `parseMenuTreeRecord()` return `{ success: true, data }` or `{ success: false, error }`, and validate with `safeParse` against their schema.
 3. **Sanitizers are total: `(record: T) => T`.** Callers never write `sanitize(x) || x`. Sanitizers remove client-only IDs (such as `f_…` and `tab_…`) and default values, so they never reach the core.
 4. **One file per domain**, holding both the parser and the sanitizer. Split it into `<domain>-parser.ts` and `<domain>-serializer.ts` only when it grows past the helper size budget in `AGENTS.md`, or when the parts run in different places (that's why `inquiry-rows-parser.ts` is separate). Callers import from the barrel, so a split never affects them.

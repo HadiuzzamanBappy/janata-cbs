@@ -11,9 +11,9 @@ It enforces a strict security boundary (`import "server-only"`), maintains a laz
 ```text
 src/lib/infra-grpc/
 ├── auth.ts         # loginUser / logoutUser: core login, then createSession / destroySession in @/lib/infra-redis
-├── client.ts       # Channel pooling, TLS, 16 MB limit, RPC callers (loginProcess, financialProcess, nonFinancialProcess), status mapping
+├── client.ts       # Channel pooling, TLS, 16 MB limit, RPC callers (financialProcess, nonFinancialProcess), status mapping
 ├── dispatch.ts     # Routes by servicePath to the core or a microservice (gRPC or REST), financial detection
-├── rest-client.ts  # REST transport for http(s) services: same flat request as JSON POST, Bearer token
+├── rest-client.ts  # REST: core login (sendToCore, restLogin) and http(s) services (same flat request as JSON POST, Bearer token)
 ├── generated/      # Protobuf compiled TypeScript stubs (ts-proto) for GrpcServiceClient, GrpcRequest, GrpcResponse
 └── index.ts        # Server-only barrel export
 ```
@@ -92,7 +92,7 @@ const response = await dispatch(envelope, session.token);
 - `default` is the core: gRPC at `GRPC_HOST`.
 - Any other name comes from `SERVICE_<NAME>_URL`. A `host:port` address is gRPC (same contract as the core). An `http(s)://` address is REST: `rest-client.ts` POSTs the same flat `GrpcRequest` plus `servicePath` as JSON to that exact URL, with `Authorization: Bearer <core token>` and the `GRPC_TIMEOUT_MS` deadline. The reply must be the CBS envelope.
 - An unregistered name fails with `503` (`Service "x" is not available`) and is never sent to the core. REST failures map to `503` (unreachable), `504` (timeout) and `502` (reply without a CBS envelope).
-- Login always goes to the core. Static mode (`DATA_SOURCE=static`) ignores `servicePath`. The routing table is logged once at start-up (`Services: default → grpc …, finxurm → rest http://…`).
+- Login always goes to the live REST core (`POST {CORE_URL}/auth/login`), whatever `DATA_SOURCE` says. Static mode (`DATA_SOURCE=static`) ignores `servicePath`. The routing table is logged once at start-up (`Services: default → grpc …, finxurm → rest http://…`).
 
 ### 3. Authentication & Session Management (`loginUser`, `logoutUser`)
 
@@ -103,13 +103,15 @@ const result = await loginUser({ username: "teller01", password: "secret" });
 await logoutUser();
 ```
 
+`loginUser` calls `restLogin` (`rest-client.ts`), which goes through `sendToCore`: one JSON POST to `CORE_URL` + path with the `CORE_TIMEOUT_MS` deadline. The reply must be the core's envelope. `parseAuthWirePayload` turns it into the session user. Failures: unreachable `503`, timeout `504`, no CBS reply or a missing required field `502`, an unauthenticated or inactive user `403`, a core failure keeps the core's status and message.
+
 ### 4. Offline / Static Mock Fallback
 
 When `serverConfig.dataSource === "static"`, `isStaticMode()` returns `true`:
 
 - `dispatch()` routes to `mockDispatch()`
 - `financialProcess()` / `nonFinancialProcess()` route to `mockProcess()`
-- `loginProcess()` routes to `handleLogin()`
+- Login does not: it always goes to the live core.
 
 ---
 
@@ -117,7 +119,7 @@ When `serverConfig.dataSource === "static"`, `isStaticMode()` returns `true`:
 
 1. **Strict Server Boundary (`import "server-only"`):** Keeps `@grpc/grpc-js` out of browser bundles.
 2. **Connection Channel Pooling (`__grpcClientPool`):** Reuses persistent HTTP/2 channels per normalized `host:port` target.
-3. **Message Limits, Keepalive & Deadlines:** 16 MB max send/receive message size, `60s / 20s` keepalive, and `serverConfig.grpc.timeoutMs` call deadlines on all RPCs including `loginProcess`.
+3. **Message Limits, Keepalive & Deadlines:** 16 MB max send/receive message size, `60s / 20s` keepalive, and `serverConfig.grpc.timeoutMs` call deadlines on all RPCs. REST calls use `CORE_TIMEOUT_MS` (core) and `GRPC_TIMEOUT_MS` (services).
 4. **gRPC-to-HTTP Status Mapping:** `grpcStatusToHttp()` translates `@grpc/grpc-js` error codes (`CANCELLED` → `499`, `INVALID_ARGUMENT` → `400`, `UNAUTHENTICATED` → `401`, `PERMISSION_DENIED` → `403`, `NOT_FOUND` → `404`, `ALREADY_EXISTS` / `ABORTED` → `409`, `FAILED_PRECONDITION` → `412`, `RESOURCE_EXHAUSTED` → `429`, `UNIMPLEMENTED` → `501`, `UNAVAILABLE` → `503`, `DEADLINE_EXCEEDED` → `504`, `INTERNAL` / `DATA_LOSS` → `500`). A downstream 401 also ends the BFF session in `/api/proxy` and `/api/change-password`, so the login page never sends the user back with a token the core rejects. Any failure code outside 400–599 is sent as 400 (FAIL) or 502 (ERROR) by `failureHttpStatus()` (`src/app/api/_lib/response.ts`).
 
 ---

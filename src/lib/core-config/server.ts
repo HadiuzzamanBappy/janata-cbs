@@ -81,11 +81,6 @@ export const serverConfig = {
     url: env.CORE_URL,
     timeoutMs: env.CORE_TIMEOUT_MS,
     clientId: env.CLIENT_ID,
-    paths: {
-      login: "/auth/login",
-      logout: "/auth/logout",
-      transaction: "/transaction",
-    },
   },
 
   // 4. Caching Layer (Redis)

@@ -47,58 +47,45 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 /* -------------------------------------------------------------------------- */
 
 /**
- * Normalizes operator accessibility rights from either an array or string.
- * Supports:
- * - Arrays: ["R", "I", "D", "A", "S", "H", "L"] -> preserved as string[]
- * - String flags: "RIDASHL" or "RS" -> split into individual capability codes ["R", "S"]
- * - Delimited strings: "R, I, D" or "R S D" -> parsed into array of codes
+ * `data` of the REST core's login reply: only the fields the session uses. Plain `z.object`, so
+ * every other field the core sends is dropped. The deployed core doesn't send `userId` yet, so
+ * the session uses `signOnName` as the user ID for now.
  */
-const accessibilitySchema = z
-  .union([z.array(z.string()), z.string()])
-  .nullish()
-  .transform((val) => {
-    if (!val) return [];
-    if (Array.isArray(val)) {
-      return val.map((item) => String(item).trim()).filter(Boolean);
-    }
-    const str = String(val).trim();
-    if (!str) return [];
-    if (str.includes(",")) {
-      return str
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    }
-    if (str.includes(" ")) {
-      return str
-        .split(/\s+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-    }
-    // String of single-character capability codes (e.g. "RIDASHL", "RS")
-    return str
-      .split("")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  })
-  .default([]);
+const requiredLoginText = (message: string) => z.string({ error: message }).trim().min(1, message);
+
+export const coreLoginDataSchema = z.object({
+  user: z.object({
+    signOnName: requiredLoginText("The core's login reply has no signOnName"),
+    userName: z.string().nullish(),
+    branchCode: requiredLoginText("The core's login reply has no branchCode"),
+    roleId: z.string().nullish(),
+    timeOutMinutes: z.number().nullish(),
+    txnDate: z.string().nullish(),
+    initLogin: z.boolean().nullish(),
+    commandLine: z.boolean().nullish(),
+  }),
+  userActivity: z.object({ isActive: z.boolean() }),
+  authenticated: z.boolean(),
+  jwtToken: requiredLoginText("The core's login reply has no token"),
+});
 
 /**
- * Universal authenticated CBS operator profile and session envelope.
- * Ingested from gRPC / Protobuf and persisted in Redis server session.
- * Pure representation of database session without duplicate entries.
+ * Universal authenticated CBS operator profile and session envelope, persisted in the server
+ * session. `commandLine` and `initLogin` have no default here: the login parser sets both.
  */
 export const currentUserSchema = z.object({
   userId: z.string().trim().min(1, "User ID is required"),
   branchCode: z.string().trim().min(1, "Branch Code is required"),
   fullName: z.string().default(""),
   userRole: z.array(z.string()).default([]),
-  accessibility: accessibilitySchema,
+  /** The user's record-function rights. The core doesn't send rights yet: the login parser gives every user all of them. */
+  accessibility: z.array(z.string()),
   branchName: z.string().default(""),
   txnDate: z.string().default(""),
-  commandLine: z.boolean().default(false),
-  initLogin: z.boolean().default(false),
+  commandLine: z.boolean(),
+  initLogin: z.boolean(),
   userStatus: z.number().int().default(1),
+  idleTimeoutMinutes: z.number().int().positive().optional(),
 });
 
 export type CurrentUser = z.infer<typeof currentUserSchema>;

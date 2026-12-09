@@ -7,14 +7,9 @@ import {
   Metadata,
   type ServiceError,
 } from "@grpc/grpc-js";
-import { handleLogin, mockProcess } from "@mock/core";
+import { mockProcess } from "@mock/core";
 import { serverConfig } from "@/lib/core-config/server";
-import {
-  type GrpcRequest,
-  type GrpcResponse,
-  GrpcServiceClient,
-  type LoginRequest,
-} from "./generated/service";
+import { type GrpcRequest, type GrpcResponse, GrpcServiceClient } from "./generated/service";
 
 const MAX_GRPC_MESSAGE_BYTES = 16 * 1024 * 1024; // 16 MB for large INQ / GFC payloads
 
@@ -97,18 +92,6 @@ function invokeProcessRpc(
       ? client.financialProcess(req, metadata, options, cb)
       : client.nonFinancialProcess(req, metadata, options, cb),
   );
-}
-
-/**
- * Unauthenticated RPC: Authenticates user credentials with the backend CBS host.
- */
-export function loginProcess(req: LoginRequest): Promise<GrpcResponse> {
-  if (isStaticMode()) {
-    return handleLogin(req);
-  }
-
-  const client = getClient(serverConfig.grpc.host);
-  return unaryCall((cb) => client.loginProcess(req, new Metadata(), createCallOptions(), cb));
 }
 
 /**

@@ -161,6 +161,14 @@ export function isAllowedPair(
   return functions.includes((recordFunction ?? "").trim().toUpperCase());
 }
 
+/** The core's HTTP paths, under `CORE_URL`. */
+export const CbsCorePath = {
+  LOGIN: "/auth/login",
+  LOGOUT: "/auth/logout",
+  TRANSACTION: "/transaction",
+} as const;
+export type CbsCorePath = (typeof CbsCorePath)[keyof typeof CbsCorePath];
+
 /** `queryData.listMode` of a `GET` + `L`: whole records, or record IDs only. */
 export const CbsListMode = {
   RECORDS: "RECORDS",

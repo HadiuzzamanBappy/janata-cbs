@@ -97,13 +97,15 @@ async function runSuite() {
 
   // 3. User Session Profile Contract
   const sampleUser = {
-    userId: "ZZ028459",
+    userId: "ZZ0284590",
     fullName: "MD. HADIUZZAMAN BAPPY",
     userRole: ["MAKER"],
     accessibility: ["R", "I", "D", "A", "S", "H", "L"],
     branchCode: "JB9999",
     branchName: "Head Office",
     txnDate: "2026-11-02",
+    commandLine: true,
+    initLogin: false,
   };
   const userResult = currentUserSchema.safeParse(sampleUser);
   recordTest(

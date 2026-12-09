@@ -1,36 +1,48 @@
-import { type CurrentUser, currentUserSchema } from "@/lib/data-schemas";
-import { decodeProtobufValue } from "./protobuf-decoder";
+import { type CurrentUser, coreLoginDataSchema, currentUserSchema } from "@/lib/data-schemas";
+import { DEFAULT_ACCESSIBILITY } from "@/types";
 
 export interface ParsedUserAuthResult {
   currUser: CurrentUser;
   token: string;
 }
 
+/** The core answered the login but refuses the user (not authenticated, or inactive): a 403. */
+export class LoginRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LoginRefusedError";
+  }
+}
+
+/** A positive timeout in whole minutes, or undefined so `NEXT_PUBLIC_LOGOUT_TIME` applies. */
+function idleTimeoutOf(minutes: number | null | undefined): number | undefined {
+  return minutes && minutes > 0 ? Math.max(1, Math.floor(minutes)) : undefined;
+}
+
 /**
- * Strict parser to map CBS authentication wire payload into a CurrentUser domain session.
- * Purely extracts exact database wire fields without alternative fallbacks.
- * Accessibility is 1:1 with mock and core contracts.
+ * Maps the `data` of the REST core's login reply to the session user. Throws a `ZodError` when
+ * the reply lacks a required field (the core's fault, a 502) and `LoginRefusedError` when the core
+ * refuses the user. The login defaults live here only: a missing `initLogin` is `false`, a
+ * missing `commandLine` is `true`, and a value the core sends is kept.
  */
 export function parseAuthWirePayload(data: unknown): ParsedUserAuthResult {
-  const f = decodeProtobufValue<Record<string, unknown>>(data);
+  const login = coreLoginDataSchema.parse(data);
+  if (!login.authenticated) throw new LoginRefusedError("The core did not authenticate this user");
+  if (!login.userActivity.isActive) throw new LoginRefusedError("User is inactive");
 
-  const rawUser = {
-    userId: typeof f.userId === "string" ? f.userId.trim() : "",
-    fullName: typeof f.fullName === "string" ? f.fullName.trim() : "",
-    branchCode: typeof f.branchCode === "string" ? f.branchCode.trim() : "",
-    branchName: typeof f.branchName === "string" ? f.branchName.trim() : "",
-    txnDate: typeof f.txnDate === "string" ? f.txnDate.trim() : "",
-    userRole: Array.isArray(f.userRole) ? f.userRole.map(String) : [],
-    accessibility: f.accessibility,
-    commandLine: f.commandLine === true,
-    initLogin: f.initLogin === true,
-    userStatus: typeof f.userStatus === "number" ? f.userStatus : 1,
-  };
+  const { user } = login;
+  const currUser = currentUserSchema.parse({
+    userId: user.signOnName,
+    fullName: user.userName?.trim() ?? "",
+    branchCode: user.branchCode,
+    txnDate: user.txnDate?.trim() ?? "",
+    userRole: user.roleId ? [user.roleId] : [],
+    accessibility: DEFAULT_ACCESSIBILITY,
+    commandLine: user.commandLine ?? true,
+    initLogin: user.initLogin ?? false,
+    userStatus: 1, // active: an inactive user was refused above
+    idleTimeoutMinutes: idleTimeoutOf(user.timeOutMinutes),
+  });
 
-  const currUser = currentUserSchema.parse(rawUser);
-
-  return {
-    currUser,
-    token: typeof f.token === "string" ? f.token : "",
-  };
+  return { currUser, token: login.jwtToken };
 }

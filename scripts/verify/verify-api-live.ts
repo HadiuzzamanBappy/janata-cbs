@@ -89,7 +89,7 @@ async function runSuite() {
   const typeModule = await import("@/types");
   const { CbsRequestType, CbsRecordFunction } = typeModule;
   const { dispatch } = await import("@/lib/infra-grpc/dispatch");
-  const { loginProcess } = await import("@/lib/infra-grpc/client");
+  const { restLogin } = await import("@/lib/infra-grpc/rest-client");
   const schemasModule = await import("@/lib/data-schemas");
   const { cbsWirePayloadSchema } = schemasModule;
 
@@ -109,21 +109,18 @@ async function runSuite() {
   console.log("\n── 1. Operator Authentication & Live Token Handshake ──");
   try {
     const loginPayload = {
-      clientId: serverConfig.grpc.clientId,
       username: process.env.TEST_USERNAME || "ZZ028459",
       password: process.env.TEST_PASSWORD || "sc1234567",
     };
 
-    const loginRes = await loginProcess(loginPayload);
-    const loginData = loginRes.data
-      ? decodeProtobufValue<Record<string, unknown>>(loginRes.data)
-      : {};
+    const loginRes = await restLogin(loginPayload);
+    const loginData = (loginRes.data ?? {}) as Record<string, unknown>;
     loggedInUserId = String(loginData.userId || loginPayload.username);
-    authToken = String(loginData.token || loginRes.idempotencyKey || "mock-token-session");
+    authToken = String(loginData.jwtToken || "mock-token-session");
 
     recordTest(
       "1.1 Authenticates operator credentials and exchanges for bearer token",
-      { clientId: loginPayload.clientId, username: loginPayload.username },
+      { username: loginPayload.username },
       {
         status: loginRes.status,
         statusCode: loginRes.statusCode,
@@ -133,7 +130,7 @@ async function runSuite() {
       loginRes.status === "SUCCESS" ||
         loginRes.statusCode === 200 ||
         serverConfig.dataSource === "static",
-      loginRes.status !== "SUCCESS" ? loginRes.message : undefined,
+      loginRes.status !== "SUCCESS" ? (loginRes.message ?? undefined) : undefined,
     );
   } catch (err: unknown) {
     recordTest(

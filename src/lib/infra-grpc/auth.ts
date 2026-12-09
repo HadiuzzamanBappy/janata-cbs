@@ -13,8 +13,8 @@ import {
   isApiSuccess,
   type LoginInput,
 } from "@/lib/data-schemas";
-import { createSession, destroySession } from "@/lib/infra-redis";
-import { RestTransportError, restLogin } from "./rest-client";
+import { createSession, destroySession, getFromSession } from "@/lib/infra-redis";
+import { RestTransportError, restLogin, restLogout } from "./rest-client";
 
 const log = logger.withContext("AUTH_SERVICE");
 
@@ -99,9 +99,19 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
 }
 
 /**
- * Terminate active user session from Redis and cookies.
+ * Signs the user out at the core with the session's token, then always ends the local session
+ * (Redis and cookies): a core that is down or refuses never keeps the operator signed in here.
  */
 export async function logoutUser(): Promise<void> {
   log.info("Terminating user session");
+  const token = await getFromSession("token");
+  if (token) {
+    try {
+      const res = await restLogout(token);
+      if (!isApiSuccess(res)) log.warn(`Core logout refused (${res.statusCode}): ${res.message}`);
+    } catch (err) {
+      log.warn("Core logout failed; ending the local session anyway", err);
+    }
+  }
   await destroySession();
 }

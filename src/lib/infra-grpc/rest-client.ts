@@ -88,6 +88,11 @@ export function restLogin({ username, password }: LoginInput): Promise<CoreReply
   return sendToCore(CbsCorePath.LOGIN, { username, password }, "");
 }
 
+/** Signs out at the core: `/auth/logout` with an empty body and the session's bearer token. */
+export function restLogout(token: string): Promise<CoreReply> {
+  return sendToCore(CbsCorePath.LOGOUT, {}, token);
+}
+
 /**
  * Sends the same flat request the core receives over gRPC (plus `servicePath`) as a JSON POST to
  * the service's endpoint URL, with the core login token as `Authorization: Bearer` and the

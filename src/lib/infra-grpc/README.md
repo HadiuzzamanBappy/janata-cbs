@@ -10,10 +10,10 @@ It enforces a strict security boundary (`import "server-only"`), maintains a laz
 
 ```text
 src/lib/infra-grpc/
-├── auth.ts         # loginUser / logoutUser: core login, then createSession / destroySession in @/lib/infra-redis
+├── auth.ts         # loginUser / logoutUser: core login / logout, then createSession / destroySession in @/lib/infra-redis
 ├── client.ts       # Channel pooling, TLS, 16 MB limit, RPC callers (financialProcess, nonFinancialProcess), status mapping
 ├── dispatch.ts     # Routes by servicePath to the core or a microservice (gRPC or REST), financial detection
-├── rest-client.ts  # REST: core login (sendToCore, restLogin) and http(s) services (same flat request as JSON POST, Bearer token)
+├── rest-client.ts  # REST: core login and logout (sendToCore, restLogin, restLogout) and http(s) services (same flat request as JSON POST, Bearer token)
 ├── generated/      # Protobuf compiled TypeScript stubs (ts-proto) for GrpcServiceClient, GrpcRequest, GrpcResponse
 └── index.ts        # Server-only barrel export
 ```
@@ -104,6 +104,8 @@ await logoutUser();
 ```
 
 `loginUser` calls `restLogin` (`rest-client.ts`), which goes through `sendToCore`: one JSON POST to `CORE_URL` + path with the `CORE_TIMEOUT_MS` deadline. The reply must be the core's envelope. `parseAuthWirePayload` turns it into the session user. Failures: unreachable `503`, timeout `504`, no CBS reply or a missing required field `502`, an unauthenticated or inactive user `403`, a core failure keeps the core's status and message.
+
+`logoutUser` calls `restLogout` (`POST {CORE_URL}/auth/logout`, empty body, the session's bearer token), then always destroys the local session: if the core is down or refuses, it logs a warning and the operator is still signed out here.
 
 ### 4. Offline / Static Mock Fallback
 

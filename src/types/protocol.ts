@@ -129,7 +129,7 @@ export function isCbsMutationRequest(requestType: string): boolean {
 
 /**
  * The one table of what may be sent: each request type with the record functions it carries.
- * The proxy's pair check, the rights check, the offline core and `verify:client` read it, and
+ * The proxy's pair check, the rights check and `verify:client` read it, and
  * none keeps a list of its own. A new record function is one entry here.
  */
 export const CBS_REQUEST_PAIRS = {

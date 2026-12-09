@@ -28,7 +28,18 @@ type SessionPatch = Partial<Omit<SessionData, "createdAt" | "currUser">> & {
 /* -------------------------------------------------------------------------- */
 
 const COOKIE_NAME = serverConfig.auth.cookieName;
-const TTL_SECONDS = serverConfig.auth.sessionMaxAgeSeconds;
+const DEFAULT_TTL_SECONDS = serverConfig.auth.sessionMaxAgeSeconds;
+
+/**
+ * A session's sliding lifetime: the user's idle timeout from the core, else
+ * `NEXT_PUBLIC_LOGOUT_TIME`, plus one minute so the browser's own idle logout comes first.
+ */
+function ttlSecondsOf(currUser: CurrentUser): number {
+  const minutes = currUser.idleTimeoutMinutes;
+  return minutes ? (minutes + 1) * 60 : DEFAULT_TTL_SECONDS;
+}
+
+const sessionTtl = (session: SessionData) => ttlSecondsOf(session.currUser);
 
 declare global {
   var __memorySessionStore: Map<string, SessionData> | undefined;
@@ -55,19 +66,30 @@ const getUserSessionRedisKey = (userId: string): string =>
  * Memory holds only what Redis couldn't store (cache disabled, or Redis down), and such an entry
  * moves back to Redis on the first read after recovery.
  */
-async function load<T>(redisKey: string, memory: Map<string, T>, id: string): Promise<T | null> {
+async function load<T>(
+  redisKey: string,
+  memory: Map<string, T>,
+  id: string,
+  ttlOf: (value: T) => number,
+): Promise<T | null> {
   const stored = await cacheRead<T>(redisKey);
   if (stored === undefined) return memory.get(id) ?? null; // Redis disabled or unavailable
   if (stored !== null) return stored;
 
   const pending = memory.get(id); // written while Redis was unavailable
   if (pending === undefined) return null;
-  if (await cacheSet(redisKey, pending, TTL_SECONDS)) memory.delete(id);
+  if (await cacheSet(redisKey, pending, ttlOf(pending))) memory.delete(id);
   return pending;
 }
 
-async function save<T>(redisKey: string, memory: Map<string, T>, id: string, value: T) {
-  if (await cacheSet(redisKey, value, TTL_SECONDS)) {
+async function save<T>(
+  redisKey: string,
+  memory: Map<string, T>,
+  id: string,
+  value: T,
+  ttlSeconds: number,
+) {
+  if (await cacheSet(redisKey, value, ttlSeconds)) {
     memory.delete(id);
     return;
   }
@@ -80,11 +102,11 @@ async function drop<T>(redisKey: string, memory: Map<string, T>, id: string): Pr
   await cacheDelete(redisKey);
 }
 
-/** Memory sessions are not swept by a Redis TTL, so expired ones are removed here. */
+/** Memory sessions are not swept by a Redis TTL, so expired ones (each by its own lifetime) go here. */
 function pruneExpiredMemorySessions(): void {
-  const cutoff = Date.now() - TTL_SECONDS * 1000;
+  const now = Date.now();
   for (const [id, session] of memoryStore) {
-    if (session.lastActiveAt < cutoff) {
+    if (session.lastActiveAt < now - sessionTtl(session) * 1000) {
       memoryStore.delete(id);
       if (memoryUserSessionStore.get(session.userId) === id) {
         memoryUserSessionStore.delete(session.userId);
@@ -124,8 +146,14 @@ export async function createSession(
   const oldId = store.get(COOKIE_NAME)?.value;
 
   // 1. Single Active Login: Invalidate any prior active session for this user across all devices
+  const ttlSeconds = ttlSecondsOf(data.currUser);
   const userKey = getUserSessionRedisKey(data.userId);
-  const existingSessionId = await load(userKey, memoryUserSessionStore, data.userId);
+  const existingSessionId = await load(
+    userKey,
+    memoryUserSessionStore,
+    data.userId,
+    () => ttlSeconds,
+  );
 
   if (existingSessionId) {
     sessionLogger.info(
@@ -143,10 +171,10 @@ export async function createSession(
   const now = Date.now();
   const payload: SessionData = { ...data, createdAt: now, lastActiveAt: now };
 
-  await save(getSessionRedisKey(id), memoryStore, id, payload);
+  await save(getSessionRedisKey(id), memoryStore, id, payload, ttlSeconds);
 
   // 2. Index this session as the user's active session
-  await save(userKey, memoryUserSessionStore, data.userId, id);
+  await save(userKey, memoryUserSessionStore, data.userId, id, ttlSeconds);
 
   // Session cookie: omit maxAge so the cookie persists for the active browser session.
   // Redis TTL and session.lastActiveAt strictly govern the sliding inactivity window.
@@ -169,12 +197,18 @@ export async function getSession(): Promise<SessionData | null> {
   if (!id) return null;
 
   const sessionKey = getSessionRedisKey(id);
-  const session = await load(sessionKey, memoryStore, id);
+  const session = await load(sessionKey, memoryStore, id, sessionTtl);
   if (!session) return null;
+  const ttlSeconds = sessionTtl(session);
 
   // Single Active Login Check: Ensure this session is still the active session for this user
   const userKey = getUserSessionRedisKey(session.userId);
-  const activeSessionId = await load(userKey, memoryUserSessionStore, session.userId);
+  const activeSessionId = await load(
+    userKey,
+    memoryUserSessionStore,
+    session.userId,
+    () => ttlSeconds,
+  );
 
   if (activeSessionId && activeSessionId !== id) {
     sessionLogger.warn(
@@ -184,11 +218,11 @@ export async function getSession(): Promise<SessionData | null> {
     return null;
   }
 
-  const maxInactiveMs = TTL_SECONDS * 1000;
+  const maxInactiveMs = ttlSeconds * 1000;
   const now = Date.now();
 
   if (session.lastActiveAt && now - session.lastActiveAt > maxInactiveMs) {
-    const timeoutMin = Math.floor(TTL_SECONDS / 60);
+    const timeoutMin = Math.floor(ttlSeconds / 60);
     sessionLogger.warn(`Session ${id} expired due to inactivity (> ${timeoutMin}m)`);
     await drop(sessionKey, memoryStore, id);
     if (activeSessionId === id) {
@@ -198,10 +232,10 @@ export async function getSession(): Promise<SessionData | null> {
   }
 
   session.lastActiveAt = now;
-  await save(sessionKey, memoryStore, id, session);
+  await save(sessionKey, memoryStore, id, session, ttlSeconds);
 
   // Refresh user session index TTL alongside active session
-  await save(userKey, memoryUserSessionStore, session.userId, id);
+  await save(userKey, memoryUserSessionStore, session.userId, id, ttlSeconds);
 
   return session;
 }
@@ -233,7 +267,7 @@ async function updateSession(patch: SessionPatch): Promise<SessionData | null> {
     currUser: patch.currUser ? { ...session.currUser, ...patch.currUser } : session.currUser,
   };
 
-  await save(getSessionRedisKey(id), memoryStore, id, next);
+  await save(getSessionRedisKey(id), memoryStore, id, next, sessionTtl(next));
   return next;
 }
 
@@ -270,10 +304,11 @@ export async function destroySession(): Promise<void> {
   const id = await currentSessionId();
   if (id) {
     const sessionKey = getSessionRedisKey(id);
-    const session = await load(sessionKey, memoryStore, id);
+    const session = await load(sessionKey, memoryStore, id, sessionTtl);
     if (session?.userId) {
       const userKey = getUserSessionRedisKey(session.userId);
-      if ((await load(userKey, memoryUserSessionStore, session.userId)) === id) {
+      const ttlSeconds = sessionTtl(session);
+      if ((await load(userKey, memoryUserSessionStore, session.userId, () => ttlSeconds)) === id) {
         await drop(userKey, memoryUserSessionStore, session.userId);
       }
     }

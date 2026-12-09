@@ -12,15 +12,19 @@ import {
 } from "@/components/ui/dialog";
 import { useIdleTimeout, useSingleTab } from "@/hooks";
 import { clientConfig } from "@/lib/core-config";
+import { useSessionStore } from "@/store";
 
 /**
- * Monitors session inactivity in the active workbench tab.
+ * Monitors session inactivity in the active workbench tab, after the signed-in user's idle
+ * timeout from the core (else `NEXT_PUBLIC_LOGOUT_TIME`).
  * Displays a 60-second countdown warning when idle. If timeout expires,
  * cleanly redirects the operator to /login (Option 1).
  * Inactive tabs are suppressed from showing warnings.
  */
 export function AppTimeoutWatcher() {
-  const timeoutMinutes = clientConfig.logoutTime;
+  const timeoutMinutes = useSessionStore(
+    (s) => s.user?.idleTimeoutMinutes ?? clientConfig.logoutTime,
+  );
   const { isOverridden } = useSingleTab();
   const { isWarningOpen, remainingSeconds, keepAlive } = useIdleTimeout({
     timeoutMinutes,

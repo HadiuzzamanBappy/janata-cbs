@@ -120,6 +120,7 @@ const grpcEnvelopeSchema = z
     authLevel: z.number().int().min(0).max(9),
     userId: z.string().min(1),
     clientIp: z.string().optional(),
+    dateTime: z.string().optional(),
     servicePath: z.string().default(DEFAULT_SERVICE),
     data: z.record(z.string(), z.unknown()).default({}),
   })

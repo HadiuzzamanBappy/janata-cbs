@@ -18,6 +18,7 @@ import {
   apiSuccess,
   apiTooManyRequests,
   failureHttpStatus,
+  getClientIp,
   parseJsonBody,
 } from "../_lib/response";
 
@@ -48,11 +49,15 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       return apiTooManyRequests("password change attempts", resetSec);
     }
 
-    const envelope = buildGrpcEnvelope(session, {
-      requestType: CbsRequestType.CPW,
-      idempotencyKey: generateIdempotencyKey(),
-      data: { currPass: parsed.data.oldPassword, newPass: parsed.data.newPassword },
-    });
+    const envelope = buildGrpcEnvelope(
+      session,
+      {
+        requestType: CbsRequestType.CPW,
+        idempotencyKey: generateIdempotencyKey(),
+        data: { currPass: parsed.data.oldPassword, newPass: parsed.data.newPassword },
+      },
+      getClientIp(req),
+    );
     const res = await dispatch(envelope, session.token);
 
     if (!isApiSuccess(res)) {

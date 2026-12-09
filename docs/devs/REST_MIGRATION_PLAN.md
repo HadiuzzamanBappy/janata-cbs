@@ -4,7 +4,7 @@
 > Final plan for moving the workbench from the gRPC core to the REST core on the `infra/rest` branch, finalized on 2026-12-08: the record decides, audit data is optional, and each rule has one owner. Only the three questions in [Waiting on the core](#waiting-on-the-core) are open, and none of them blocks the work. Delete this page in Phase 8, once the permanent docs describe REST.
 
 > [!TIP]
-> **Progress (update when a phase is committed).** Done: Phase 0 (baseline), Phase 1 (`d1d317b6`), Phase 2 (`dc06fa70`), Phase 3 (`54ad370d`). **Next: Phase 4.** Standing decisions: the mock core is out of scope (below); the session `userId` is `data.user.signOnName` until the core sends `data.userId` (Phase 2 field table); every user has all rights until login sends them. Working rules: one phase per request, the owner reviews each phase before the next, nothing is committed without the owner's yes (`AGENTS.md` §0). Every difference from the plan gets a row in [Deviations from the plan](#deviations-from-the-plan). Local setup: `.env.local` on `DATA_SOURCE=rest` with `CORE_URL` (Phase 0 step 5); it isn't in git.
+> **Progress (update when a phase is committed).** Done: Phase 0 (baseline), Phase 1 (`d1d317b6`), Phase 2 (`dc06fa70`), Phase 3 (`d74d50fb`), Phase 4 (`feat(core):rest transport for every core and microservice call`). **Next: Phase 5.** Standing decisions: the mock core is out of scope (below); the session `userId` is `data.user.signOnName` until the core sends `data.userId` (Phase 2 field table); every user has all rights until login sends them. Working rules: one phase per request, the owner reviews each phase before the next, nothing is committed without the owner's yes (`AGENTS.md` §0). Every difference from the plan gets a row in [Deviations from the plan](#deviations-from-the-plan). Local setup: `.env.local` on `DATA_SOURCE=rest` with `CORE_URL` (Phase 0 step 5); it isn't in git.
 
 > [!IMPORTANT]
 > **The mock core is out of scope (owner decision, 2026-12-09).** The plan targets the live core only, and every check runs against it. `mock/`, `DATA_SOURCE=static` and its gRPC-side wiring (`mockDispatch`, `isStaticMode`) are left as they were at the Phase 1 commit; nothing in the REST path calls them, and `verify:mock` keeps testing the unchanged mock. The owner decides the mock's future before Phase 8, which deletes the old request types the mock still uses (8.1 step 4).
@@ -273,29 +273,29 @@ After this phase, every call to the core or a microservice goes out as a REST `{
 
 ### 4.1 Service registry: `src/lib/core-config/server.ts`
 
-1. The core (`default`) becomes REST at `{CORE_URL}` + `CbsCorePath.TRANSACTION` (with trailing slashes trimmed) when `DATA_SOURCE=rest`.
-2. Microservices keep `SERVICE_<NAME>_URL`, now holding each service's **base URL** (for example `http://172.18.18.70:8282/finxurm`, stripped of trailing slashes). The BFF posts to the base URL + `CbsCorePath.TRANSACTION` (`/transaction`), the same path as the core, with the core's login token as Bearer: microservices accept it. Update the example in `.env.example` (today `.../finxurm/inq`) and any local `.env.local` microservice URLs before testing microservices. In the same file, delete the "only login uses it" line under Core (REST), and rewrite the microservice notes (the core uses `CORE_URL`, a REST service gets the base URL + `/transaction`).
-3. Leave `SERVICE_PROTOCOL` and the gRPC address check in `env-schema.ts` until Phase 8; nothing produces a gRPC service once `DATA_SOURCE=rest` (remove any leftover `host:port` `SERVICE_<NAME>_URL` locally so `fetch` isn't handed a raw host:port).
+1. The core (`default`) is REST at its base URL `CORE_URL` (trailing slashes already trimmed by `env-schema.ts`), whatever `DATA_SOURCE` says: `dispatch` has no gRPC branch left (4.4), so `grpc` and `rest` behave the same until Phase 8 removes `grpc`; `static` still goes to the mock before the registry. `sendToCore` adds `CbsCorePath.TRANSACTION` (4.3).
+2. Microservices keep `SERVICE_<NAME>_URL`, now holding each service's **base URL** (for example `http://172.18.18.70:8282/finxurm`). `serviceEnvSchema` strips trailing slashes from an http(s) address, its messages name `CORE_URL` as the reserved core and "an http(s):// base URL" as the REST form. The BFF posts to the base URL + `CbsCorePath.TRANSACTION` (`/transaction`), the same path as the core, with the core's login token as Bearer: microservices accept it. `.env.example`: the example becomes `http://localhost:8282/finxurm` (was `.../finxurm/inq`), the microservice notes are rewritten (the core uses `CORE_URL`, a service gets base URL + `/transaction`), the Core (REST) note says screen requests go there too unless `DATA_SOURCE=static`, and the header says `grpc` is the same as `rest` until Phase 8. Update the local `.env.local` microservice URLs the same way.
+3. Leave `SERVICE_PROTOCOL` and the gRPC address check in `env-schema.ts` until Phase 8; `dispatch` sends every service REST, so a leftover `host:port` `SERVICE_<NAME>_URL` fails as unreachable (503): remove it locally.
 
 ### 4.2 Request builder: `src/lib/infra-grpc/rest-client.ts`
 
-Add `toCoreRequest(envelope)`, the one place that knows the REST request shape.
+Add `toCoreRequest(envelope)`, the one place that knows the REST request shape. It stays private to `rest-client.ts` until Phase 7 exports it for its test.
 
 **`context`**, the same for every request:
 
-| Field            | Value                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `controlName`    | `envelope.controlName`                                                                                           |
-| `servicePath`    | the service name; default for the core                                                                           |
-| `requestType`    | `envelope.requestType`                                                                                           |
-| `recordFunction` | `envelope.recordFunction`                                                                                        |
-| `userId`         | session `userId` (the sign-on name until the core sends `data.userId`, Phase 2)                                  |
-| `branchCode`     | session branch (`JB9999` format)                                                                                 |
-| `authLevel`      | `envelope.authLevel`                                                                                             |
-| `clientId`       | `core.clientId`                                                                                                  |
-| `dateTime`       | `nowIsoDateTime()` from `src/lib/core-utils/date.ts`, already ISO 8601 with offset (`2026-12-08T21:57:58+06:00`) |
-| `ip`             | `envelope.clientIp`                                                                                              |
-| `idempotencyKey` | only on `PUT`, `DEL`, `REV`                                                                                      |
+| Field            | Value                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `controlName`    | `envelope.controlName`                                                                                                            |
+| `servicePath`    | the envelope's `servicePath` as configured (trimmed); `default` for the core                                                      |
+| `requestType`    | `envelope.requestType`                                                                                                            |
+| `recordFunction` | `envelope.recordFunction`                                                                                                         |
+| `userId`         | session `userId` (the sign-on name until the core sends `data.userId`, Phase 2)                                                   |
+| `branchCode`     | session branch (`JB9999` format)                                                                                                  |
+| `authLevel`      | `envelope.authLevel`                                                                                                              |
+| `clientId`       | `core.clientId`                                                                                                                   |
+| `dateTime`       | `envelope.dateTime`, set by `buildGrpcEnvelope` with `nowIsoDateTime()` (ISO 8601 with offset, `2026-12-08T21:57:58+06:00`) (4.5) |
+| `ip`             | `envelope.clientIp`                                                                                                               |
+| `idempotencyKey` | only on `PUT`, `DEL`, `REV` (`isCbsMutationRequest`, which Phase 8 narrows to those three)                                        |
 
 **`data`**, by request:
 
@@ -310,21 +310,22 @@ Add `toCoreRequest(envelope)`, the one place that knows the REST request shape.
 
 ### 4.3 Reading the reply: `src/lib/infra-grpc/rest-client.ts`
 
-1. Change `restProcess(baseUrl, envelope, token)` to send `toCoreRequest(envelope)` through `sendToCore` to `CbsCorePath.TRANSACTION`, giving `sendToCore` the service's base URL (the core's `CORE_URL` or a microservice's `SERVICE_<NAME>_URL`). The reply is checked with `coreReplySchema` there; the old `json.status` check and `asString` go.
-2. Normalize: `idempotencyKey: null` becomes `""`, `errors: null` becomes `[]`, and `data` goes through `flattenCoreData` (Phase 1.5).
+1. Change `restProcess(baseUrl, envelope, token)` to send `toCoreRequest(envelope)` through `sendToCore` to `CbsCorePath.TRANSACTION`, giving `sendToCore` the service's base URL (the core's `CORE_URL` or a microservice's `SERVICE_<NAME>_URL`) and a name for its messages ("The core" or `Service "<name>"`); `sendToCore` defaults to the core, so login and logout don't change. The reply is checked with `coreReplySchema` there; the old `json.status` check and `asString` go.
+2. Normalize into `CoreTransactionReply`: `idempotencyKey` and `message` `null` become `""`, `errors: null` becomes `[]`, and `data` goes through `flattenCoreData` (Phase 1.5). No gRPC type (`GrpcRequest`, `GrpcResponse`) is left in `rest-client.ts`.
 3. Keep the core's `statusCode` as it is, so a 401 still ends the session (Phase 3.3).
 4. Keep `RestTransportError` for unreachable, timeout and non-envelope replies; use `core.timeoutMs`.
 
 ### 4.4 Dispatch: `src/lib/infra-grpc/dispatch.ts`
 
 1. `dispatch` calls `restProcess(service.address, envelope, token)` for the core and every microservice. `flattenCoreData` runs once in `restProcess`. The `static` branch (`mockDispatch`) is out of scope and stays as it is (see the note at the top).
-2. Remove the gRPC branch, `GrpcRequest`, and the financial / non-financial split: the core decides that now.
-3. Delete `isFinancialRequest`. `scripts/` is type-checked too, so remove its use in `scripts/verify/verify-infra-grpc.ts` in the same step (lines 114, 216, 220). The full suite rewrite is Phase 7.
-4. Keep `resolveCoreStatus` and the 503 for an unknown service.
+2. Remove the gRPC branch, `GrpcRequest`, and the financial / non-financial split: the core decides that now. With no caller left, `financialProcess`, `nonFinancialProcess` and their channel pool go from `client.ts` too; it keeps `isStaticMode` (the `static` branch) and `grpcStatusToHttp` (still tested by `verify:grpc`) until Phase 8.
+3. Delete `isFinancialRequest`. `scripts/` is type-checked too, so remove its use in `scripts/verify/verify-infra-grpc.ts` in the same step: the import and case 3.2. The full suite rewrite is Phase 7.
+4. Keep `resolveCoreStatus` and the 503 for an unknown service. A fault other than `RestTransportError` while calling is logged and answered with 500 (it was mapped through `grpcStatusToHttp`). The debug and failure logs name the request type, record function and control.
+5. Docs: the `infra-grpc` README describes the REST transport (the request body, routing, failures); the `core-config` README, `PRODUCTION_OPERATIONS.md` (§6 and the `DATA_SOURCE` row), `AGENTS.md` (request path, runtime switches) and `README.md` (live setup) name `CORE_URL` and base URLs.
 
 ### 4.5 Client IP and `clientId` in the envelope: `src/app/api/_lib/envelope.ts`
 
-1. `buildGrpcEnvelope(session, body, clientIp)` sets `clientIp`, and reads `serverConfig.core.clientId` instead of `serverConfig.grpc.clientId`.
+1. `buildGrpcEnvelope(session, body, clientIp)` sets `clientIp` and `dateTime` (`nowIsoDateTime()`, the time the BFF received the request), and reads `serverConfig.core.clientId` instead of `serverConfig.grpc.clientId`. `grpcEnvelopeSchema` gets `dateTime: z.string().optional()` beside `clientIp`. Envelopes the proxy derives (the Four-Eyes read, the inquiry search) spread the request, so they keep both.
 2. Pass `getClientIp(req)` (`_lib/response.ts`) from `proxy/route.ts`, `session/route.ts` and `change-password/route.ts`.
 
 ### Check
@@ -671,6 +672,11 @@ Where the work differed from the plan as first written, newest last. The phase t
 | 2     | Not in the plan                                                                                                                                                                                                                                             | `.env.example`: `rest` in the header, `CLIENT_ID` for both transports, `NEXT_PUBLIC_APP_KEY` and `NEXT_PUBLIC_MAX_OPEN_TABS` listed; docs updated: `AGENTS.md` runtime switches, `infra-grpc` and `data-parsers` READMEs, `PROJECT_ROADMAP.md`; `verify-api-live.ts` signs in with `restLogin` (2.4 steps 4, 5) | The template and docs must match the code                                                                   |
 | 3.2   | The memory sweep keeps the global lifetime as an upper bound                                                                                                                                                                                                | Each memory session is swept by its own lifetime                                                                                                                                                                                                                                                                | A user whose core timeout is longer than `NEXT_PUBLIC_LOGOUT_TIME` would be signed out early with Redis off |
 | 3     | Not in the plan                                                                                                                                                                                                                                             | Docs updated: `infra-redis` README rule 4, `PRODUCTION_OPERATIONS.md` (3.2 step 4)                                                                                                                                                                                                                              | The docs must match the code                                                                                |
+| 4.1   | The core is REST at `CORE_URL` when `DATA_SOURCE=rest`                                                                                                                                                                                                      | The core is REST at `CORE_URL` whatever `DATA_SOURCE` says (`static` still goes to the mock); `grpc` behaves like `rest` until Phase 8                                                                                                                                                                          | 4.4 removes the gRPC branch, so nothing could serve `grpc` any more; same rule as login                     |
+| 4.1   | Old endpoint comments in `env-schema.ts` cleaned up in Phase 8                                                                                                                                                                                              | The `SERVICE_<NAME>_URL` comments and messages that became wrong now (`GRPC_HOST` as the core, "exact URL") rewritten in Phase 4; trailing slashes stripped there                                                                                                                                               | A start-up error must not point at the wrong setting                                                        |
+| 4.2   | `toCoreRequest` calls `nowIsoDateTime()`                                                                                                                                                                                                                    | `buildGrpcEnvelope` sets `envelope.dateTime` with `nowIsoDateTime()`; `toCoreRequest` reads it                                                                                                                                                                                                                  | `core-utils` (rank 2) can't be imported by `infra-grpc` (rank 1): `verify:layers` refuses it                |
+| 4.4   | `client.ts` deleted in Phase 8 (8.1 step 1)                                                                                                                                                                                                                 | Its gRPC callers (`financialProcess`, `nonFinancialProcess`, the channel pool) deleted in Phase 4; `isStaticMode` and `grpcStatusToHttp` stay until Phase 8                                                                                                                                                     | No dead code: nothing calls them once `dispatch` is REST only                                               |
+| 4     | Not in the plan                                                                                                                                                                                                                                             | Docs updated: `infra-grpc` and `core-config` READMEs, `PRODUCTION_OPERATIONS.md`, `AGENTS.md`, `README.md` (4.4 step 5)                                                                                                                                                                                         | The docs must match the code                                                                                |
 
 ## Answers to the open questions
 

@@ -42,7 +42,7 @@ import {
   verifySavedModel,
   withoutClientAudit,
 } from "../_lib/record-guards";
-import { apiError, apiFail, failureHttpStatus, parseJsonBody } from "../_lib/response";
+import { apiError, apiFail, failureHttpStatus, getClientIp, parseJsonBody } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -146,14 +146,18 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     // unchecked record through them. A mutation never forwards the audit fields the core
     // stamps (maker, authorizer, status), only the version it edited.
     const checkedData = dataCheck ? (dataCheck.data as Record<string, unknown>) : body.data;
-    const requested = buildGrpcEnvelope(session, {
-      ...body,
-      data: actsOnStoredRecord(body.recordFunction)
-        ? undefined
-        : isCbsMutationRequest(body.requestType)
-          ? withoutClientAudit(checkedData)
-          : checkedData,
-    });
+    const requested = buildGrpcEnvelope(
+      session,
+      {
+        ...body,
+        data: actsOnStoredRecord(body.recordFunction)
+          ? undefined
+          : isCbsMutationRequest(body.requestType)
+            ? withoutClientAudit(checkedData)
+            : checkedData,
+      },
+      getClientIp(req),
+    );
 
     // 4. Dispatch with Read-Through Redis Caching (responses are decoded exactly once)
     try {

@@ -107,7 +107,7 @@ const SERVICE_ENV_KEY = /^SERVICE_([A-Z0-9]+)_URL$/;
 const REST_ADDRESS = /^https?:\/\//i;
 const GRPC_ADDRESS = /^[\w.-]+:\d{1,5}$/;
 
-/** `http(s)://…` is a REST endpoint (POST to that exact URL); `host:port` is gRPC. */
+/** `http(s)://…` is a REST base URL (the BFF adds `/transaction`); `host:port` is gRPC. */
 export function isRestServiceAddress(address: string): boolean {
   return REST_ADDRESS.test(address);
 }
@@ -116,7 +116,8 @@ export function isRestServiceAddress(address: string): boolean {
  * Collects every `SERVICE_<NAME>_URL` into `{ name (lowercase): address }`. NAME is the jar name
  * and the DB `servicePath`, so a new microservice is one env line. Start-up fails on any other
  * `SERVICE_*` key (a leftover or misspelled variable), on `SERVICE_DEFAULT_URL` (the core is
- * always `GRPC_HOST`), and on an address that is neither `host:port` nor an http(s) URL.
+ * always `CORE_URL`), and on an address that is neither `host:port` nor an http(s) URL. Trailing
+ * slashes are stripped from an http(s) base URL.
  */
 export const serviceEnvSchema = z
   .record(z.string(), z.string().optional())
@@ -136,7 +137,7 @@ export const serviceEnvSchema = z
         ctx.addIssue({
           code: "custom",
           path: [key],
-          message: `${key} is reserved: the core is GRPC_HOST`,
+          message: `${key} is reserved: the core is CORE_URL`,
         });
       } else if (
         isRestServiceAddress(address) ? !URL.canParse(address) : !GRPC_ADDRESS.test(address)
@@ -144,10 +145,10 @@ export const serviceEnvSchema = z
         ctx.addIssue({
           code: "custom",
           path: [key],
-          message: `${key} must be host:port (gRPC) or a full http(s):// endpoint URL (REST)`,
+          message: `${key} must be host:port (gRPC) or an http(s):// base URL (REST)`,
         });
       } else {
-        services[name] = address;
+        services[name] = isRestServiceAddress(address) ? address.replace(/\/+$/, "") : address;
       }
     }
     return services;

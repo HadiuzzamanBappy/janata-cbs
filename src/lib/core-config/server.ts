@@ -8,19 +8,20 @@ type ServiceProtocol = (typeof SERVICE_PROTOCOL)[keyof typeof SERVICE_PROTOCOL];
 
 interface ServiceDef {
   readonly name: string;
-  /** `host:port` for gRPC; the full endpoint URL for REST. */
+  /** The REST base URL (the BFF adds `/transaction`); `host:port` for a leftover gRPC service. */
   readonly address: string;
   readonly protocol: ServiceProtocol;
 }
 
 /**
- * Service registry: the core (`default`, always gRPC at `GRPC_HOST`) plus every
- * `SERVICE_<NAME>_URL`. The address decides the protocol: `http(s)://…` is REST, `host:port` gRPC.
+ * Service registry: the core (`default`, REST at `CORE_URL`) plus every `SERVICE_<NAME>_URL`,
+ * each a REST base URL. `dispatch` sends every service REST; a `host:port` address left over
+ * from gRPC fails as unreachable.
  */
 export const SERVICES: ReadonlyMap<string, ServiceDef> = new Map<string, ServiceDef>([
   [
     DEFAULT_SERVICE,
-    { name: DEFAULT_SERVICE, address: env.GRPC_HOST, protocol: SERVICE_PROTOCOL.GRPC },
+    { name: DEFAULT_SERVICE, address: env.CORE_URL, protocol: SERVICE_PROTOCOL.REST },
   ],
   ...Object.entries(serviceEnv).map(
     ([name, address]) =>

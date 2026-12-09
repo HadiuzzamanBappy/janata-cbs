@@ -83,11 +83,10 @@ To keep the security boundary intact when adding new configurations, follow thes
 No code change: add one env line, `SERVICE_<NAME>_URL`, where NAME is the jar name and the DB `servicePath`, then restart. `serviceEnvSchema` (`env-schema.ts`) collects every such key into `SERVICES`:
 
 ```env
-SERVICE_FINXURM_URL=http://localhost:8282/finxurm/inq   # http(s):// → REST, POST to this exact URL
-SERVICE_FINXLOAN_URL=localhost:8383                     # host:port  → gRPC
+SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL; the BFF POSTs to base URL + /transaction
 ```
 
-`default` is reserved for the core (`GRPC_HOST`). Start-up fails on any other `SERVICE_*` key, on `SERVICE_DEFAULT_URL` and on a bad address.
+`default` is reserved for the core (`CORE_URL`). Start-up fails on any other `SERVICE_*` key, on `SERVICE_DEFAULT_URL` and on a bad address. Trailing slashes are stripped.
 
 ---
 

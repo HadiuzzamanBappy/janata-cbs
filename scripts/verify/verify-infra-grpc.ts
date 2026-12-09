@@ -111,9 +111,7 @@ async function runSuite() {
   process.env.SERVICE_FINXDOWN_URL = "http://127.0.0.1:1/finxdown/inq";
 
   const { resolveService, serverConfig } = await import("@/lib/core-config/server");
-  const { dispatch, grpcStatusToHttp, isFinancialRequest, isStaticMode } = await import(
-    "@/lib/infra-grpc"
-  );
+  const { dispatch, grpcStatusToHttp, isStaticMode } = await import("@/lib/infra-grpc");
 
   console.log("\n================================================================================");
   console.log("             CBS GRPC INFRASTRUCTURE & DISPATCH VERIFICATION                   ");
@@ -209,22 +207,6 @@ async function runSuite() {
     { configuredTypes: financialTypes, required: requiredFinancialTypes },
     { isConfigured: financialTypes.length > 0, typesCount: financialTypes.length },
     requiredFinancialTypes.every((t) => financialTypes.includes(t)),
-  );
-
-  const classifiedFinancial = requiredFinancialTypes.map((t) => ({
-    type: t,
-    isFinancial: isFinancialRequest(t),
-  }));
-  const classifiedNonFinancial = ["GET", "PUT", "INQ"].map((t) => ({
-    type: t,
-    isFinancial: isFinancialRequest(t),
-  }));
-  recordTest(
-    "3.2 Routes configured financial types to FinancialProcess and others to NonFinancialProcess",
-    { financial: requiredFinancialTypes, nonFinancial: ["GET", "PUT", "INQ"] },
-    { financial: classifiedFinancial, nonFinancial: classifiedNonFinancial },
-    classifiedFinancial.every((c) => c.isFinancial) &&
-      classifiedNonFinancial.every((c) => !c.isFinancial),
   );
 
   // ── 4. gRPC Protocol to HTTP Status Translation ──

@@ -96,7 +96,7 @@ src/
 # Install dependencies
 pnpm install
 
-# Configure: offline = DATA_SOURCE=static + CACHE_ENABLED=false; live = DATA_SOURCE=grpc + GRPC_HOST + REDIS_URL
+# Configure: offline = DATA_SOURCE=static + CACHE_ENABLED=false; live = DATA_SOURCE=rest + CORE_URL + REDIS_URL
 cp .env.example .env.local
 
 # Run the development server

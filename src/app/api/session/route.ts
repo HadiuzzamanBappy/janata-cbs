@@ -11,7 +11,7 @@ import {
 } from "@/lib/infra-redis";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
 import { buildGrpcEnvelope } from "../_lib/envelope";
-import { apiError, apiFail, apiSuccess, parseJsonBody } from "../_lib/response";
+import { apiError, apiFail, apiSuccess, getClientIp, parseJsonBody } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,12 +40,20 @@ export async function GET(): Promise<NextResponse<ApiResponse>> {
  * Looks a branch up in the core's branch directory. Returns the core's branch name, or `null`
  * when the code doesn't exist, so the session never holds a branch the core doesn't know.
  */
-async function resolveBranchName(session: SessionData, branchCode: string): Promise<string | null> {
-  const envelope = buildGrpcEnvelope(session, {
-    requestType: CbsRequestType.GRL,
-    controlName: CbsControlTable.BRANCH,
-    recordFunction: CbsRecordFunction.LIST,
-  });
+async function resolveBranchName(
+  session: SessionData,
+  branchCode: string,
+  clientIp: string,
+): Promise<string | null> {
+  const envelope = buildGrpcEnvelope(
+    session,
+    {
+      requestType: CbsRequestType.GRL,
+      controlName: CbsControlTable.BRANCH,
+      recordFunction: CbsRecordFunction.LIST,
+    },
+    clientIp,
+  );
   const res = await dispatch(envelope, session.token);
   if (!isApiSuccess(res) || !res.data) return null;
 
@@ -78,7 +86,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     if (!parsed.ok) return parsed.response;
 
     const branchCode = parsed.data.branchCode;
-    const branchName = await resolveBranchName(session, branchCode);
+    const branchName = await resolveBranchName(session, branchCode, getClientIp(req));
     if (!branchName) {
       sessionLogger.warn(
         `Branch switch rejected for ${session.userId}: unknown branch ${branchCode}`,

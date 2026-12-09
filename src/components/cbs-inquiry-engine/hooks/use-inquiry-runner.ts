@@ -3,12 +3,7 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { logger } from "@/lib/core-logger";
-import {
-  type FilterCriteriaMap,
-  INQUIRY_MAX_ROWS,
-  type InquiryConfigRecord,
-  type InquiryResult,
-} from "@/lib/data-schemas";
+import type { FilterCriteriaMap, InquiryConfigRecord, InquiryResult } from "@/lib/data-schemas";
 import { runInquiry } from "../run-inquiry";
 
 /** A run's outcome; `aborted` means a newer run or an unmount superseded it (nothing was shown). */
@@ -27,8 +22,8 @@ const ABORTED: InquiryRunOutcome = { status: "aborted" };
 /**
  * Runs a saved inquiry for one screen, one query at a time: a new run aborts the one in flight and
  * an unmount aborts the last, so a late response never replaces a newer one. Each run raises
- * exactly one toast (the matched count, saying so when the row cap trimmed the result, or the
- * failure); an abort is silent.
+ * exactly one toast (the rows shown, saying so when more records exist, or the failure); an abort
+ * is silent.
  */
 export function useInquiryRunner(
   inquiryId: string,
@@ -49,13 +44,12 @@ export function useInquiryRunner(
       try {
         const result = await runInquiry(inquiryId, config, criteria, controller.signal, curPage);
         if (controller.signal.aborted) return ABORTED;
-        const trimmed = result.total > INQUIRY_MAX_ROWS && result.rows.length >= INQUIRY_MAX_ROWS;
         toast.add({
           title: "Query Executed",
-          description: trimmed
-            ? `Showing the first ${result.rows.length} of ${result.total} matching records. Narrow the filters to see the rest.`
-            : `Matched ${result.total} record(s)`,
-          type: trimmed ? "warning" : "info",
+          description: result.hasMore
+            ? `Showing the first ${result.rows.length} records. Narrow the filters to see the rest.`
+            : `Matched ${result.rows.length} record(s)`,
+          type: result.hasMore ? "warning" : "info",
         });
         return { status: "ok", result };
       } catch (err) {

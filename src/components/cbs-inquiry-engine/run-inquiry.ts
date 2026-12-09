@@ -12,7 +12,7 @@ import {
 
 /**
  * Runs the saved inquiry `inquiryId` with the operator's filters and returns its rows (at most
- * `INQUIRY_MAX_ROWS`) and the matched total. `/api/proxy` resolves everything else from the saved
+ * `INQUIRY_MAX_ROWS`) and whether more exist. `/api/proxy` resolves everything else from the saved
  * definition. `config` (the same definition, already loaded for the screen) supplies the filter
  * fields and the date columns. Throws the core's message on rejection and rethrows an abort;
  * callers own the loading state and the single toast.
@@ -37,10 +37,10 @@ export async function runInquiry(
   const dateColumns = config.INQDef.filter(
     (col) => deriveInquiryColumnMeta(col).format === "date",
   ).map((col) => col.fieldName);
-  const { rows, total } = res.data;
-  if (dateColumns.length === 0) return { rows, total };
+  const { rows, hasMore } = res.data;
+  if (dateColumns.length === 0) return { rows, hasMore };
   return {
-    total,
+    hasMore,
     rows: rows.map((row) => {
       const next: InquiryRow = { ...row };
       for (const name of dateColumns) next[name] = toIsoTemporal(next[name]);

@@ -42,6 +42,7 @@ import {
   INQUIRY_OPERANDS,
   type InquiryConfigRecord,
   type InquiryCriteriaParam,
+  type InquiryQueryCriterion,
   type InquiryRow,
   inquiryConfigRecordSchema,
   parseFixedSelection,
@@ -78,6 +79,10 @@ const wire = (params: readonly InquiryCriteriaParam[]) =>
   params
     .map((c) => `${c.selectFieldName} ${c.selectFieldOperator} ${c.selectFieldValue}`)
     .join("; ");
+
+/** The core's `queryData` as one line: `field operator value; …`. */
+const query = (criteria: readonly InquiryQueryCriterion[]) =>
+  criteria.map((c) => `${c.queryField} ${c.queryOperator} ${c.queryValue}`).join("; ");
 
 const field = (over: Partial<INQSelectField>): INQSelectField => ({
   selectFieldName: "",
@@ -264,13 +269,15 @@ async function runSuite() {
       " JB0012 ",
     );
     recordTest(
-      "3.1 Branch pin, then fixed selection, then the operator's filters (canonical names, config types)",
+      "3.1 Branch pin, then fixed selection, then the operator's filters: canonical names, the core's keys, lowercase operators",
       { showBranchWise: true, fixed: "BRANCH.TYPE EQ URBAN", session: " JB0012 " },
       composed,
       composed.ok &&
-        wire(composed.queryString) ===
-          "branchCode EQ JB0012; BRANCH.TYPE EQ URBAN; ACCOUNT.NO LK 1002345; STATUS EQ AU" &&
-        composed.queryString[3].selectFieldType === "select",
+        query(composed.queryData) ===
+          "branchCode eq JB0012; BRANCH.TYPE eq URBAN; ACCOUNT.NO lk 1002345; STATUS eq AU" &&
+        composed.queryData.every(
+          (c) => Object.keys(c).sort().join() === "queryField,queryOperator,queryValue",
+        ),
     );
 
     const global = composeInquiryQuery(
@@ -282,7 +289,7 @@ async function runSuite() {
       "3.2 An inquiry that isn't branch-wise adds no pin, and a branch filter is an ordinary filter",
       { showBranchWise: false, filter: "branchCode EQ JB0099" },
       global,
-      global.ok && wire(global.queryString) === "branchCode EQ JB0099",
+      global.ok && query(global.queryData) === "branchCode eq JB0099",
     );
 
     const required = [

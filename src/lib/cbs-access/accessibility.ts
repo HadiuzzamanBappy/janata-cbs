@@ -1,8 +1,8 @@
 import {
-  CBS_CONTROLLED_FUNCTIONS,
   CbsRecordFunction,
   CbsRequestType,
   type CbsUserSecurityContext,
+  isAllowedPair,
   isCbsMutationRequest,
 } from "@/types";
 
@@ -17,59 +17,54 @@ export function hasAccessibilityRight(
   return granted.includes(required);
 }
 
-/** Verbs that are a controlled function by themselves, whatever `recordFunction` says. */
-const REQUEST_TYPE_RIGHTS: Readonly<Partial<Record<string, CbsRecordFunction>>> = {
-  [CbsRequestType.AUT]: CbsRecordFunction.AUTHORIZE,
-  [CbsRequestType.AMC]: CbsRecordFunction.AUTHORIZE,
-  [CbsRequestType.DEL]: CbsRecordFunction.DELETE,
-  [CbsRequestType.REV]: CbsRecordFunction.REVERSE,
-  [CbsRequestType.TRV]: CbsRecordFunction.REVERSE,
-  [CbsRequestType.HLD]: CbsRecordFunction.HOLD,
-};
+const normalized = (value?: string | null): string => (value ?? "").trim().toUpperCase();
 
 /**
- * The rights a request needs: the controlled function it sends, plus the one its verb implies.
- * A mutation that names no controlled function needs Input ('I'), so leaving `recordFunction`
- * out (or sending `S` with a `PUT`) never skips the check, and `AUT` sent as `I` still needs 'A'.
+ * The one right a request needs: the record function it sends, 1:1, when `CBS_REQUEST_PAIRS`
+ * lets its request type carry it; `null` for any other pair, which nobody may send.
  */
-function requiredRights(requestType: string, recordFunction?: string | null): CbsRecordFunction[] {
-  const sent = (recordFunction ?? "").trim().toUpperCase() as CbsRecordFunction;
-  const rights = new Set<CbsRecordFunction>();
-  if (CBS_CONTROLLED_FUNCTIONS.includes(sent)) rights.add(sent);
-  const implied = REQUEST_TYPE_RIGHTS[requestType];
-  if (implied) rights.add(implied);
-  if (rights.size === 0 && isCbsMutationRequest(requestType)) rights.add(CbsRecordFunction.INPUT);
-  return [...rights];
+function requiredRight(
+  requestType: string,
+  recordFunction?: string | null,
+): CbsRecordFunction | null {
+  return isAllowedPair(requestType, recordFunction)
+    ? (normalized(recordFunction) as CbsRecordFunction)
+    : null;
 }
 
-/** A mutation that authorizes a record (`AUT`, or any mutation verb sent with function `A`). */
+/** An authorize: `PUT` + `A`. */
 export function isAuthorizeRequest(requestType: string, recordFunction?: string | null): boolean {
   return (
-    isCbsMutationRequest(requestType) &&
-    requiredRights(requestType, recordFunction).includes(CbsRecordFunction.AUTHORIZE)
+    normalized(requestType) === CbsRequestType.PUT &&
+    normalized(recordFunction) === CbsRecordFunction.AUTHORIZE
   );
 }
 
-/** A mutation that reverses or rejects a record (`REV`, `TRV`, or any mutation sent with `R`). */
+/** A reverse, or a reject of a pending copy (the core knows which): `REV` + `R`. */
 export function isReverseRequest(requestType: string, recordFunction?: string | null): boolean {
   return (
-    isCbsMutationRequest(requestType) &&
-    requiredRights(requestType, recordFunction).includes(CbsRecordFunction.REVERSE)
+    normalized(requestType) === CbsRequestType.REV &&
+    normalized(recordFunction) === CbsRecordFunction.REVERSE
   );
 }
 
 /**
- * Server-side gate for API route handlers (e.g. /api/proxy): the user must hold every right the
- * request needs (`requiredRights`). Returns null if allowed, or the first missing right.
+ * Server-side gate for API route handlers (e.g. /api/proxy): the user must hold the right of the
+ * record function sent (`requiredRight`). A pair outside `CBS_REQUEST_PAIRS` is refused here
+ * too, so this check never depends on the schema having run first. Returns null if allowed.
  */
 export function verifyUserRecordAccess(
   user: CbsUserSecurityContext,
   requestType: string,
   recordFunction?: string | null,
-): { message: string; funcCode: CbsRecordFunction } | null {
-  const granted = user.accessibility ?? [];
-  const funcCode = requiredRights(requestType, recordFunction).find((r) => !granted.includes(r));
-  if (!funcCode) return null;
+): { message: string; funcCode?: CbsRecordFunction } | null {
+  const funcCode = requiredRight(requestType, recordFunction);
+  if (!funcCode) {
+    return {
+      message: `Access Denied: ${normalized(requestType) || "a request"} can't carry record function '${normalized(recordFunction)}'.`,
+    };
+  }
+  if ((user.accessibility ?? []).includes(funcCode)) return null;
   return {
     message: `Access Denied: Missing '${funcCode}' capability in user profile.`,
     funcCode,

@@ -41,15 +41,6 @@ export type CbsCommandLetter = (typeof CBS_FUNCTION_CODES)[number];
 /** Every user gets every right until the login reply sends rights; replace this one line then. */
 export const DEFAULT_ACCESSIBILITY: readonly CbsRecordFunction[] = Object.values(CbsRecordFunction);
 
-/** Controlled mutating function codes requiring server-side permission checks */
-export const CBS_CONTROLLED_FUNCTIONS: readonly CbsRecordFunction[] = [
-  CbsRecordFunction.INPUT,
-  CbsRecordFunction.AUTHORIZE,
-  CbsRecordFunction.DELETE,
-  CbsRecordFunction.REVERSE,
-  CbsRecordFunction.HOLD,
-];
-
 interface CbsFunctionDefinition {
   readonly code: CbsCommandLetter;
   readonly label: string;

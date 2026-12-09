@@ -125,7 +125,8 @@ async function runSuite() {
   );
 
   const wire = (servicePath: string) =>
-    cbsWirePayloadSchema.safeParse({ requestType: "INQ", servicePath }).success;
+    cbsWirePayloadSchema.safeParse({ requestType: "GET", recordFunction: "S", servicePath })
+      .success;
   recordTest(
     "3.3 Wire servicePath: a service name or empty; never an address",
     ["finxurm", "", "/api/v1/data", "localhost:8282"],

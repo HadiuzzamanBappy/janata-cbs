@@ -40,24 +40,28 @@ export function actsOnStoredRecord(recordFunction?: string | null): boolean {
 const isModelConfig = (request: GrpcEnvelope): boolean =>
   request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_CONFIG;
 
-/**
- * The same record, read with `recordFunction` (no key, no data): as `GMC` on MODEL.CONFIG, whose
- * models the core reads only under that verb, and as `GET` everywhere else.
- */
-const readOf = (request: GrpcEnvelope, recordFunction: CbsRecordFunction): GrpcEnvelope => ({
+/** The same record, read with `GET` + `S` (no key, no data): the copy the core says to work on. */
+const readOf = (request: GrpcEnvelope): GrpcEnvelope => ({
   ...request,
-  requestType: isModelConfig(request) ? CbsRequestType.GMC : CbsRequestType.GET,
-  recordFunction,
+  requestType: CbsRequestType.GET,
+  recordFunction: CbsRecordFunction.SEE,
   idempotencyKey: undefined,
   data: {},
 });
 
+/** A save of the whole record: `PUT` + `N` / `U` / `M`. */
+export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
+  CbsRecordFunction.INSERT_ONLY,
+  CbsRecordFunction.UPDATE,
+  CbsRecordFunction.UPSERT,
+]);
+
 /**
- * Four-Eyes, enforced here and not only in the screen: an authorize, and a reverse (a reversal of
- * a live record or a reject of a pending one), is refused when the session user is the record's
- * maker. An authorize reads the pending copy; a reverse reads the pending copy, then the live one,
- * since `REV` doesn't say which it acts on. It fails closed: when the record can't be read, or
- * names no maker, nobody can authorize or reverse it.
+ * Four-Eyes, enforced here and not only in the screen: an authorize (`PUT` + `A`), and a reverse
+ * (`REV` + `R`: a reversal of a live record or a reject of a pending one), is refused when the
+ * session user is the record's maker. One `GET` + `S` read returns the copy the action works on;
+ * whether the action is allowed on that copy is the core's answer. It fails closed: when the
+ * record can't be read, or names no maker, nobody can authorize or reverse it.
  */
 export async function verifyFourEyes(
   request: GrpcEnvelope,
@@ -67,8 +71,7 @@ export async function verifyFourEyes(
   if (!isReverse && !isAuthorizeRequest(request.requestType, request.recordFunction)) return null;
   const verb = isReverse ? "reverse" : "authorize";
 
-  let res = await load(readOf(request, CbsRecordFunction.AUTHORIZE));
-  if (isReverse && isApiNotFound(res)) res = await load(readOf(request, CbsRecordFunction.SEE));
+  const res = await load(readOf(request));
   if (!isApiSuccess(res) || !res.data) {
     return {
       status: isApiNotFound(res) ? 404 : 503,
@@ -89,7 +92,8 @@ export async function verifyFourEyes(
 }
 
 /**
- * A save to MODEL.CONFIG must keep the live model's table and saved columns (`savedModelIssues`).
+ * A save (`PUT` + `N` / `U` / `M`) to MODEL.CONFIG must keep the saved model's table and columns
+ * (`savedModelIssues`), read with `GET` + `S`. A hold is not checked: it parks work in progress.
  * A model the core doesn't have yet is new and has nothing to keep; any other read failure
  * refuses the save, because the rules couldn't be checked.
  */
@@ -98,13 +102,14 @@ export async function verifySavedModel(
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
   const isModelSave =
-    request.requestType === CbsRequestType.SMC ||
-    (request.requestType === CbsRequestType.PUT && isModelConfig(request));
-  if (!isModelSave || actsOnStoredRecord(request.recordFunction)) return null;
+    request.requestType === CbsRequestType.PUT &&
+    SAVE_FUNCTIONS.has(request.recordFunction) &&
+    isModelConfig(request);
+  if (!isModelSave) return null;
 
-  // Always the live model on the core, whatever control or service the save names
+  // Always the saved model on the core (`GET` + `S`), whatever service the save names
   const res = await load({
-    ...readOf({ ...request, controlName: CbsControlTable.MODEL_CONFIG }, CbsRecordFunction.SEE),
+    ...readOf({ ...request, controlName: CbsControlTable.MODEL_CONFIG }),
     servicePath: DEFAULT_SERVICE,
   });
   if (!isApiSuccess(res)) {

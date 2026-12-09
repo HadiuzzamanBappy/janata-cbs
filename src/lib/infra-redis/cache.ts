@@ -1,7 +1,8 @@
 import "server-only";
 
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
-import { DEFAULT_SERVICE } from "@/lib/data-schemas";
+import { isPendingCopy } from "@/lib/data-parsers";
+import { type ApiResponse, DEFAULT_SERVICE, isApiSuccess } from "@/lib/data-schemas";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
 import {
   cacheDelete,
@@ -96,19 +97,11 @@ export function resolveCacheDescriptor(
   // 0. Spec keys carry no service, and spec tables live on the core: cache only the core's reads
   if (serviceNameOf(target.servicePath) !== DEFAULT_SERVICE) return null;
 
-  // 1. Invariant: Mutations, searches, and runtime query data are strictly non-cacheable
-  if (
-    isCbsMutationRequest(reqType) ||
-    recFunc === CbsRecordFunction.LIST ||
-    reqType === CbsRequestType.INQ ||
-    reqType === CbsRequestType.SBI ||
-    reqType === CbsRequestType.GRL
-  ) {
-    return null;
-  }
+  // 1. Invariant: mutations and lists are strictly non-cacheable
+  if (isCbsMutationRequest(reqType) || recFunc === CbsRecordFunction.LIST) return null;
 
-  // 2. Maintenance reads (I/A/H/R/D) may resolve the pending INAU copy, and the cache key
-  //    carries no record function — caching them would leak drafts into live SEE reads.
+  // 2. Only a read of one record (`S`): new IDs (`ID`) and inquiry searches (`Q`) are runtime
+  //    data, and the cache key carries no record function.
   if (recFunc && recFunc !== CbsRecordFunction.SEE) return null;
 
   // 3. Must be a read intent (SEE or GET)
@@ -137,8 +130,6 @@ export async function autoInvalidateOnMutation(target: {
   data?: unknown;
 }): Promise<number> {
   const reqType = (target.requestType || "").toUpperCase().trim();
-  if (reqType === CbsRequestType.GNI) return 0; // Get New ID is a read sequence, never a mutation
-
   const ctrl = (target.controlName || "").toUpperCase().trim();
   if (!INVALIDATABLE_CONTROLS.has(ctrl)) return 0;
 
@@ -175,6 +166,15 @@ export async function autoInvalidateOnMutation(target: {
 /* -------------------------------------------------------------------------- */
 /* Concurrency & Read-Through API                                             */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * A reply the spec cache may keep: a success that isn't an unauthorized copy (pending `UA` or held
+ * `HLD`), so one designer's unapproved change is never served to every operator. The cache
+ * belongs to the app, so this rule holds whatever copy the core returns.
+ */
+export function isCacheableReply(reply: ApiResponse): boolean {
+  return isApiSuccess(reply) && !isPendingCopy(reply.data);
+}
 
 const inflight = new Map<string, Promise<unknown>>();
 

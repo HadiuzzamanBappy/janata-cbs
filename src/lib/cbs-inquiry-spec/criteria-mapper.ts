@@ -5,6 +5,7 @@ import {
   type InquiryConfigRecord,
   type InquiryCriteriaParam,
   type InquiryOperatorCriterion,
+  type InquiryQueryCriterion,
   isOperandAllowed,
   parseFixedSelection,
   type SelectionOperand,
@@ -54,16 +55,23 @@ export function serializeCriteriaToWire(
 }
 
 type ComposedInquiryQuery =
-  | { readonly ok: true; readonly queryString: InquiryCriteriaParam[] }
+  | { readonly ok: true; readonly queryData: InquiryQueryCriterion[] }
   | { readonly ok: false; readonly error: string };
 
 const refuse = (error: string): ComposedInquiryQuery => ({ ok: false, error });
 
+/** One condition in the core's shape: field, lowercase operator, value. */
+const toQueryCriterion = (c: InquiryCriteriaParam): InquiryQueryCriterion => ({
+  queryField: c.selectFieldName,
+  queryOperator: c.selectFieldOperator.toLowerCase(),
+  queryValue: c.selectFieldValue,
+});
+
 /**
- * Server side of an inquiry run: the core's `queryString`, built from the saved inquiry and the
- * operator's filters, in this order: the branch filter (branch-wise inquiries, pinned to the
- * session branch), the fixed selection, then the operator's filters. It refuses (never drops)
- * anything that could widen the result: an invalid fixed selection, a filter the inquiry doesn't
+ * Server side of an inquiry run: the core's `queryData` (`queryField`, lowercase `queryOperator`,
+ * `queryValue`), built from the saved inquiry and the operator's filters, in this order: the
+ * branch filter (branch-wise inquiries, pinned to the session branch), the fixed selection, then
+ * the operator's filters. It refuses (never drops) anything that could widen the result: an invalid fixed selection, a filter the inquiry doesn't
  * define, a filter the fixed selection or the branch already sets, a changed locked operand, a
  * pattern operand on a non-text filter, or a missing required filter.
  */
@@ -116,7 +124,6 @@ export function composeInquiryQuery(
       selectFieldType: field.selectFieldType,
       selectFieldOperator: crit.selectFieldOperator,
       selectFieldValue: crit.selectFieldValue.trim(),
-      [field.selectFieldName.trim()]: crit.selectFieldValue.trim(),
     });
   }
 
@@ -139,5 +146,8 @@ export function composeInquiryQuery(
         },
       ]
     : [];
-  return { ok: true, queryString: [...branchCriteria, ...fixed.criteria, ...operatorCriteria] };
+  return {
+    ok: true,
+    queryData: [...branchCriteria, ...fixed.criteria, ...operatorCriteria].map(toQueryCriterion),
+  };
 }

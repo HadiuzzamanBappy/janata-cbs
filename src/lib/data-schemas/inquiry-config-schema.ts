@@ -145,7 +145,15 @@ export const INQUIRY_BRANCH_FIELD = "branchCode";
 /** Most rows one inquiry run returns. The proxy asks the core for this many and trims the rest. */
 export const INQUIRY_MAX_ROWS = 5000;
 
-/** One condition of the core's `queryString`, as `/api/proxy` composes it. */
+/** One condition of an inquiry search (`data.queryData` of `GET` + `Q`), as the core reads it. */
+export interface InquiryQueryCriterion {
+  readonly queryField: string;
+  /** Lowercase (`eq`, `ne`, …). */
+  readonly queryOperator: string;
+  readonly queryValue: string;
+}
+
+/** One condition while `/api/proxy` composes a search, and of a parsed fixed selection. */
 export interface InquiryCriteriaParam {
   selectFieldName: string;
   selectFieldType: InquiryFieldType;
@@ -234,15 +242,16 @@ export type InquiryRow = {
 const inquiryRowSchema = z.looseObject({ recordId: z.string() });
 
 /**
- * INQ result as `/api/proxy` returns it: rows parsed once on the server, at most
- * `INQUIRY_MAX_ROWS` of them, and `total`, the number of rows the core matched.
+ * Inquiry search result as `/api/proxy` returns it: rows parsed once on the server, at most
+ * `INQUIRY_MAX_ROWS` of them, and `hasMore`, true when a full page came back (the core sends no
+ * total count).
  */
 export const inquiryResultSchema = z.object({
   rows: z.array(inquiryRowSchema),
-  total: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
 });
 
 export interface InquiryResult {
   readonly rows: InquiryRow[];
-  readonly total: number;
+  readonly hasMore: boolean;
 }

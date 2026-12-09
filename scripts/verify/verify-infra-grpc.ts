@@ -230,7 +230,7 @@ async function runSuite() {
     );
   }
 
-  // ── 5. Inquiry Resolution (resolveInquiryEnvelope: the INQ envelope sent to the core) ──
+  // ── 5. Inquiry Resolution (resolveInquiryEnvelope: the GET + Q search sent to the core) ──
   console.log("\n── 5. Inquiry Resolution (resolveInquiryEnvelope) ──");
   const { resolveInquiryEnvelope } = await import("../../src/app/api/_lib/inquiry");
   const { inquiryPageSize } = await import("@/lib/cbs-inquiry-spec");
@@ -261,10 +261,10 @@ async function runSuite() {
   };
   const inqRequest = (data: Record<string, unknown>, recordId = "get.users") => ({
     servicePath: "default",
-    requestType: "INQ",
+    requestType: "GET",
     controlName: "ACCOUNT",
     branchCode: "JB0001",
-    recordFunction: "S",
+    recordFunction: "Q",
     recordId,
     authLevel: 1,
     userId: "U1",
@@ -281,10 +281,10 @@ async function runSuite() {
     loader,
   );
   const sentQuery = resolved.ok
-    ? (resolved.envelope.data.queryString as Array<Record<string, string>>)
+    ? (resolved.envelope.data.queryData as Array<Record<string, string>>)
     : [];
   recordTest(
-    "5.1 The envelope comes from the saved inquiry: controller, service, branch pin, fixed selection, operator filter, page size",
+    "5.1 The search comes from the saved inquiry: GET + Q on the controller, its service and inqType, branch pin, fixed selection, operator filter (operators lowercase), page size",
     { browser: "recordId get.users, controlName ACCOUNT (ignored), fullName CT ' ali '" },
     resolved,
     resolved.ok &&
@@ -292,15 +292,17 @@ async function runSuite() {
       loaded[0]?.controlName === "INQUIRY" &&
       loaded[0]?.recordId === "GET.USERS" &&
       loaded[0]?.servicePath === "default" &&
+      resolved.envelope.requestType === "GET" &&
+      resolved.envelope.recordFunction === "Q" &&
       resolved.envelope.controlName === "USERS" &&
+      resolved.envelope.data.inqType === "DFT" &&
       resolved.envelope.servicePath === "finxurm" &&
       resolved.envelope.recordId === "" &&
       // The fixture sets no page size, so the inquiry default applies
       resolved.envelope.data.perPage === inquiryPageSize({ perpageItem: "" }) &&
       resolved.envelope.data.curPage === 1 &&
-      sentQuery
-        .map((c) => `${c.selectFieldName} ${c.selectFieldOperator} ${c.selectFieldValue}`)
-        .join("; ") === "branchCode EQ JB0001; recStatus EQ AU; fullName CT ali",
+      sentQuery.map((c) => `${c.queryField} ${c.queryOperator} ${c.queryValue}`).join("; ") ===
+        "branchCode eq JB0001; recStatus eq AU; fullName ct ali",
   );
 
   const refusals = await Promise.all(

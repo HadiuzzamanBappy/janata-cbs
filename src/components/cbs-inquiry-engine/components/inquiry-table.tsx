@@ -51,8 +51,6 @@ export type InquiryTableInfo = Pick<
 export interface InquiryTableProps {
   columns: readonly INQDef[];
   rows: readonly InquiryRow[];
-  /** Total matched rows from the server (defaults to `rows.length` when client-paged). */
-  total?: number;
   commands: readonly INQCmd[];
   info: InquiryTableInfo;
   /** 1-based page, owned by the screen (persisted with the tab). */
@@ -71,7 +69,6 @@ export interface InquiryTableProps {
 export const InquiryTable = React.memo(function InquiryTable({
   columns,
   rows,
-  total,
   commands,
   info,
   page,
@@ -88,16 +85,14 @@ export const InquiryTable = React.memo(function InquiryTable({
   );
 
   const pageSize = inquiryPageSize(info);
-  const totalCount = total ?? rows.length;
+  const totalCount = rows.length;
   const paged = info.showPagination || totalCount > INQUIRY_UNPAGED_MAX_ROWS;
   const totalPages = paged ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
   const currentPage = Math.min(Math.max(1, page), totalPages);
   const offset = paged ? (currentPage - 1) * pageSize : 0;
-  // Server-paged responses already contain only the requested page's slice.
-  const isServerSliced = total !== undefined && total > rows.length && rows.length <= pageSize;
   const pageRows = React.useMemo(
-    () => (paged && !isServerSliced ? sortedRows.slice(offset, offset + pageSize) : sortedRows),
-    [paged, isServerSliced, sortedRows, offset, pageSize],
+    () => (paged ? sortedRows.slice(offset, offset + pageSize) : sortedRows),
+    [paged, sortedRows, offset, pageSize],
   );
 
   const handleSort = React.useCallback(

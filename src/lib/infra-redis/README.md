@@ -10,7 +10,7 @@ Layer L1, server only (`import "server-only"`). It caches the core's semi-static
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `client.ts`     | `ioredis` client, circuit breaker (`circuitOpen`, `tripCircuit`, `resetCircuit`), namespaced keys (`cacheKey`, `SPEC_CACHE_PATTERNS`), `cacheRead` (value / `null` absent / `undefined` unavailable), `cacheGet`, `cacheSet` (returns success), `cacheDelete` (pattern deletes use `SCAN`, never `KEYS`) |
 | `cache.ts`      | Cache policies (`resolveCacheDescriptor`), read-through cache with request collapsing (`getOrSet`), invalidation (`invalidateCache`, `autoInvalidateOnMutation`)                                                                                                                                         |
-| `session.ts`    | Session lifecycle: `createSession`, `getSession`, `getFromSession`, `updateBranchCodeAndName`, `clearInitialLoginRequirement`, `destroySession`                                                                                                                                                          |
+| `session.ts`    | Session lifecycle: `createSession`, `getSession`, `getFromSession`, `updateBranchCodeAndName`, `destroySession`                                                                                                                                                                                          |
 | `rate-limit.ts` | `rateLimit(key)` / `clearRateLimit(key)`: fixed-window counter used by `/api/login`, keyed on the sign-on name                                                                                                                                                                                           |
 
 All key names and TTLs come from `serverConfig.redis` in `@/lib/core-config/server`. Every key is prefixed with `REDIS_KEY_PREFIX` (default `cbs`).
@@ -30,8 +30,10 @@ All key names and TTLs come from `serverConfig.redis` in `@/lib/core-config/serv
 
 Everything else returns `null` and goes straight to the core:
 
-- mutations (`isCbsMutationRequest()`), lists (`L`), `INQ`, `SBI` and `GRL`, so balances, transactions and searches are never cached
-- **maintenance reads** (record function `I`, `A`, `H`, `R` or `D`). These can return the pending (unauthorized) copy of a record, and the cache key doesn't include the record function, so caching them would leak drafts into normal `S` reads.
+- mutations (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`, holds included)
+- every read but `S`: lists (`L`), new IDs (`ID`) and inquiry searches (`Q`) are runtime data, and the cache key doesn't include the record function
+
+A cacheable read is still stored only when `isCacheableReply(reply)`: a success that isn't a pending (`UA`) or held (`HLD`) copy (`isPendingCopy`). One designer's unauthorized change is never served to every operator, whatever copy the core returns for `GET` + `S`.
 
 ---
 
@@ -40,7 +42,7 @@ Everything else returns `null` and goes straight to the core:
 After every request that succeeds, `/api/proxy` calls `autoInvalidateOnMutation(envelope)`. It does nothing unless **both** of these are true:
 
 1. the control is one of the cached configs above, and
-2. the request is a mutation: `isCbsMutationRequest()`, or record function `I`, `A`, `D` or `R`. `GNI` (get new ID) is always ignored.
+2. the request is a mutation: `isCbsMutationRequest()`, or record function `I`, `A`, `D` or `R`. A `GET` is never a mutation, so a new-ID read (`GET` + `ID`) is ignored.
 
 It then finds the target ID from the payload (`TABLENAME`, `formId`, `inquiryId` or `targetModel`, or else `recordId`), and `invalidateCache(id)` deletes that ID's form, model, inquiry and menu keys plus every user menu. The next screen that opens gets the new spec.
 

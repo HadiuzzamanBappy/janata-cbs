@@ -31,7 +31,7 @@ The rules it applies (columns, filters, commands, sorting) live in [`@/lib/cbs-i
 1. `run(criteria)` sends `cbs.inquiry.executeQuery(inquiryId, serializeCriteriaToWire(criteria, fields))` with `silent: true` and `responseSchema: inquiryResultSchema`. The proxy resolves everything else from the saved inquiry (see the spec README). Date columns become ISO once, on arrival.
 2. **One query at a time.** A new run aborts the one in flight, and an unmount aborts the last, so a late response never replaces a newer one. `running` disables Find and Refresh.
 3. **One toast per run**, raised by the runner: the matched count (a warning when the `INQUIRY_MAX_ROWS` cap trimmed the result), or the failure. An abort is silent.
-4. The outcome is `ok` (with `{ rows, total }`), `failed` or `aborted`. The operator screen reruns a tab saved on its results once on mount (refresh, popup, dock-back), retrying only an aborted run.
+4. The outcome is `ok` (with `{ rows, hasMore }`), `failed` or `aborted`. The operator screen reruns a tab saved on its results once on mount (refresh, popup, dock-back), retrying only an aborted run.
 
 ---
 

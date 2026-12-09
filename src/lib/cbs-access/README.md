@@ -56,17 +56,14 @@ Inquiry result rows are live data, so their row actions resolve without a mode. 
 
 ## 🛡️ What the server checks
 
-`/api/proxy` calls `verifyUserRecordAccess(currUser, body.requestType, body.recordFunction)` before every dispatch. The request needs every right it implies, and gets **403** if the session user lacks one:
+`/api/proxy` calls `verifyUserRecordAccess(currUser, body.requestType, body.recordFunction)` before every dispatch, and gets **403** when:
 
-- the controlled function it sends (`CBS_CONTROLLED_FUNCTIONS`: `I`, `A`, `D`, `R`, `H`);
-- the right its verb carries by itself: `AUT`/`AMC` need `A`, `DEL` needs `D`, `REV`/`TRV` need `R`, `HLD` needs `H`, whatever function is sent;
-- `I` for any other mutation that names no controlled function, so leaving `recordFunction` out (or sending `S` with a `PUT`) never skips the check.
-
-Reads (`GET`, `INQ` with `S`) need no controlled right.
+- the request type and record function aren't a pair in `CBS_REQUEST_PAIRS` (`GET`: `S L ID Q`; `PUT`: `N U M H A`; `DEL`: `D`; `REV`: `R`). Leaving `recordFunction` out, or sending an old request type, is never a pair. The wire schema refuses the same pairs with 400, but this check doesn't rely on it having run;
+- the session user lacks the record function sent. Each function is its own right, 1:1: `GET` + `S` needs `S`, `PUT` + `U` needs `U`, `PUT` + `A` needs `A`, and so on. There is no mapping and no fallback right.
 
 It then calls `verifyZeroAuthAccess(currUser, body.requestType, body.authLevel)`. A mutation sent at `authLevel: 0` (a zero-auth, trailing-comma screen) authorizes the record in the same step, so the user must also hold `A`, or the request gets **403**. The command gateway applies the same rule before a comma screen opens (`validateSecurityPermissions`), so the operator is told at once rather than at save.
 
-**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `AUT`, `AMC`, or any mutation sent with `A`) and every reverse (`isReverseRequest`: `REV`, `TRV`, or any mutation sent with `R`; a reject of a pending record or a reversal of a live one), the proxy reads the record first (a reverse reads the pending copy, then the live one) and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a pending record it can't read is refused, and so is one that names no maker. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
+**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `PUT` + `A`) and every reverse (`isReverseRequest`: `REV` + `R`; a reject of a pending record or a reversal of a live one), the proxy reads the record first, once, with `GET` + `S` (the core returns the copy the action works on) and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a record it can't read is refused, and one that names no maker gets **409**. Whether the action is allowed on that copy is the core's answer. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
 
 > [!IMPORTANT]
 > Record-status rules (Delete in `D` mode on `UA` or `AU` (or by the maker on their own `UA` in Authorize mode), Reverse on `AU` or, as a reject, on `UA` in Authorize mode) are still enforced only in the UI by `evaluateCbsAccess()`. On the server they depend on the Java core.

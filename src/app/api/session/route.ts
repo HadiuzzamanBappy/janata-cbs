@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
-import { decodeProtobufValue, parseBranchDirectory } from "@/lib/data-parsers";
+import { parseBranchDirectory } from "@/lib/data-parsers";
 import { type ApiResponse, isApiSuccess, updateBranchSessionSchema } from "@/lib/data-schemas";
 import { dispatch } from "@/lib/infra-grpc";
 import {
@@ -37,8 +37,10 @@ export async function GET(): Promise<NextResponse<ApiResponse>> {
 }
 
 /**
- * Looks a branch up in the core's branch directory. Returns the core's branch name, or `null`
- * when the code doesn't exist, so the session never holds a branch the core doesn't know.
+ * Checks the branch at the core: `GET` + `S` on `BRANCH` with the code. Success means the branch
+ * exists. Returns its name as the branch list reads it (`parseBranchDirectory`), `""` when the
+ * record gives none, or `null` when the core doesn't have the branch, so the session never holds
+ * a branch the core doesn't know.
  */
 async function resolveBranchName(
   session: SessionData,
@@ -48,19 +50,16 @@ async function resolveBranchName(
   const envelope = buildGrpcEnvelope(
     session,
     {
-      requestType: CbsRequestType.GRL,
+      requestType: CbsRequestType.GET,
       controlName: CbsControlTable.BRANCH,
-      recordFunction: CbsRecordFunction.LIST,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: branchCode,
     },
     clientIp,
   );
   const res = await dispatch(envelope, session.token);
   if (!isApiSuccess(res) || !res.data) return null;
-
-  const match = parseBranchDirectory(decodeProtobufValue(res.data)).find(
-    (b) => b.code === branchCode,
-  );
-  return match?.name ?? null;
+  return parseBranchDirectory([res.data])[0]?.name ?? "";
 }
 
 /**
@@ -87,7 +86,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
 
     const branchCode = parsed.data.branchCode;
     const branchName = await resolveBranchName(session, branchCode, getClientIp(req));
-    if (!branchName) {
+    if (branchName === null) {
       sessionLogger.warn(
         `Branch switch rejected for ${session.userId}: unknown branch ${branchCode}`,
       );

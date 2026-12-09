@@ -24,11 +24,12 @@ const refuse = (status: number, message: string): InquiryResolution => ({
 });
 
 /**
- * Turns the browser's INQ request (the inquiry ID in `recordId`, the operator's filters in
- * `data.queryString`) into the envelope for the core, built only from the saved inquiry: its
- * controller and service, its fixed selection, the session branch for a branch-wise inquiry
- * (`composeInquiryQuery`), and the row cap. Nothing the browser sends can pick another table,
- * drop a fixed condition or read another branch.
+ * Turns the browser's inquiry run (`GET` + `Q`, the inquiry ID in `recordId`, the operator's
+ * filters in `data.queryString`) into the search for the core, `GET` + `Q` on the inquiry's
+ * controller with `data { inqType, perPage, curPage, queryData }`, built only from the saved
+ * inquiry (read with `GET` + `S`): its controller and service, its fixed selection, the session
+ * branch for a branch-wise inquiry (`composeInquiryQuery`), and the page size. Nothing the
+ * browser sends can pick another table, drop a fixed condition or read another branch.
  */
 export async function resolveInquiryEnvelope(
   request: GrpcEnvelope,
@@ -77,13 +78,14 @@ export async function resolveInquiryEnvelope(
       ...request,
       servicePath,
       controlName: controller,
-      recordFunction: CbsRecordFunction.SEE,
+      requestType: CbsRequestType.GET,
+      recordFunction: CbsRecordFunction.QUERY,
       recordId: "",
       data: {
-        queryString: query.queryString,
-        curPage: filters.data.curPage ?? 1,
-        perPage: inquiryPageSize(info),
         inqType: info.inqType,
+        perPage: inquiryPageSize(info),
+        curPage: filters.data.curPage ?? 1,
+        queryData: query.queryData,
       },
     },
   };

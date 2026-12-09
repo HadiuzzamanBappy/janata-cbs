@@ -52,7 +52,6 @@ function OpsInquiryBody({ inquiryId, schema, tabId, className }: OpsInquiryBodyP
     schema,
   });
   const [rows, setRows] = React.useState<InquiryRow[]>([]);
-  const [total, setTotal] = React.useState(0);
   const [sort, setSort] = React.useState<InquirySort | null>(null);
   const { run, running } = useInquiryRunner(inquiryId, schema);
 
@@ -64,7 +63,6 @@ function OpsInquiryBody({ inquiryId, schema, tabId, className }: OpsInquiryBodyP
       if (outcome.status !== "ok") return outcome.status;
       setCriteria(searchCriteria);
       setRows(outcome.result.rows);
-      setTotal(outcome.result.total);
       setPage(nextPage);
       if (!restore && targetPage === undefined) {
         setSort(null);
@@ -126,7 +124,6 @@ function OpsInquiryBody({ inquiryId, schema, tabId, className }: OpsInquiryBodyP
           <InquiryTable
             columns={schema.INQDef}
             rows={rows}
-            total={total}
             commands={schema.INQCmds}
             info={info}
             page={page}

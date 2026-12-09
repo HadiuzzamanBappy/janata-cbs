@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CBS_RECORD_STATUSES, CbsRequestType, isCbsMutationRequest } from "@/types";
+import { CBS_RECORD_STATUSES, isAllowedPair, isCbsMutationRequest } from "@/types";
 
 /* -------------------------------------------------------------------------- */
 /* 1. Protocol & Banking Enums (Zero Fallbacks, Strict Whitelist)             */
@@ -68,25 +68,35 @@ const enforceMutationIdempotency = (
   }
 };
 
-/** The core's `servicePath`. Reserved: it always routes to `GRPC_HOST`. */
+/** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */
 export const DEFAULT_SERVICE = "default";
 
 /** A service name (jar name = DB `servicePath` = `SERVICE_<NAME>_URL`): letters and digits. */
 export const SERVICE_NAME_PATTERN = /^[A-Za-z0-9]+$/;
 
-/** A verb the BFF doesn't know would skip its save rules, rights mapping and idempotency check. */
-const KNOWN_REQUEST_TYPES: ReadonlySet<string> = new Set<string>(Object.values(CbsRequestType));
+/**
+ * Only a pair in `CBS_REQUEST_PAIRS` gets through: a crafted request can't send something the
+ * core doesn't serve, or skip the BFF's save rules, rights check and idempotency check.
+ */
+const enforceAllowedPair = (
+  val: { requestType: string; recordFunction?: string },
+  ctx: z.RefinementCtx,
+) => {
+  if (!isAllowedPair(val.requestType, val.recordFunction)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["recordFunction"],
+      message: `Request type ${val.requestType} can't carry record function '${val.recordFunction ?? ""}'`,
+    });
+  }
+};
 
 export const cbsWirePayloadSchema = z
   .object({
     idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
-    requestType: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine((v) => KNOWN_REQUEST_TYPES.has(v), "Unknown request type"),
+    requestType: z.string().trim().toUpperCase(),
     controlName: z.string().optional(),
-    recordFunction: z.string().optional(),
+    recordFunction: z.string().trim().toUpperCase().optional(),
     recordId: z.string().optional(),
     authLevel: z.number().int().min(0).max(9).optional(),
     servicePath: z
@@ -100,6 +110,7 @@ export const cbsWirePayloadSchema = z
     data: z.record(z.string(), z.unknown()).optional(),
   })
   .strict()
+  .superRefine(enforceAllowedPair)
   .superRefine(enforceMutationIdempotency);
 
 export type CbsWirePayload = z.infer<typeof cbsWirePayloadSchema>;

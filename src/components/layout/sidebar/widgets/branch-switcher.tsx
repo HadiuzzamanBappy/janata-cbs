@@ -103,7 +103,11 @@ export function BranchSwitcher({
       setSession(confirmed.data);
       toast.add({
         title: "Branch Context Switched",
-        description: `Active session roaming changed to ${confirmed.data.branchName} [${confirmed.data.branchCode}].`,
+        description: `Active session roaming changed to ${
+          confirmed.data.branchName
+            ? `${confirmed.data.branchName} [${confirmed.data.branchCode}]`
+            : confirmed.data.branchCode
+        }.`,
         type: "success",
       });
     } catch {

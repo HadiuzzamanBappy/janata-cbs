@@ -14,7 +14,7 @@
  * 8. Diagnostic Tooltip Explanations (getDisableReason)
  * 9. hasAccessibilityRight Predicate Helper
  * 10-11. Designer field lock and the proxy's rights gate
- * 12. Server-side Four-Eyes (verifyFourEyes) and the audit fields a save may carry (withoutClientAudit)
+ * 12. Server-side Four-Eyes (verifyFourEyes, one GET + S read) and the audit fields a save may carry (withoutClientAudit)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-access.ts
@@ -26,6 +26,7 @@ import {
   hasAccessibilityRight,
   isAuthorizeRequest,
   isRecordEditable,
+  isReverseRequest,
   resolveRecordStatus,
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
@@ -440,70 +441,95 @@ recordTest(
 
 // --- 11. verifyUserRecordAccess: the proxy's server-side rights gate ---
 console.log("\n── 11. verifyUserRecordAccess Server Rights Gate ──");
-const inputter = { userId: "MAKER", accessibility: ["S", "I", "L"] };
-const gate = (requestType: string, recordFunction?: string) =>
-  verifyUserRecordAccess(inputter, requestType, recordFunction)?.funcCode ?? "allowed";
+const inputter = { userId: "MAKER", accessibility: ["S", "I", "N", "U", "L"] };
+const gate = (requestType: string, recordFunction?: string) => {
+  const denied = verifyUserRecordAccess(inputter, requestType, recordFunction);
+  return denied ? (denied.funcCode ?? "refused") : "allowed";
+};
 const gateCases = {
+  "GET S": gate("GET", "S"),
+  "GET L": gate("GET", "L"),
+  "PUT U": gate("PUT", "U"),
+  "PUT n": gate(" put ", " n "),
+  "PUT A": gate("PUT", "A"),
+  "PUT H": gate("PUT", "H"),
+  "DEL D": gate("DEL", "D"),
+  "REV R": gate("REV", "R"),
+  "GET Q": gate("GET", "Q"),
   "PUT I": gate("PUT", "I"),
   "PUT (no function)": gate("PUT"),
   "PUT S": gate("PUT", "S"),
+  "GET A": gate("GET", "A"),
   "AUT A": gate("AUT", "A"),
-  "AUT I": gate("AUT", "I"),
-  "HLD (no function)": gate("HLD"),
-  "PUT d": gate("PUT", " d "),
   "INQ S": gate("INQ", "S"),
-  "GET S": gate("GET", "S"),
 };
 recordTest(
-  "11.1 A mutation always needs a right: a missing or non-controlled function needs 'I', and a verb's own right ('A' for AUT) can't be bypassed by the function sent",
+  "11.1 Each allowed pair needs its own record function as a right (no mapping); a pair the core doesn't serve is refused before any right is checked",
   { user: inputter, requests: Object.keys(gateCases) },
   gateCases,
   JSON.stringify(gateCases) ===
     JSON.stringify({
-      "PUT I": "allowed",
-      "PUT (no function)": "allowed",
-      "PUT S": "allowed",
-      "AUT A": "A",
-      "AUT I": "A",
-      "HLD (no function)": "H",
-      "PUT d": "D",
-      "INQ S": "allowed",
       "GET S": "allowed",
+      "GET L": "allowed",
+      "PUT U": "allowed",
+      "PUT n": "allowed",
+      "PUT A": "A",
+      "PUT H": "H",
+      "DEL D": "D",
+      "REV R": "R",
+      "GET Q": "Q",
+      "PUT I": "refused",
+      "PUT (no function)": "refused",
+      "PUT S": "refused",
+      "GET A": "refused",
+      "AUT A": "refused",
+      "INQ S": "refused",
     }),
 );
 
 const viewer = { userId: "VIEWER", accessibility: ["S", "L"] };
 const viewerPut = verifyUserRecordAccess(viewer, "PUT");
+const viewerUpdate = verifyUserRecordAccess(viewer, "PUT", "U");
 recordTest(
-  "11.2 A see-only user can't mutate by leaving recordFunction out",
-  { user: viewer, request: "PUT without recordFunction" },
-  viewerPut,
-  viewerPut?.funcCode === CbsRecordFunction.INPUT,
+  "11.2 A see-only user can't mutate: leaving recordFunction out is refused, and PUT U needs 'U'",
+  { user: viewer, requests: ["PUT without recordFunction", "PUT U"] },
+  { viewerPut, viewerUpdate },
+  viewerPut !== null &&
+    viewerPut.funcCode === undefined &&
+    viewerUpdate?.funcCode === CbsRecordFunction.UPDATE,
 );
 
-// --- 12. Four-Eyes on the server: /api/proxy reads the pending record before every authorize ---
+// --- 12. Four-Eyes on the server: /api/proxy reads the stored record before every authorize and reverse ---
 console.log("\n── 12. Server-side Four-Eyes (verifyFourEyes) ──");
 
 recordTest(
-  "12.1 isAuthorizeRequest: AUT and any mutation sent with 'A' authorize; a read with 'A' and a save don't",
-  "AUT A · PUT A · GET A · PUT I",
+  "12.1 isAuthorizeRequest is PUT + A only; isReverseRequest is REV + R only (case and spaces ignored)",
+  "PUT A · put a · GET A · AUT A · PUT U · REV R · PUT R · REV A",
   {
-    "AUT A": isAuthorizeRequest("AUT", "A"),
     "PUT A": isAuthorizeRequest("PUT", "A"),
+    "put a": isAuthorizeRequest(" put ", " a "),
     "GET A": isAuthorizeRequest("GET", "A"),
-    "PUT I": isAuthorizeRequest("PUT", "I"),
+    "AUT A": isAuthorizeRequest("AUT", "A"),
+    "PUT U": isAuthorizeRequest("PUT", "U"),
+    "REV R": isReverseRequest("REV", "R"),
+    "PUT R": isReverseRequest("PUT", "R"),
+    "REV A": isReverseRequest("REV", "A"),
   },
-  isAuthorizeRequest("AUT", "A") &&
-    isAuthorizeRequest("PUT", "A") &&
+  isAuthorizeRequest("PUT", "A") &&
+    isAuthorizeRequest(" put ", " a ") &&
     !isAuthorizeRequest("GET", "A") &&
-    !isAuthorizeRequest("PUT", "I"),
+    !isAuthorizeRequest("AUT", "A") &&
+    !isAuthorizeRequest("PUT", "U") &&
+    isReverseRequest("REV", "R") &&
+    !isReverseRequest("PUT", "R") &&
+    !isReverseRequest("REV", "A"),
 );
 
 async function verifyServerFourEyes() {
   const { verifyFourEyes } = await import("../../src/app/api/_lib/record-guards");
   const authorize = (userId: string, overrides: Partial<GrpcEnvelope> = {}): GrpcEnvelope => ({
     servicePath: "default",
-    requestType: "AUT",
+    requestType: "PUT",
     controlName: "ACCOUNT",
     branchCode: "001",
     recordFunction: "A",
@@ -515,40 +541,32 @@ async function verifyServerFourEyes() {
     ...overrides,
   });
   const reads: string[] = [];
-  const pending =
+  const stored =
     (data: unknown, statusCode = 200): StoredRecordLoader =>
     async (envelope) => {
-      reads.push(`${envelope.requestType} ${envelope.recordFunction}`);
+      reads.push(`${envelope.requestType} ${envelope.recordFunction} ${envelope.controlName}`);
       return (
         statusCode === 200
           ? { status: "SUCCESS", statusCode, message: "", data }
           : { status: "RECORD_NOT_FOUND", statusCode, message: "not found", data: null }
       ) as ApiResponse;
     };
-  const madeByTeller = pending({ auditData: { recInputter: " teller01 " } });
+  const madeByTeller = stored({ auditData: { recInputter: " teller01 " } });
 
   const results = {
     maker: (await verifyFourEyes(authorize("TELLER01"), madeByTeller))?.status ?? "allowed",
     checker: (await verifyFourEyes(authorize("TELLER02"), madeByTeller))?.status ?? "allowed",
-    noMaker: (await verifyFourEyes(authorize("TELLER02"), pending({ id: "AC1004" })))?.status,
-    notFound: (await verifyFourEyes(authorize("TELLER02"), pending(null, 404)))?.status,
+    noMaker: (await verifyFourEyes(authorize("TELLER02"), stored({ id: "AC1004" })))?.status,
+    notFound: (await verifyFourEyes(authorize("TELLER02"), stored(null, 404)))?.status,
     save:
-      (
-        await verifyFourEyes(
-          authorize("TELLER01", { requestType: "PUT", recordFunction: "I" }),
-          madeByTeller,
-        )
-      )?.status ?? "allowed",
-    // A model authorize (AMC) reads its pending model with GMC, the only verb the core serves it on
+      (await verifyFourEyes(authorize("TELLER01", { recordFunction: "U" }), madeByTeller))
+        ?.status ?? "allowed",
     modelMaker: (
-      await verifyFourEyes(
-        authorize("TELLER01", { requestType: "AMC", controlName: "MODEL.CONFIG" }),
-        madeByTeller,
-      )
+      await verifyFourEyes(authorize("TELLER01", { controlName: "MODEL.CONFIG" }), madeByTeller)
     )?.status,
   };
   recordTest(
-    "12.2 The maker's own authorize (AUT, or AMC on a model) gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked; each check is one GET + S read of the same table",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads },
     results.maker === 403 &&
@@ -557,45 +575,34 @@ async function verifyServerFourEyes() {
       results.notFound === 404 &&
       results.save === "allowed" &&
       results.modelMaker === 403 &&
-      JSON.stringify(reads) === JSON.stringify(["GET A", "GET A", "GET A", "GET A", "GMC A"]),
+      JSON.stringify(reads) ===
+        JSON.stringify([
+          "GET S ACCOUNT",
+          "GET S ACCOUNT",
+          "GET S ACCOUNT",
+          "GET S ACCOUNT",
+          "GET S MODEL.CONFIG",
+        ]),
   );
 
-  // 12.2b A reverse (reject of a pending record, or reversal of a live one) gets the same check.
-  // REV doesn't say which copy it acts on: the pending copy is read first, then the live one.
+  // 12.2b A reverse (reject of a pending record, or reversal of a live one) gets the same check,
+  // with the same single GET + S read: the core decides which copy it returns.
   const reverse = (userId: string) =>
     authorize(userId, { requestType: "REV", recordFunction: "R" });
-  const liveOnly =
-    (inputter: string): StoredRecordLoader =>
-    async (envelope) => {
-      revReads.push(`${envelope.requestType} ${envelope.recordFunction}`);
-      return (
-        envelope.recordFunction === "A"
-          ? { status: "RECORD_NOT_FOUND", statusCode: 404, message: "not found", data: null }
-          : {
-              status: "SUCCESS",
-              statusCode: 200,
-              message: "",
-              data: { auditData: { recInputter: inputter } },
-            }
-      ) as ApiResponse;
-    };
-  const revReads: string[] = [];
+  reads.length = 0;
   const revResults = {
-    rejectByMaker: (await verifyFourEyes(reverse("TELLER01"), madeByTeller))?.status ?? "allowed",
-    rejectByChecker: (await verifyFourEyes(reverse("TELLER02"), madeByTeller))?.status ?? "allowed",
-    reversalByMaker: (await verifyFourEyes(reverse("TELLER01"), liveOnly("TELLER01")))?.status,
-    reversalByChecker:
-      (await verifyFourEyes(reverse("TELLER02"), liveOnly("TELLER01")))?.status ?? "allowed",
+    byMaker: (await verifyFourEyes(reverse("TELLER01"), madeByTeller))?.status ?? "allowed",
+    byChecker: (await verifyFourEyes(reverse("TELLER02"), madeByTeller))?.status ?? "allowed",
+    notFound: (await verifyFourEyes(reverse("TELLER02"), stored(null, 404)))?.status,
   };
   recordTest(
-    "12.2b The maker's own reverse (reject or reversal) gets 403; another user passes; a live record is read when no pending copy exists",
+    "12.2b The maker's own reverse gets 403; another user passes; a record that can't be read is refused; one GET + S read each, no second read",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
-    { ...revResults, revReads },
-    revResults.rejectByMaker === 403 &&
-      revResults.rejectByChecker === "allowed" &&
-      revResults.reversalByMaker === 403 &&
-      revResults.reversalByChecker === "allowed" &&
-      JSON.stringify(revReads) === JSON.stringify(["GET A", "GET S", "GET A", "GET S"]),
+    { ...revResults, reads },
+    revResults.byMaker === 403 &&
+      revResults.byChecker === "allowed" &&
+      revResults.notFound === 404 &&
+      JSON.stringify(reads) === JSON.stringify(["GET S ACCOUNT", "GET S ACCOUNT", "GET S ACCOUNT"]),
   );
 
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name

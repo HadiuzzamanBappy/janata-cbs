@@ -35,6 +35,7 @@ import {
   popupSearchParamsSchema,
   savedModelIssues,
 } from "@/lib/data-schemas";
+import { CBS_REQUEST_PAIRS, isCbsMutationRequest } from "@/types";
 
 interface TestCase {
   title: string;
@@ -160,7 +161,7 @@ async function runSuite() {
     modelSchemaResult.success === true,
   );
 
-  // 4b. Save rules (SMC): stricter than reads, so stored models still load
+  // 4b. Save rules (PUT save): stricter than reads, so stored models still load
   const saveIssues = modelConfigSaveSchema
     .safeParse({
       ...sampleModel,
@@ -293,16 +294,16 @@ async function runSuite() {
     "PROPERTIES",
   ];
   const { verifySavedModel } = await import("../../src/app/api/_lib/record-guards");
-  // The guard's reads, to check it loads the live model as GMC / S on MODEL.CONFIG
+  // The guard's reads, to check it loads the live model as GET / S on MODEL.CONFIG
   const guardReads: string[] = [];
-  const modelSave = (data: unknown, live: ApiResponse, requestType = "SMC") =>
+  const modelSave = (data: unknown, live: ApiResponse, recordFunction = "U") =>
     verifySavedModel(
       {
         servicePath: "default",
-        requestType,
+        requestType: "PUT",
         controlName: "MODEL.CONFIG",
         branchCode: "001",
-        recordFunction: "I",
+        recordFunction,
         recordId: "BRANCH",
         authLevel: 1,
         userId: "DESIGNER",
@@ -334,10 +335,11 @@ async function runSuite() {
     shrunk: (await modelSave(shrunk, liveOk))?.status,
     newModel: (await modelSave(shrunk, liveMissing))?.status ?? "allowed",
     coreDown: (await modelSave(savedModel, liveDown))?.status,
-    directPut: (await modelSave(shrunk, liveOk, "PUT"))?.status,
+    newRecord: (await modelSave(shrunk, liveOk, "N"))?.status,
+    hold: (await modelSave(shrunk, liveOk, "H"))?.status ?? "not checked",
   };
   recordTest(
-    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking SMC (or direct PUT), and any save it can't check, reading the live model with GMC",
+    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M), and any save it can't check, reading the live model with GET + S; a hold (H) is not checked",
     { saved: "BRANCH: code(String 10), lines[txt], flag" },
     { ...savedCases, proxyCases, guardReads: [...new Set(guardReads)] },
     savedCases.unchanged.length === 0 &&
@@ -347,8 +349,9 @@ async function runSuite() {
       proxyCases.shrunk === 409 &&
       proxyCases.newModel === "allowed" &&
       proxyCases.coreDown === 503 &&
-      proxyCases.directPut === 409 &&
-      guardReads.every((read) => read === "GMC/S/MODEL.CONFIG"),
+      proxyCases.newRecord === 409 &&
+      proxyCases.hold === "not checked" &&
+      guardReads.every((read) => read === "GET/S/MODEL.CONFIG"),
   );
 
   // 5. Versioned Form Presentation Specification Contract
@@ -612,18 +615,21 @@ async function runSuite() {
     idempotencyKey: "550e8400-e29b-41d4-a716-446655440000",
     requestType: "PUT",
     controlName: "ACCOUNT",
+    recordFunction: "U",
     recordId: "10001",
     data: { title: "Savings" },
   };
   const missingKeyMutation = {
     requestType: "PUT",
     controlName: "ACCOUNT",
+    recordFunction: "U",
     recordId: "10001",
     data: { title: "Savings" },
   };
   const readWire = {
     requestType: "GET",
     controlName: "ACCOUNT",
+    recordFunction: "S",
     recordId: "10001",
   };
   const wireResult = cbsWirePayloadSchema.safeParse(validMutationWire);
@@ -655,36 +661,59 @@ async function runSuite() {
       responseResult.success === true,
   );
 
-  // 7b. Known verbs only: a verb the proxy has no save rules or rights for never passes
-  const unknownVerbs = ["XMC", "GETX", "SAVE"].map(
-    (requestType) =>
-      cbsWirePayloadSchema.safeParse({
-        ...validMutationWire,
-        requestType,
-        controlName: "MODEL.CONFIG",
-      }).success,
+  // 7b. Allowed pairs only: every pair in CBS_REQUEST_PAIRS passes; anything else, including the
+  // old request types, never reaches the proxy's rights, save rules or the core
+  const wireOf = (requestType: string, recordFunction?: string) =>
+    cbsWirePayloadSchema.safeParse({
+      ...validMutationWire,
+      requestType,
+      recordFunction,
+      idempotencyKey: isCbsMutationRequest(requestType)
+        ? validMutationWire.idempotencyKey
+        : undefined,
+    }).success;
+  const allowedPairs = Object.entries(CBS_REQUEST_PAIRS).flatMap(([type, functions]) =>
+    functions.map((fn) => `${type} ${fn}`),
   );
-  const modelVerbs = ["GMC", "SMC", "AMC"].map(
-    (requestType) =>
-      cbsWirePayloadSchema.safeParse({
-        ...validMutationWire,
-        requestType,
-        controlName: "MODEL.CONFIG",
-      }).success,
-  );
-  const lowerGet = cbsWirePayloadSchema.safeParse({ ...readWire, requestType: " get " });
+  const allowedAccepted = allowedPairs.map((pair) => {
+    const [type, fn] = pair.split(" ");
+    return wireOf(type, fn);
+  });
+  const refusedPairs: Array<[string, string | undefined]> = [
+    ["GET", "A"],
+    ["GET", "H"],
+    ["GET", "I"],
+    ["PUT", "D"],
+    ["PUT", "I"],
+    ["PUT", undefined],
+    ["DEL", "R"],
+    ["REV", "A"],
+    ["GMC", "S"],
+    ["SMC", "I"],
+    ["INQ", "S"],
+    ["GRL", "L"],
+    ["XMC", "S"],
+  ];
+  const refusedAccepted = refusedPairs.map(([type, fn]) => wireOf(type, fn));
+  const lowerGet = cbsWirePayloadSchema.safeParse({
+    ...readWire,
+    requestType: " get ",
+    recordFunction: " s ",
+  });
   recordTest(
-    "7b. Wire Schema: Rejects verbs outside CbsRequestType, accepts the model verbs; known verbs are trimmed and uppercased",
-    { rejected: ["XMC", "GETX", "SAVE"], accepted: ["GMC", "SMC", "AMC"], normalized: " get " },
+    "7b. Wire Schema: accepts every pair in CBS_REQUEST_PAIRS and nothing else (old request types, GET + A / H / I, PUT + D / I / no function, DEL + R, REV + A); both are trimmed and uppercased",
+    { allowed: allowedPairs, refused: refusedPairs, normalized: "' get ' + ' s '" },
     {
-      unknownVerbsAccepted: unknownVerbs,
-      modelVerbsAccepted: modelVerbs,
-      lowerGet: lowerGet.success && lowerGet.data.requestType,
+      allowedAccepted,
+      refusedAccepted,
+      lowerGet: lowerGet.success && `${lowerGet.data.requestType} ${lowerGet.data.recordFunction}`,
     },
-    unknownVerbs.every((ok) => !ok) &&
-      modelVerbs.every(Boolean) &&
+    allowedPairs.length === 11 &&
+      allowedAccepted.every(Boolean) &&
+      refusedAccepted.every((ok) => !ok) &&
       lowerGet.success &&
-      lowerGet.data.requestType === "GET",
+      lowerGet.data.requestType === "GET" &&
+      lowerGet.data.recordFunction === "S",
   );
 
   // 8. Metamodel Inheritance Defense: FormElement inherits baseFieldSchema + presentation overrides
@@ -955,9 +984,13 @@ async function runSuite() {
       ],
     },
   ].map((data) => inquiryRunDataSchema.safeParse(data).success);
-  const result = inquiryResultSchema.safeParse({ rows: [{ recordId: "", NAME: "A" }], total: 7 });
+  const result = inquiryResultSchema.safeParse({
+    rows: [{ recordId: "", NAME: "A" }],
+    hasMore: true,
+  });
+  const resultWithTotal = inquiryResultSchema.safeParse({ rows: [], total: 7 });
   recordTest(
-    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, only the matching { [name]: value } mirror); results carry rows and the matched total",
+    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, only the matching { [name]: value } mirror); results carry rows and hasMore (no total)",
     {
       ok: ["accountNumber EQ 1001", "with mirror key accountNumber: 1001"],
       bad: [
@@ -970,13 +1003,20 @@ async function runSuite() {
         "mirror key with another value",
       ],
     },
-    { ok: runOk.data, mirror: runMirror.success, bad: runBad, result: result.success },
+    {
+      ok: runOk.data,
+      mirror: runMirror.success,
+      bad: runBad,
+      result: result.success,
+      resultWithTotal: resultWithTotal.success,
+    },
     runOk.success &&
       runMirror.success &&
       runOk.data.queryString[0].selectFieldName === "accountNumber" &&
       runBad.every((passed) => !passed) &&
       result.success &&
-      result.data.total === 7,
+      result.data.hasMore &&
+      !resultWithTotal.success,
   );
 
   // Popup URL parameters: a trust boundary. Valid values pass; a tampered value is dropped alone

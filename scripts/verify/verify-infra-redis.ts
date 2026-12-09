@@ -4,9 +4,9 @@
  * Deterministic & Transparent: Tests all capabilities exposed by `@/lib/infra-redis`:
  * 1. Cache Key Namespacing & Circuit Breaker (cacheKey, tripCircuit, circuitOpen, resetCircuit)
  * 2. Declarative Spec Cache Policies (resolveCacheDescriptor for Form, Model, Inquiry, Menu)
- * 3. Non-Cacheable Rejection Guard (Mutations, Searches, Runtime INQ & LIST rejected)
+ * 3. Non-Cacheable Rejection Guard (mutations, GET + Q / L / ID, holds; pending UA / HLD copies)
  * 4. Spec Auto-Invalidation on Mutation (FORM_CONFIG, MODEL_CONFIG, MENU_TREE)
- * 5. Read-Sequence Protection (GNI does NOT trigger cache eviction)
+ * 5. Read-Sequence Protection (GET + ID does NOT trigger cache eviction)
  * 6. Single-Flight Concurrency Deduplication (Collapses duplicate in-flight promises)
  * 7. Rate Limiter (in-memory fallback during outages, reset on success) & availability vs absence
  *
@@ -68,6 +68,7 @@ async function runSuite() {
     resolveCacheDescriptor,
     autoInvalidateOnMutation,
     getOrSet,
+    isCacheableReply,
     rateLimit,
     clearRateLimit,
     cacheRead,
@@ -217,27 +218,58 @@ async function runSuite() {
     mutationDesc === null,
   );
 
-  const inqDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.INQ,
-    controlName: "ACCOUNT.BALANCE",
-    recordFunction: CbsRecordFunction.SEE,
-  });
+  const runtimeReads = {
+    inquirySearch: resolveCacheDescriptor({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.INQUIRY_CONFIG,
+      recordFunction: CbsRecordFunction.QUERY,
+      recordId: "DAILY_TXN",
+    }),
+    list: resolveCacheDescriptor({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.LIST,
+    }),
+    newId: resolveCacheDescriptor({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.NEW_ID,
+      recordId: "ACCOUNT",
+    }),
+    hold: resolveCacheDescriptor({
+      requestType: CbsRequestType.PUT,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.HOLD,
+      recordId: "ACCOUNT",
+    }),
+  };
   recordTest(
-    "9. Runtime Inquiries (INQ) are strictly non-cacheable (returns null)",
-    { requestType: "INQ" },
-    inqDesc,
-    inqDesc === null,
+    "9. Only a GET + S read is cached: an inquiry search (Q), a list (L), a new ID (ID) and a hold (H) never are, even on a spec table",
+    { requests: ["GET Q", "GET L", "GET ID", "PUT H"] },
+    runtimeReads,
+    Object.values(runtimeReads).every((desc) => desc === null),
   );
 
-  const searchDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.SBI,
-    controlName: "ACCOUNT",
-  });
+  const reply = (recStatus?: string, status = "SUCCESS") =>
+    ({
+      status,
+      statusCode: status === "SUCCESS" ? 200 : 500,
+      message: "",
+      data: recStatus ? { formId: "ACCOUNT", auditData: { recStatus } } : { formId: "ACCOUNT" },
+    }) as Parameters<typeof isCacheableReply>[0];
+  const cacheable = {
+    live: isCacheableReply(reply("AU")),
+    noAudit: isCacheableReply(reply()),
+    pending: isCacheableReply(reply("UA")),
+    held: isCacheableReply(reply("HLD")),
+    failed: isCacheableReply(reply("AU", "ERROR")),
+  };
   recordTest(
-    "10. Dynamic Searches (SBI) are strictly non-cacheable (returns null)",
-    { requestType: "SBI" },
-    searchDesc,
-    searchDesc === null,
+    "10. isCacheableReply: a live success is kept; a pending (UA) or held (HLD) copy and a failure never are",
+    { recStatus: ["AU", "none", "UA", "HLD", "AU + ERROR"] },
+    cacheable,
+    JSON.stringify(cacheable) ===
+      JSON.stringify({ live: true, noAudit: true, pending: false, held: false, failed: false }),
   );
 
   const missingIdDesc = resolveCacheDescriptor({
@@ -257,14 +289,14 @@ async function runSuite() {
   // 4. Auto-Invalidation on Mutation & Read-Sequence Protection
   // ---------------------------------------------------------------------------
   const gniResult = await autoInvalidateOnMutation({
-    requestType: CbsRequestType.GNI,
+    requestType: CbsRequestType.GET,
     controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.INPUT,
+    recordFunction: CbsRecordFunction.NEW_ID,
     recordId: "ACCOUNT",
   });
   recordTest(
-    "12. Read sequence GNI (Get New ID) never triggers cache invalidation",
-    { requestType: "GNI", control: CbsControlTable.FORM_CONFIG },
+    "12. A new-ID read (GET + ID) never triggers cache invalidation",
+    { requestType: "GET", recordFunction: "ID", control: CbsControlTable.FORM_CONFIG },
     gniResult,
     gniResult === 0,
   );

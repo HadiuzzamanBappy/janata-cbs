@@ -289,15 +289,6 @@ export async function updateBranchCodeAndName(
 }
 
 /**
- * Completes the first-time login lifecycle by clearing the initLogin requirement.
- */
-export async function clearInitialLoginRequirement(): Promise<void> {
-  await updateSession({ currUser: { initLogin: false } });
-  const store = await cookies();
-  store.delete(serverConfig.auth.initLoginCookie);
-}
-
-/**
  * Destroys active session in Redis and removes all session cookies.
  */
 export async function destroySession(): Promise<void> {

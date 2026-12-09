@@ -3,12 +3,7 @@ import type { ZodType } from "zod";
 import { verifyUserRecordAccess, verifyZeroAuthAccess } from "@/lib/cbs-access";
 import { logger } from "@/lib/core-logger";
 import { normalizeAuditTimes } from "@/lib/core-utils";
-import {
-  decodeProtobufValue,
-  extractInquiryTotal,
-  parseInquiryRecords,
-  toStoredFormConfig,
-} from "@/lib/data-parsers";
+import { parseInquiryRecords, toStoredFormConfig } from "@/lib/data-parsers";
 import {
   type ApiResponse,
   type CbsWirePayload,
@@ -30,13 +25,15 @@ import {
   destroySession,
   getOrSet,
   getSession,
+  isCacheableReply,
   resolveCacheDescriptor,
 } from "@/lib/infra-redis";
-import { CbsControlTable, CbsRequestType, isCbsMutationRequest } from "@/types";
+import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
 import { buildGrpcEnvelope } from "../_lib/envelope";
 import { resolveInquiryEnvelope } from "../_lib/inquiry";
 import {
   actsOnStoredRecord,
+  SAVE_FUNCTIONS,
   type StoredRecordLoader,
   verifyFourEyes,
   verifySavedModel,
@@ -54,44 +51,55 @@ const formConfigSave = formConfigSaveSchema.transform(toStoredFormConfig);
 const formConfigHold = formConfigRecordSchema.transform(toStoredFormConfig);
 
 /**
- * Config saves whose `data` is checked here too, so a direct API call can't skip the screen's rules.
- * A dedicated verb (SMC, SFC) is keyed by request type; a generic PUT or HLD by `<VERB>:<CONTROL>`.
- * The screen saves a model with SMC; a generic PUT to MODEL.CONFIG is checked too, so a direct
- * call can't write a model past the rules. Hold parks work in progress, so it gets the lenient
- * read schema: no save rules, but the draft must be readable and unknown keys are stripped.
+ * Config saves whose `data` is checked here too, so a direct API call can't skip the screen's
+ * rules: a save (`PUT` + `N` / `U` / `M`) gets the save schema of its control.
  */
-const SAVE_DATA_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
-  [CbsRequestType.SMC]: modelConfigSaveSchema,
-  [CbsRequestType.SFC]: formConfigSave,
-  [`${CbsRequestType.PUT}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigSaveSchema,
-  [`${CbsRequestType.PUT}:${CbsControlTable.FORM_CONFIG}`]: formConfigSave,
-  [`${CbsRequestType.PUT}:${CbsControlTable.INQUIRY_CONFIG}`]: inquiryConfigSaveSchema,
-  [`${CbsRequestType.HLD}:${CbsControlTable.FORM_CONFIG}`]: formConfigHold,
-  [`${CbsRequestType.HLD}:${CbsControlTable.MODEL_CONFIG}`]: modelConfigRecordSchema,
-  [`${CbsRequestType.HLD}:${CbsControlTable.INQUIRY_CONFIG}`]: inquiryConfigRecordSchema,
+const SAVE_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
+  [CbsControlTable.MODEL_CONFIG]: modelConfigSaveSchema,
+  [CbsControlTable.FORM_CONFIG]: formConfigSave,
+  [CbsControlTable.INQUIRY_CONFIG]: inquiryConfigSaveSchema,
 };
 
-/** Authorize, Delete and Reverse carry no definition to check (`actsOnStoredRecord`). */
+/**
+ * A hold (`PUT` + `H`) parks work in progress, so it gets the lenient read schema: no save rules,
+ * but the draft must be readable and unknown keys are stripped.
+ */
+const HOLD_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
+  [CbsControlTable.MODEL_CONFIG]: modelConfigRecordSchema,
+  [CbsControlTable.FORM_CONFIG]: formConfigHold,
+  [CbsControlTable.INQUIRY_CONFIG]: inquiryConfigRecordSchema,
+};
+
+/** The schema a save or hold's `data` must pass; nothing for any other request. */
 function saveDataSchemaFor(body: CbsWirePayload): ZodType | undefined {
-  if (actsOnStoredRecord(body.recordFunction)) return;
+  if (body.requestType !== CbsRequestType.PUT) return;
   const control = (body.controlName ?? "").trim().toUpperCase();
-  return SAVE_DATA_SCHEMAS[body.requestType] ?? SAVE_DATA_SCHEMAS[`${body.requestType}:${control}`];
+  if (body.recordFunction === CbsRecordFunction.HOLD) return HOLD_SCHEMAS[control];
+  if (SAVE_FUNCTIONS.has(body.recordFunction ?? "")) return SAVE_SCHEMAS[control];
 }
 
+/** An inquiry search: `GET` + `Q`. */
+const isInquirySearch = (envelope: GrpcEnvelope): boolean =>
+  envelope.requestType === CbsRequestType.GET &&
+  envelope.recordFunction === CbsRecordFunction.QUERY;
+
 /**
- * Single decode point for core payloads: INQ results become an `InquiryResult` (at most
- * `INQUIRY_MAX_ROWS` rows plus the matched total), everything else is protobuf-decoded.
- * Cached entries hold the decoded form, so cache hits skip this step.
+ * Single decode point for core payloads, which the transport already returns flat. An inquiry
+ * search (`GET` + `Q`) becomes an `InquiryResult`: at most `INQUIRY_MAX_ROWS` rows, and `hasMore`
+ * when a full page came back (the core sends no total). Cached entries hold the decoded form,
+ * so cache hits skip this step.
  */
-function decodeResponse(requestType: string, res: ApiResponse): ApiResponse {
+function decodeResponse(target: GrpcEnvelope, res: ApiResponse): ApiResponse {
   if (!isApiSuccess(res)) return res;
   // Dates are ISO inside the system: audit timestamps are converted once, here
-  const decoded = res.data ? normalizeAuditTimes(decodeProtobufValue(res.data)) : undefined;
-  if (requestType !== CbsRequestType.INQ)
-    return decoded === undefined ? res : { ...res, data: decoded };
+  const decoded = res.data ? normalizeAuditTimes(res.data) : undefined;
+  if (!isInquirySearch(target)) return decoded === undefined ? res : { ...res, data: decoded };
   const rows = parseInquiryRecords(decoded);
-  const total = extractInquiryTotal(decoded, rows.length);
-  const result: InquiryResult = { rows: rows.slice(0, INQUIRY_MAX_ROWS), total };
+  const perPage = typeof target.data.perPage === "number" ? target.data.perPage : 0;
+  const result: InquiryResult = {
+    rows: rows.slice(0, INQUIRY_MAX_ROWS),
+    hasMore: perPage > 0 && rows.length >= perPage,
+  };
   return { ...res, data: result };
 }
 
@@ -125,7 +133,9 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
         userId: currUser.userId,
       });
       return apiFail(accessViolation.message, 403, [
-        `User ${currUser.userId} lacks capability '${accessViolation.funcCode}'`,
+        accessViolation.funcCode
+          ? `User ${currUser.userId} lacks capability '${accessViolation.funcCode}'`
+          : accessViolation.message,
       ]);
     }
 
@@ -162,12 +172,13 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     // 4. Dispatch with Read-Through Redis Caching (responses are decoded exactly once)
     try {
       const dispatchFresh: StoredRecordLoader = async (target) =>
-        decodeResponse(target.requestType, await dispatch(target, token));
-      // One dispatch per miss: concurrent callers share its result, and failures are never cached.
+        decodeResponse(target, await dispatch(target, token));
+      // One dispatch per miss: concurrent callers share its result; failures and pending copies
+      // are never cached.
       const dispatchCached = (target: GrpcEnvelope): Promise<ApiResponse> => {
         const cacheDesc = resolveCacheDescriptor(target);
         return cacheDesc
-          ? getOrSet(cacheDesc.key, () => dispatchFresh(target), cacheDesc.ttl, isApiSuccess)
+          ? getOrSet(cacheDesc.key, () => dispatchFresh(target), cacheDesc.ttl, isCacheableReply)
           : dispatchFresh(target);
       };
 
@@ -188,7 +199,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
 
       // An inquiry runs only as its saved definition says (controller, fixed selection, branch)
       let envelope = requested;
-      if (requested.requestType === CbsRequestType.INQ) {
+      if (isInquirySearch(requested)) {
         const resolved = await resolveInquiryEnvelope(requested, dispatchCached);
         if (!resolved.ok) {
           proxyLogger.warn(`Inquiry refused: ${resolved.message}`, {

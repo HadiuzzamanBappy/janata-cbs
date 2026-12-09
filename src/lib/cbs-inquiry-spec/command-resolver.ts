@@ -4,25 +4,25 @@ import {
   type InquiryRow,
   isInquiryCommand,
 } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_FUNCTION_CODES, type CbsCommandLetter, CbsRecordFunction } from "@/types";
 
 /** `SCREEN FUNCTION` lead the template and are never row fields. */
 const COMMAND_HEAD_TOKENS = 2;
 
-const RECORD_FUNCTIONS: ReadonlySet<string> = new Set(Object.values(CbsRecordFunction));
+const COMMAND_LETTERS: ReadonlySet<string> = new Set(CBS_FUNCTION_CODES);
 
 /** A row action, resolved for one row. `command` is "" when the action can't run for that row. */
 export interface InquiryRowAction {
   readonly label: string;
   readonly command: string;
-  /** The command's function code (its second token), which decides the right it needs. */
-  readonly func: CbsRecordFunction | null;
+  /** The command's function letter (its second token), which decides the right it needs. */
+  readonly func: CbsCommandLetter | null;
 }
 
-/** The function code of a command or template (`ACCOUNT A @ID` → `A`), or null. */
-function commandFunctionOf(command: string): CbsRecordFunction | null {
+/** The function letter of a command or template (`ACCOUNT A @ID` → `A`), or null. */
+function commandFunctionOf(command: string): CbsCommandLetter | null {
   const code = command.trim().split(/\s+/)[1]?.toUpperCase() ?? "";
-  return RECORD_FUNCTIONS.has(code) ? (code as CbsRecordFunction) : null;
+  return COMMAND_LETTERS.has(code) ? (code as CbsCommandLetter) : null;
 }
 
 /** A row value usable as one command token: text or a finite number, without whitespace. */

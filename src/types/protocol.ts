@@ -3,21 +3,23 @@
  * Official specification from CORE TECHNICAL DOCUMENTATION V1.0.1 (pp. 32-33).
  */
 
+import { CbsRecordFunction } from "./access";
+
 /* -------------------------------------------------------------------------- */
 /* 1. Wire Protocol Request Types (Verbs)                                     */
 /* -------------------------------------------------------------------------- */
 
 export const CbsRequestType = {
   // --- Core CRUD & Lifecycle Verbs ---
-  /** Insert or Update ('PUT') */
+  /** Write ('PUT'): save the whole record (`N`, `U`, `M`), hold it (`H`) or authorize it (`A`) */
   PUT: "PUT",
-  /** Get single record ('GET') */
+  /** Read ('GET'): one record (`S`), a list (`L`), a new record ID (`ID`) or an inquiry search (`Q`) */
   GET: "GET",
-  /** Delete an unauthorized record only to move into delete table ('DEL') */
+  /** Delete ('DEL') an unauthorized record (`D`) */
   DEL: "DEL",
   /** Authorize a record ('AUT') */
   AUT: "AUT",
-  /** Reverse a record ('REV') */
+  /** Reverse ('REV', `R`): a reversal on a live record, a reject on a pending copy; the core decides */
   REV: "REV",
   /** Reverse from history ('TRV') */
   TRV: "TRV",
@@ -124,6 +126,47 @@ const CBS_MUTATION_REQUEST_TYPES: ReadonlySet<string> = new Set<string>([
 export function isCbsMutationRequest(requestType: string): boolean {
   return CBS_MUTATION_REQUEST_TYPES.has((requestType || "").trim().toUpperCase());
 }
+
+/**
+ * The one table of what may be sent: each request type with the record functions it carries.
+ * The proxy's pair check, the rights check, the offline core and `verify:client` read it, and
+ * none keeps a list of its own. A new record function is one entry here.
+ */
+export const CBS_REQUEST_PAIRS = {
+  [CbsRequestType.GET]: [
+    CbsRecordFunction.SEE,
+    CbsRecordFunction.LIST,
+    CbsRecordFunction.NEW_ID,
+    CbsRecordFunction.QUERY,
+  ],
+  [CbsRequestType.PUT]: [
+    CbsRecordFunction.INSERT_ONLY,
+    CbsRecordFunction.UPDATE,
+    CbsRecordFunction.UPSERT,
+    CbsRecordFunction.HOLD,
+    CbsRecordFunction.AUTHORIZE,
+  ],
+  [CbsRequestType.DEL]: [CbsRecordFunction.DELETE],
+  [CbsRequestType.REV]: [CbsRecordFunction.REVERSE],
+} as const satisfies Partial<Record<CbsRequestType, readonly CbsRecordFunction[]>>;
+
+/** True when `CBS_REQUEST_PAIRS` lets this request type carry this record function. */
+export function isAllowedPair(
+  requestType?: string | null,
+  recordFunction?: string | null,
+): boolean {
+  const type = (requestType ?? "").trim().toUpperCase();
+  if (!Object.hasOwn(CBS_REQUEST_PAIRS, type)) return false;
+  const functions: readonly string[] = CBS_REQUEST_PAIRS[type as keyof typeof CBS_REQUEST_PAIRS];
+  return functions.includes((recordFunction ?? "").trim().toUpperCase());
+}
+
+/** `queryData.listMode` of a `GET` + `L`: whole records, or record IDs only. */
+export const CbsListMode = {
+  RECORDS: "RECORDS",
+  IDS: "IDS",
+} as const;
+export type CbsListMode = (typeof CbsListMode)[keyof typeof CbsListMode];
 
 /* -------------------------------------------------------------------------- */
 /* 2. Target Control Table Identifiers                                       */

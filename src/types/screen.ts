@@ -2,18 +2,19 @@
  * Canonical CBS UI Screen & Workspace Presentation Modes
  */
 
-import { CbsRecordFunction } from "./access";
+import { CBS_FUNCTION_CODES, type CbsCommandLetter } from "./access";
 
 /** Screen mode before any record function is chosen (search / landing state). */
 export const CBS_IDLE_MODE = "IDLE" as const;
 export type CbsIdleMode = typeof CBS_IDLE_MODE;
 
 /**
- * Resulting UI screen display mode:
- * `CBS_IDLE_MODE` or standard RIDASHL code ("S" | "I" | "D" | "A" | "R" | "H" | "L")
+ * Resulting UI screen display mode: `CBS_IDLE_MODE` or a command letter
+ * ("S" | "I" | "D" | "A" | "R" | "H" | "L"). The send-only functions (`ID`, `Q`, `N`, `U`, `M`)
+ * are never modes.
  */
-export const CBS_SCREEN_MODES = [CBS_IDLE_MODE, ...Object.values(CbsRecordFunction)] as const;
-export type CbsScreenMode = CbsIdleMode | CbsRecordFunction;
+export const CBS_SCREEN_MODES = [CBS_IDLE_MODE, ...CBS_FUNCTION_CODES] as const;
+export type CbsScreenMode = CbsIdleMode | CbsCommandLetter;
 
 /**
  * Workspace rendering display targets:

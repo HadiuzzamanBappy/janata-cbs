@@ -15,16 +15,17 @@ Every phase applies these four. They keep the system central, simple to maintain
 2. **Audit data is optional, never guessed.** When `auditData` comes, the app shows it and Four-Eyes uses the maker. When it is missing, `null` or empty, it counts as no audit: the status is unknown and there is no maker, so Authorize and Reverse are off (Four-Eyes fails closed). Nothing fills a status or a maker in from another field.
 3. **One owner per concern.** Each rule lives in one place, and everything else reads it (`infra-grpc` becomes `infra-core` in Phase 8):
 
-   | Concern | Owner | Phase |
-   | --- | --- | --- |
-   | What may be sent: request type and record function pairs | `CBS_REQUEST_PAIRS`, `src/types/protocol.ts` | 1.3 |
-   | The REST reply shape, and cleaning up audit data | `flattenCoreData`, `src/lib/data-parsers/core-record-parser.ts` | 1.5 |
-   | The REST request body | `toCoreRequest`, `src/lib/infra-grpc/rest-client.ts` | 4.2 |
-   | Rights: the function sent, 1:1 | `verifyUserRecordAccess`, `src/lib/cbs-access/accessibility.ts` | 5.2 |
-   | Four-Eyes, checked twice with the same rule | `evaluateCbsAccess` (screen), `verifyFourEyes` (proxy) | 5.6, 6.3 |
-   | A record's status, for display only | `resolveRecordStatus`, `src/lib/cbs-access/record-guard.ts` | 6.3 |
-   | The buttons: the state that shows each, what it sends, the right it needs | `RECORD_ACTIONS`, `src/lib/cbs-access/record-actions.ts` | 6.3 |
-   | What a screen sends | the payload factories, `src/lib/cbs-client/payloads/` | 6.4 |
+   | Concern                                                                           | Owner                                                                                                                                                                    | Phase    |
+   | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+   | What may be sent: request type and record function pairs                          | `CBS_REQUEST_PAIRS`, `src/types/protocol.ts`                                                                                                                             | 1.3      |
+   | The REST reply shape, and cleaning up audit data                                  | `flattenCoreData`, `src/lib/data-parsers/core-record-parser.ts`                                                                                                          | 1.5      |
+   | The REST request body                                                             | `toCoreRequest`, `src/lib/infra-grpc/rest-client.ts`                                                                                                                     | 4.2      |
+   | Rights: the function sent, 1:1                                                    | `verifyUserRecordAccess`, `src/lib/cbs-access/accessibility.ts`                                                                                                          | 5.2      |
+   | Four-Eyes, checked twice with the same rule                                       | `evaluateCbsAccess` (screen), `verifyFourEyes` (proxy)                                                                                                                   | 5.6, 6.3 |
+   | A record's status, for display only                                               | `resolveRecordStatus`, `src/lib/cbs-access/record-guard.ts`                                                                                                              | 6.3      |
+   | The buttons: the state that shows each, what it sends, the right it needs         | `RECORD_ACTIONS`, `src/lib/cbs-access/record-actions.ts`                                                                                                                 | 6.3      |
+   | What a screen sends                                                               | the payload factories, `src/lib/cbs-client/payloads/`                                                                                                                    | 6.4      |
+   | The record lifecycle: new or loaded, insert or update, re-read after every action | `resolveLoadedState`, `src/lib/cbs-record/record-lifecycle.ts` (the rule); `useRecordLifecycle`, `src/components/cbs-screen/hooks/use-record-lifecycle.ts` (the actions) | 6.2, 6.7 |
 
 4. **Extend by adding a row, not a branch.** A new record function, button or microservice is a row in one of these tables or one setting, never a new `if` in a screen (checklists in Phase 8.4).
 
@@ -47,7 +48,7 @@ Every phase applies these four. They keep the system central, simple to maintain
 - **Inquiry:** read the saved inquiry with `GET` + `S` on `INQUIRY`, then search with `GET` + `Q` on its controller. Filter operators go out lowercase (`eq`). The core sends no total count, so paging shows the page and offers Next while full pages come back.
 - **Lookups** (branches, controls, menu catalog, model lists): `GET` + `L` with `perPage` = `NEXT_PUBLIC_LOOKUP_PAGE_SIZE` (default 1000) and `curPage: 1`. A warning is logged when a full page comes back.
 - **Menu:** `GET` + `S` on `MENU.TREE`, record `MENU.ONE`: one menu for everyone for now. Later each role gets its own menu, read by the user's `roleId`; only the menu query changes. **Forms:** the layout (`CONFIG.FORM`) and its model (`MODEL.CONFIG`) are read separately.
-- **Context values:** `servicePath` is `default` for the core and the service name for a microservice. `userId` is the login's `signOnName`, `branchCode` the session branch (`JB9999`), `clientId` one value from settings, `ip` the operator's address, `dateTime` ISO 8601 with offset. `idempotencyKey` (UUIDv4) goes only on `PUT`, `DEL`, `REV`.
+- **Context values:** `servicePath` is `default` for the core and the service name for a microservice. `userId` is the login's `data.userId` (the core's user ID, also the token's subject; not `signOnName`, which is only the name typed at login), `branchCode` the session branch (`JB9999`), `clientId` one value from settings, `ip` the operator's address, `dateTime` ISO 8601 with offset. `idempotencyKey` (UUIDv4) goes only on `PUT`, `DEL`, `REV`.
 - **Rights:** one right per record function, no mapping: `S L ID Q N U M H A D R`. For now every user gets all of them, through one constant that is easy to replace. Later they come from the login reply's `data.userActivity.activities` (activity codes such as `DEVELOPER`), turned into rights in the login parser; nothing else changes.
 - **Audit data is optional** (principle 2). `flattenCoreData` cleans it up once (Phase 1.5). Without it there is no maker, so Authorize and Reverse are off; every other button works, and the core answers.
 - **Four-Eyes always stays on.** The UI disables Authorize and Reverse for the record's maker, and the proxy refuses the maker (403). A record that names no maker can't be authorized or reversed.
@@ -71,17 +72,17 @@ Three things the core decides. The app adds no rule of its own while it waits: i
 
 ## Phases at a glance
 
-| Phase | Layer | Main files | Done when |
-| --- | --- | --- | --- |
-| 0. Preparation | — | `mock/db/.rawResponse/rest/` (reference samples) | baseline gates recorded, samples in place |
-| 1. Request and response contract | types, schemas, settings | `src/types/{access,screen,protocol}.ts`, `data-schemas/common-schema.ts`, `env-schema.ts`, new `data-parsers/core-record-parser.ts` | new vocabulary, the pairs table and the reply shapes exist; audit is cleaned up in one place; every caller still compiles |
-| 2. Login | BFF auth | `auth-schema.ts`, `auth-parser.ts`, `infra-grpc/auth.ts`, `rest-client.ts`, mock auth handler | offline login creates a session with the mapped fields |
-| 3. Logout and session | BFF auth, session | `infra-grpc/auth.ts`, `infra-redis/session.ts`, `app-timeout-watcher.tsx` | logout always clears the session; idle timeout follows the user |
-| 4. BFF service layer | transport, mock | `rest-client.ts`, `dispatch.ts`, `core-config/server.ts`, `_lib/envelope.ts`, `mock/core/` | all calls go out as REST and come back flat |
-| 5. BFF API routes | routes, rights, cache | `proxy/route.ts`, `_lib/inquiry.ts`, `_lib/record-guards.ts`, `cbs-access/accessibility.ts`, `infra-redis/cache.ts`, `session` and `change-password` routes | only pairs in the table pass; rights 1:1; Four-Eyes on the maker; inquiry as `GET` + `Q`; a pending copy is never cached |
-| 6. Frontend | screens, client | screen modes (`types/screen.ts`, `cbs-screen/persistence.ts`, command handlers), `record-guard.ts`, new `record-actions.ts`, `action-bar.ts`, `cbs-client/payloads/*`, form hooks, inquiry engine, designers | three form modes; each button sends one record function, checked only for rights and Four-Eyes; every screen works offline and against the core |
-| 7. Verify scripts | tests | `scripts/verify/*` | `verify:all` and `verify:api` green |
-| 8. Cleanup | everything | `infra-grpc` → `infra-core`, `proto/`, packages, settings, docs | no gRPC left; all gates green |
+| Phase                            | Layer                    | Main files                                                                                                                                                                                                                                                            | Done when                                                                                                                                       |
+| -------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Preparation                   | —                        | `mock/db/.rawResponse/rest/` (reference samples)                                                                                                                                                                                                                      | baseline gates recorded, samples in place                                                                                                       |
+| 1. Request and response contract | types, schemas, settings | `src/types/{access,screen,protocol}.ts`, `data-schemas/common-schema.ts`, `env-schema.ts`, new `data-parsers/core-record-parser.ts`                                                                                                                                   | new vocabulary, the pairs table and the reply shapes exist; audit is cleaned up in one place; every caller still compiles                       |
+| 2. Login                         | BFF auth                 | `auth-schema.ts`, `auth-parser.ts`, `infra-grpc/auth.ts`, `rest-client.ts`, mock auth handler                                                                                                                                                                         | offline login creates a session with the mapped fields                                                                                          |
+| 3. Logout and session            | BFF auth, session        | `infra-grpc/auth.ts`, `infra-redis/session.ts`, `app-timeout-watcher.tsx`                                                                                                                                                                                             | logout always clears the session; idle timeout follows the user                                                                                 |
+| 4. BFF service layer             | transport, mock          | `rest-client.ts`, `dispatch.ts`, `core-config/server.ts`, `_lib/envelope.ts`, `mock/core/`                                                                                                                                                                            | all calls go out as REST and come back flat                                                                                                     |
+| 5. BFF API routes                | routes, rights, cache    | `proxy/route.ts`, `_lib/inquiry.ts`, `_lib/record-guards.ts`, `cbs-access/accessibility.ts`, `infra-redis/cache.ts`, `session` and `change-password` routes                                                                                                           | only pairs in the table pass; rights 1:1; Four-Eyes on the maker; inquiry as `GET` + `Q`; a pending copy is never cached                        |
+| 6. Frontend                      | screens, client          | screen modes (`types/screen.ts`, `cbs-screen/persistence.ts`, command handlers), `record-guard.ts`, new `record-actions.ts`, `action-bar.ts`, `cbs-client/payloads/*`, new `record-lifecycle.ts` and `use-record-lifecycle.ts`, form hooks, inquiry engine, designers | three form modes; each button sends one record function, checked only for rights and Four-Eyes; every screen works offline and against the core |
+| 7. Verify scripts                | tests                    | `scripts/verify/*`                                                                                                                                                                                                                                                    | `verify:all` and `verify:api` green                                                                                                             |
+| 8. Cleanup                       | everything               | `infra-grpc` → `infra-core`, `proto/`, packages, settings, docs                                                                                                                                                                                                       | no gRPC left; all gates green                                                                                                                   |
 
 Phases 1 to 3 keep the app working. From the end of Phase 4 to the end of Phase 6, most screens fail at runtime because the browser still sends old requests; login and logout keep working, and `pnpm typecheck` stays green throughout.
 
@@ -122,12 +123,12 @@ This phase defines the new vocabulary and shapes in `src/types` and `src/lib/dat
 1. Keep `GET`, `PUT`, `DEL`, `REV` and write what each does in its doc comment: read, write, delete, reverse or reject.
 2. Add `CBS_REQUEST_PAIRS`, the one table of what may be sent, and `isAllowedPair(requestType, recordFunction)`:
 
-   | Request type | Record functions |
-   | --- | --- |
-   | `GET` | `S` (read one record), `L`, `ID`, `Q` (and any separate read the core names, question 1) |
-   | `PUT` | `N`, `U`, `M` (save), `H` (hold), `A` (authorize) |
-   | `DEL` | `D` |
-   | `REV` | `R` (the core treats it as a reject on a pending copy, a reversal on a live record) |
+   | Request type | Record functions                                                                         |
+   | ------------ | ---------------------------------------------------------------------------------------- |
+   | `GET`        | `S` (read one record), `L`, `ID`, `Q` (and any separate read the core names, question 1) |
+   | `PUT`        | `N`, `U`, `M` (save), `H` (hold), `A` (authorize)                                        |
+   | `DEL`        | `D`                                                                                      |
+   | `REV`        | `R` (the core treats it as a reject on a pending copy, a reversal on a live record)      |
 
    The proxy's pair check (5.1), the rights check (5.2), the offline core's router (4.6) and `verify:client` (Phase 7) all read this table; none keeps its own list. A new record function later is one row here.
 3. Add `CbsListMode = { RECORDS: "RECORDS", IDS: "IDS" }` for `queryData.listMode`.
@@ -141,7 +142,7 @@ This phase defines the new vocabulary and shapes in `src/types` and `src/lib/dat
    - a list: `{ records: [{ recordId, record, auditData? }] }`
    - IDs: `{ recordIds: string[] }`
 3. Leave `auditDataSchema` as it is: every field is already optional, which matches "audit data is optional", and `null` never reaches it (1.5).
-4. Add `clientIp: z.string().default("")` to the server envelope (`grpcEnvelopeSchema`); the core's `context.ip` comes from it. Renaming the schema to `CoreEnvelope` waits for Phase 8.
+4. Add `clientIp: z.string().optional()` to the server envelope (`grpcEnvelopeSchema`); the core's `context.ip` comes from it (`envelope.clientIp ?? ""` in 4.2). The schema is only used for its type, so optional keeps every envelope literal compiling until 4.5 sets it. Renaming the schema to `CoreEnvelope` waits for Phase 8.
 5. Leave `cbsWirePayloadSchema` alone: the browser keeps sending its flat request, and only the BFF builds the REST body.
 
 ### 1.5 Flattening a core record: `src/lib/data-parsers/core-record-parser.ts` (new file)
@@ -180,24 +181,24 @@ Login moves to `POST {CORE_URL}/auth/login` with `{ username, password }` and re
 
 ### Field mapping
 
-| Session field (`CurrentUser`) | Taken from the login reply | When missing |
-| --- | --- | --- |
-| `userId` | `data.user.signOnName` | login fails (502) |
-| `fullName` | `data.user.userName` | empty |
-| `branchCode` | `data.user.branchCode` | login fails (502) |
-| `txnDate` | `data.user.txnDate` (as in rest/auth.json) | empty |
-| `userRole` | `[data.user.roleId]` | `[]` |
-| `accessibility` | not sent yet: `DEFAULT_ACCESSIBILITY`, all rights for every user (decided). Later from `data.userActivity.activities`, turned into rights here | — |
-| `commandLine` | `data.user.commandLine` when sent (not in `rest/auth.json` yet) | `true` |
-| `initLogin` | `data.user.initLogin` when sent (not in `rest/auth.json` yet) | `false` |
-| `userStatus` | `data.userActivity.isActive` | `false` refuses the login |
-| `idleTimeoutMinutes` (new) | `data.user.timeOutMinutes` | `NEXT_PUBLIC_LOGOUT_TIME` |
-| bearer token (session, not `CurrentUser`) | `data.jwtToken` | login fails (502) |
-| `branchName` | not sent, not needed | empty |
+| Session field (`CurrentUser`)             | Taken from the login reply                                                                                                                     | When missing              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `userId`                                  | `data.userId` (the ID the core stamps as maker, so Four-Eyes compares like with like)                                                          | login fails (502)         |
+| `fullName`                                | `data.user.userName`                                                                                                                           | empty                     |
+| `branchCode`                              | `data.user.branchCode`                                                                                                                         | login fails (502)         |
+| `txnDate`                                 | `data.user.txnDate` (as in rest/auth.json)                                                                                                     | empty                     |
+| `userRole`                                | `[data.user.roleId]`                                                                                                                           | `[]`                      |
+| `accessibility`                           | not sent yet: `DEFAULT_ACCESSIBILITY`, all rights for every user (decided). Later from `data.userActivity.activities`, turned into rights here | —                         |
+| `commandLine`                             | `data.user.commandLine` when sent (not in `rest/auth.json` yet)                                                                                | `true`                    |
+| `initLogin`                               | `data.user.initLogin` when sent (not in `rest/auth.json` yet)                                                                                  | `false`                   |
+| `userStatus`                              | `data.userActivity.isActive`                                                                                                                   | `false` refuses the login |
+| `idleTimeoutMinutes` (new)                | `data.user.timeOutMinutes`                                                                                                                     | `NEXT_PUBLIC_LOGOUT_TIME` |
+| bearer token (session, not `CurrentUser`) | `data.jwtToken`                                                                                                                                | login fails (502)         |
+| `branchName`                              | not sent, not needed                                                                                                                           | empty                     |
 
 ### 2.1 Login reply schema: `src/lib/data-schemas/auth-schema.ts`
 
-1. Add `coreLoginDataSchema` with only the fields in the table: `user { signOnName, userName?, branchCode, roleId?, timeOutMinutes?, txnDate?, initLogin?, commandLine? }` (allowing `null` / omitted on optional fields such as `userName`, `roleId`, `txnDate`, `timeOutMinutes`, `initLogin` and `commandLine`; only `signOnName`, `branchCode` and `jwtToken` are required), `userActivity { isActive }`, `authenticated`, `jwtToken`. Use plain `z.object`, so every other field the core sends is dropped.
+1. Add `coreLoginDataSchema` with only the fields in the table: `userId`, `user { userName?, branchCode, roleId?, timeOutMinutes?, txnDate?, initLogin?, commandLine? }` (allowing `null` / omitted on optional fields such as `userName`, `roleId`, `txnDate`, `timeOutMinutes`, `initLogin` and `commandLine`; only `userId`, `branchCode` and `jwtToken` are required), `userActivity { isActive }`, `authenticated`, `jwtToken`. Use plain `z.object`, so every other field the core sends is dropped.
 2. In `currentUserSchema`, add `idleTimeoutMinutes: z.number().int().positive().optional()`.
 
 ### 2.2 Login parser: `src/lib/data-parsers/auth-parser.ts`
@@ -220,7 +221,7 @@ Login moves to `POST {CORE_URL}/auth/login` with `{ username, password }` and re
 
 ### 2.5 Offline login: `mock/core/handlers/auth-handlers.ts`
 
-1. `buildMockUserAuthResponse` returns the REST shape: `data.user { signOnName, userName, branchCode, roleId, timeOutMinutes, txnDate }`, `data.userActivity { isActive: true }`, `authenticated: true`, `jwtToken`. Use `rest/auth.json` as the model. Leave `initLogin` and `commandLine` out, as the core does today, so the defaults are exercised; give one mock user `commandLine: false` to test that typed commands are refused.
+1. `buildMockUserAuthResponse` returns the REST shape: `data.userId`, `data.user { signOnName, userName, branchCode, roleId, timeOutMinutes, txnDate }`, `data.userActivity { isActive: true }`, `authenticated: true`, `jwtToken`. Use `rest/auth.json` as the model. Leave `initLogin` and `commandLine` out, as the core does today, so the defaults are exercised; give one mock user `commandLine: false` to test that typed commands are refused.
 2. `handleLogin` takes `{ username, password }` and returns the core reply type, no longer the gRPC `GrpcResponse`.
 
 ### Check
@@ -228,6 +229,7 @@ Login moves to `POST {CORE_URL}/auth/login` with `{ username, password }` and re
 - `pnpm lint:fix`, `pnpm typecheck`
 - `pnpm verify:parsers`: the auth-parser cases fail until Phase 7 rewrites them. Every other suite should pass.
 - `pnpm dev` with `DATA_SOURCE=static`: log in with a mock user; the header shows the user and branch.
+- **Live core:** with `DATA_SOURCE=rest` and `CORE_URL` set, log in with a real user: the session holds `data.userId` (not `signOnName`), the branch and the token. Only login is expected to work; the screens still call the old transport until Phase 4. This checks the login contract against the real core, not just `rest/auth.json`.
 
 **Done when:** offline login works and creates a session with the mapped fields.
 
@@ -276,30 +278,30 @@ Add `toCoreRequest(envelope)`, the one place that knows the REST request shape.
 
 **`context`**, the same for every request:
 
-| Field | Value |
-| --- | --- |
-| `controlName` | `envelope.controlName` |
-| `servicePath` | the service name; default for the core |
-| `requestType` | `envelope.requestType` |
-| `recordFunction` | `envelope.recordFunction` |
-| `userId` | session user (`signOnName`) |
-| `branchCode` | session branch (`JB9999` format) |
-| `authLevel` | `envelope.authLevel` |
-| `clientId` | `core.clientId` |
-| `dateTime` | `nowIsoDateTime()` from `src/lib/core-utils/date.ts`, already ISO 8601 with offset (`2026-12-08T21:57:58+06:00`) |
-| `ip` | `envelope.clientIp` |
-| `idempotencyKey` | only on `PUT`, `DEL`, `REV` |
+| Field            | Value                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `controlName`    | `envelope.controlName`                                                                                           |
+| `servicePath`    | the service name; default for the core                                                                           |
+| `requestType`    | `envelope.requestType`                                                                                           |
+| `recordFunction` | `envelope.recordFunction`                                                                                        |
+| `userId`         | session user (`data.userId` from login)                                                                          |
+| `branchCode`     | session branch (`JB9999` format)                                                                                 |
+| `authLevel`      | `envelope.authLevel`                                                                                             |
+| `clientId`       | `core.clientId`                                                                                                  |
+| `dateTime`       | `nowIsoDateTime()` from `src/lib/core-utils/date.ts`, already ISO 8601 with offset (`2026-12-08T21:57:58+06:00`) |
+| `ip`             | `envelope.clientIp`                                                                                              |
+| `idempotencyKey` | only on `PUT`, `DEL`, `REV`                                                                                      |
 
 **`data`**, by request:
 
-| Request | `data` |
-| --- | --- |
-| `GET` + `S` (read one record) | `{ recordId }` |
-| `GET` + `L` | `{ queryData: { listMode, idQuery, perPage, curPage } }`, passed through from the payload |
-| `GET` + `ID` | none, or `{ recordId }` when the operator typed a candidate ID |
-| `GET` + `Q` | `{ inqType, perPage, curPage, queryData: [{ queryField, queryOperator, queryValue }] }`, built by the proxy in Phase 5 |
+| Request                                               | `data`                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET` + `S` (read one record)                         | `{ recordId }`                                                                                                           |
+| `GET` + `L`                                           | `{ queryData: { listMode, idQuery, perPage, curPage } }`, passed through from the payload                                |
+| `GET` + `ID`                                          | none, or `{ recordId }` when the operator typed a candidate ID                                                           |
+| `GET` + `Q`                                           | `{ inqType, perPage, curPage, queryData: [{ queryField, queryOperator, queryValue }] }`, built by the proxy in Phase 5   |
 | `PUT` + `N` / `U` / `M` (save) and `PUT` + `H` (hold) | `{ recordId, record: <every field>, auditData: { recCurrNumber } }`. `auditData` is always sent, empty for a new record. |
-| `PUT` + `A`, `DEL` + `D`, `REV` + `R` | `{ recordId }` |
+| `PUT` + `A`, `DEL` + `D`, `REV` + `R`                 | `{ recordId }`                                                                                                           |
 
 ### 4.3 Reading the reply: `src/lib/infra-grpc/rest-client.ts`
 
@@ -343,6 +345,7 @@ The mock answers the internal envelope with a REST-shaped reply, so the app runs
 - `pnpm verify:config`, `pnpm verify:redis` should pass.
 - Expected to fail until Phase 7: `verify:grpc`, `verify:mock`, `verify:parsers`.
 - Offline: login and logout still work.
+- **Live core:** a scratch script (not a suite) logs in with `restLogin` and sends through `restProcess`: a read (`GET` + `S`), a list in both modes (`GET` + `L`), a new ID (`GET` + `ID`), an inquiry search (`GET` + `Q`) and a save (`PUT` + `N`, then `U`) on a test record. Each reply must parse with `coreReplySchema` and come back flat from `flattenCoreData`. Any difference from the `rest/` samples is fixed in Phases 1 to 4 now, before Phases 5 and 6 build on them.
 
 **Done when:** `dispatch` sends REST only, the mock answers in REST shape, and both replies come back flat.
 
@@ -445,19 +448,23 @@ Do 6.1 to 6.3 first, as one unit: they change the mode type, and `pnpm typecheck
 
 ### 6.2 New or loaded record
 
-The form records where its record came from once, when it loads, instead of guessing from missing audit data.
+The form records where its record came from once, when it loads, instead of guessing from missing audit data. These rules are written once, in step 7, and the four designers use the same code (6.7).
 
-1. **State:** add `recordOrigin: "new" | "loaded" | null` to `WorkbenchTab` (`src/store/workbench/workbench-store.ts`), `dockTabPayloadSchema` (`screen-params-schema.ts`), and `use-cbs-persistence.ts` / `use-form-state.ts`, so tab switches, pop-outs and dock-backs preserve `"new"` vs `"loaded"` and don't wipe staged new drafts on 404. Reset it to `null` when the form clears (`clearForm` / `reset`).
-2. **Load, then decide** (`use-form-actions.ts`, around line 75). A requested state is a request; the record answers it:
+1. **State:** add `CBS_RECORD_ORIGIN = { NEW: "new", LOADED: "loaded" }` and `type CbsRecordOrigin` to `src/types/screen.ts` (the lowest layer, so the store, the schema, `CbsAccessContext` and the lifecycle read one definition). Add `recordOrigin: CbsRecordOrigin | null` to `WorkbenchTab` (`src/store/workbench/workbench-store.ts`), `dockTabPayloadSchema` (`screen-params-schema.ts`), and `use-cbs-persistence.ts` / `use-form-state.ts`, so tab switches, pop-outs and dock-backs preserve `"new"` vs `"loaded"` and don't wipe staged new drafts on 404. Reset it to `null` when the form clears (`clearForm` / `reset`).
+2. **Load, then decide** (`use-form-actions.ts`, around line 75, calling `resolveLoadedState` from step 7). A requested state is a request; the record answers it:
    - record found: origin `"loaded"`. When `EDIT` was asked for, the form enters `EDIT` if the user has the `U` right; otherwise it opens in `VIEW` with the reason in a toast.
    - record not found when `EDIT` was asked for: origin `"new"`, and the form opens a new entry in `EDIT` (if already dirty on a remount/dock with `recordOrigin === "new"`, skip the auto-fetch so the staged draft stays intact).
    - record not found otherwise: back to `IDLE` with the core's message.
 
    A typed `I`, an inquiry row and a reopened tab or popup all go through this one step.
 3. **New ID** (`src/components/cbs-screen/hooks/use-record-lookup.ts`, `fetchNewRecordId`): send `getNewId({ recordId: cleanCandidate || undefined })`. The core decides whether to accept a user-entered ID, reject it, or generate one: return `""` and surface the core's error whenever `!isApiSuccess(res)` (never fall back to `cleanCandidate` on error). On success, `handleCreateNew` sets `recordOrigin: "new"`, marks `lastLoadedKeyRef` so the effect doesn't fire a redundant `GET` + `S`, and opens `EDIT`.
-4. **Save** (`use-form-mutations.ts`, around line 83): send the whole record (`values`) with `insert` when `"new"`, `update` when `"loaded"`. A held draft that was never saved comes back from `GET` + `S`, so it is `"loaded"` and Commit sends `U` (question 3 in [Waiting on the core](#waiting-on-the-core)).
+4. **Save** (`use-form-mutations.ts`, around line 83): `commit(targetId, values)` from `useRecordLifecycle` (step 7) sends the whole record with `insert` when `"new"`, `update` when `"loaded"`. A held draft that was never saved comes back from `GET` + `S`, so it is `"loaded"` and Commit sends `U` (question 3 in [Waiting on the core](#waiting-on-the-core)).
 5. **Delete the delta save:** remove `recordSaveData` from `src/lib/cbs-record/delta-engine.ts` and its export, and its case in `scripts/verify/verify-cbs-record.ts` (that suite is type-checked). The dirty-state functions stay; they still drive the unsaved-changes prompt.
-6. **After every action, re-read and stay** (`executeTransaction` in `use-form-mutations.ts`). After a successful Commit, Hold, Authorize, Reverse or Delete, resolve `resolvedId` from `res.data?.recordId || targetId`, set `recordOrigin: "loaded"`, and read the record again (`GET` + `S`) so the form shows what the core now holds (for example status `UA` after a Commit or `HLD` after a Hold), instead of clearing to `IDLE`. A record that no longer exists (after a Delete) goes back to `IDLE` with the core's message and resets `recordOrigin` to `null`. After a failure, the core's message shows and the screen stays as it is.
+6. **After every action, re-read and stay** (`useRecordLifecycle` from step 7 replaces the success path of `executeTransaction` in `use-form-mutations.ts`). After a successful Commit, Hold, Authorize, Reverse or Delete, resolve `resolvedId` from `res.data?.recordId || targetId`, set `recordOrigin: "loaded"`, and read the record again (`GET` + `S`) so the form shows what the core now holds (for example status `UA` after a Commit or `HLD` after a Hold), instead of clearing to `IDLE`. The form stays in `EDIT` after a Hold and shows `VIEW` after any other action. A record that no longer exists (after a Delete) goes back to `IDLE` with the core's message and resets `recordOrigin` to `null`. After a failure, the core's message shows and the screen stays as it is.
+7. **Write the lifecycle once.** `OpsForm` and the four designers (6.7) share it; none keeps its own insert-or-update or re-read. Today `use-form-mutations.ts` and the four designer action hooks share only `useIdempotentSend`, so without this the same rules would be written five times and drift apart.
+   - **The rule** (`src/lib/cbs-record/record-lifecycle.ts`, new, pure): `resolveLoadedState({ found, requested, canUpdate })` returns `{ origin, mode, reason? }`, the decision of step 2. Pure, so `verify:record` tests it without React.
+   - **The actions** (`src/components/cbs-screen/hooks/use-record-lifecycle.ts`, new, next to `useIdempotentSend`): `useRecordLifecycle({ payloads, origin, setOrigin, setMode, reload, onGone })`. The screen keeps its own state and passes it in: the form's origin lives in its tab (step 1), a designer's in local state. It returns `commit(id, values)` (`insert` when new, `update` when loaded), `hold(id, values)`, `authorize(id)`, `reverse(id)` and `remove(id)`. Each sends through `useIdempotentSend().sendMutation()`; on success it shows the core's message (6.3 step 3), sets origin `"loaded"`, sets the mode of step 6, and calls `reload(resolvedId)`, the screen's own `GET` + `S` read, which answers whether the record still exists; when it doesn't, it sets origin `null` and calls `onGone()`. A failure changes nothing (its toast comes from `cbs.send()`).
+   - **What stays in each screen:** its payload factory, the values it sends (designers serialize their draft first), its own checks before sending (Model Config's column rules), and which actions it offers.
 
 ### 6.3 Buttons: `record-actions.ts`, `record-guard.ts` and `action-bar.ts`
 
@@ -465,20 +472,20 @@ A button sends one record function. The core decides whether it is allowed; the 
 
 1. **`RECORD_ACTIONS`** (`src/lib/cbs-access/record-actions.ts`, new file), one row per button across the three screen states (`IDLE` / `VIEW` / `EDIT`):
 
-   | State | Button | Sends | Right |
-   | --- | --- | --- | --- |
-   | `IDLE` | Load | `GET` + `S`, then `VIEW` | `S` |
-   | `IDLE` | Edit | `GET` + `S`, then `EDIT` | `S` |
-   | `IDLE` | Find | `GET` + `L` | `L` |
-   | `IDLE` | New ID | `GET` + `ID`, then `EDIT` with a new record | `ID` |
-   | `VIEW` | Edit | nothing: switches locally to `EDIT` | `U` |
-   | `VIEW` | Authorize | `PUT` + `A` | `A` |
-   | `VIEW` | Reverse | `REV` + `R`: the core treats it as a reject on a pending copy, a reversal on a live record | `R` |
-   | `VIEW` | Delete | `DEL` + `D` | `D` |
-   | `VIEW` | Return (`⬆` / `Esc`) | nothing: returns to `IDLE` | none |
-   | `EDIT` | Commit | `PUT` + `N` (new record) or `U` (loaded record) | `N` or `U` |
-   | `EDIT` | Hold | `PUT` + `H`, the whole draft | `H` |
-   | `EDIT` | Validate, Reset, Return (`⬆` / `Esc`) | nothing: local only | none |
+   | State  | Button                                | Sends                                                                                      | Right      |
+   | ------ | ------------------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
+   | `IDLE` | Load                                  | `GET` + `S`, then `VIEW`                                                                   | `S`        |
+   | `IDLE` | Edit                                  | `GET` + `S`, then `EDIT`                                                                   | `S`        |
+   | `IDLE` | Find                                  | `GET` + `L`                                                                                | `L`        |
+   | `IDLE` | New ID                                | `GET` + `ID`, then `EDIT` with a new record                                                | `ID`       |
+   | `VIEW` | Edit                                  | nothing: switches locally to `EDIT`                                                        | `U`        |
+   | `VIEW` | Authorize                             | `PUT` + `A`                                                                                | `A`        |
+   | `VIEW` | Reverse                               | `REV` + `R`: the core treats it as a reject on a pending copy, a reversal on a live record | `R`        |
+   | `VIEW` | Delete                                | `DEL` + `D`                                                                                | `D`        |
+   | `VIEW` | Return (`⬆` / `Esc`)                  | nothing: returns to `IDLE`                                                                 | none       |
+   | `EDIT` | Commit                                | `PUT` + `N` (new record) or `U` (loaded record)                                            | `N` or `U` |
+   | `EDIT` | Hold                                  | `PUT` + `H`, the whole draft                                                               | `H`        |
+   | `EDIT` | Validate, Reset, Return (`⬆` / `Esc`) | nothing: local only                                                                        | none       |
 
    `resolveCbsActionBar` (`src/lib/cbs-screen/action-bar.ts`) reads which buttons a state shows (giving `ActiveActions` a local `VIEW → EDIT` callback distinct from `IDLE`'s `onAmend` fetch); `evaluateCbsAccess` reads whether each is enabled (`CbsAccessContext` takes `recordOrigin`, `CbsAccessResult` replaces `canInput` with `canCreate`/`canAmend` and `isReadOnly = mode !== CBS_EDIT_MODE`); `CbsFormHeader` gates `+` New ID with `ID`; `verify:access` walks the table row by row. A new record function with a button is one row. The new file is justified: it's the one place the buttons are defined, and it replaces the mode checks spread across `record-guard.ts` and `action-bar.ts`.
 2. **What the app checks before sending, and nothing else:**
@@ -495,19 +502,19 @@ A button sends one record function. The core decides whether it is allowed; the 
 
 Replace the methods with ones named after what the core does. Each sends one pair from `CBS_REQUEST_PAIRS`, and screens build requests only through these methods:
 
-| Method | Sends | Replaces |
-| --- | --- | --- |
-| `get(id)` | `GET` + `S` | `get` with a mode's function |
-| `list({ perPage, curPage, idQuery })` | `GET` + `L`, `data.queryData { listMode: RECORDS, ... }` (defaulting `curPage = 1`, `perPage = clientConfig.lookupPageSize`) | `list` (`GRL`) |
-| `searchIds({ recordId })` | `GET` + `L`, `queryData { listMode: IDS, idQuery: recordId }` | `searchIds` (`SBI`) |
-| `getNewId({ recordId })` | `GET` + `ID` | `getNewId` (`GNI`) |
-| `insert(data, { recordId })` | `PUT` + `N` | `save` |
-| `update(data, { recordId })` | `PUT` + `U` | `save` |
-| `upsert(data, { recordId })` | `PUT` + `M` | add only when a screen needs it |
-| `hold(id, data)` | `PUT` + `H`, the whole draft (`data` required) | `hold` (`HLD`) |
-| `authorize(id)` | `PUT` + `A` | `AUT` |
-| `delete(id)` | `DEL` + `D` | `PUT` + `D` |
-| `reverse(id)` | `REV` + `R` | `REV` |
+| Method                                | Sends                                                                                                                        | Replaces                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `get(id)`                             | `GET` + `S`                                                                                                                  | `get` with a mode's function    |
+| `list({ perPage, curPage, idQuery })` | `GET` + `L`, `data.queryData { listMode: RECORDS, ... }` (defaulting `curPage = 1`, `perPage = clientConfig.lookupPageSize`) | `list` (`GRL`)                  |
+| `searchIds({ recordId })`             | `GET` + `L`, `queryData { listMode: IDS, idQuery: recordId }`                                                                | `searchIds` (`SBI`)             |
+| `getNewId({ recordId })`              | `GET` + `ID`                                                                                                                 | `getNewId` (`GNI`)              |
+| `insert(data, { recordId })`          | `PUT` + `N`                                                                                                                  | `save`                          |
+| `update(data, { recordId })`          | `PUT` + `U`                                                                                                                  | `save`                          |
+| `upsert(data, { recordId })`          | `PUT` + `M`                                                                                                                  | add only when a screen needs it |
+| `hold(id, data)`                      | `PUT` + `H`, the whole draft (`data` required)                                                                               | `hold` (`HLD`)                  |
+| `authorize(id)`                       | `PUT` + `A`                                                                                                                  | `AUT`                           |
+| `delete(id)`                          | `DEL` + `D`                                                                                                                  | `PUT` + `D`                     |
+| `reverse(id)`                         | `REV` + `R`                                                                                                                  | `REV`                           |
 
 Remove `save`. If the core adds a separate read (question 1 in [Waiting on the core](#waiting-on-the-core)), add one method for it. Then, in the same unit:
 
@@ -520,8 +527,8 @@ Remove `save`. If the core adds a separate read (question 1 in [Waiting on the c
 
 On `infra/rest` the Hold button, `handleHold`, `onHold` and the F6 hotkey already exist; only the request changes.
 
-1. `use-form-mutations.ts`, `handleHold`: send `cbs.model(code).hold(targetId, values)` (whole draft). It keeps the record on screen afterwards, as today.
-2. Designers: the `hold` branches in `use-fc-actions.ts`, `use-mc-actions.ts` and `use-ic-actions.ts` use the new `hold()`. Config holds pass the proxy's lenient read schema (Phase 5.3).
+1. `use-form-mutations.ts`, `handleHold`: call `hold(targetId, values)` from `useRecordLifecycle` (6.2 step 7), which sends `cbs.model(code).hold(targetId, values)` (whole draft). It keeps the record on screen in `EDIT` afterwards, as today.
+2. Designers: the `hold` branches in `use-fc-actions.ts`, `use-mc-actions.ts` and `use-ic-actions.ts` call the same lifecycle `hold()`. Config holds pass the proxy's lenient read schema (Phase 5.3).
 3. A held record is reopened like any other: `GET` + `S` returns the draft with status `HLD`, and Edit continues it.
 4. Keep the `HLD` record status: the core marks a held record with it.
 
@@ -539,17 +546,17 @@ Strictly follow the inquiry configuration (`INQInfo.showPagination`, `INQInfo.pe
 
 ### 6.7 Designer screens: unified action lifecycle
 
-All four designers follow the same lifecycle as `OpsForm`: record origin, insert or update, re-read. Each keeps the actions it has today; the migration adds none (Menu Designer still saves and authorizes only).
+All four designers follow the same lifecycle as `OpsForm` by calling the same code: `resolveLoadedState` and `useRecordLifecycle` (6.2 step 7). None writes its own insert-or-update or re-read. Each keeps the actions it has today; the migration adds none (Menu Designer still saves and authorizes only).
 
-| Screen | Hook / Action files | Track `recordOrigin` |
-| --- | --- | --- |
-| Form Design | `features/system/form-config/hooks/use-form-config.ts`, `use-fc-actions.ts` | store `recordOrigin` in state (replacing local `isNew` in `fetchRecord`) |
-| Model Config | `features/system/model-config/hooks/use-model-config.ts`, `use-mc-actions.ts` | track `recordOrigin` from load / `initDraft` |
-| Inquiry Config | `features/system/inquiry-config/hooks/use-inquiry-config.ts`, `use-ic-actions.ts` | store `recordOrigin` in state (replacing local `notFound` in `loadRecord`) |
-| Menu Designer | `features/system/menu-designer/hooks/use-menu-designer.ts`, `use-md-actions.ts`, `sys-menu-designer.tsx` | track `recordOrigin` and clear `rawRecord` in `handleCreateNew` |
+| Screen         | Hook / Action files                                                                                      | Origin state, passed to `useRecordLifecycle`                               |
+| -------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Form Design    | `features/system/form-config/hooks/use-form-config.ts`, `use-fc-actions.ts`                              | store `recordOrigin` in state (replacing local `isNew` in `fetchRecord`)   |
+| Model Config   | `features/system/model-config/hooks/use-model-config.ts`, `use-mc-actions.ts`                            | track `recordOrigin` from load / `initDraft`                               |
+| Inquiry Config | `features/system/inquiry-config/hooks/use-inquiry-config.ts`, `use-ic-actions.ts`                        | store `recordOrigin` in state (replacing local `notFound` in `loadRecord`) |
+| Menu Designer  | `features/system/menu-designer/hooks/use-menu-designer.ts`, `use-md-actions.ts`, `sys-menu-designer.tsx` | track `recordOrigin` and clear `rawRecord` in `handleCreateNew`            |
 
-1. Replace each `save(...)` with `insert(...)` or `update(...)` from `recordOrigin`. Designers read with `get(id)` (`GET` + `S`): they edit the copy the core returns, pending or held included.
-2. After every action a designer has (Commit, Hold, Authorize, Reverse), re-read via `GET` + `S`, update `recordOrigin` to `"loaded"` and refresh `auditData`, staying in `EDIT` (after Hold) or `VIEW` instead of passing `HOLD`/`REVERSE` as screen modes (`use-ic-actions.ts` line 83, `use-mc-actions.ts` lines 112, 130).
+1. Each action hook calls `useRecordLifecycle` with its factory, origin state and `reload`. Commit becomes `commit(id, serialized)`, replacing `save(...)`; Hold, Authorize and Reverse call the lifecycle's methods. Designers read with `get(id)` (`GET` + `S`): they edit the copy the core returns, pending or held included. On load, `resolveLoadedState` decides the origin and mode, so a missing record opens a new one in each designer the same way.
+2. After every action the lifecycle re-reads (refreshing `auditData`), sets origin `"loaded"` and keeps the designer in `EDIT` (after Hold) or `VIEW`, instead of passing `HOLD`/`REVERSE` as screen modes (`use-ic-actions.ts` line 83, `use-mc-actions.ts` lines 112, 130).
 
 ### 6.8 Form and model read separately
 
@@ -584,22 +591,22 @@ All four designers follow the same lifecycle as `OpsForm`: record origin, insert
 
 The suites in `scripts/verify/` are updated to test the REST shapes, so `pnpm verify:all` is green again. Run each with `pnpm exec tsx scripts/verify/<file>.ts` while you work on it. Earlier phases only removed lines that would no longer compile; this phase rewrites the cases. No check is weakened: every security case (rights, Four-Eyes, pairs, audit stripping) keeps an equal or stricter case.
 
-| Suite | File | Cases to change or add |
-| --- | --- | --- |
-| `verify:schemas` | `verify-data-schemas.ts` | Every pair in `CBS_REQUEST_PAIRS` accepted (`GET` + `S`/`L`/`ID`/`Q`, `PUT` + `N`/`U`/`M`/`H`/`A`, `DEL` + `D`, `REV` + `R`); old request types and pairs outside the table (`GET` + `A`, `GET` + `H`, `PUT` + `D`, `DEL` + `R`, `PUT` with no function) refused. `coreReplySchema` accepts omitted and `null` optional fields (`errors`, `idempotencyKey`, `message`, `data`). The login data schema drops extra fields and accepts nullable optional user fields. `inquiryResultSchema` / `InquiryResult` is `{ rows, hasMore }`. Saved and URL modes accept only `IDLE`, `VIEW`, `EDIT`. |
-| `verify:parsers` | `verify-data-parsers.ts` | `parseAuthWirePayload` on `rest/auth.json`: `signOnName` becomes `userId`, `txnDate` read from `data.user`, a missing `initLogin` gives `false` and a missing `commandLine` `true` (sent values kept), `timeOutMinutes` `null`/`<= 0` falls back, all rights by default, `isActive: false` throws. `flattenCoreData` for one record (with `auditData` beside or inside `record`), a list, `recordIds`, a record with and without `auditData`. Audit clean-up: a missing `auditData`, `null`, `{}`, and `null` or `""` fields all give a record with no `auditData`, and the Form, Model, Inquiry and Menu record schemas still parse it. `isPendingCopy` for `UA`, `HLD`, `AU` and no audit. `parseFormConfig(model, form)` replaces the `parseGfcResponse` cases. |
-| `verify:access` | `verify-cbs-access.ts` | One right per function: `ID`, `N`, `U`, `Q`, `L`, `H` each allowed or refused on its own; no `I` right left. `DEL` needs `D`, `REV` needs `R`; `verifyUserRecordAccess` refuses a pair outside `CBS_REQUEST_PAIRS` by itself. `RECORD_ACTIONS`, row by row (including `Return` in `VIEW`): each button sends its pair and is enabled only with its right (`Edit` in `IDLE` checks `S`). Four-Eyes: the maker and a record that names no maker get Authorize and Reverse disabled with the reason; the maker keeps Delete. No status changes which buttons are enabled: the same rights give the same buttons on `UA`, `AU`, `HLD` and no status. `resolveRecordStatus`: a sent status as it is, origin `new` gives `NEW`, otherwise unknown. `verifyFourEyes` refuses the maker (403) and a record that names no maker (409), and lets every other user through whatever the status. |
-| `verify:client` | `verify-cbs-client.ts` | Every factory method from Phase 6.4 sends a pair from `CBS_REQUEST_PAIRS` with its exact request type, function and `data` (`get` is `GET` + `S`, `queryData` for lists and ID search with `list()` defaults, `PUT` + `H` with the whole draft for hold). No `save`. The menu reads `MENU.ONE`. Lookups send `perPage` = `lookupPageSize`. |
-| `verify:record` | `verify-cbs-record.ts` | Remove the `recordSaveData` section; dirty-state cases stay. |
-| `verify:inquiry` | `verify-cbs-inquiry-spec.ts` | `composeInquiryQuery` returns `queryField`, `queryOperator` (lowercase), `queryValue`; fixed selection and the branch pin are still added. `inquiryPageSize` gives `perpageItem` with paging on and `INQUIRY_UNPAGED_MAX_ROWS` with it off. |
-| `verify:grpc` | `verify-infra-grpc.ts` | Becomes the REST transport suite (renamed in Phase 8): `toCoreRequest` builds `context` and `data` per request (Phase 4.2 tables), `servicePath` is `default` for the core, `idempotencyKey` only on mutations, `ip` and `dateTime` present, saves and holds carry `auditData`; microservices are called at base URL + `/transaction`; replies normalized; 503 for an unknown service; static mode goes through the mock. |
-| `verify:mock` | `verify-mock-core.ts` | The offline core on the new pairs: `GET` + `S` returns the unauthorized copy (held or pending), else the live record, each with its status; `N` refuses an ID that exists, `U` one that exists nowhere; every save adds 1 to `recCurrNumber`; saves and holds write the unauthorized copy without touching the live record, and an authorize moves it to live; replies are REST-shaped (`record` with `auditData` beside it, `records`, `recordIds`), tables with and without audit, lists honour `perPage`. A record stored without audit comes back without audit: no status or maker is invented. A pair outside `CBS_REQUEST_PAIRS` gets a failure reply, and so do the refusals in 4.6: `PUT` + `A` with no pending copy, `REV` + `R` with no pending or live copy, `DEL` + `D` with no unauthorized copy. |
-| `verify:config` | `verify-core-config.ts` | `DATA_SOURCE=rest` needs http(s) `CORE_URL` (trailing slashes stripped); `SERVICE_<NAME>_URL` must be an http(s) base URL; `NEXT_PUBLIC_LOOKUP_PAGE_SIZE` defaults to 1000. |
-| `verify:redis` | `verify-infra-redis.ts` | Session TTL follows `idleTimeoutMinutes`; nothing with `L`, `Q` or `H` is cached; a pending spec copy is never cached. |
-| `verify:screen` | `verify-cbs-screen.ts` | Each state shows its buttons (6.3 table, including `Return` in `VIEW`), each enabled only by its right; Commit needs `N` or `U` from the origin. A requested `EDIT` on a found record without the `U` right opens `VIEW` with the reason; one on a missing record opens a new entry. `dockTabPayloadSchema` accepts `recordOrigin` (`new`, `loaded`) and refuses any other value. After a successful action the record is read again and the state stays; after a Delete that leaves no record, `IDLE`. |
-| `verify:command` | `verify-cbs-command.ts` | Every letter needs only the `S` right to open a record (`CUSTOMER A 1` opens without the `A` right); `I` with an ID asks for `EDIT`; no letter, `S`, `A`, `D`, `R`, `H`, `L` open `VIEW`; no ID opens `IDLE`; `ID`, `Q`, `N`, `U`, `M` are refused as letters. |
-| `verify:utils`, `verify:logger`, `verify:layers` |  | Should pass unchanged. |
-| `verify:api` | `verify-api-live.ts` | Runs against the live core with `DATA_SOURCE=rest` and the dev server: login, read, list, ID search, new ID, insert, update, hold, inquiry, logout. The core at `172.18.18.66` is reachable from the dev machine. |
+| Suite                                            | File                         | Cases to change or add                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `verify:schemas`                                 | `verify-data-schemas.ts`     | Every pair in `CBS_REQUEST_PAIRS` accepted (`GET` + `S`/`L`/`ID`/`Q`, `PUT` + `N`/`U`/`M`/`H`/`A`, `DEL` + `D`, `REV` + `R`); old request types and pairs outside the table (`GET` + `A`, `GET` + `H`, `PUT` + `D`, `DEL` + `R`, `PUT` with no function) refused. `coreReplySchema` accepts omitted and `null` optional fields (`errors`, `idempotencyKey`, `message`, `data`). The login data schema drops extra fields and accepts nullable optional user fields. `inquiryResultSchema` / `InquiryResult` is `{ rows, hasMore }`. Saved and URL modes accept only `IDLE`, `VIEW`, `EDIT`.                                                                                                                                                                                                                                                                                          |
+| `verify:parsers`                                 | `verify-data-parsers.ts`     | `parseAuthWirePayload` on `rest/auth.json`: `data.userId` becomes `userId` (not `signOnName`), `txnDate` read from `data.user`, a missing `initLogin` gives `false` and a missing `commandLine` `true` (sent values kept), `timeOutMinutes` `null`/`<= 0` falls back, all rights by default, `isActive: false` throws. `flattenCoreData` for one record (with `auditData` beside or inside `record`), a list, `recordIds`, a record with and without `auditData`. Audit clean-up: a missing `auditData`, `null`, `{}`, and `null` or `""` fields all give a record with no `auditData`, and the Form, Model, Inquiry and Menu record schemas still parse it. `isPendingCopy` for `UA`, `HLD`, `AU` and no audit. `parseFormConfig(model, form)` replaces the `parseGfcResponse` cases.                                                                                               |
+| `verify:access`                                  | `verify-cbs-access.ts`       | One right per function: `ID`, `N`, `U`, `Q`, `L`, `H` each allowed or refused on its own; no `I` right left. `DEL` needs `D`, `REV` needs `R`; `verifyUserRecordAccess` refuses a pair outside `CBS_REQUEST_PAIRS` by itself. `RECORD_ACTIONS`, row by row (including `Return` in `VIEW`): each button sends its pair and is enabled only with its right (`Edit` in `IDLE` checks `S`). Four-Eyes: the maker and a record that names no maker get Authorize and Reverse disabled with the reason; the maker keeps Delete. No status changes which buttons are enabled: the same rights give the same buttons on `UA`, `AU`, `HLD` and no status. `resolveRecordStatus`: a sent status as it is, origin `new` gives `NEW`, otherwise unknown. `verifyFourEyes` refuses the maker (403) and a record that names no maker (409), and lets every other user through whatever the status. |
+| `verify:client`                                  | `verify-cbs-client.ts`       | Every factory method from Phase 6.4 sends a pair from `CBS_REQUEST_PAIRS` with its exact request type, function and `data` (`get` is `GET` + `S`, `queryData` for lists and ID search with `list()` defaults, `PUT` + `H` with the whole draft for hold). No `save`. The menu reads `MENU.ONE`. Lookups send `perPage` = `lookupPageSize`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `verify:record`                                  | `verify-cbs-record.ts`       | Remove the `recordSaveData` section; dirty-state cases stay. `resolveLoadedState`: a found record with `EDIT` asked and the `U` right gives `EDIT` and origin `loaded`; without `U`, `VIEW` with the reason; a missing record with `EDIT` asked gives `EDIT` and origin `new`; a missing record otherwise gives `IDLE`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `verify:inquiry`                                 | `verify-cbs-inquiry-spec.ts` | `composeInquiryQuery` returns `queryField`, `queryOperator` (lowercase), `queryValue`; fixed selection and the branch pin are still added. `inquiryPageSize` gives `perpageItem` with paging on and `INQUIRY_UNPAGED_MAX_ROWS` with it off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `verify:grpc`                                    | `verify-infra-grpc.ts`       | Becomes the REST transport suite (renamed in Phase 8): `toCoreRequest` builds `context` and `data` per request (Phase 4.2 tables), `servicePath` is `default` for the core, `idempotencyKey` only on mutations, `ip` and `dateTime` present, saves and holds carry `auditData`; microservices are called at base URL + `/transaction`; replies normalized; 503 for an unknown service; static mode goes through the mock.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `verify:mock`                                    | `verify-mock-core.ts`        | The offline core on the new pairs: `GET` + `S` returns the unauthorized copy (held or pending), else the live record, each with its status; `N` refuses an ID that exists, `U` one that exists nowhere; every save adds 1 to `recCurrNumber`; saves and holds write the unauthorized copy without touching the live record, and an authorize moves it to live; replies are REST-shaped (`record` with `auditData` beside it, `records`, `recordIds`), tables with and without audit, lists honour `perPage`. A record stored without audit comes back without audit: no status or maker is invented. A pair outside `CBS_REQUEST_PAIRS` gets a failure reply, and so do the refusals in 4.6: `PUT` + `A` with no pending copy, `REV` + `R` with no pending or live copy, `DEL` + `D` with no unauthorized copy.                                                                      |
+| `verify:config`                                  | `verify-core-config.ts`      | `DATA_SOURCE=rest` needs http(s) `CORE_URL` (trailing slashes stripped); `SERVICE_<NAME>_URL` must be an http(s) base URL; `NEXT_PUBLIC_LOOKUP_PAGE_SIZE` defaults to 1000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `verify:redis`                                   | `verify-infra-redis.ts`      | Session TTL follows `idleTimeoutMinutes`; nothing with `L`, `Q` or `H` is cached; a pending spec copy is never cached.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `verify:screen`                                  | `verify-cbs-screen.ts`       | Each state shows its buttons (6.3 table, including `Return` in `VIEW`), each enabled only by its right; Commit needs `N` or `U` from the origin. A requested `EDIT` on a found record without the `U` right opens `VIEW` with the reason; one on a missing record opens a new entry. `dockTabPayloadSchema` accepts `recordOrigin` (`new`, `loaded`) and refuses any other value. After a successful action the record is read again and the state stays; after a Delete that leaves no record, `IDLE`.                                                                                                                                                                                                                                                                                                                                                                              |
+| `verify:command`                                 | `verify-cbs-command.ts`      | Every letter needs only the `S` right to open a record (`CUSTOMER A 1` opens without the `A` right); `I` with an ID asks for `EDIT`; no letter, `S`, `A`, `D`, `R`, `H`, `L` open `VIEW`; no ID opens `IDLE`; `ID`, `Q`, `N`, `U`, `M` are refused as letters.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `verify:utils`, `verify:logger`, `verify:layers` |                              | Should pass unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `verify:api`                                     | `verify-api-live.ts`         | Runs against the live core with `DATA_SOURCE=rest` and the dev server: login, read, list, ID search, new ID, insert, update, hold, inquiry, logout. The core at `172.18.18.66` is reachable from the dev machine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### Check
 
@@ -618,19 +625,24 @@ Everything left of gRPC goes, and the remaining names change to REST ones. Nothi
 2. `proto/` and `scripts/tools/proto-gen.ts`.
 3. Packages: `pnpm remove @grpc/grpc-js @bufbuild/protobuf ts-proto`. Remove the `proto:gen` script from `package.json`.
 4. From `src/types/protocol.ts`: every request type except `GET`, `PUT`, `DEL`, `REV`. `CBS_MUTATION_REQUEST_TYPES` becomes those three writes. `pnpm typecheck` then shows any caller still using an old one; there should be none.
-5. `decodeProtobufValue` in `src/lib/data-parsers/protobuf-decoder.ts`. Move what's still used (`unwrapRecordsPayload`, `extractRecordInputter`) into `core-record-parser.ts` and delete the file.
+5. `decodeProtobufValue` in `src/lib/data-parsers/protobuf-decoder.ts`. Move what's still used (`unwrapRecordsPayload`, `extractRecordInputter`) into `core-record-parser.ts` and delete the file. **Drop the gRPC shape guessing as they move:** every reply now comes through `flattenCoreData`, so there is one shape, `{ records: [...] }` with flat records carrying `auditData`.
+   - `unwrapRecordsPayload` keeps only the shapes the REST samples show; its `list`, `items`, `data`, `menuTree` and nested `data` / `record` branches go.
+   - `extractRecordInputter` reads `auditData.recInputter` on the flat record; the `data`, `record` and `auditFields` candidates go.
+   - `model-config-parser.ts` stops turning `auditFields` into `auditData`, and case 6b in `verify-data-parsers.ts` goes with it.
+   - The local `asObject` merges with `asFieldMap` in `core-record-parser.ts`: one helper.
+   - **Keep** `auditFields` in `AUDIT_BLOCK_KEYS` (`_lib/record-guards.ts`): `withoutClientAudit` strips it from what the browser sends, so a maker can't name another inputter under that name. Remove it only once the core confirms it never reads `auditFields`.
 6. From the mock: the `GrpcResponse` and `LoginRequest` imports and any handler nothing calls (`handleChangePassword`).
 7. `serverConfig.grpc` and `SERVICE_PROTOCOL` in `src/lib/core-config/server.ts`; the `host:port` address check and old endpoint comments in `env-schema.ts` and `common-schema.ts`.
 
 ### 8.2 Rename
 
-| Old | New | Where |
-| --- | --- | --- |
-| `src/lib/infra-grpc/` | `src/lib/infra-core/` | folder, every `@/lib/infra-grpc` import, and in `scripts/verify/verify-layers.ts` the header comment, `EXCLUDED`, `SERVER_SPECIFIERS` and `SEALED_DIRS` (lines 10, 25, 46, 51; remove `@grpc/` from `SERVER_SPECIFIERS`); `LAYERS` matches `lib/infra-` and needs no change |
-| `GrpcEnvelope`, `grpcEnvelopeSchema` | `CoreEnvelope`, `coreEnvelopeSchema` | `common-schema.ts` and every user |
-| `buildGrpcEnvelope` | `buildCoreEnvelope` | `src/app/api/_lib/envelope.ts` and the three routes |
-| `grpcLogger` (`"GRPC"`) | `coreLogger` (`"CORE"`) | `dispatch.ts` |
-| `scripts/verify/verify-infra-grpc.ts`, `verify:grpc` | `verify-infra-core.ts`, `verify:core` | file, `package.json`, `verify-all.ts` |
+| Old                                                  | New                                   | Where                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/infra-grpc/`                                | `src/lib/infra-core/`                 | folder, every `@/lib/infra-grpc` import, and in `scripts/verify/verify-layers.ts` the header comment, `EXCLUDED`, `SERVER_SPECIFIERS` and `SEALED_DIRS` (lines 10, 25, 46, 51; remove `@grpc/` from `SERVER_SPECIFIERS`); `LAYERS` matches `lib/infra-` and needs no change |
+| `GrpcEnvelope`, `grpcEnvelopeSchema`                 | `CoreEnvelope`, `coreEnvelopeSchema`  | `common-schema.ts` and every user                                                                                                                                                                                                                                           |
+| `buildGrpcEnvelope`                                  | `buildCoreEnvelope`                   | `src/app/api/_lib/envelope.ts` and the three routes                                                                                                                                                                                                                         |
+| `grpcLogger` (`"GRPC"`)                              | `coreLogger` (`"CORE"`)               | `dispatch.ts`                                                                                                                                                                                                                                                               |
+| `scripts/verify/verify-infra-grpc.ts`, `verify:grpc` | `verify-infra-core.ts`, `verify:core` | file, `package.json`, `verify-all.ts`                                                                                                                                                                                                                                       |
 
 ### 8.3 Settings
 
@@ -649,12 +661,13 @@ Update every file that describes gRPC or the old modes:
   - a new record function (`cbs-access` README): add it to `CbsRecordFunction`, a row in `CBS_REQUEST_PAIRS` (1.3), a factory method (6.4) and, if a button sends it, a row in `RECORD_ACTIONS` (6.3); its right exists by itself, 1:1.
   - a new button (`cbs-access` README): one row in `RECORD_ACTIONS`, with the state that shows it, the pair it sends and its right. No enabled-when rule: the core answers.
   - a new kind of screen (`cbs-screen` README): it declares its own states, as forms and inquiries do; it never borrows record function letters.
+  - a new screen that edits records (`cbs-screen` README): it calls `useRecordLifecycle` and `resolveLoadedState` and never writes its own insert-or-update or re-read.
   - a new microservice (`PRODUCTION_OPERATIONS.md`, already there): one `SERVICE_<NAME>_URL` base URL; no code change.
 
 ### Check
 
 - `pnpm lint:fix`, `pnpm typecheck`, `pnpm verify:all`, `pnpm knip` (no unused files, exports or packages), `pnpm deprecated`.
-- Search for leftovers: `grpc`, `protobuf`, `proto`, `GNI`, `GRL`, `SBI`, `GFC`, `GMC`, `SMC`, `SFC`, `GUM`, `HLD`, `INQ`, `AUT`, `recordFunctionOfMode`, `REQUEST_TYPE_RIGHTS`, `recordSaveData`, `extractInquiryTotal`, `CbsRecordFunction.INPUT`. Only intended hits remain (for example the `HLD` record status).
+- Search for leftovers: `grpc`, `protobuf`, `proto`, `GNI`, `GRL`, `SBI`, `GFC`, `GMC`, `SMC`, `SFC`, `GUM`, `HLD`, `INQ`, `AUT`, `recordFunctionOfMode`, `REQUEST_TYPE_RIGHTS`, `recordSaveData`, `extractInquiryTotal`, `CbsRecordFunction.INPUT`, `auditFields`, `.list`, `.items`, `menuTree`. Only intended hits remain (for example the `HLD` record status, and `auditFields` in `AUDIT_BLOCK_KEYS` until the core confirms).
 - `pnpm build`, then `pnpm start` with the production-style `.env`.
 
 **Done when:** no gRPC code, package, setting or doc remains, and every gate is green.
@@ -663,26 +676,28 @@ Update every file that describes gRPC or the old modes:
 
 Every question raised while planning is answered except the three in [Waiting on the core](#waiting-on-the-core). Password change is the one feature left for later.
 
-| Question | Answer | Used in |
-| --- | --- | --- |
-| Where `txnDate` sits in the login reply | `data.user.txnDate`, as in `rest/auth.json` | Phase 2 |
-| Where the loaded `recCurrNumber` goes in a save | `data.auditData { recCurrNumber }` beside `record`, empty for a new record (the core ignores it for now). The proxy drops every other audit field the browser sends, so a maker can't be faked. | Phases 4.2, 5.3 |
-| `context.servicePath` for the core | `default` | Phase 4.2 |
-| Microservice token and URL | The core's login token; each `SERVICE_<NAME>_URL` is a base URL, and the BFF adds `/transaction` | Phase 4.1 |
-| Inquiry operator case | lowercase (`eq`) | Phase 5.5 |
-| Screen modes | Screen states, owned by each kind of screen: a form has `IDLE`, `VIEW`, `EDIT`; an inquiry `SELECTION`, `RESULTS` | Phase 6.1 |
-| Typed command letters | Opening a record needs `S`, whatever the letter; `I` asks for `EDIT`, and the loaded record decides; no letter or any other letter opens `VIEW`; inquiry row buttons use the same check; saved tabs and URLs hold only the new states, with no mapping (not live) | Phases 6.1, 6.2 |
-| Which copy a read returns | The core decides: `GET` + `S` returns the copy to work on, with its status, and the screen takes its state from that reply. Runtime config, the menu and the proxy's checks take the copy the core returns; the app adds no rule of its own (question 1 in [Waiting on the core](#waiting-on-the-core)) | Phases 5.5, 5.6, 6.8 |
-| Audit data | Optional, never guessed. Missing, `null` or empty counts as no audit, cleaned up once in `flattenCoreData`, which reads it beside or inside `record` until a core sample shows which; the offline core sends it beside `record`. Without it there is no maker, so only Authorize and Reverse are off | Phases 1.5, 4.6, 5.6, 6.3 |
-| Buttons | Each button sends one record function. The app checks only the right and Four-Eyes before sending; the core decides whether the action is allowed, the form shows its answer and re-reads. No separate Reject: Reverse on a pending copy is a reject, and the core knows which | Phases 6.2, 6.3 |
-| Inquiry paging | `showPagination` on: pages of `perpageItem` with First, Prev and Next; off: one page of `INQUIRY_UNPAGED_MAX_ROWS` (500), with a warning when more rows exist | Phases 5.5, 6.6 |
-| Designer actions | Each designer keeps the actions it has today; Menu Designer still saves and authorizes only | Phase 6.7 |
-| Where each rule lives | One owner per concern: the table in [Design principles](#design-principles) | every phase |
-| The `I` right | Gone: Commit needs `N` or `U`, Hold `H` | Phase 6.1 |
-| The menu | One menu for everyone: `MENU.TREE` record `MENU.ONE`. Later one per role, read by the user's `roleId`; only the menu query changes | Phase 6.4 |
-| Rights | All rights for every user, through `DEFAULT_ACCESSIBILITY`. Later from `data.userActivity.activities`, turned into rights in the login parser; the shape isn't known yet | Phases 1.1, 2.2 |
-| How a lookup gets every row | `perPage` = `NEXT_PUBLIC_LOOKUP_PAGE_SIZE` (default 1000), `curPage: 1`, warning on a full page | Phases 1.6, 6.4 |
-| Form and model | Read separately; the model ID is the part of the form ID before the comma; `CONFIG.FORM` holds the layout | Phase 6.8 |
-| Live core for `verify:api` | Reachable from the dev machine | Phase 7 |
-| Hold | `PUT` + `H` with the whole draft; needs the `H` right; reopened with `GET` + `S`, status `HLD` | Phases 4 to 7 |
-| Change password | `/api/change-password` answers 501 until the core provides it | Phase 5.9 |
+| Question                                             | Answer                                                                                                                                                                                                                                                                                                  | Used in                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Where `txnDate` sits in the login reply              | `data.user.txnDate`, as in `rest/auth.json`                                                                                                                                                                                                                                                             | Phase 2                   |
+| Which user ID the session and `context.userId` carry | `data.userId` from the login reply (`MA0329900`, the token's subject), not `signOnName` (`MA032990`)                                                                                                                                                                                                    | Phases 2, 4.2             |
+| Where the loaded `recCurrNumber` goes in a save      | `data.auditData { recCurrNumber }` beside `record`, empty for a new record (the core ignores it for now). The proxy drops every other audit field the browser sends, so a maker can't be faked.                                                                                                         | Phases 4.2, 5.3           |
+| `context.servicePath` for the core                   | `default`                                                                                                                                                                                                                                                                                               | Phase 4.2                 |
+| Microservice token and URL                           | The core's login token; each `SERVICE_<NAME>_URL` is a base URL, and the BFF adds `/transaction`                                                                                                                                                                                                        | Phase 4.1                 |
+| Inquiry operator case                                | lowercase (`eq`)                                                                                                                                                                                                                                                                                        | Phase 5.5                 |
+| Screen modes                                         | Screen states, owned by each kind of screen: a form has `IDLE`, `VIEW`, `EDIT`; an inquiry `SELECTION`, `RESULTS`                                                                                                                                                                                       | Phase 6.1                 |
+| Typed command letters                                | Opening a record needs `S`, whatever the letter; `I` asks for `EDIT`, and the loaded record decides; no letter or any other letter opens `VIEW`; inquiry row buttons use the same check; saved tabs and URLs hold only the new states, with no mapping (not live)                                       | Phases 6.1, 6.2           |
+| Which copy a read returns                            | The core decides: `GET` + `S` returns the copy to work on, with its status, and the screen takes its state from that reply. Runtime config, the menu and the proxy's checks take the copy the core returns; the app adds no rule of its own (question 1 in [Waiting on the core](#waiting-on-the-core)) | Phases 5.5, 5.6, 6.8      |
+| Audit data                                           | Optional, never guessed. Missing, `null` or empty counts as no audit, cleaned up once in `flattenCoreData`, which reads it beside or inside `record` until a core sample shows which; the offline core sends it beside `record`. Without it there is no maker, so only Authorize and Reverse are off    | Phases 1.5, 4.6, 5.6, 6.3 |
+| Buttons                                              | Each button sends one record function. The app checks only the right and Four-Eyes before sending; the core decides whether the action is allowed, the form shows its answer and re-reads. No separate Reject: Reverse on a pending copy is a reject, and the core knows which                          | Phases 6.2, 6.3           |
+| Screen state after an action                         | The same for the form and every designer: re-read the record, then `EDIT` after a Hold and `VIEW` after Commit, Authorize, Reverse or Delete; `IDLE` when the record is gone                                                                                                                            | Phases 6.2, 6.7           |
+| Inquiry paging                                       | `showPagination` on: pages of `perpageItem` with First, Prev and Next; off: one page of `INQUIRY_UNPAGED_MAX_ROWS` (500), with a warning when more rows exist                                                                                                                                           | Phases 5.5, 6.6           |
+| Designer actions                                     | Each designer keeps the actions it has today, through the same `useRecordLifecycle` as `OpsForm`; Menu Designer still saves and authorizes only                                                                                                                                                         | Phase 6.7                 |
+| Where each rule lives                                | One owner per concern: the table in [Design principles](#design-principles)                                                                                                                                                                                                                             | every phase               |
+| The `I` right                                        | Gone: Commit needs `N` or `U`, Hold `H`                                                                                                                                                                                                                                                                 | Phase 6.1                 |
+| The menu                                             | One menu for everyone: `MENU.TREE` record `MENU.ONE`. Later one per role, read by the user's `roleId`; only the menu query changes                                                                                                                                                                      | Phase 6.4                 |
+| Rights                                               | All rights for every user, through `DEFAULT_ACCESSIBILITY`. Later from `data.userActivity.activities`, turned into rights in the login parser; the shape isn't known yet                                                                                                                                | Phases 1.1, 2.2           |
+| How a lookup gets every row                          | `perPage` = `NEXT_PUBLIC_LOOKUP_PAGE_SIZE` (default 1000), `curPage: 1`, warning on a full page                                                                                                                                                                                                         | Phases 1.6, 6.4           |
+| Form and model                                       | Read separately; the model ID is the part of the form ID before the comma; `CONFIG.FORM` holds the layout                                                                                                                                                                                               | Phase 6.8                 |
+| Live core for `verify:api`                           | Reachable from the dev machine                                                                                                                                                                                                                                                                          | Phase 7                   |
+| Hold                                                 | `PUT` + `H` with the whole draft; needs the `H` right; reopened with `GET` + `S`, status `HLD`                                                                                                                                                                                                          | Phases 4 to 7             |
+| Change password                                      | `/api/change-password` answers 501 until the core provides it                                                                                                                                                                                                                                           | Phase 5.9                 |

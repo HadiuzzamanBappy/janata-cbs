@@ -119,11 +119,53 @@ const grpcEnvelopeSchema = z
     branchCode: z.string().min(1),
     authLevel: z.number().int().min(0).max(9),
     userId: z.string().min(1),
+    clientIp: z.string().optional(),
     servicePath: z.string().default(DEFAULT_SERVICE),
     data: z.record(z.string(), z.unknown()).default({}),
   })
   .superRefine(enforceMutationIdempotency);
 export type GrpcEnvelope = z.infer<typeof grpcEnvelopeSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* 5b. REST Core Reply (Core -> BFF)                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The reply envelope of the REST core and of every microservice. Optional keys are `.nullish()`:
+ * the core sends some as `null` and leaves others out (`errors` on login, `ID` and `Q` replies).
+ * Keys the core adds beyond these are dropped.
+ */
+export const coreReplySchema = z.object({
+  status: z.string(),
+  statusCode: z.number().int(),
+  idempotencyKey: z.string().nullish(),
+  message: z.string().nullish(),
+  data: z.unknown().nullish(),
+  errors: z.array(z.string()).nullish(),
+  timestamp: z.string(),
+});
+export type CoreReply = z.infer<typeof coreReplySchema>;
+
+/** Raw audit block as the core sends it: may be missing, `null`, `{}` or hold `null` fields. */
+const coreAuditSchema = z.record(z.string(), z.unknown()).nullish();
+
+/** `data` of a one-record reply: the fields under `record`, audit data optional. */
+export const coreRecordDataSchema = z.object({
+  recordId: z.string(),
+  record: z.record(z.string(), z.unknown()),
+  auditData: coreAuditSchema,
+});
+export type CoreRecordData = z.infer<typeof coreRecordDataSchema>;
+
+/** `data` of a `GET` + `L` (`RECORDS`) or `GET` + `Q` reply. */
+export const coreRecordListDataSchema = z.object({
+  records: z.array(coreRecordDataSchema),
+});
+
+/** `data` of a `GET` + `L` (`IDS`) reply. */
+export const coreRecordIdsDataSchema = z.object({
+  recordIds: z.array(z.string()),
+});
 
 /* -------------------------------------------------------------------------- */
 /* 6. Universal Core -> BFF -> Client API Response Envelope                  */

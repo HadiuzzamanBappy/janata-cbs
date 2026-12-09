@@ -1,4 +1,4 @@
-import { CBS_FUNCTION_CODES, CbsRecordFunction } from "@/types";
+import { CBS_FUNCTION_CODES, type CbsCommandLetter, CbsRecordFunction } from "@/types";
 import { resolveCommandTitle } from "../registry/alias";
 import type { CommandHandler, ParsedCommand } from "../types";
 
@@ -28,10 +28,8 @@ export class InquiryCommandHandler implements CommandHandler {
 
     const tokens = rest.split(/\s+/);
     const firstToken = tokens[0].toUpperCase();
-    const isExplicitFunc = CBS_FUNCTION_CODES.includes(firstToken as CbsRecordFunction);
-    const functionCode: CbsRecordFunction = isExplicitFunc
-      ? (firstToken as CbsRecordFunction)
-      : "S";
+    const isExplicitFunc = CBS_FUNCTION_CODES.includes(firstToken as CbsCommandLetter);
+    const functionCode: CbsCommandLetter = isExplicitFunc ? (firstToken as CbsCommandLetter) : "S";
     const query = isExplicitFunc ? tokens.slice(1).join(" ").trim() : rest;
 
     if (!query) {

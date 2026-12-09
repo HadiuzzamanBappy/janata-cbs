@@ -1,5 +1,10 @@
 import type { InquiryTabState } from "@/lib/data-schemas";
-import type { CbsRecordFunction, CbsScreenMode, CbsUserSecurityContext } from "@/types";
+import type {
+  CbsCommandLetter,
+  CbsRecordFunction,
+  CbsScreenMode,
+  CbsUserSecurityContext,
+} from "@/types";
 
 // 1. Protocol Types & Enums
 export type CommandType = "FORM" | "INQUIRY" | "SETTINGS";
@@ -17,7 +22,7 @@ export interface ParsedCommand {
   readonly application: string;
   readonly title: string;
   readonly authLevel: number;
-  readonly functionCode?: CbsRecordFunction;
+  readonly functionCode?: CbsCommandLetter;
   readonly screenMode: CbsScreenMode;
   readonly target?: string;
   readonly version?: string;

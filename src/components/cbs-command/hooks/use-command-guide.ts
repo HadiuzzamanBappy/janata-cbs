@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cbsCommand } from "@/lib/cbs-command";
 import type { ControlCommand } from "@/lib/data-schemas";
-import { CBS_FUNCTION_CODES, type CbsRecordFunction } from "@/types";
+import { CBS_FUNCTION_CODES, type CbsCommandLetter } from "@/types";
 import type { CommandGuideInfo } from "../types";
 
 interface UseCommandGuideOptions {
@@ -44,7 +44,7 @@ export function useCommandGuide({
     const looksLikeCbsApp = firstToken.includes(".") || firstToken.includes(",");
     const secondTokenUpper = tokens[1]?.toUpperCase();
     const hasValidFnToken = Boolean(
-      secondTokenUpper && CBS_FUNCTION_CODES.includes(secondTokenUpper as CbsRecordFunction),
+      secondTokenUpper && CBS_FUNCTION_CODES.includes(secondTokenUpper as CbsCommandLetter),
     );
 
     if (!matched && !looksLikeCbsApp && !hasValidFnToken) {

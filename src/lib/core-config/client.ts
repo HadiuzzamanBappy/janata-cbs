@@ -17,6 +17,8 @@ export const clientConfig = {
   // 1. Client-exposed Config & Session
   centralBranch: process.env.NEXT_PUBLIC_CENTRAL_BRANCH ?? "JB9999",
   logoutTime: Number(process.env.NEXT_PUBLIC_LOGOUT_TIME ?? 10),
+  /** Page size of a lookup (`GET` + `L`) that should return every row, such as branches. */
+  lookupPageSize: Number(process.env.NEXT_PUBLIC_LOOKUP_PAGE_SIZE ?? 1000),
 
   // 2. Workbench & MDI Workstation Tuning
   workbench: {

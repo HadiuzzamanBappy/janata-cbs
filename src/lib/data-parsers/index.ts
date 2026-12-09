@@ -11,6 +11,7 @@
 
 export * from "./auth-parser";
 export * from "./branch-parser";
+export * from "./core-record-parser";
 export * from "./form-config-parser";
 export * from "./form-config-serializer";
 export * from "./inquiry-config-parser";

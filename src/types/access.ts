@@ -14,10 +14,32 @@ export const CbsRecordFunction = {
   REVERSE: "R",
   HOLD: "H",
   LIST: "L",
+  NEW_ID: "ID",
+  QUERY: "Q",
+  INSERT_ONLY: "N",
+  UPDATE: "U",
+  UPSERT: "M",
 } as const;
 
 export type CbsRecordFunction = (typeof CbsRecordFunction)[keyof typeof CbsRecordFunction];
-export const CBS_FUNCTION_CODES: readonly CbsRecordFunction[] = Object.values(CbsRecordFunction);
+
+/**
+ * The letters a typed command accepts (`CUSTOMER I 123`). `ID`, `Q`, `N`, `U` and `M` are sent by
+ * the app only, never typed.
+ */
+export const CBS_FUNCTION_CODES = [
+  CbsRecordFunction.SEE,
+  CbsRecordFunction.INPUT,
+  CbsRecordFunction.DELETE,
+  CbsRecordFunction.AUTHORIZE,
+  CbsRecordFunction.REVERSE,
+  CbsRecordFunction.HOLD,
+  CbsRecordFunction.LIST,
+] as const;
+export type CbsCommandLetter = (typeof CBS_FUNCTION_CODES)[number];
+
+/** Every user gets every right until the login reply sends rights; replace this one line then. */
+export const DEFAULT_ACCESSIBILITY: readonly CbsRecordFunction[] = Object.values(CbsRecordFunction);
 
 /** Controlled mutating function codes requiring server-side permission checks */
 export const CBS_CONTROLLED_FUNCTIONS: readonly CbsRecordFunction[] = [
@@ -29,7 +51,7 @@ export const CBS_CONTROLLED_FUNCTIONS: readonly CbsRecordFunction[] = [
 ];
 
 interface CbsFunctionDefinition {
-  readonly code: CbsRecordFunction;
+  readonly code: CbsCommandLetter;
   readonly label: string;
   readonly description: string;
 }
@@ -70,7 +92,7 @@ export const CBS_FUNCTION_DEFINITIONS = {
     label: "List / Directory",
     description: "Directory query",
   },
-} as const satisfies Record<CbsRecordFunction, CbsFunctionDefinition>;
+} as const satisfies Record<CbsCommandLetter, CbsFunctionDefinition>;
 
 /* -------------------------------------------------------------------------- */
 /* 2. Canonical User Security Context                                         */

@@ -1,4 +1,10 @@
-import { CBS_FUNCTION_CODES, CBS_IDLE_MODE, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import {
+  CBS_FUNCTION_CODES,
+  CBS_IDLE_MODE,
+  type CbsCommandLetter,
+  CbsRecordFunction,
+  type CbsScreenMode,
+} from "@/types";
 import { resolveCommandAlias, resolveCommandTitle } from "../registry/alias";
 import type { CommandHandler, ParsedCommand } from "../types";
 
@@ -59,13 +65,13 @@ export class FormCommandHandler implements CommandHandler {
     const appTitle = version ? `${baseTitle},${version}` : baseTitle;
 
     // 2. Parse Function Code and Record ID from remaining arguments
-    let functionCode: CbsRecordFunction | undefined;
+    let functionCode: CbsCommandLetter | undefined;
     let recordId: string | undefined;
 
     if (remainingTokens.length > 0) {
       const token1 = remainingTokens[0].toUpperCase();
-      if (CBS_FUNCTION_CODES.includes(token1 as CbsRecordFunction)) {
-        functionCode = token1 as CbsRecordFunction;
+      if (CBS_FUNCTION_CODES.includes(token1 as CbsCommandLetter)) {
+        functionCode = token1 as CbsCommandLetter;
         recordId = remainingTokens.slice(1).join(" ").trim() || undefined;
       } else if (token1.length === 1 && /^[A-Z]$/.test(token1)) {
         // Single letter argument that is NOT a valid CBS function code (e.g. 'X', 'Z')

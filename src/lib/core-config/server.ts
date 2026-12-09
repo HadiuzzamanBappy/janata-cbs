@@ -76,6 +76,18 @@ export const serverConfig = {
     keepaliveTimeoutMs: 20_000,
   },
 
+  // 3b. Core Banking Engine (REST)
+  core: {
+    url: env.CORE_URL,
+    timeoutMs: env.CORE_TIMEOUT_MS,
+    clientId: env.CLIENT_ID,
+    paths: {
+      login: "/auth/login",
+      logout: "/auth/logout",
+      transaction: "/transaction",
+    },
+  },
+
   // 4. Caching Layer (Redis)
   redis: {
     url: env.REDIS_URL,

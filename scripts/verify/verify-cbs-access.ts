@@ -30,7 +30,7 @@ import {
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
 import type { ApiResponse, GrpcEnvelope } from "@/lib/data-schemas";
-import { CBS_IDLE_MODE, CbsRecordFunction } from "@/types";
+import { CBS_SCREEN_MODES, CbsRecordFunction } from "@/types";
 import type { StoredRecordLoader } from "../../src/app/api/_lib/record-guards";
 
 interface TestCase {
@@ -418,7 +418,7 @@ recordTest(
 
 // --- 10. isRecordEditable: designer field lock (fields are editable only in Input) ---
 console.log("\n── 10. isRecordEditable Designer Field Lock ──");
-const editableModes = [CBS_IDLE_MODE, ...Object.values(CbsRecordFunction)].filter(isRecordEditable);
+const editableModes = CBS_SCREEN_MODES.filter(isRecordEditable);
 recordTest(
   "10.1 isRecordEditable: Only Input ('I') mode unlocks designer fields",
   "every CbsScreenMode",
@@ -426,7 +426,7 @@ recordTest(
   editableModes.length === 1 && editableModes[0] === CbsRecordFunction.INPUT,
 );
 
-const viewOnlyModes = [CBS_IDLE_MODE, ...Object.values(CbsRecordFunction)].filter(
+const viewOnlyModes = CBS_SCREEN_MODES.filter(
   (mode) => evaluateCbsAccess({ grantedRights: fullRights, mode }).isViewOnly,
 );
 recordTest(

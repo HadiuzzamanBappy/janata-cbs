@@ -22,6 +22,9 @@ export const env: Env = envSchema.parse({
   GRPC_FINANCIAL_TRANSACTION_TYPES: process.env.GRPC_FINANCIAL_TRANSACTION_TYPES,
   CLIENT_ID: process.env.CLIENT_ID,
 
+  CORE_URL: process.env.CORE_URL,
+  CORE_TIMEOUT_MS: process.env.CORE_TIMEOUT_MS,
+
   REDIS_URL: process.env.REDIS_URL,
   REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX,
   CACHE_ENABLED: process.env.CACHE_ENABLED,
@@ -33,6 +36,7 @@ export const env: Env = envSchema.parse({
   NEXT_PUBLIC_APP_KEY: process.env.NEXT_PUBLIC_APP_KEY,
   NEXT_PUBLIC_CENTRAL_BRANCH: process.env.NEXT_PUBLIC_CENTRAL_BRANCH,
   NEXT_PUBLIC_LOGOUT_TIME: process.env.NEXT_PUBLIC_LOGOUT_TIME,
+  NEXT_PUBLIC_LOOKUP_PAGE_SIZE: process.env.NEXT_PUBLIC_LOOKUP_PAGE_SIZE,
 });
 
 /**

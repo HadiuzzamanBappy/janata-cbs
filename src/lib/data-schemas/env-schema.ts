@@ -29,7 +29,7 @@ export const envSchema = z
     // 1. Application & Runtime Mode
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-    DATA_SOURCE: z.enum(["grpc", "static"]).default("grpc"),
+    DATA_SOURCE: z.enum(["grpc", "rest", "static"]).default("grpc"),
 
     // 2. Security & Authentication
     LOGIN_LIMIT: z.coerce.number().int().positive().default(3),
@@ -41,6 +41,14 @@ export const envSchema = z
     GRPC_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
     GRPC_FINANCIAL_TRANSACTION_TYPES: z.string().trim().default("ATT,CTT,AFT"),
     CLIENT_ID: z.string().trim().default("WEB-CLIENT"),
+
+    // 3b. Core Banking Engine (REST): base URL without trailing slashes
+    CORE_URL: z
+      .string()
+      .trim()
+      .default("")
+      .transform((url) => url.replace(/\/+$/, "")),
+    CORE_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
 
     // 4. Caching Layer (Redis)
     REDIS_URL: z.string().trim().default("redis://127.0.0.1:6379"),
@@ -55,6 +63,7 @@ export const envSchema = z
     NEXT_PUBLIC_APP_KEY: z.string().trim().default("cbs"),
     NEXT_PUBLIC_CENTRAL_BRANCH: z.string().trim().default("JB9999"),
     NEXT_PUBLIC_LOGOUT_TIME: z.coerce.number().int().positive().default(10),
+    NEXT_PUBLIC_LOOKUP_PAGE_SIZE: z.coerce.number().int().positive().default(1000),
   })
   .superRefine((data, ctx) => {
     if (data.DATA_SOURCE === "grpc") {
@@ -65,6 +74,17 @@ export const envSchema = z
           message: "GRPC_HOST must be provided when DATA_SOURCE is set to 'grpc'",
         });
       }
+    }
+
+    if (
+      data.DATA_SOURCE === "rest" &&
+      !(isRestServiceAddress(data.CORE_URL) && URL.canParse(data.CORE_URL))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CORE_URL"],
+        message: "CORE_URL must be an http(s):// base URL when DATA_SOURCE is set to 'rest'",
+      });
     }
 
     if (data.CACHE_ENABLED && (!data.REDIS_URL || data.REDIS_URL.trim() === "")) {

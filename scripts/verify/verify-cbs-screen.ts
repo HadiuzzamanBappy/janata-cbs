@@ -32,7 +32,7 @@ import {
   setWorkbenchDraft,
 } from "@/lib/cbs-screen";
 import { clientConfig } from "@/lib/core-config";
-import { CbsRecordFunction } from "@/types";
+import { type CbsCommandLetter, CbsRecordFunction } from "@/types";
 
 interface TestCase {
   title: string;
@@ -294,7 +294,7 @@ async function runSuite() {
   // ── 9. Action bar Delete: only the Delete ('D') record function enables ✕ ──
   console.log("\n── 9. Action Bar Delete Only in Delete Mode (resolveCbsActionBar) ──");
   const fullRights: CbsRecordFunction[] = ["R", "I", "D", "A", "S", "H", "L"];
-  const deleteFor = (recordStatus: string, mode: CbsRecordFunction) =>
+  const deleteFor = (recordStatus: string, mode: CbsCommandLetter) =>
     resolveCbsActionBar({
       mode,
       recordStatus,
@@ -318,7 +318,7 @@ async function runSuite() {
 
   // ── 10. Authorize mode on a pending record: ✓✓ and ✕✓ (reject) both enabled, each its own handler ──
   console.log("\n── 10. Authorize and Reject in Authorize Mode (resolveCbsActionBar) ──");
-  const barFor = (recordStatus: string, mode: CbsRecordFunction) =>
+  const barFor = (recordStatus: string, mode: CbsCommandLetter) =>
     resolveCbsActionBar({
       mode,
       recordStatus,

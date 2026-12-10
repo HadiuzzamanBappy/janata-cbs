@@ -12,7 +12,7 @@ import { FormRenderer } from "@/components/cbs-form-engine";
 import { setFieldValue } from "@/lib/cbs-form-spec";
 import { tabFieldErrors } from "@/lib/cbs-screen";
 import type { FormConfigRecord } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { FORM_ROUTINE_SECTIONS } from "../fields/fc-routine-fields";
 import type { FormConfigValidationError } from "../hooks/fc-validation";
 
@@ -50,7 +50,7 @@ export function FcRoutineTab({
           onChange={handleChange}
           errors={errorMap}
           disabled={isReadOnly}
-          mode={isReadOnly ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+          mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
         />
       </div>
     </div>

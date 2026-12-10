@@ -1,4 +1,9 @@
-import { CBS_FUNCTION_CODES, type CbsCommandLetter, CbsRecordFunction } from "@/types";
+import {
+  CBS_FUNCTION_CODES,
+  CBS_VIEW_MODE,
+  type CbsCommandLetter,
+  CbsRecordFunction,
+} from "@/types";
 import { resolveCommandTitle } from "../registry/alias";
 import type { CommandHandler, ParsedCommand } from "../types";
 
@@ -22,14 +27,16 @@ export class InquiryCommandHandler implements CommandHandler {
         application: "INQUIRY",
         title: "Inquiry Query",
         authLevel: 1,
-        screenMode: CbsRecordFunction.SEE,
+        screenMode: CBS_VIEW_MODE,
       };
     }
 
     const tokens = rest.split(/\s+/);
     const firstToken = tokens[0].toUpperCase();
     const isExplicitFunc = CBS_FUNCTION_CODES.includes(firstToken as CbsCommandLetter);
-    const functionCode: CbsCommandLetter = isExplicitFunc ? (firstToken as CbsCommandLetter) : "S";
+    const functionCode: CbsCommandLetter = isExplicitFunc
+      ? (firstToken as CbsCommandLetter)
+      : CbsRecordFunction.SEE;
     const query = isExplicitFunc ? tokens.slice(1).join(" ").trim() : rest;
 
     if (!query) {
@@ -42,7 +49,7 @@ export class InquiryCommandHandler implements CommandHandler {
         title: "Inquiry Query",
         authLevel: 1,
         functionCode,
-        screenMode: CbsRecordFunction.SEE,
+        screenMode: CBS_VIEW_MODE,
       };
     }
 
@@ -56,7 +63,7 @@ export class InquiryCommandHandler implements CommandHandler {
       title,
       authLevel: 1,
       functionCode,
-      screenMode: functionCode,
+      screenMode: CBS_VIEW_MODE,
     };
   }
 }

@@ -13,7 +13,7 @@ import {
   resolveInitialScreenMode,
 } from "@/lib/cbs-screen";
 import { useWorkbenchStore } from "@/store";
-import { CBS_IDLE_MODE, type CbsScreenMode } from "@/types";
+import { CBS_IDLE_MODE, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
 
 export interface UseCbsPersistenceReturn<TRecord> {
   // Identity & Mode
@@ -21,12 +21,14 @@ export interface UseCbsPersistenceReturn<TRecord> {
   setRecordId: (id: string) => void;
   mode: CbsScreenMode;
   setMode: (mode: CbsScreenMode) => void;
+  /** Where the open record came from; `null` with no record (reset clears it) */
+  recordOrigin: CbsRecordOrigin | null;
+  setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
 
   // Form State & Mutators
   formData: TRecord;
   setFormData: React.Dispatch<React.SetStateAction<TRecord>>;
   hydrate: (record: TRecord) => void;
-  rebaseline: () => void;
   reset: () => void;
 
   // Baseline Snapshot
@@ -76,6 +78,9 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
   // ---------------------------------------------------------------------------
   const [recordId, setRecordIdState] = React.useState<string>(resolvedInitialId);
   const [mode, setModeState] = React.useState<CbsScreenMode>(resolvedInitialMode);
+  const [recordOrigin, setRecordOriginState] = React.useState<CbsRecordOrigin | null>(
+    currentTab?.recordOrigin ?? null,
+  );
 
   // Tier 1: Fast local state for instant keystroke response
   const [formData, setFormData] = React.useState<TRecord>(() =>
@@ -125,6 +130,14 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
     [tabId, updateTabState],
   );
 
+  const setRecordOrigin = React.useCallback(
+    (origin: CbsRecordOrigin | null) => {
+      setRecordOriginState(origin);
+      if (tabId) updateTabState(tabId, { recordOrigin: origin });
+    },
+    [tabId, updateTabState],
+  );
+
   // ---------------------------------------------------------------------------
   // 5. Canonical CBS Lifecycle Mutators
   // ---------------------------------------------------------------------------
@@ -149,19 +162,10 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
     [tabId, updateTabState],
   );
 
-  const rebaseline = React.useCallback(() => {
-    baselineRef.current = structuredClone(formData);
-    if (tabId) {
-      updateTabState(tabId, {
-        baseline: formData,
-        isDirty: false,
-      });
-    }
-  }, [formData, tabId, updateTabState]);
-
   const reset = React.useCallback(() => {
     pendingDraftRef.current = false;
     setModeState(CBS_IDLE_MODE);
+    setRecordOriginState(null);
     setRecordIdState("");
     setFormData(initialData);
     baselineRef.current = structuredClone(initialData);
@@ -169,6 +173,7 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
       updateTabState(tabId, {
         searchRecordId: "",
         screenMode: CBS_IDLE_MODE,
+        recordOrigin: null,
         formData: initialData,
         baseline: initialData,
         isDirty: false,
@@ -200,10 +205,11 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
+    setRecordOrigin,
     formData,
     setFormData,
     hydrate,
-    rebaseline,
     reset,
     baseline: baselineRef.current,
     isDirty,

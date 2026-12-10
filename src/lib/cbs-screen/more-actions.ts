@@ -88,16 +88,13 @@ export function createCopyPasteActions({
     {
       label: "Paste",
       command: "PASTE",
-      requiredRight: CbsRecordFunction.INPUT,
       onClick: () => {
         const pasteCheck = canPaste ? canPaste() : true;
         if (pasteCheck !== true) {
           notifyUser({
             title: "Paste",
             description:
-              typeof pasteCheck === "string"
-                ? pasteCheck
-                : "Switch to Input mode to paste record data.",
+              typeof pasteCheck === "string" ? pasteCheck : "Switch to Edit to paste record data.",
             type: "warning",
           });
           return;
@@ -157,7 +154,6 @@ export function getDefaultMoreActions(code: string): MoreActionItem[] {
           description: `Pasted record data into ${cleanCode}`,
           type: "info",
         }),
-      requiredRight: CbsRecordFunction.INPUT,
     },
     {
       label: "Search from live",

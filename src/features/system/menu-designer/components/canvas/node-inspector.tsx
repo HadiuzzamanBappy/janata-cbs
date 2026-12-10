@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/core-utils";
 import type { MenuAction, MenuItem } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { NODE_INSPECTOR_SECTIONS } from "../../fields/md-inspector-fields";
 
 export interface NodeInspectorProps {
@@ -100,7 +100,7 @@ export function NodeInspector({
           values={formValues}
           onChange={handleFieldChange}
           disabled={disabled}
-          mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+          mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           hideHeader
           layout="stacked"
           className="overflow-visible"

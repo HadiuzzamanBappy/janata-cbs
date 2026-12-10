@@ -1,7 +1,6 @@
 /**
- * @fileoverview Domain actions and mutation coordinator for MODEL.CONFIG.
- * Dispatches save, authorize, hold, delete, and reverse mutations via
- * wire protocol request factories with query cache invalidations.
+ * @fileoverview Record actions for MODEL.CONFIG on `useRecordLifecycle`: Commit sends the whole
+ * (sanitized) model, each action re-reads it, and every form built on the model is refetched.
  *
  * @module features/system/model-config/hooks/use-mc-actions
  */
@@ -10,132 +9,75 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { useIdempotentSend } from "@/components/cbs-screen";
+import { useRecordLifecycle } from "@/components/cbs-screen";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
 import { sanitizeModelConfigRecord } from "@/lib/data-parsers";
-import { type CbsWirePayload, isApiSuccess, type ModelConfigRecord } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import type { ModelConfigRecord } from "@/lib/data-schemas";
+import { CbsControlTable, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
 
 export interface UseMcActionsParams {
   formData: ModelConfigRecord;
   /** The screen's validation (`useModelConfig`): shows any issues and returns whether it passed. */
   checkModel: () => boolean;
   recordId: string;
-  setSubmitting: (val: boolean) => void;
+  recordOrigin: CbsRecordOrigin | null;
+  setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
+  setMode: (mode: CbsScreenMode) => void;
+  /** The screen's read of the model; false when the core no longer has it. */
+  reloadRecord: (id: string) => Promise<boolean>;
   resetToIdle: () => void;
-  fetchRecord: (id: string, mode?: CbsScreenMode) => Promise<void>;
 }
 
 export function useMcActions({
   formData,
   checkModel,
   recordId,
-  setSubmitting,
+  recordOrigin,
+  setRecordOrigin,
+  setMode,
+  reloadRecord,
   resetToIdle,
-  fetchRecord,
 }: UseMcActionsParams) {
-  const { sendMutation } = useIdempotentSend();
   const queryClient = useQueryClient();
 
-  const executeMutation = React.useCallback(
-    async (
-      payload: CbsWirePayload,
-      options: {
-        successTitle: string;
-        successMessage: string;
-        targetId?: string;
-        onSuccess?: () => void | Promise<void>;
-      },
-    ) => {
-      setSubmitting(true);
-      try {
-        const json = await sendMutation(payload, {
-          successTitle: options.successTitle,
-          successMessage: options.successMessage,
-        });
-        if (isApiSuccess(json)) {
-          const syncId = (options.targetId || recordId).trim().toUpperCase();
-          if (syncId) {
-            broadcastRecordMutation(CbsControlTable.MODEL_CONFIG, syncId);
-          }
-          await Promise.all([
-            syncId
-              ? queryClient.invalidateQueries({
-                  queryKey: cbsQueries.modelConfig.recordKey(syncId),
-                })
-              : Promise.resolve(),
-            queryClient.invalidateQueries({ queryKey: cbsQueries.formConfig.schemaRootKey }),
-          ]);
-          await options.onSuccess?.();
-        }
-      } finally {
-        setSubmitting(false);
-      }
+  // Other windows reread the model, and every cached form built on it is rebuilt
+  const onSuccess = React.useCallback(
+    (id: string) => {
+      const syncId = id.trim().toUpperCase();
+      broadcastRecordMutation(CbsControlTable.MODEL_CONFIG, syncId);
+      void queryClient.invalidateQueries({ queryKey: cbsQueries.modelConfig.recordKey(syncId) });
+      void queryClient.invalidateQueries({ queryKey: cbsQueries.formConfig.schemaRootKey });
     },
-    [queryClient, recordId, sendMutation, setSubmitting],
+    [queryClient],
   );
 
-  const handleSubmit = React.useCallback(async () => {
-    if (!checkModel()) return;
+  const { submitting, commit, hold, authorize, remove, reverse } = useRecordLifecycle({
+    payloads: cbs.modelConfig,
+    title: "MODEL.CONFIG",
+    origin: recordOrigin,
+    setOrigin: setRecordOrigin,
+    setMode,
+    reload: reloadRecord,
+    onGone: resetToIdle,
+    onSuccess,
+  });
 
-    const targetId = recordId || formData.TABLENAME || "";
-    const cleanData = sanitizeModelConfigRecord(formData);
-    await executeMutation(
-      cbs.modelConfig.save(cleanData, {
-        recordId: targetId,
-      }),
-      {
-        targetId,
-        successTitle: "Model Saved",
-        successMessage: `Saved schema #${targetId} to MODEL.CONFIG`,
-        onSuccess: () => resetToIdle(),
+  return React.useMemo(() => {
+    const id = recordId.trim();
+    const withId = (action: (target: string) => Promise<boolean>) => async () => {
+      if (id) await action(id);
+    };
+    return {
+      submitting,
+      handleSubmit: async () => {
+        if (id && checkModel()) await commit(id, sanitizeModelConfigRecord(formData));
       },
-    );
-  }, [checkModel, executeMutation, formData, recordId, resetToIdle]);
-
-  const handleAuthorize = React.useCallback(async () => {
-    if (!recordId) return;
-    await executeMutation(cbs.modelConfig.authorize(recordId), {
-      successTitle: "Model Authorized",
-      successMessage: `Authorized live model #${recordId}`,
-      onSuccess: () => resetToIdle(),
-    });
-  }, [executeMutation, recordId, resetToIdle]);
-
-  // Hold parks the work in progress: the draft is sent (unvalidated), then the held copy reloads
-  const handleHold = React.useCallback(async () => {
-    if (!recordId) return;
-    await executeMutation(cbs.modelConfig.hold(recordId, sanitizeModelConfigRecord(formData)), {
-      successTitle: "Model Placed on Hold",
-      successMessage: `Record #${recordId} set to HLD status`,
-      onSuccess: () => fetchRecord(recordId, CbsRecordFunction.HOLD),
-    });
-  }, [executeMutation, fetchRecord, formData, recordId]);
-
-  const handleDelete = React.useCallback(async () => {
-    if (!recordId) return;
-    await executeMutation(cbs.modelConfig.delete(recordId), {
-      successTitle: "Model Deleted",
-      successMessage: `Pending model #${recordId} has been removed`,
-      onSuccess: () => resetToIdle(),
-    });
-  }, [executeMutation, recordId, resetToIdle]);
-
-  const handleReverse = React.useCallback(async () => {
-    if (!recordId) return;
-    await executeMutation(cbs.modelConfig.reverse(recordId), {
-      successTitle: "Model Reversed",
-      successMessage: `Live model #${recordId} status reverted`,
-      onSuccess: () => fetchRecord(recordId, CbsRecordFunction.REVERSE),
-    });
-  }, [executeMutation, fetchRecord, recordId]);
-
-  return {
-    handleSubmit,
-    handleAuthorize,
-    handleHold,
-    handleDelete,
-    handleReverse,
-  };
+      // Hold parks the work in progress: the draft is sent unvalidated
+      handleHold: withId((target) => hold(target, sanitizeModelConfigRecord(formData))),
+      handleAuthorize: withId(authorize),
+      handleDelete: withId(remove),
+      handleReverse: withId(reverse),
+    };
+  }, [recordId, submitting, checkModel, formData, commit, hold, authorize, remove, reverse]);
 }

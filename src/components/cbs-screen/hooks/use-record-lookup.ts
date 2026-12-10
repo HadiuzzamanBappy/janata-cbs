@@ -8,7 +8,7 @@ import { unwrapRecordsPayload } from "@/lib/data-parsers";
 import { isApiSuccess } from "@/lib/data-schemas";
 
 /**
- * Universal hook for dynamic SBI record ID lookups and GNI sequence allocation.
+ * The record finder (`GET` + `L`, IDs only) and new record IDs (`GET` + `ID`) of a form.
  * Enforces Golden Rule 5: Zero client-side ID invention.
  *
  * @param controlName - The target CBS model/table (e.g. "USER.MGT", "ACCOUNT")
@@ -34,8 +34,8 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
   }, [cleanControl, staticItems]);
 
   /**
-   * Action 2: Fetch record ID list from backend ('SBI').
-   * The backend database handles indexing, prefix matching, and sorting.
+   * Action 2: one page of record IDs from the core (`searchIds`, `GET` + `L`).
+   * The core handles prefix matching and sorting.
    */
   const fetchRecordList = React.useCallback(
     async (query?: string) => {
@@ -83,32 +83,23 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
   );
 
   /**
-   * Action 3: Request new record ID sequence or user-defined draft from backend ('GNI').
-   * Pure protocol: If no sequence can be allocated and no candidate ID given, returns empty string.
+   * Action 3: a new record ID from the core (`GET` + `ID`). The core decides whether to accept a
+   * typed candidate, reject it or generate one, so its answer is the only source of the ID: a
+   * failure shows the core's message and returns "" (never the candidate).
    */
   const fetchNewRecordId = React.useCallback(
     async (candidateId?: string): Promise<string> => {
       const cleanCandidate = (candidateId || "").trim().toUpperCase();
-      if (!cleanControl) {
-        return cleanCandidate || "";
-      }
+      if (!cleanControl) return "";
 
       setGeneratingId(true);
       try {
         const payload = cbs.model(cleanControl).getNewId({ recordId: cleanCandidate || undefined });
-        const res = await cbs.send<{ recordId?: string; id?: string }>(payload, { silent: true });
-
-        if (isApiSuccess(res) && res.data) {
-          const allocatedId = String(res.data.recordId || res.data.id || "").trim();
-          if (allocatedId) {
-            return allocatedId;
-          }
-        }
-
-        return cleanCandidate || "";
+        const res = await cbs.send<{ recordId?: string }>(payload);
+        return isApiSuccess(res) ? String(res.data?.recordId ?? "").trim() : "";
       } catch (err: unknown) {
-        logger.warn(`GNI sequence request failed for ${cleanControl}`, err, "RECORD_LOOKUP");
-        return cleanCandidate || "";
+        logger.warn(`New record ID request failed for ${cleanControl}`, err, "RECORD_LOOKUP");
+        return "";
       } finally {
         setGeneratingId(false);
       }

@@ -1022,7 +1022,7 @@ async function runSuite() {
   // Popup URL parameters: a trust boundary. Valid values pass; a tampered value is dropped alone
   const popupOk = popupSearchParamsSchema.safeParse({
     tabId: "popup-ACCOUNT_1",
-    mode: "A",
+    mode: "VIEW",
     recordId: "1001",
     component: "INQUIRY_SCREEN",
     step: "RESULTS",
@@ -1036,10 +1036,10 @@ async function runSuite() {
   });
   recordTest(
     "Popup search params: valid values parse (page numbers coerced); a tampered field becomes undefined, the rest survive",
-    { valid: "mode=A&step=RESULTS&page=2", tampered: "mode=DROP TABLE&step=<script>&page=abc" },
+    { valid: "mode=VIEW&step=RESULTS&page=2", tampered: "mode=DROP TABLE&step=<script>&page=abc" },
     { valid: popupOk.data, tampered: popupTampered.data },
     popupOk.success &&
-      popupOk.data.mode === "A" &&
+      popupOk.data.mode === "VIEW" &&
       popupOk.data.page === 2 &&
       popupOk.data.component === "INQUIRY_SCREEN" &&
       popupTampered.success &&

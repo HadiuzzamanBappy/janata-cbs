@@ -3,7 +3,7 @@ import { createStore } from "zustand/vanilla";
 import { clientConfig } from "@/lib/core-config";
 import { generateClientToken } from "@/lib/core-utils";
 import type { InquiryTabState } from "@/lib/data-schemas";
-import { CBS_IDLE_MODE, type CbsScreenMode } from "@/types";
+import { CBS_IDLE_MODE, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
 
 export interface WorkbenchTab {
   id: string; // Unique instance ID for every tab opened
@@ -18,6 +18,8 @@ export interface WorkbenchTab {
   baseline?: Record<string, unknown>; // Baseline snapshot for clean dirty evaluation
   isDirty?: boolean; // True only when the user has actually edited/typed changes
   screenMode?: CbsScreenMode;
+  /** Where the open record came from (`new` or `loaded`), kept across tab switches and docking */
+  recordOrigin?: CbsRecordOrigin | null;
   searchRecordId?: string;
   inquiryState?: InquiryTabState;
 }
@@ -146,6 +148,7 @@ export const createWorkbenchStore = () => {
               id: uniqueInstanceId,
               instanceNumber: sameScreenCount + 1,
               screenMode: CBS_IDLE_MODE, // fresh start — return to clean IDLE mode
+              recordOrigin: null, // fresh start — no record open
               searchRecordId: undefined, // fresh start — clear loaded record ID
               formData: undefined, // fresh start — clear draft input values
               baseline: undefined, // fresh start — clear baseline snapshot

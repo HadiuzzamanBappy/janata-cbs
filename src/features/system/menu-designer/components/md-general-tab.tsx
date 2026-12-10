@@ -4,7 +4,7 @@ import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { tabFieldErrors } from "@/lib/cbs-screen";
 import type { MenuDesignerValidationError, MenuTreeRecord } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { MENU_DESIGNER_SECTIONS, setMenuDesignerFieldValue } from "../fields/md-general-fields";
 
 interface MdGeneralTabProps {
@@ -51,7 +51,7 @@ export function MdGeneralTab({
           onChange={handleFieldChange}
           errors={errorMap}
           disabled={isReadOnly}
-          mode={isReadOnly ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+          mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           showAuditSection={true}
           auditData={formData.auditData}
           auditVariant="card"

@@ -6,9 +6,12 @@
 /* 1. Canonical CBS Function Codes (RIDASHL)                                  */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The record functions the app sends, one per request (`CBS_REQUEST_PAIRS`). Each is also the
+ * user right that allows it, 1:1.
+ */
 export const CbsRecordFunction = {
   SEE: "S",
-  INPUT: "I",
   DELETE: "D",
   AUTHORIZE: "A",
   REVERSE: "R",
@@ -23,13 +26,17 @@ export const CbsRecordFunction = {
 
 export type CbsRecordFunction = (typeof CbsRecordFunction)[keyof typeof CbsRecordFunction];
 
+/** The command letter that asks to open a record for editing (`CUSTOMER I 123`). Never sent. */
+export const CBS_EDIT_LETTER = "I" as const;
+
 /**
- * The letters a typed command accepts (`CUSTOMER I 123`). `ID`, `Q`, `N`, `U` and `M` are sent by
- * the app only, never typed.
+ * The letters a typed command accepts (`CUSTOMER I 123`). Every letter opens the record, which
+ * needs the `S` right: `I` asks for `EDIT`, the rest open `VIEW`. `ID`, `Q`, `N`, `U` and `M`
+ * are sent by the app only, never typed.
  */
 export const CBS_FUNCTION_CODES = [
   CbsRecordFunction.SEE,
-  CbsRecordFunction.INPUT,
+  CBS_EDIT_LETTER,
   CbsRecordFunction.DELETE,
   CbsRecordFunction.AUTHORIZE,
   CbsRecordFunction.REVERSE,
@@ -51,37 +58,37 @@ export const CBS_FUNCTION_DEFINITIONS = {
   [CbsRecordFunction.SEE]: {
     code: CbsRecordFunction.SEE,
     label: "See / View",
-    description: "Read record",
+    description: "Open for viewing",
   },
-  [CbsRecordFunction.INPUT]: {
-    code: CbsRecordFunction.INPUT,
+  [CBS_EDIT_LETTER]: {
+    code: CBS_EDIT_LETTER,
     label: "Insert / Update",
-    description: "Input draft",
+    description: "Open for editing",
   },
   [CbsRecordFunction.DELETE]: {
     code: CbsRecordFunction.DELETE,
     label: "Delete",
-    description: "Purge unapproved draft",
+    description: "Open for viewing",
   },
   [CbsRecordFunction.AUTHORIZE]: {
     code: CbsRecordFunction.AUTHORIZE,
     label: "Authorize",
-    description: "Approve draft",
+    description: "Open for viewing",
   },
   [CbsRecordFunction.REVERSE]: {
     code: CbsRecordFunction.REVERSE,
     label: "Reverse",
-    description: "Reverse live transaction",
+    description: "Open for viewing",
   },
   [CbsRecordFunction.HOLD]: {
     code: CbsRecordFunction.HOLD,
     label: "Hold / Park",
-    description: "Park draft",
+    description: "Open for viewing",
   },
   [CbsRecordFunction.LIST]: {
     code: CbsRecordFunction.LIST,
     label: "List / Directory",
-    description: "Directory query",
+    description: "Open for viewing",
   },
 } as const satisfies Record<CbsCommandLetter, CbsFunctionDefinition>;
 

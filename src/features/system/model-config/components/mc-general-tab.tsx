@@ -11,7 +11,7 @@ import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { tabFieldErrors } from "@/lib/cbs-screen";
 import type { ModelConfigRecord } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { MODEL_CONFIG_SECTIONS } from "../fields/mc-general-fields";
 import type { ModelValidationErrorItem } from "../hooks/mc-validation";
 
@@ -54,7 +54,7 @@ export function McGeneralTab({
           onRecordChange={(next) => setFormData(next as ModelConfigRecord)}
           errors={errorMap}
           disabled={isReadOnly}
-          mode={isReadOnly ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+          mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           showAuditSection={true}
           auditData={formData.auditData}
           auditVariant="card"

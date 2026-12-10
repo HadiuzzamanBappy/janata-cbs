@@ -140,6 +140,7 @@ export function StandaloneScreen({ screenId }: { screenId: string }) {
         title: currentTab?.title || url.title || screenId,
         componentName: currentTab?.componentName || CBS_SCREEN_COMPONENTS.DYNAMIC_FORM,
         screenMode: currentTab?.screenMode,
+        recordOrigin: currentTab?.recordOrigin,
         searchRecordId: currentTab?.searchRecordId,
         formData: currentTab?.formData,
         baseline: currentTab?.baseline,

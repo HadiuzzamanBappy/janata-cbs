@@ -22,8 +22,8 @@ Six pure functions in three files (`baseline.ts`, `delta-engine.ts`, `line-diff.
 4. **`computeDelta(original, current, ignoredKeys?)`**:
    Pure deep-comparison function that isolates modified fields between any two record states.
 
-4b. **`recordSaveData(baseline, values, isAmendment)`**:
-The data a record save sends: an amendment sends only what differs from the loaded baseline, a new entry (empty baseline) sends every field, and an amendment with no change sends the whole record.
+4b. **`resolveLoadedState({ found, requested, canUpdate })`** (`record-lifecycle.ts`):
+What a form shows once its record read answers: a found record is `loaded`, in `EDIT` when asked for and the user holds `U`, otherwise `VIEW`; a missing record asked for in `EDIT` is a `new` record in `EDIT`; any other missing record goes back to `IDLE`. The operational form and every designer use it through `useRecordLifecycle` (`@/components/cbs-screen`).
 
 5. **`computeLineDiff(oldText, newText)`**:
    Pure Myers line-diff algorithm that computes shortest edit sequences for visual git-style diffs in audit and inspection tabs.
@@ -87,20 +87,9 @@ evaluateDirty(baseline, workingDraft).isDirty; // false
 
 ---
 
-### 2. Computing Wire Delta Payloads
+### 2. Saving a record
 
-This is how `useFormMutations` (`src/features/operations/forms/hooks/use-form-mutations.ts`) builds a save:
-
-```typescript
-import { recordSaveData } from "@/lib/cbs-record";
-
-// Input mode on a loaded record: only the changed fields; a new entry (empty baseline): every field
-const commitData = recordSaveData(baseline, values, screenMode === CbsRecordFunction.INPUT);
-
-await sendMutation(cbs.model(modelCode).save(commitData, { recordId: targetId }));
-```
-
-A new record, or a save where nothing changed, sends the full values. The baseline must be empty for a new entry: `useFormState` resets it on New, after a save and on Return. Mutations always go through `sendMutation()` from `useIdempotentSend()` (see `@/lib/cbs-client`).
+A save sends the whole record: `insert` (`PUT` + `N`) for a `new` record, `update` (`PUT` + `U`) for a `loaded` one, through `useRecordLifecycle().commit()` (`@/components/cbs-screen`), which then re-reads the record. The dirty functions above only drive the unsaved-changes prompt; they never decide what is sent.
 
 ---
 

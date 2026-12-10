@@ -4,16 +4,13 @@
  * Validates domain security, Four-Eyes Maker-Checker compliance,
  * and record lifecycle action gating:
  *
- * 1. Full Access Profile Capability Grants
- * 2. IDLE Mode Operational Action Guards
- * 3. Active Pending Record (UA) Lifecycle Actions
- * 4. Live Authorized Record (AU) Lifecycle Actions
- * 5. Read-Only / Lookup Profile Enforcement
- * 6. Screen Mode Read-Only Lock Matrix
- * 7. Four-Eyes Maker-Checker Anti-Fraud Guard (userId === recordInputter)
- * 8. Diagnostic Tooltip Explanations (getDisableReason)
- * 9. hasAccessibilityRight Predicate Helper
- * 10-11. Designer field lock and the proxy's rights gate
+ * 1. One right per record function (no mapping, no 'I' right)
+ * 2. RECORD_ACTIONS row by row: each button enabled by its right only (Commit: N new, U loaded)
+ * 3. Four-Eyes: the maker and a record with no maker can't authorize or reverse; the maker deletes
+ * 4. The record status the panel shows (resolveRecordStatus)
+ * 5. Only EDIT unlocks fields (isRecordEditable, isReadOnly)
+ * 6. hasAccessibilityRight Predicate Helper
+ * 11. The proxy's rights gate (verifyUserRecordAccess)
  * 12. Server-side Four-Eyes (verifyFourEyes, one GET + S read) and the audit fields a save may carry (withoutClientAudit)
  *
  * Usage:
@@ -21,17 +18,33 @@
  */
 
 import {
+  CBS_RECORD_ACTION,
   evaluateCbsAccess,
   FOUR_EYES_REASON,
   hasAccessibilityRight,
   isAuthorizeRequest,
   isRecordEditable,
   isReverseRequest,
+  NO_MAKER_REASON,
+  RECORD_ACTIONS,
+  recordActionRight,
+  recordActionRow,
   resolveRecordStatus,
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
 import type { ApiResponse, GrpcEnvelope } from "@/lib/data-schemas";
-import { CBS_SCREEN_MODES, CbsRecordFunction } from "@/types";
+import {
+  CBS_EDIT_LETTER,
+  CBS_EDIT_MODE,
+  CBS_IDLE_MODE,
+  CBS_RECORD_ORIGIN,
+  CBS_REQUEST_PAIRS,
+  CBS_SCREEN_MODES,
+  CBS_VIEW_MODE,
+  CbsRecordFunction,
+  type CbsRecordOrigin,
+  CbsRecordStatus,
+} from "@/types";
 import type { StoredRecordLoader } from "../../src/app/api/_lib/record-guards";
 
 interface TestCase {
@@ -68,375 +81,227 @@ console.log(" Architecture : Banking Security & Entitlement Engine (@/lib/cbs-ac
 console.log(" Pattern      : Single Unique Test per Access Rule with Visible Security IO");
 console.log("================================================================================");
 
-// --- 1. Full Access Profile Capability Grants ---
-console.log("\n── 1. Full Access Capability Grants ──");
-const fullRights: readonly CbsRecordFunction[] = ["R", "I", "D", "A", "S", "H", "L"];
-const fullAccess = evaluateCbsAccess({ grantedRights: fullRights });
+// --- 1. One right per record function (no mapping, no 'I' right) ---
+console.log("\n── 1. One Right per Record Function ──");
+const allRights = Object.values(CbsRecordFunction);
+const rightCases = Object.fromEntries(
+  allRights.map((code) => [
+    code,
+    {
+      alone: evaluateCbsAccess({ grantedRights: [code] }).hasFunctionRight(code),
+      others: allRights
+        .filter((other) => other !== code)
+        .some((other) => evaluateCbsAccess({ grantedRights: [code] }).hasFunctionRight(other)),
+    },
+  ]),
+);
 recordTest(
-  "1.1 Full Access (RIDASHL): Grants all core capability permissions",
-  'grantedRights: ["R", "I", "D", "A", "S", "H", "L"]',
-  {
-    canSee: fullAccess.canSee,
-    canInput: fullAccess.canInput,
-    canList: fullAccess.canList,
-    grantedRights: fullAccess.grantedRights,
-  },
-  fullAccess.canSee &&
-    fullAccess.canInput &&
-    fullAccess.canList &&
-    fullAccess.hasFunctionRight(CbsRecordFunction.AUTHORIZE) &&
-    !fullAccess.isReadOnly &&
-    fullAccess.grantedRights.length === 7,
+  "1.1 Each record function is its own right: granted alone it allows itself and nothing else; no 'I' right exists",
+  allRights,
+  rightCases,
+  Object.values(rightCases).every((c) => c.alone && !c.others) &&
+    !(allRights as readonly string[]).includes(CBS_EDIT_LETTER),
 );
 
-// --- 2. IDLE Mode Operational Action Guards ---
-console.log("\n── 2. IDLE Mode Operational Action Guards ──");
-const idleAccess = evaluateCbsAccess({
-  grantedRights: fullRights,
-  mode: "IDLE",
+// --- 2. RECORD_ACTIONS, row by row: each button is enabled by its right only ---
+console.log("\n── 2. RECORD_ACTIONS Row by Row ──");
+const otherUser = { userId: "CHECKER", recordInputter: "MAKER" };
+const rowCases = RECORD_ACTIONS.map((row) => {
+  const right = recordActionRight(row, CBS_RECORD_ORIGIN.LOADED);
+  const withRight = evaluateCbsAccess({
+    ...otherUser,
+    recordOrigin: CBS_RECORD_ORIGIN.LOADED,
+    mode: row.state,
+    grantedRights: right ? [right] : [],
+  });
+  const without = evaluateCbsAccess({
+    ...otherUser,
+    recordOrigin: CBS_RECORD_ORIGIN.LOADED,
+    mode: row.state,
+    grantedRights: allRights.filter((code) => code !== right),
+  });
+  return {
+    row: `${row.state} ${row.action}`,
+    right,
+    enabledWithRight: withRight.can(row.action),
+    enabledWithout: without.can(row.action),
+    reasonWithout: without.getDisableReason(row.action),
+  };
 });
 recordTest(
-  "2.1 IDLE Mode Guard: Action buttons are locked until an active record is loaded",
-  '{ mode: "IDLE" }',
-  {
-    canDelete: idleAccess.canDelete,
-    canHold: idleAccess.canHold,
-    canAuthorize: idleAccess.canAuthorize,
-    canReverse: idleAccess.canReverse,
-  },
-  !idleAccess.canDelete &&
-    !idleAccess.canHold &&
-    !idleAccess.canAuthorize &&
-    !idleAccess.canReverse,
+  "2.1 A row with a right is enabled with that right alone and disabled without it (the reason names the right); a local row (Validate, Return) is always enabled",
+  RECORD_ACTIONS.map((row) => `${row.state} ${row.action}`),
+  rowCases,
+  rowCases.every((c) =>
+    c.right
+      ? c.enabledWithRight && !c.enabledWithout && (c.reasonWithout ?? "").includes(`'${c.right}'`)
+      : c.enabledWithRight && c.enabledWithout,
+  ),
 );
 
-// --- 3. Active Pending Record (UA) Lifecycle Actions ---
-console.log("\n── 3. Active Pending Record (UA) Lifecycle ──");
-const pendingAccess = evaluateCbsAccess({
-  userId: "TELLER02",
-  recordInputter: "TELLER01",
-  recordStatus: "UA",
-  mode: "I",
-  grantedRights: fullRights,
-});
+const idleEdit = recordActionRow(CBS_RECORD_ACTION.AMEND);
+const viewReturn = RECORD_ACTIONS.find(
+  (row) => row.state === CBS_VIEW_MODE && row.action === CBS_RECORD_ACTION.RETURN,
+);
 recordTest(
-  "3.1 Pending Record (UA) in Input mode: Permits Authorize and Hold; Blocks Delete (D mode only) and Reverse",
-  '{ recordStatus: "UA", recordInputter: "TELLER01", userId: "TELLER02", mode: "I" }',
-  {
-    canAuthorize: pendingAccess.canAuthorize,
-    canHold: pendingAccess.canHold,
-    canDelete: pendingAccess.canDelete,
-    canReverse: pendingAccess.canReverse,
-  },
-  pendingAccess.canAuthorize &&
-    pendingAccess.canHold &&
-    !pendingAccess.canDelete &&
-    !pendingAccess.canReverse,
+  "2.2 Edit in IDLE checks 'S' (the record decides EDIT or VIEW after the read); VIEW offers Return",
+  "RECORD_ACTIONS",
+  { idleEditRight: idleEdit?.right, viewReturn: Boolean(viewReturn) },
+  idleEdit?.state === CBS_IDLE_MODE &&
+    idleEdit.right === CbsRecordFunction.SEE &&
+    Boolean(viewReturn),
 );
 
-// 3.1b In Authorize mode the checker may reject the pending request (Reverse beside Authorize)
-const rejectAccess = evaluateCbsAccess({
-  userId: "TELLER02",
-  recordInputter: "TELLER01",
-  recordStatus: "UA",
-  mode: CbsRecordFunction.AUTHORIZE,
-  grantedRights: fullRights,
-});
-recordTest(
-  "3.1b Pending Record (UA) in Authorize mode: Authorize and Reject (Reverse) both permitted",
-  '{ recordStatus: "UA", mode: "A" }',
-  {
-    canAuthorize: rejectAccess.canAuthorize,
-    canReverse: rejectAccess.canReverse,
-    reverseReason: rejectAccess.getDisableReason(CbsRecordFunction.REVERSE),
-  },
-  rejectAccess.canAuthorize &&
-    rejectAccess.canReverse &&
-    rejectAccess.getDisableReason(CbsRecordFunction.REVERSE) === null,
-);
-
-// 3.1d The maker of a pending record, opened in Authorize mode, may delete (withdraw) it; a
-// checker in the same mode may not (Delete needs 'D' mode for them)
-const makerWithdraw = evaluateCbsAccess({
-  userId: "TELLER01",
-  recordInputter: "TELLER01",
-  recordStatus: "UA",
-  mode: CbsRecordFunction.AUTHORIZE,
-  grantedRights: fullRights,
-});
-recordTest(
-  "3.1d Maker withdraw: Delete enabled for the maker's own UA record in Authorize mode, not for a checker",
-  '{ mode: "A", recordStatus: "UA", maker vs checker }',
-  {
-    makerDelete: makerWithdraw.canDelete,
-    makerReason: makerWithdraw.getDisableReason(CbsRecordFunction.DELETE),
-    checkerDelete: rejectAccess.canDelete,
-  },
-  makerWithdraw.canDelete &&
-    makerWithdraw.getDisableReason(CbsRecordFunction.DELETE) === null &&
-    !rejectAccess.canDelete,
-);
-
-// 3.1c Four-Eyes also guards Reverse: the maker can neither reject nor reverse their own record
-const makerReject = evaluateCbsAccess({
-  userId: "TELLER01",
-  recordInputter: "TELLER01",
-  recordStatus: "UA",
-  mode: CbsRecordFunction.AUTHORIZE,
-  grantedRights: fullRights,
-});
-const makerReverse = evaluateCbsAccess({
-  userId: "TELLER01",
-  recordInputter: "TELLER01",
-  recordStatus: "AU",
-  mode: CbsRecordFunction.REVERSE,
-  grantedRights: fullRights,
-});
-recordTest(
-  "3.1c Four-Eyes on Reverse: the maker can't reject (UA/A) or reverse (AU/R) their own record, with the Four-Eyes reason",
-  '{ userId: "TELLER01", recordInputter: "TELLER01" }',
-  {
-    rejectAllowed: makerReject.canReverse,
-    reverseAllowed: makerReverse.canReverse,
-    reason: makerReverse.getDisableReason(CbsRecordFunction.REVERSE),
-  },
-  !makerReject.canReverse &&
-    !makerReverse.canReverse &&
-    makerReverse.getDisableReason(CbsRecordFunction.REVERSE) === FOUR_EYES_REASON,
-);
-
-// 3.2 Hold needs the 'H' right, as the proxy's HLD check does: Input alone is not enough
-const inputOnlyAccess = evaluateCbsAccess({
-  userId: "TELLER02",
-  recordInputter: "TELLER01",
-  recordStatus: "UA",
-  mode: "I",
-  grantedRights: ["I", "S"],
-});
-recordTest(
-  "3.2 Hold Right: An 'I'-only user can't Hold, and the reason names the missing 'H'",
-  'grantedRights: ["I", "S"], recordStatus: "UA"',
-  {
-    canHold: inputOnlyAccess.canHold,
-    reason: inputOnlyAccess.getDisableReason(CbsRecordFunction.HOLD),
-  },
-  !inputOnlyAccess.canHold &&
-    (inputOnlyAccess.getDisableReason(CbsRecordFunction.HOLD) ?? "").includes("'H'"),
-);
-
-// --- 4. Live Authorized Record (AU) Lifecycle Actions ---
-console.log("\n── 4. Live Authorized Record (AU) Lifecycle ──");
-const liveAccess = evaluateCbsAccess({
-  userId: "TELLER02",
-  recordStatus: "AU",
-  mode: "S",
-  grantedRights: fullRights,
-});
-recordTest(
-  "4.1 Live Record (AU) in See mode: Permits Reversal; Blocks Authorize, Hold, and Delete (D mode only)",
-  '{ recordStatus: "AU", mode: "S" }',
-  {
-    canReverse: liveAccess.canReverse,
-    canAuthorize: liveAccess.canAuthorize,
-    canDelete: liveAccess.canDelete,
-    canHold: liveAccess.canHold,
-  },
-  liveAccess.canReverse && !liveAccess.canAuthorize && !liveAccess.canDelete && !liveAccess.canHold,
-);
-
-// --- 4.2 Reversed / Terminated Record (RNA) Lifecycle ---
-const reversedAccess = evaluateCbsAccess({
-  recordStatus: "RNA",
-  mode: "S",
-  grantedRights: fullRights,
-});
-recordTest(
-  "4.2 Reversed Record (RNA): All operational actions locked on reversed/deleted records",
-  '{ recordStatus: "RNA", mode: "S" }',
-  {
-    canAuthorize: reversedAccess.canAuthorize,
-    canReverse: reversedAccess.canReverse,
-    canDelete: reversedAccess.canDelete,
-    isReadOnly: reversedAccess.isReadOnly,
-  },
-  !reversedAccess.canAuthorize &&
-    !reversedAccess.canReverse &&
-    !reversedAccess.canDelete &&
-    reversedAccess.isReadOnly,
-);
-
-// --- 4.3 New entry (NEW): never saved, so nothing to delete; it can still be held ---
-const newEntryAccess = evaluateCbsAccess({
-  recordStatus: "NEW",
-  mode: CbsRecordFunction.INPUT,
-  grantedRights: fullRights,
-});
-recordTest(
-  "4.3 New Entry (NEW) in Input mode: Delete blocked with a reason; Hold and Input allowed",
-  '{ recordStatus: "NEW", mode: "I" }',
-  {
-    canDelete: newEntryAccess.canDelete,
-    deleteReason: newEntryAccess.getDisableReason(CbsRecordFunction.DELETE),
-    canHold: newEntryAccess.canHold,
-    canInput: newEntryAccess.canInput,
-  },
-  !newEntryAccess.canDelete &&
-    (newEntryAccess.getDisableReason(CbsRecordFunction.DELETE) ?? "").includes(
-      "Delete ('D') mode",
-    ) &&
-    newEntryAccess.canHold &&
-    newEntryAccess.canInput,
-);
-
-// --- 4.4 Effective status (resolveRecordStatus): the core mostly sends recStatus "" ---
-const statusCases = {
-  sent: resolveRecordStatus({ recStatus: " ua ", recAuthorizer: "X" }, "S"),
-  newEntry: resolveRecordStatus(undefined, CbsRecordFunction.INPUT),
-  emptyNewEntry: resolveRecordStatus({}, CbsRecordFunction.INPUT),
-  noAuditSee: resolveRecordStatus(undefined, CbsRecordFunction.SEE),
-  pendingRead: resolveRecordStatus({ recStatus: "", recAuthorizer: "OLD" }, "A"),
-  authorized: resolveRecordStatus({ recStatus: "", recAuthorizer: "IA0263640" }, "S"),
-  unknown: resolveRecordStatus({ recStatus: "", recAuthorizer: "" }, CbsRecordFunction.INPUT),
+const commitRow = recordActionRow(CBS_RECORD_ACTION.COMMIT);
+const commitNew = commitRow ? recordActionRight(commitRow, CBS_RECORD_ORIGIN.NEW) : null;
+const commitLoaded = commitRow ? recordActionRight(commitRow, CBS_RECORD_ORIGIN.LOADED) : null;
+const commitAccess = (origin: CbsRecordOrigin, rights: CbsRecordFunction[]) =>
+  evaluateCbsAccess({ recordOrigin: origin, mode: CBS_EDIT_MODE, grantedRights: rights }).can(
+    CBS_RECORD_ACTION.COMMIT,
+  );
+const commitCases = {
+  newWithN: commitAccess(CBS_RECORD_ORIGIN.NEW, [CbsRecordFunction.INSERT_ONLY]),
+  newWithU: commitAccess(CBS_RECORD_ORIGIN.NEW, [CbsRecordFunction.UPDATE]),
+  loadedWithU: commitAccess(CBS_RECORD_ORIGIN.LOADED, [CbsRecordFunction.UPDATE]),
+  loadedWithN: commitAccess(CBS_RECORD_ORIGIN.LOADED, [CbsRecordFunction.INSERT_ONLY]),
 };
 recordTest(
-  "4.4 resolveRecordStatus: sent status wins; no audit in Input is NEW; empty in Authorize is UA; empty with an authorizer is AU; otherwise unknown",
-  [
-    "UA sent",
-    "no audit, I",
-    "{} , I",
-    "no audit, S",
-    '"" + authorizer, A',
-    '"" + authorizer, S',
-    '"" no authorizer, I',
-  ],
+  "2.3 Commit needs 'N' for a new record and 'U' for a loaded one",
+  { commitNew, commitLoaded },
+  commitCases,
+  commitNew === CbsRecordFunction.INSERT_ONLY &&
+    commitLoaded === CbsRecordFunction.UPDATE &&
+    commitCases.newWithN &&
+    !commitCases.newWithU &&
+    commitCases.loadedWithU &&
+    !commitCases.loadedWithN,
+);
+
+const sentFunctions = new Set(
+  RECORD_ACTIONS.flatMap((row) => [row.right, row.newRecordRight]).filter(
+    (code): code is CbsRecordFunction => Boolean(code),
+  ),
+);
+const unpaired = [...sentFunctions].filter(
+  (code) =>
+    !Object.values(CBS_REQUEST_PAIRS).some((codes) => (codes as readonly string[]).includes(code)),
+);
+recordTest(
+  "2.4 Every right a button needs is a record function some request pair sends",
+  [...sentFunctions],
+  { unpaired },
+  unpaired.length === 0,
+);
+
+// --- 3. Four-Eyes: the maker never authorizes or reverses; a record with no maker can't be ---
+console.log("\n── 3. Four-Eyes Maker-Checker ──");
+const viewAs = (userId: string, recordInputter?: string) =>
+  evaluateCbsAccess({
+    userId,
+    recordInputter,
+    recordOrigin: CBS_RECORD_ORIGIN.LOADED,
+    mode: CBS_VIEW_MODE,
+    grantedRights: allRights,
+  });
+const maker = viewAs(" teller01 ", "TELLER01");
+const checker = viewAs("TELLER02", "TELLER01");
+const noMaker = viewAs("TELLER02", "");
+recordTest(
+  "3.1 The maker (case and spaces ignored) gets Authorize and Reverse disabled with the Four-Eyes reason, and keeps Delete",
+  '{ userId: " teller01 ", recordInputter: "TELLER01" }',
+  {
+    isFourEyesViolation: maker.isFourEyesViolation,
+    authorize: maker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+    reverse: maker.getDisableReason(CBS_RECORD_ACTION.REVERSE),
+    delete: maker.can(CBS_RECORD_ACTION.DELETE),
+  },
+  maker.isFourEyesViolation &&
+    maker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) === FOUR_EYES_REASON &&
+    maker.getDisableReason(CBS_RECORD_ACTION.REVERSE) === FOUR_EYES_REASON &&
+    maker.can(CBS_RECORD_ACTION.DELETE),
+);
+recordTest(
+  "3.2 A record that names no maker gets Authorize and Reverse disabled with the reason; another user may act on a record with a maker",
+  "recordInputter: '' vs 'TELLER01' (as TELLER02)",
+  {
+    noMakerAuthorize: noMaker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+    noMakerReverse: noMaker.getDisableReason(CBS_RECORD_ACTION.REVERSE),
+    checkerAuthorize: checker.can(CBS_RECORD_ACTION.AUTHORIZE),
+    checkerReverse: checker.can(CBS_RECORD_ACTION.REVERSE),
+  },
+  noMaker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) === NO_MAKER_REASON &&
+    noMaker.getDisableReason(CBS_RECORD_ACTION.REVERSE) === NO_MAKER_REASON &&
+    checker.can(CBS_RECORD_ACTION.AUTHORIZE) &&
+    checker.can(CBS_RECORD_ACTION.REVERSE),
+);
+recordTest(
+  "3.3 A missing right is named before Four-Eyes: the maker without 'A' is told about the right",
+  "maker, grantedRights without A",
+  {
+    reason: evaluateCbsAccess({
+      userId: "TELLER01",
+      recordInputter: "TELLER01",
+      mode: CBS_VIEW_MODE,
+      grantedRights: [CbsRecordFunction.SEE],
+    }).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  },
+  (
+    evaluateCbsAccess({
+      userId: "TELLER01",
+      recordInputter: "TELLER01",
+      mode: CBS_VIEW_MODE,
+      grantedRights: [CbsRecordFunction.SEE],
+    }).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) ?? ""
+  ).includes("Missing 'A'"),
+);
+
+// --- 4. The record status the panel shows (resolveRecordStatus) ---
+console.log("\n── 4. Record Status (resolveRecordStatus) ──");
+const statusCases = {
+  sent: resolveRecordStatus({ recStatus: " ua " }, CBS_RECORD_ORIGIN.LOADED),
+  sentOnNew: resolveRecordStatus({ recStatus: "HLD" }, CBS_RECORD_ORIGIN.NEW),
+  newEntry: resolveRecordStatus(undefined, CBS_RECORD_ORIGIN.NEW),
+  emptyNewEntry: resolveRecordStatus({ recStatus: "" }, CBS_RECORD_ORIGIN.NEW),
+  loadedNoStatus: resolveRecordStatus({ recStatus: "" }, CBS_RECORD_ORIGIN.LOADED),
+  noOrigin: resolveRecordStatus(undefined, null),
+};
+recordTest(
+  "4.1 resolveRecordStatus: a sent status as it is (trimmed, upper case); origin new gives NEW; otherwise unknown",
+  ["' ua ' loaded", "HLD new", "no audit new", "'' new", "'' loaded", "no audit, no origin"],
   statusCases,
   statusCases.sent === "UA" &&
-    statusCases.newEntry === "NEW" &&
-    statusCases.emptyNewEntry === "NEW" &&
-    statusCases.noAuditSee === "" &&
-    statusCases.pendingRead === "UA" &&
-    statusCases.authorized === "AU" &&
-    statusCases.unknown === "",
+    statusCases.sentOnNew === "HLD" &&
+    statusCases.newEntry === CbsRecordStatus.NEW &&
+    statusCases.emptyNewEntry === CbsRecordStatus.NEW &&
+    statusCases.loadedNoStatus === "" &&
+    statusCases.noOrigin === "",
 );
 
-// --- 5. Read-Only / Lookup Profile (R, S, L) ---
-console.log("\n── 5. Read-Only / Lookup Profile Enforcement ──");
-const lookupRights: readonly CbsRecordFunction[] = ["R", "S", "L"];
-const lookupAccess = evaluateCbsAccess({ grantedRights: lookupRights });
+// --- 5. Only EDIT unlocks fields ---
+console.log("\n── 5. isRecordEditable and isReadOnly ──");
+const editableModes = CBS_SCREEN_MODES.filter(isRecordEditable);
+const readOnlyModes = CBS_SCREEN_MODES.filter(
+  (mode) => evaluateCbsAccess({ grantedRights: allRights, mode }).isReadOnly,
+);
 recordTest(
-  "5.1 Read-Only Profile (R, S, L): Forces isReadOnly when 'I' (Input) right is missing",
-  'grantedRights: ["R", "S", "L"]',
-  {
-    canSee: lookupAccess.canSee,
-    canList: lookupAccess.canList,
-    canInput: lookupAccess.canInput,
-    isReadOnly: lookupAccess.isReadOnly,
-  },
-  lookupAccess.canSee && lookupAccess.canList && !lookupAccess.canInput && lookupAccess.isReadOnly,
+  "5.1 Only EDIT unlocks fields (isRecordEditable) and the form (isReadOnly), whatever the rights",
+  "every CbsScreenMode",
+  { editableModes, readOnlyModes },
+  editableModes.length === 1 &&
+    editableModes[0] === CBS_EDIT_MODE &&
+    readOnlyModes.length === 2 &&
+    !readOnlyModes.includes(CBS_EDIT_MODE),
 );
 
-// --- 6. Screen Mode Read-Only Lock Matrix ---
-console.log("\n── 6. Screen Mode Read-Only Lock Matrix ──");
-const seeLock = evaluateCbsAccess({ grantedRights: fullRights, mode: CbsRecordFunction.SEE });
-const holdLock = evaluateCbsAccess({ grantedRights: fullRights, mode: CbsRecordFunction.HOLD });
-const inputEdit = evaluateCbsAccess({ grantedRights: fullRights, mode: CbsRecordFunction.INPUT });
+// --- 6. hasAccessibilityRight Predicate Helper ---
+console.log("\n── 6. hasAccessibilityRight Predicate Helper ──");
+const hasSee = hasAccessibilityRight(allRights, CbsRecordFunction.SEE);
+const lacksList = hasAccessibilityRight(["R", "D", "A", "S", "H"], CbsRecordFunction.LIST);
 recordTest(
-  "6.1 Screen Mode Matrix: Non-input modes (S, H, A, D, R) lock form; 'I' mode unlocks",
-  '{ modes: ["S", "H", "I"] }',
-  {
-    seeIsReadOnly: seeLock.isReadOnly,
-    holdIsReadOnly: holdLock.isReadOnly,
-    inputIsReadOnly: inputEdit.isReadOnly,
-  },
-  seeLock.isReadOnly && holdLock.isReadOnly && !inputEdit.isReadOnly,
-);
-
-// --- 7. Four-Eyes Maker-Checker Anti-Fraud Guard ---
-console.log("\n── 7. Four-Eyes Maker-Checker Compliance ──");
-const fourEyesViolation = evaluateCbsAccess({
-  userId: " teller01 ",
-  recordInputter: "TELLER01", // Case & whitespace insensitive match
-  recordStatus: "UA",
-  mode: "A",
-  grantedRights: fullRights,
-});
-recordTest(
-  "7.1 Four-Eyes Guard: Blocks authorization when Maker (Inputter) attempts to authorize own record",
-  '{ userId: " teller01 ", recordInputter: "TELLER01", recordStatus: "UA", mode: "A" }',
-  {
-    isFourEyesViolation: fourEyesViolation.isFourEyesViolation,
-    canAuthorize: fourEyesViolation.canAuthorize,
-    disableReason: fourEyesViolation.getDisableReason(CbsRecordFunction.AUTHORIZE),
-  },
-  fourEyesViolation.isFourEyesViolation &&
-    !fourEyesViolation.canAuthorize &&
-    Boolean(
-      fourEyesViolation
-        .getDisableReason(CbsRecordFunction.AUTHORIZE)
-        ?.includes("Maker/Inputter cannot authorize"),
-    ),
-);
-
-// --- 8. getDisableReason Diagnostic Tooltip Explanations ---
-console.log("\n── 8. Diagnostic Tooltip Explanations (getDisableReason) ──");
-const lackingUser = evaluateCbsAccess({ grantedRights: [CbsRecordFunction.SEE] });
-const deleteOnUnknown = evaluateCbsAccess({
-  userId: "TELLER02",
-  recordStatus: "",
-  mode: "D",
-  grantedRights: fullRights,
-});
-const validAuth = pendingAccess.getDisableReason(CbsRecordFunction.AUTHORIZE);
-recordTest(
-  "8.1 Tooltip Diagnostics: Explains missing rights, blocks delete with no loaded record, and returns null when permitted",
-  "getDisableReason for missing rights, delete on an unknown status, and valid pending auth",
-  {
-    missingRightReason: lackingUser.getDisableReason(CbsRecordFunction.AUTHORIZE),
-    deleteOnUnknownReason: deleteOnUnknown.getDisableReason(CbsRecordFunction.DELETE),
-    validAuthReason: validAuth,
-  },
-  Boolean(
-    lackingUser
-      .getDisableReason(CbsRecordFunction.AUTHORIZE)
-      ?.includes("Access Denied: Missing 'A' capability"),
-  ) &&
-    Boolean(
-      deleteOnUnknown.getDisableReason(CbsRecordFunction.DELETE)?.includes("must be 'UA' or 'AU'"),
-    ) &&
-    validAuth === null,
-);
-
-// --- 9. hasAccessibilityRight Predicate Helper ---
-console.log("\n── 9. hasAccessibilityRight Predicate Helper ──");
-const hasSee = hasAccessibilityRight(fullRights, CbsRecordFunction.SEE);
-const lacksList = hasAccessibilityRight(["R", "I", "D", "A", "S", "H"], CbsRecordFunction.LIST);
-recordTest(
-  "9.1 hasAccessibilityRight: Accurately checks presence or absence of specific function codes",
-  'hasAccessibilityRight(fullRights, "S") vs lacksList',
+  "6.1 hasAccessibilityRight: Accurately checks presence or absence of specific function codes",
+  'hasAccessibilityRight(allRights, "S") vs lacksList',
   { hasSee, lacksList },
   hasSee === true && lacksList === false,
-);
-
-// --- 10. isRecordEditable: designer field lock (fields are editable only in Input) ---
-console.log("\n── 10. isRecordEditable Designer Field Lock ──");
-const editableModes = CBS_SCREEN_MODES.filter(isRecordEditable);
-recordTest(
-  "10.1 isRecordEditable: Only Input ('I') mode unlocks designer fields",
-  "every CbsScreenMode",
-  { editableModes },
-  editableModes.length === 1 && editableModes[0] === CbsRecordFunction.INPUT,
-);
-
-const viewOnlyModes = CBS_SCREEN_MODES.filter(
-  (mode) => evaluateCbsAccess({ grantedRights: fullRights, mode }).isViewOnly,
-);
-recordTest(
-  "10.2 isViewOnly: Only See ('S') and Authorize ('A') lock the action bar's Commit/Validate/Hold",
-  "every CbsScreenMode",
-  { viewOnlyModes },
-  viewOnlyModes.length === 2 &&
-    viewOnlyModes.includes(CbsRecordFunction.SEE) &&
-    viewOnlyModes.includes(CbsRecordFunction.AUTHORIZE),
 );
 
 // --- 11. verifyUserRecordAccess: the proxy's server-side rights gate ---

@@ -4,7 +4,7 @@ import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { setFieldValue } from "@/lib/cbs-form-spec";
 import type { InquiryConfigRecord } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { INQUIRY_CONFIG_SECTIONS } from "../fields/ic-general-fields";
 import type { InquiryValidationErrorItem } from "../hooks/ic-validation";
 
@@ -57,7 +57,7 @@ export function IcGeneralTab({
           onChange={handleFieldChange}
           errors={errorMap}
           disabled={isReadOnly}
-          mode={isReadOnly ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+          mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           showAuditSection={true}
           auditData={formData.auditData}
           auditVariant="card"

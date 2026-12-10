@@ -2,9 +2,12 @@ import { CbsControlTable } from "@/types";
 import { createModelPayloads } from "./base-model";
 
 /**
- * Fixed system directories under the base record verbs: one instance each, shared by the lookup
- * queries and `cbs.branch`, `cbs.control` and `cbs.menu`.
+ * Fixed system tables under the base record requests: one instance each, shared by the lookup
+ * and schema queries and `cbs.branch`, `cbs.control`, `cbs.menu`, `cbs.modelConfig` and
+ * `cbs.formConfig`.
  */
 export const branchPayloads = createModelPayloads(CbsControlTable.BRANCH);
 export const controlPayloads = createModelPayloads(CbsControlTable.CONTROL);
 export const menuPayloads = createModelPayloads(CbsControlTable.MENU);
+export const modelConfigPayloads = createModelPayloads(CbsControlTable.MODEL_CONFIG);
+export const formConfigPayloads = createModelPayloads(CbsControlTable.FORM_CONFIG);

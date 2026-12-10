@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { CBS_INQUIRY_STEP, CBS_SCREEN_COMPONENTS, CBS_SCREEN_MODES } from "@/types";
+import {
+  CBS_INQUIRY_STEP,
+  CBS_RECORD_ORIGIN,
+  CBS_SCREEN_COMPONENTS,
+  CBS_SCREEN_MODES,
+} from "@/types";
 import { filterCriteriaMapSchema } from "./inquiry-config-schema";
 
 /** An optional URL value: anything invalid (tampered or stale) becomes `undefined`, alone. */
@@ -30,6 +35,7 @@ export const dockTabPayloadSchema = z.object({
   title: z.string().min(1),
   componentName: z.string().min(1),
   screenMode: z.enum(CBS_SCREEN_MODES).optional(),
+  recordOrigin: z.enum(CBS_RECORD_ORIGIN).nullable().optional(),
   searchRecordId: z.string().optional(),
   formData: z.record(z.string(), z.unknown()).optional(),
   baseline: z.record(z.string(), z.unknown()).optional(),

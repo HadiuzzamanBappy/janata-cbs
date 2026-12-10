@@ -8,10 +8,10 @@ import { sanitizeFormConfigRecord } from "./form-config-serializer";
 import { extractModelConfigRecord, sanitizeModelConfigRecord } from "./model-config-parser";
 
 /* -------------------------------------------------------------------------- */
-/* Combined GFC Response Parser                                                */
+/* Form Config Parser: a MODEL.CONFIG record and its CONFIG.FORM layout        */
 /* -------------------------------------------------------------------------- */
 
-export interface ParsedGfcResponse {
+export interface ParsedFormConfig {
   model: ModelConfigRecord;
   form: FormConfigRecord | null;
   isNew: boolean;
@@ -66,45 +66,44 @@ function readStoredLayout(
 }
 
 /**
- * Parses combined GFC wire response containing physical ModelConfigRecord
- * and presentation FORMCONTROL layout into clean, normalized domain structures.
- * Each half is validated with its own schema.
+ * Reads a form from its two records, each validated with its own schema: the model
+ * (`MODEL.CONFIG`, read leniently so a model missing a header still feeds the palette) and its
+ * layout (`CONFIG.FORM`, `null` when the core has none, which makes the form new). A stored
+ * layout that fails the read schema is repaired part by part and the repairs are named.
  */
-export function parseGfcResponse(
-  rawPayload: unknown,
-): { success: true; data: ParsedGfcResponse } | { success: false; error: string } {
-  const target = extractModelConfigRecord(rawPayload);
+export function parseFormConfig(
+  modelRecord: unknown,
+  formRecord: unknown,
+): { success: true; data: ParsedFormConfig } | { success: false; error: string } {
+  const target = extractModelConfigRecord(modelRecord);
   if (!target) {
-    return { success: false, error: "GFC payload record is empty or invalid" };
+    return { success: false, error: "MODEL.CONFIG record is empty or invalid" };
   }
-
-  const { FORMCONTROL: rawFc, ...modelRaw } = target;
 
   // A model missing a required header (DESCRIPTION, SERVICEPATH...) must still feed the
   // palette: the partial schema validates what is present and the sanitizer fills the rest.
-  const modelParsed = modelConfigRecordSchema.safeParse(modelRaw);
+  const modelParsed = modelConfigRecordSchema.safeParse(target);
   const modelResult = modelParsed.success
     ? modelParsed
-    : modelConfigRecordSchema.partial().safeParse(modelRaw);
+    : modelConfigRecordSchema.partial().safeParse(target);
   if (!modelResult.success) {
-    return { success: false, error: "GFC model record is invalid" };
+    return { success: false, error: "MODEL.CONFIG record is invalid" };
   }
 
   // Any stored layout counts, even one holding only a description or routines: treating it as new
   // would let a blank draft overwrite it
   const layout =
-    rawFc && typeof rawFc === "object" && !Array.isArray(rawFc)
-      ? (rawFc as Record<string, unknown>)
+    formRecord && typeof formRecord === "object" && !Array.isArray(formRecord)
+      ? (formRecord as Record<string, unknown>)
       : undefined;
-  const hasExistingLayout = Boolean(layout && Object.keys(layout).length > 0);
-  const stored = layout && hasExistingLayout ? readStoredLayout(layout) : null;
+  const stored = layout ? readStoredLayout(layout) : null;
 
   return {
     success: true,
     data: {
       model: sanitizeModelConfigRecord(modelResult.data),
       form: stored?.form ?? null,
-      isNew: !hasExistingLayout,
+      isNew: !layout,
       repairs: stored?.repairs ?? [],
     },
   };

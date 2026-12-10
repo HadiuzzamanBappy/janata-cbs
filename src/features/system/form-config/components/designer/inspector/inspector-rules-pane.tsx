@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { FormElement } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import type { useFieldRuleView } from "./use-field-rule-view";
 
 export interface InspectorRulesPaneProps {
@@ -104,7 +104,7 @@ export function InspectorRulesPane({
                 values={ruleValues}
                 onChange={onChange}
                 disabled={disabled}
-                mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+                mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
                 layout="stacked"
                 className="overflow-visible"
               />

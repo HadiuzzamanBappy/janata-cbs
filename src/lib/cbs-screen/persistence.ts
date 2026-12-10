@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { CBS_IDLE_MODE, CBS_SCREEN_MODES, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_IDLE_MODE, CBS_SCREEN_MODES, CBS_VIEW_MODE, type CbsScreenMode } from "@/types";
 
 /**
  * Resolves initial record ID from explicit prop, workbench tab state, or window location search.
@@ -44,7 +44,7 @@ export function resolveInitialScreenMode(
     return tabMode as CbsScreenMode;
   }
 
-  return resolvedId ? CbsRecordFunction.INPUT : fallbackMode;
+  return resolvedId ? CBS_VIEW_MODE : fallbackMode;
 }
 
 /**

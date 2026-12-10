@@ -11,6 +11,7 @@
 import { Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isRecordEditable } from "@/lib/cbs-access";
 import {
   getInputWidthClass,
   isBooleanOn,
@@ -19,7 +20,7 @@ import {
 } from "@/lib/cbs-form-spec";
 import { formatCurrency, formatNameToLabel } from "@/lib/core-utils";
 import { CBS_PROPERTY_STRUCTURE, CBS_PROPERTY_TYPE } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE } from "@/types";
 import { useFieldOptions } from "../../hooks/use-field-options";
 import { useMultiValue } from "../../hooks/use-multi-value";
 import type { UnifiedFieldFactoryProps } from "../../types";
@@ -33,12 +34,12 @@ function ScalarFieldFactory({
   onChange,
   error,
   disabled = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
   labelOverride,
   labelSuffix,
   actionBeforeColon,
 }: UnifiedFieldFactoryProps) {
-  const isInputMode = mode === CbsRecordFunction.INPUT;
+  const isInputMode = isRecordEditable(mode);
   const isViewMode = !isInputMode;
   // A fixed value is a constant: always applied in input mode and never editable
   const fixedValue = field.FIXEDVALUE?.trim() ? field.FIXEDVALUE : undefined;

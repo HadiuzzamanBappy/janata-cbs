@@ -9,7 +9,7 @@ import {
   parseColumnLength,
 } from "@/lib/cbs-inquiry-spec";
 import type { INQDef } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { COLUMN_INSPECTOR_SECTIONS } from "../../fields/ic-column-fields";
 import type { InquiryValidationErrorItem } from "../../hooks/ic-validation";
 import { InspectorEmptyState } from "../shared/inspector-empty-state";
@@ -138,7 +138,7 @@ export function ColumnInspector({
             onRecordChange={handleRecordChange}
             errors={errorMap}
             disabled={disabled}
-            mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+            mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           />
         </div>
       </div>

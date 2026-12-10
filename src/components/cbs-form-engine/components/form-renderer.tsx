@@ -9,6 +9,7 @@
 "use client";
 
 import * as React from "react";
+import { isRecordEditable } from "@/lib/cbs-access";
 import {
   applyFieldTransform,
   buildRenderBlocks,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
 import { type AuditData, DEFAULT_FORM_DENSITY, DEFAULT_FORM_LAYOUT } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE } from "@/types";
 import type { FormRendererProps } from "../types";
 import { AuditContainer } from "./containers/audit-container";
 import { CardContainer } from "./containers/card-container";
@@ -42,7 +43,7 @@ export function FormRenderer({
   onRecordChange,
   errors = {},
   disabled = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
   auditData,
   showAuditSection = false,
   auditVariant = "inline",
@@ -147,7 +148,7 @@ export function FormRenderer({
         <div
           className={cn(
             "w-full",
-            mode !== CbsRecordFunction.INPUT
+            !isRecordEditable(mode)
               ? FORM_DENSITY_CLASSES[effectiveDensity].stackView
               : FORM_DENSITY_CLASSES[effectiveDensity].stack,
             hasFillBlock && "flex-1 flex flex-col min-h-0 h-full",

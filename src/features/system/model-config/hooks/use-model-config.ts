@@ -9,12 +9,16 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { toastValidationIssues } from "@/components/cbs-screen";
+import {
+  type RecordReadResult,
+  toastValidationIssues,
+  useRecordOpener,
+} from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
-import { isRecordEditable, recordFunctionOfMode } from "@/lib/cbs-access";
+import { isRecordEditable } from "@/lib/cbs-access";
 import { cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
 import type { ModelConfigRecord } from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsScreenMode } from "@/types";
 import { type ModelValidationErrorItem, validateModelConfig } from "./mc-validation";
 import { useMcActions } from "./use-mc-actions";
 import { INITIAL_MODEL, useModelConfigPersistence } from "./use-mc-persistence";
@@ -26,6 +30,8 @@ export function useModelConfig(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
+    setRecordOrigin,
     formData,
     setFormData,
     hydrate,
@@ -38,7 +44,6 @@ export function useModelConfig(tabId?: string) {
 
   const queryClient = useQueryClient();
   const [loading, setLoading] = React.useState<boolean>(false);
-  const [submitting, setSubmitting] = React.useState<boolean>(false);
   // The record as loaded: the saved copy the committed-column rules compare against
   const [rawRecord, setRawRecord] = React.useState<ModelConfigRecord | undefined>(undefined);
   const [validationErrors, setValidationErrors] = React.useState<ModelValidationErrorItem[]>([]);
@@ -55,86 +60,77 @@ export function useModelConfig(tabId?: string) {
     setValidationErrors([]);
   }, [reset]);
 
+  /** A new model: the empty draft, its table named after the ID. */
   const initDraft = React.useCallback(
     (cleanId: string) => {
-      const draft: ModelConfigRecord = {
-        ...INITIAL_MODEL,
-        TABLENAME: cleanId.replace(/[.-]/g, "_"),
-      };
       setRawRecord(undefined);
-      hydrate(draft);
+      setRecordId(cleanId);
+      hydrate({ ...INITIAL_MODEL, TABLENAME: cleanId.replace(/[.-]/g, "_") });
       setValidationErrors([]);
-      setMode(CbsRecordFunction.INPUT);
-      toast.add({
-        title: "New Model Draft",
-        description: `Created new draft schema for #${cleanId}. Complete properties and Save.`,
-        type: "info",
-      });
     },
-    [hydrate, setMode],
+    [hydrate, setRecordId],
   );
 
+  /** No such model: back to IDLE, keeping the ID in the search box. */
+  const idleWithId = React.useCallback(
+    (cleanId: string) => {
+      resetToIdle();
+      setRecordId(cleanId);
+    },
+    [resetToIdle, setRecordId],
+  );
+
+  /**
+   * One fresh `GET` + `S` (another user may have saved or authorized the model). Only a model the
+   * core says doesn't exist is missing: any other failure keeps the screen as it is, since a blank
+   * draft saved over an existing model would drop its columns.
+   */
+  const readRecord = React.useCallback(
+    async (cleanId: string): Promise<RecordReadResult> => {
+      try {
+        // `enabled` is observer-only, and `cleanId` is already known to be non-empty
+        const { enabled: _enabled, ...recordQuery } = cbsQueries.modelConfig.record(cleanId);
+        const record = await queryClient.query({ ...recordQuery, staleTime: 0 });
+        if (!record?.TABLENAME) return { result: "missing" };
+        setRawRecord(record);
+        hydrate(record);
+        return { result: "found" };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : `Failed to load #${cleanId}`;
+        return { result: err instanceof ModelConfigNotFoundError ? "missing" : "failed", message };
+      }
+    },
+    [hydrate, queryClient],
+  );
+
+  const openRecord = useRecordOpener({
+    title: "MODEL.CONFIG",
+    read: readRecord,
+    setOrigin: setRecordOrigin,
+    setMode,
+    startNew: initDraft,
+    onAbsent: idleWithId,
+  });
+
   const fetchRecord = React.useCallback(
-    async (targetId: string, targetMode: CbsScreenMode = CbsRecordFunction.INPUT) => {
-      if (!targetId.trim()) return;
-      setLoading(true);
+    async (targetId: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
       const cleanId = targetId.trim().toUpperCase();
+      if (!cleanId) return;
+      setLoading(true);
       setRecordId(cleanId);
       setValidationErrors([]);
-
-      const notFound = () => {
-        if (targetMode === CbsRecordFunction.INPUT) {
-          initDraft(cleanId);
-          return;
-        }
-        // Nothing to act on in A/S/H/R/D: back to idle, keeping the ID in the search box
-        resetToIdle();
-        setRecordId(cleanId);
-        toast.add({
-          title: "Model Not Found",
-          description: `No model #${cleanId} in MODEL.CONFIG`,
-          type: "error",
-        });
-      };
-      const recordFunction = recordFunctionOfMode(targetMode);
-
       try {
-        // The screen always reads fresh: another user may have saved or authorized the model.
-        // `enabled` is observer-only, and `cleanId` is already known to be non-empty.
-        const { enabled: _enabled, ...recordQuery } = cbsQueries.modelConfig.record(
-          cleanId,
-          recordFunction,
-        );
-        const record = await queryClient.query({ ...recordQuery, staleTime: 0 });
-        if (record?.TABLENAME) {
-          setRawRecord(record);
-          hydrate(record);
-          setMode(targetMode);
-          toast.add({
-            title: "Model Loaded",
-            description: `Loaded data dictionary for #${cleanId}`,
-            type: "success",
-          });
-          return;
-        }
-        notFound();
-      } catch (err) {
-        // Only a model the core says doesn't exist becomes a new draft. Any other failure keeps
-        // the screen as it is: a blank draft saved over an existing model would drop its columns.
-        if (err instanceof ModelConfigNotFoundError) {
-          notFound();
-          return;
-        }
-        toast.add({
-          title: "Model Could Not Be Loaded",
-          description: err instanceof Error ? err.message : `Failed to load #${cleanId}`,
-          type: "error",
-        });
+        await openRecord(cleanId, targetMode);
       } finally {
         setLoading(false);
       }
     },
-    [hydrate, initDraft, queryClient, resetToIdle, setMode, setRecordId],
+    [openRecord, setRecordId],
+  );
+
+  const reloadRecord = React.useCallback(
+    async (cleanId: string) => (await readRecord(cleanId)).result !== "missing",
+    [readRecord],
   );
 
   // One check for Validate and Save: the errors go to the checklist, a warning says how many
@@ -155,38 +151,54 @@ export function useModelConfig(tabId?: string) {
     return true;
   }, [checkModel]);
 
-  const { handleSubmit, handleAuthorize, handleHold, handleDelete, handleReverse } = useMcActions({
-    formData,
-    checkModel,
-    recordId,
-    setSubmitting,
-    resetToIdle,
-    fetchRecord,
-  });
+  const { submitting, handleSubmit, handleAuthorize, handleHold, handleDelete, handleReverse } =
+    useMcActions({
+      formData,
+      checkModel,
+      recordId,
+      recordOrigin,
+      setRecordOrigin,
+      setMode,
+      reloadRecord,
+      resetToIdle,
+    });
 
+  /** A new model with the ID the core gave (`GET` + `ID`): the empty draft, origin `new`, EDIT. */
   const handleCreateNew = React.useCallback(
     (newId?: string) => {
-      if (newId) fetchRecord(newId, CbsRecordFunction.INPUT);
+      const cleanId = (newId || "").trim().toUpperCase();
+      if (!cleanId) return;
+      initDraft(cleanId);
+      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setMode(CBS_EDIT_MODE);
+      toast.add({
+        title: "New Model Draft",
+        description: `New draft schema #${cleanId}. Complete properties and Save.`,
+        type: "info",
+      });
     },
-    [fetchRecord],
+    [initDraft, setRecordOrigin, setMode],
   );
 
   React.useEffect(() => {
     if (!isRecordEditable(mode)) setValidationErrors([]);
   }, [mode]);
 
+  // Opened with a model: read it once. A new model with unsaved edits keeps its draft.
   const hasLoadedInitialRef = React.useRef(false);
   React.useEffect(() => {
-    if (!hasLoadedInitialRef.current && resolvedInitialId) {
-      hasLoadedInitialRef.current = true;
-      fetchRecord(resolvedInitialId, resolvedInitialMode);
-    }
-  }, [fetchRecord, resolvedInitialId, resolvedInitialMode]);
+    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
+    hasLoadedInitialRef.current = true;
+    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
+    fetchRecord(resolvedInitialId, resolvedInitialMode);
+  }, [fetchRecord, resolvedInitialId, resolvedInitialMode, recordOrigin, isDirty]);
 
   return {
     recordId,
     setRecordId,
     mode,
+    setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,

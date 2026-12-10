@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { compileFormSpec } from "@/lib/cbs-form-spec";
 import { sanitizeModelConfigRecord } from "@/lib/data-parsers";
 import type { FormConfigRecord, ModelConfigRecord } from "@/lib/data-schemas";
-import { CbsRecordFunction, CbsRecordStatus, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CbsRecordStatus, type CbsScreenMode } from "@/types";
 import { FormRenderer } from "./form-renderer";
 
 export interface FormPreviewProps {
@@ -38,7 +38,7 @@ export function FormPreview({
   emptyTitle = "No Layout Designed Yet",
   emptyDescription = "There are no sections or fields to preview.",
   hideHeader = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
   values: initialValues,
 }: FormPreviewProps) {
   const [formValues, setFormValues] = React.useState<Record<string, unknown>>(initialValues || {});

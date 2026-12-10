@@ -13,7 +13,7 @@ import { FormRenderer } from "@/components/cbs-form-engine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ModelProperty } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { getPropertyInspectorSections } from "../../fields/mc-property-fields";
 import type { ModelValidationErrorItem } from "../../hooks/mc-validation";
 import { COMMITTED_LOCKED_KEYS } from "../../hooks/use-mc-property-ops";
@@ -141,7 +141,7 @@ export function McPropertyInspector({
             onRecordChange={(next) => onUpdate(property.SN, next as ModelProperty)}
             errors={propertyErrors}
             disabled={isReadOnly}
-            mode={isReadOnly ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+            mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           />
         </div>
       </div>

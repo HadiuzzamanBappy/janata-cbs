@@ -10,9 +10,10 @@
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { isRecordEditable } from "@/lib/cbs-access";
 import { cn } from "@/lib/core-utils";
 import { DEFAULT_FORM_DENSITY } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE } from "@/types";
 import type { SectionCardProps } from "../../types";
 import { FieldGrid } from "../fields/field-grid";
 import { containerBadgeTone, FORM_DENSITY_CLASSES, useFormLayout } from "../form-layout-context";
@@ -30,7 +31,7 @@ export function CardContainer({
   onChange,
   errors = {},
   disabled = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
   hideHeader = false,
 }: CardContainerProps) {
   const { density: rootDensity } = useFormLayout();
@@ -40,7 +41,7 @@ export function CardContainer({
   );
 
   const numCols = section.columns || 1;
-  const isViewMode = mode !== CbsRecordFunction.INPUT;
+  const isViewMode = !isRecordEditable(mode);
   const config = section.containerConfig || {};
   const variant = config.variant ?? "default";
   const hasHeader = Boolean(section.title?.trim() || isCollapsible || config.badge);

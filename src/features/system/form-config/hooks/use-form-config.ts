@@ -7,21 +7,18 @@
 
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { toastValidationIssues } from "@/components/cbs-screen";
-import { toast } from "@/components/ui/toast";
-import { recordFunctionOfMode } from "@/lib/cbs-access";
-import { cbs } from "@/lib/cbs-client";
-import { logger } from "@/lib/core-logger";
-import { parseGfcResponse } from "@/lib/data-parsers";
 import {
-  type FormDensity,
-  type FormLayout,
-  type FormSection,
-  isApiSuccess,
-  type ModelConfigRecord,
-} from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+  type RecordReadResult,
+  toastValidationIssues,
+  useRecordOpener,
+} from "@/components/cbs-screen";
+import { toast } from "@/components/ui/toast";
+import { logger } from "@/lib/core-logger";
+import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
+import { CBS_EDIT_MODE, type CbsScreenMode } from "@/types";
+import { readFormRecords } from "./fc-record-read";
 import { type FormConfigValidationError, validateFormConfig } from "./fc-validation";
 import { useFcActions } from "./use-fc-actions";
 import { useFcFieldOps } from "./use-fc-field-ops";
@@ -42,19 +39,20 @@ export function useFormConfig(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
+    setRecordOrigin,
     formData,
     setFormData,
     baseline,
     isDirty,
     hydrate,
-    rebaseline,
     reset,
     resolvedInitialId,
     resolvedInitialMode,
   } = useFormConfigPersistence(tabId);
 
+  const queryClient = useQueryClient();
   const [loading, setLoading] = React.useState<boolean>(false);
-  const [submitting, setSubmitting] = React.useState<boolean>(false);
   const [selectedSectionId, setSelectedSectionId] = React.useState<string | null>(null);
   const [selectedFieldId, setSelectedFieldId] = React.useState<string | null>(null);
   const [targetModelRecord, setTargetModelRecord] = React.useState<ModelConfigRecord | null>(null);
@@ -100,19 +98,15 @@ export function useFormConfig(tabId?: string) {
     [setFormData],
   );
 
+  /** A new layout: the empty draft (the model was read with the miss). */
   const initDraft = React.useCallback(
     (cleanId: string) => {
       hydrate(createInitialDraft());
-      setMode(CbsRecordFunction.INPUT);
+      setRecordId(cleanId);
       setSelectedSectionId(null);
       setSelectedFieldId(null);
-      toast.add({
-        title: "New Form Config Draft",
-        description: `Initialized clean layout draft for #${cleanId}.`,
-        type: "info",
-      });
     },
-    [hydrate, setMode],
+    [hydrate, setRecordId],
   );
 
   const resetToIdle = React.useCallback(() => {
@@ -124,82 +118,71 @@ export function useFormConfig(tabId?: string) {
     reset();
   }, [reset]);
 
+  /** No such layout: back to IDLE, keeping the ID in the search box. */
+  const idleWithId = React.useCallback(
+    (cleanId: string) => {
+      resetToIdle();
+      setRecordId(cleanId);
+    },
+    [resetToIdle, setRecordId],
+  );
+
+  /** The model and the layout; a stored layout that can't be read is never replaced by a draft. */
+  const readRecord = React.useCallback(
+    async (cleanId: string): Promise<RecordReadResult> => {
+      const read = await readFormRecords(queryClient, cleanId);
+      if (!read.ok) return { result: "failed", message: read.message };
+      const { model, form, isNew, repairs } = read.parsed;
+      setTargetModelRecord(model);
+      setRawRecord(read.layout);
+      setValidationErrors([]);
+      if (!form) {
+        if (isNew) return { result: "missing" };
+        return { result: "failed", message: `Stored layout for #${cleanId} could not be parsed.` };
+      }
+      hydrate(form);
+      setSelectedSectionId(null);
+      setSelectedFieldId(null);
+      if (repairs.length > 0) {
+        logger.warn(`Stored layout #${cleanId} opened with invalid parts dropped`, { repairs });
+        toast.add({
+          title: "Stored Layout Repaired",
+          description: `${repairs.length} invalid part${repairs.length > 1 ? "s were" : " was"} dropped from #${cleanId}. Review the layout and save to store the repaired version.`,
+          type: "warning",
+        });
+      }
+      return { result: "found" };
+    },
+    [hydrate, queryClient],
+  );
+
+  const openRecord = useRecordOpener({
+    title: "CONFIG.FORM",
+    read: readRecord,
+    setOrigin: setRecordOrigin,
+    setMode,
+    startNew: initDraft,
+    onAbsent: idleWithId,
+  });
+
   const fetchRecord = React.useCallback(
-    async (id: string, targetMode: CbsScreenMode = CbsRecordFunction.INPUT) => {
+    async (id: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
       const cleanId = (id || "").trim().toUpperCase();
       if (!cleanId) return;
       setRecordId(cleanId);
-      setValidationErrors([]);
       setLoading(true);
       try {
-        // Each mode reads the copy it acts on: Authorize reviews the pending layout, not the live one
-        const res = await cbs.send<Record<string, unknown>>(
-          cbs.formConfig.get(cleanId, { recordFunction: recordFunctionOfMode(targetMode) }),
-        );
-        // A failed GFC (no such model) already raised its toast in cbs.send; no draft without a model
-        if (!isApiSuccess(res) || !res.data) return;
-
-        setRawRecord(res.data);
-        const parsed = parseGfcResponse(res.data);
-        if (!parsed.success) {
-          toast.add({
-            title: "Form Config Unreadable",
-            description: `Response for #${cleanId} has no model record.`,
-            type: "error",
-          });
-          return;
-        }
-
-        const { model, form, isNew, repairs } = parsed.data;
-        setTargetModelRecord(model);
-
-        // 1. Existing Form Config: hydrate saved layout into canvas
-        if (form) {
-          hydrate(form);
-          setMode(targetMode);
-          setSelectedSectionId(null);
-          setSelectedFieldId(null);
-          if (repairs.length > 0) {
-            logger.warn(`Stored layout #${cleanId} opened with invalid parts dropped`, { repairs });
-            toast.add({
-              title: "Stored Layout Repaired",
-              description: `${repairs.length} invalid part${repairs.length > 1 ? "s were" : " was"} dropped from #${cleanId}. Review the layout and save to store the repaired version.`,
-              type: "warning",
-            });
-          }
-          return;
-        }
-
-        // A stored layout that fails to parse must never be replaced by a blank draft
-        if (!isNew) {
-          toast.add({
-            title: "Form Config Unreadable",
-            description: `Stored layout for #${cleanId} could not be parsed.`,
-            type: "error",
-          });
-          return;
-        }
-
-        // 2. New Form Config (FORMCONTROL is {}): a draft in Input, otherwise there is nothing to show
-        if (targetMode === CbsRecordFunction.INPUT) {
-          initDraft(cleanId);
-          return;
-        }
-        // Nothing to act on in A/S/H/R/D: back to idle, keeping the ID in the search box
-        resetToIdle();
-        setRecordId(cleanId);
-        toast.add({
-          title: "Form Not Found",
-          description: `No stored layout for #${cleanId} in CONFIG.FORM.`,
-          type: "error",
-        });
-      } catch {
-        // cbs.send already raised the toast; keep the current draft rather than a blank one
+        await openRecord(cleanId, targetMode);
       } finally {
         setLoading(false);
       }
     },
-    [hydrate, initDraft, resetToIdle, setMode, setRecordId],
+    [openRecord, setRecordId],
+  );
+
+  const reloadRecord = React.useCallback(
+    async (cleanId: string) => (await readRecord(cleanId)).result !== "missing",
+    [readRecord],
   );
 
   /** Shows the checklist and warns on issues. Returns true when the draft is valid. */
@@ -222,19 +205,21 @@ export function useFormConfig(tabId?: string) {
   const actions = useFcActions({
     formData,
     recordId,
+    recordOrigin,
+    setRecordOrigin,
+    setMode,
     validateBeforeSave: runValidation,
-    rebaseline,
+    reloadRecord,
     resetToIdle,
-    setSubmitting,
   });
 
-  // Only auto-fetch when an explicit initial ID was supplied via navigation command / deep-link
+  // Opened with a form: read it once (the palette needs the model). A carried-in draft survives the
+  // first hydrate (`useCbsPersistence`).
   const hasLoadedInitialRef = React.useRef(false);
   React.useEffect(() => {
-    if (!hasLoadedInitialRef.current && resolvedInitialId) {
-      hasLoadedInitialRef.current = true;
-      fetchRecord(resolvedInitialId, resolvedInitialMode || CbsRecordFunction.INPUT);
-    }
+    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
+    hasLoadedInitialRef.current = true;
+    fetchRecord(resolvedInitialId, resolvedInitialMode);
   }, [fetchRecord, resolvedInitialId, resolvedInitialMode]);
 
   return {
@@ -242,12 +227,12 @@ export function useFormConfig(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,
     isDirty,
     loading,
-    submitting,
     selectedSectionId,
     setSelectedSectionId,
     selectedFieldId,

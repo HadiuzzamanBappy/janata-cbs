@@ -5,7 +5,7 @@ import { Command, CommandDialog } from "@/components/ui/command";
 import { useCbsAccess } from "@/hooks";
 import { cbsCommand } from "@/lib/cbs-command";
 import { useSessionStore } from "@/store";
-import { CBS_FUNCTION_CODES, CBS_FUNCTION_DEFINITIONS } from "@/types";
+import { CBS_FUNCTION_CODES, CBS_FUNCTION_DEFINITIONS, CbsRecordFunction } from "@/types";
 import { CommandGuidance } from "./components/command-guidance";
 import { SearchFooterHelp } from "./components/search-footer-help";
 import { SearchInputBar } from "./components/search-input-bar";
@@ -92,16 +92,15 @@ export function AppSearch({ open, onOpenChange }: GlobalSearchProps) {
     }
   }, [searchQuery, filteredCommands, rawCommandInput]);
 
+  // Every letter opens the record, which needs the 'S' right (`I` asks for EDIT, the rest VIEW)
   const RIDASH_OPTIONS: RidashOption[] = React.useMemo(
     () =>
-      CBS_FUNCTION_CODES.map((code) => {
-        const def = CBS_FUNCTION_DEFINITIONS[code];
-        return {
-          code,
-          label: `${def.label} (${def.description})`,
-          right: access.hasFunctionRight(code),
-        };
-      }).filter((opt) => opt.right),
+      access.hasFunctionRight(CbsRecordFunction.SEE)
+        ? CBS_FUNCTION_CODES.map((code) => {
+            const def = CBS_FUNCTION_DEFINITIONS[code];
+            return { code, label: `${def.label} (${def.description})`, right: true };
+          })
+        : [],
     [access],
   );
 

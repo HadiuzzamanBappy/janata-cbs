@@ -1,12 +1,12 @@
 import type { ConfirmDialogOptions, WorkbenchTab } from "@/store";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE } from "@/types";
 
 /**
  * Determines whether a tab contains unsaved or modified inputs.
- * Read-only modes (See, Authorize, Reverse, Delete, History) are never considered dirty.
+ * Only a form in EDIT can hold unsaved changes; IDLE and VIEW are never dirty.
  */
 export function isTabDirty(tab: WorkbenchTab): boolean {
-  if (tab.screenMode !== CbsRecordFunction.INPUT) {
+  if (tab.screenMode !== CBS_EDIT_MODE) {
     return false;
   }
   return tab.isDirty === true;

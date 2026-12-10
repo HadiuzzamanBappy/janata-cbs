@@ -1,39 +1,17 @@
 import type { CbsWirePayload, MenuTreeRecord } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import { CBS_MAIN_MENU_ID, CbsControlTable } from "@/types";
 import { createModelPayloads, type ModelOptions } from "./base-model";
-
-/* -------------------------------------------------------------------------- */
-/* Menu Tree Payload Builder (Specialized Wire Protocol: GUM)                */
-/* -------------------------------------------------------------------------- */
 
 const baseMenuTree = createModelPayloads<MenuTreeRecord>(CbsControlTable.MENU_TREE);
 
 /**
- * Specialized payload factory for Hierarchical Navigation Trees (`MENU.TREE`).
- * Enforces canonical CBS wire protocol requestType `GUM` (Get User Menu)
- * without sending an artificial recordId (core automatically delivers `MENU.ONE`).
+ * Navigation trees (`MENU.TREE`). Everyone reads the one main menu, `MENU.ONE`; the Menu
+ * Designer reads the tree it edits by its ID. Both are `GET` + `S`.
  */
 export const menuTreePayloads = {
   ...baseMenuTree,
 
-  /**
-   * Get User Menu Navigation Tree via dedicated CBS `GUM` requestType (if no recordId given)
-   * or standard `GET` requestType for specific menu tree records in Menu Designer.
-   */
-  get: (recordId?: string | ModelOptions, options?: ModelOptions): CbsWirePayload => {
-    const id = typeof recordId === "string" ? recordId.trim() : "";
-    const opts = typeof recordId === "object" ? recordId : options;
-
-    if (id) {
-      return baseMenuTree.get(id, opts);
-    }
-
-    return {
-      servicePath: opts?.servicePath?.trim() || undefined,
-      requestType: CbsRequestType.GUM,
-      controlName: CbsControlTable.MENU_TREE,
-      recordFunction: CbsRecordFunction.SEE,
-      recordId: "",
-    };
-  },
+  /** `GET` + `S` on the tree `recordId`, or on the main menu (`CBS_MAIN_MENU_ID`) without one. */
+  get: (recordId?: string, options?: ModelOptions): CbsWirePayload =>
+    baseMenuTree.get(recordId?.trim() || CBS_MAIN_MENU_ID, options),
 };

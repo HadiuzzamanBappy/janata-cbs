@@ -1,17 +1,18 @@
 "use client";
 
 import * as React from "react";
+import { type RecordReadResult, useRecordOpener } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
-import { generateIdempotencyKey } from "@/lib/core-utils";
 import { parseMenuTreeRecord } from "@/lib/data-parsers";
 import {
+  isApiNotFound,
   isApiSuccess,
   type MenuDesignerValidationError,
   type MenuItem,
   menuTreeRecordSchema,
 } from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsScreenMode } from "@/types";
 import { mapMdZodIssues, validateMenuTreeDomain } from "./md-validation";
 import { useMdActions } from "./use-md-actions";
 import { useMdCatalog } from "./use-md-catalog";
@@ -24,13 +25,14 @@ export function useMenuDesigner(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
+    setRecordOrigin,
     formData,
     setFormData,
     baseline,
     resolvedInitialId,
     resolvedInitialMode,
     hydrate,
-    rebaseline,
     reset,
     isDirty,
     dirtyKeys,
@@ -54,48 +56,90 @@ export function useMenuDesigner(tabId?: string) {
 
   const treeOps = useMdTreeOps(formData.menuTree, setTreeNodes);
 
+  /** An empty tree with this ID: the start of a new record. */
+  const startNewTree = React.useCallback(
+    (nextId: string) => {
+      setRawRecord(undefined);
+      setRecordId(nextId);
+      setValidationErrors([]);
+      hydrate({
+        ...INITIAL_MENU_TREE,
+        recordId: nextId,
+        treeDescription: `Custom Navigation (${nextId})`,
+      });
+    },
+    [hydrate, setRecordId],
+  );
+
+  /** No such tree: back to IDLE, keeping the ID in the search box. */
+  const idleWithId = React.useCallback(
+    (id: string) => {
+      reset();
+      setRawRecord(undefined);
+      setRecordId(id);
+    },
+    [reset, setRecordId],
+  );
+
+  /** One `GET` + `S` of the tree; a record the parser can't read is a failed read. */
+  const readTree = React.useCallback(
+    async (id: string): Promise<RecordReadResult> => {
+      try {
+        const json = await cbs.send<unknown>(cbs.menuTree.get(id), { silent: true });
+        if (isApiSuccess(json) && json.data) {
+          const res = parseMenuTreeRecord(json.data);
+          if (!res.success) return { result: "failed", message: `Tree ${id} could not be read.` };
+          setRawRecord(json.data);
+          hydrate(res.data);
+          setRecordId(id);
+          setValidationErrors([]);
+          return { result: "found" };
+        }
+        const missing = isApiSuccess(json) || isApiNotFound(json);
+        return { result: missing ? "missing" : "failed", message: json.message };
+      } catch {
+        return { result: "failed" }; // the transport already notified the user
+      }
+    },
+    [hydrate, setRecordId],
+  );
+
+  const openTree = useRecordOpener({
+    title: "MENU.TREE",
+    read: readTree,
+    setOrigin: setRecordOrigin,
+    setMode,
+    startNew: startNewTree,
+    onAbsent: idleWithId,
+  });
+
   const fetchTreeRecord = React.useCallback(
-    async (idToFetch: string, targetMode: CbsScreenMode = CbsRecordFunction.SEE) => {
-      if (!idToFetch) return;
+    async (idToFetch: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
+      const id = idToFetch.trim().toUpperCase();
+      if (!id) return;
       setLoading(true);
       try {
-        const json = await cbs.send<unknown>(cbs.menuTree.get(idToFetch), {
-          silent: true,
-        });
-        if (isApiSuccess(json) && json.data) {
-          setRawRecord(json.data);
-          const res = parseMenuTreeRecord(json.data);
-          if (res.success) {
-            hydrate(res.data);
-            setRecordId(idToFetch);
-            setMode(targetMode);
-            setValidationErrors([]);
-            return;
-          }
-        }
-        toast.add({
-          title: "Record Not Found",
-          description: `Tree ${idToFetch} could not be loaded.`,
-          type: "error",
-        });
-      } catch (err: unknown) {
-        toast.add({
-          title: "Network Error",
-          description: err instanceof Error ? err.message : "Failed to load menu tree",
-          type: "error",
-        });
+        await openTree(id, targetMode);
       } finally {
         setLoading(false);
       }
     },
-    [hydrate, setRecordId, setMode],
+    [openTree],
   );
 
+  const reloadTree = React.useCallback(
+    async (id: string) => (await readTree(id)).result !== "missing",
+    [readTree],
+  );
+
+  // Opened with a tree: read it once. A new tree with unsaved edits keeps its draft.
+  const hasLoadedInitialRef = React.useRef(false);
   React.useEffect(() => {
-    if (resolvedInitialId) {
-      fetchTreeRecord(resolvedInitialId, resolvedInitialMode || CbsRecordFunction.SEE);
-    }
-  }, [resolvedInitialId, resolvedInitialMode, fetchTreeRecord]);
+    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
+    hasLoadedInitialRef.current = true;
+    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
+    fetchTreeRecord(resolvedInitialId, resolvedInitialMode);
+  }, [resolvedInitialId, resolvedInitialMode, fetchTreeRecord, recordOrigin, isDirty]);
 
   const handleValidate = React.useCallback((): boolean => {
     const result = menuTreeRecordSchema.safeParse(formData);
@@ -121,28 +165,33 @@ export function useMenuDesigner(tabId?: string) {
     return true;
   }, [formData]);
 
+  const resetToIdle = React.useCallback(() => {
+    reset();
+    setRawRecord(undefined);
+    setValidationErrors([]);
+  }, [reset]);
+
   const { submitting, handleSubmit, handleAuthorize } = useMdActions({
     formData,
     recordId,
+    recordOrigin,
+    setRecordOrigin,
+    setMode,
     handleValidate,
-    rebaseline,
-    setValidationErrors,
-    reset,
+    reloadTree,
+    resetToIdle,
   });
 
+  /** A new tree with the ID the core gave (`GET` + `ID`): origin `new`, EDIT. */
   const handleCreateNew = React.useCallback(
-    (customId?: string) => {
-      const nextId = customId || `TREE.${generateIdempotencyKey().slice(0, 6).toUpperCase()}`;
-      setRecordId(nextId);
-      setValidationErrors([]);
-      hydrate({
-        ...INITIAL_MENU_TREE,
-        recordId: nextId,
-        treeDescription: `Custom Navigation (${nextId})`,
-      });
-      setMode(CbsRecordFunction.INPUT);
+    (newId?: string) => {
+      const nextId = (newId || "").trim().toUpperCase();
+      if (!nextId) return;
+      startNewTree(nextId);
+      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setMode(CBS_EDIT_MODE);
     },
-    [hydrate, setRecordId, setMode],
+    [startNewTree, setRecordOrigin, setMode],
   );
 
   return {
@@ -150,6 +199,7 @@ export function useMenuDesigner(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,
@@ -167,6 +217,6 @@ export function useMenuDesigner(tabId?: string) {
     handleSubmit,
     handleAuthorize,
     validationErrors,
-    resetToIdle: reset,
+    resetToIdle,
   };
 }

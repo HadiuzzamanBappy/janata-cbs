@@ -8,7 +8,7 @@
 import type * as React from "react";
 import type { z } from "zod";
 import type { AuditData } from "@/lib/data-schemas";
-import type { CbsInquiryStep, CbsRecordFunction, CbsScreenMode } from "@/types";
+import type { CbsInquiryStep, CbsRecordFunction, CbsRecordOrigin, CbsScreenMode } from "@/types";
 
 export interface MoreActionItem {
   readonly label: string;
@@ -56,6 +56,8 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   commandCode: string;
   recordId?: string;
   mode?: CbsScreenMode;
+  /** Where the open record came from: Commit needs `N` for a new record, `U` for a loaded one */
+  recordOrigin?: CbsRecordOrigin | null;
   isDirty?: boolean;
   auditContext?: AuditData;
   onRecordIdChange?: (id: string) => void;
@@ -67,12 +69,14 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   onSubmit?: () => void;
   onHold?: () => void;
   onDelete?: () => void;
+  /** IDLE: read the record, then `VIEW` */
   onView?: () => void;
+  /** IDLE: read the record, then ask for `EDIT` */
   onAmend?: () => void;
-  onPerformAction?: () => void;
+  /** VIEW: switch to `EDIT` locally */
+  onEdit?: () => void;
   onAuthorize?: () => void;
   onReverse?: () => void;
-  onProcessAction?: () => void;
   submitting?: boolean;
   availableItems?: RecordLookupItem[];
   moreActions?: MoreActionItem[];

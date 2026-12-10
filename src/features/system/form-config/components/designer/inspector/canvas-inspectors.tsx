@@ -17,7 +17,7 @@ import {
   type FormLayout,
   type FormSection,
 } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import {
   CONTAINER_PROPERTIES_SECTION,
   ROOT_FORM_PROPERTIES_SECTION,
@@ -66,7 +66,7 @@ export function RootCanvasInspector({
         values={values}
         onChange={handlePropertyChange}
         disabled={disabled}
-        mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+        mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
         hideHeader
         layout="stacked"
         className="overflow-visible"
@@ -138,7 +138,7 @@ export function ContainerInspector({
         onChange={handleSectionPropertyChange}
         errors={errors}
         disabled={disabled}
-        mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+        mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
         hideHeader
         layout="stacked"
         className="overflow-visible"

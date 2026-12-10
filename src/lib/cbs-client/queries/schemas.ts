@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { compileFormSpec } from "@/lib/cbs-form-spec";
 import {
   extractModelConfigRecord,
-  parseGfcResponse,
+  parseFormConfig,
   parseInquiryConfig,
   parseMNU,
 } from "@/lib/data-parsers";
@@ -14,11 +14,9 @@ import {
   type MenuItem,
   type ModelConfigRecord,
 } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
-import { formConfigPayloads } from "../payloads/form-config";
 import { inquiryConfigPayloads } from "../payloads/inquiry";
 import { menuTreePayloads } from "../payloads/menu-tree";
-import { modelConfigPayloads } from "../payloads/model-config";
+import { formConfigPayloads, modelConfigPayloads } from "../payloads/system-directories";
 import { sendCbsRequest } from "../transport/proxy-client";
 
 export const SCHEMA_ROOT_KEYS = {
@@ -37,9 +35,51 @@ function modelConfigRecordId(modelId: string): string {
   return modelId.split("$")[0].split(",")[0].trim().toUpperCase();
 }
 
-/** Query-key prefix shared by every record-function read of one model, for invalidation. */
+/** Query key of one model's record, shared by forms and designers, for invalidation. */
 export function modelConfigRecordKey(modelId: string) {
   return ["cbs", "model-config", "record", modelConfigRecordId(modelId)] as const;
+}
+
+/**
+ * The CONFIG.FORM record of a command: `ACCOUNT` and `ACCOUNT,` read "ACCOUNT"; `ACCOUNT,1.0.0`
+ * reads that version. Its model is the part before the comma.
+ */
+function formConfigRecordId(command: string): string {
+  const [app = "", version = ""] = (command || "")
+    .trim()
+    .toUpperCase()
+    .split(",")
+    .map((part) => part.trim());
+  return version ? `${app},${version}` : app;
+}
+
+/**
+ * Builds an operational form from its model and its layout (`parseFormConfig`, then
+ * `compileFormSpec`). A layout the parser had to repair never runs: a dropped field could take
+ * wrong input, so only the designer opens it, to repair and save it.
+ */
+export function buildOperationalForm(
+  command: string,
+  modelRecord: ModelConfigRecord,
+  formRecord: Record<string, unknown>,
+): FormConfigRecord {
+  const formId = formConfigRecordId(command);
+  const parsed = parseFormConfig(modelRecord, formRecord);
+  if (!parsed.success) {
+    throw new Error(`Form "${formId}": ${parsed.error}`);
+  }
+  const { model, form, repairs } = parsed.data;
+  if (!form || repairs.length > 0) {
+    throw new Error(
+      `Form "${formId}" in CONFIG.FORM could not be read. Open it in Form Design (FC) to repair it.`,
+    );
+  }
+  if (!form.frmElements.sections.length) {
+    throw new Error(
+      `Form "${formId}" in CONFIG.FORM has no sections. Add them in Form Design (FC).`,
+    );
+  }
+  return compileFormSpec(model, form);
 }
 
 /**
@@ -65,23 +105,19 @@ export const schemaQueries = {
     }),
 
   /**
-   * A MODEL.CONFIG record read with the screen's record function: `S` reads the live model, while
-   * a maintenance function (I/A/H/R/D) lets the core return the pending copy that function acts on.
+   * A MODEL.CONFIG record (`GET` + `S`; the core returns the copy to work on), fetched and
+   * cached once for forms and designers.
    */
-  modelConfigRecord: (
-    modelId: string,
-    recordFunction: CbsRecordFunction = CbsRecordFunction.SEE,
-  ) => {
+  modelConfigRecord: (modelId: string) => {
     const cleanId = modelConfigRecordId(modelId);
     return queryOptions<ModelConfigRecord>({
-      queryKey: [...modelConfigRecordKey(cleanId), recordFunction] as const,
+      queryKey: modelConfigRecordKey(cleanId),
       enabled: Boolean(cleanId),
       staleTime: 5 * 60 * 1000,
       queryFn: async () => {
-        const res = await sendCbsRequest<unknown>(
-          modelConfigPayloads.get(cleanId, { recordFunction }),
-          { silent: true },
-        );
+        const res = await sendCbsRequest<unknown>(modelConfigPayloads.get(cleanId), {
+          silent: true,
+        });
         const record = isApiSuccess(res) ? extractModelConfigRecord(res.data) : null;
         if (!record) {
           const message = res.message || `Failed to load MODEL.CONFIG for "${cleanId}"`;
@@ -95,18 +131,13 @@ export const schemaQueries = {
   },
 
   /**
-   * An operational form is a CONFIG.FORM entry, read only by GFC (the core sends its model with it).
-   * `ACCOUNT` and `ACCOUNT,` read the entry "ACCOUNT"; `ACCOUNT,1.0.0` reads that version.
-   * No entry means no form: nothing is built from the model alone.
+   * An operational form's layout: its CONFIG.FORM record (`GET` + `S`). No record means no form:
+   * nothing is built from the model alone. `useFormSchema` reads the model beside it and builds
+   * the form with `buildOperationalForm`.
    */
   formConfigSchema: (command: string) => {
-    const [app = "", version = ""] = (command || "")
-      .trim()
-      .toUpperCase()
-      .split(",")
-      .map((part) => part.trim());
-    const formId = version ? `${app},${version}` : app;
-    return queryOptions<FormConfigRecord>({
+    const formId = formConfigRecordId(command);
+    return queryOptions<Record<string, unknown>>({
       queryKey: [...SCHEMA_ROOT_KEYS.formConfig, formId] as const,
       enabled: Boolean(formId),
       staleTime: 5 * 60 * 1000,
@@ -114,25 +145,13 @@ export const schemaQueries = {
         const res = await sendCbsRequest<Record<string, unknown>>(formConfigPayloads.get(formId), {
           silent: true,
         });
-        if (!isApiSuccess(res)) {
-          throw new Error(res.message || `Failed to load form "${formId}" from CONFIG.FORM`);
-        }
-        const parsed = res.data ? parseGfcResponse(res.data) : null;
-        if (!parsed?.success) {
-          throw new Error(`Form "${formId}" response from CONFIG.FORM is empty or invalid`);
-        }
-        // A layout the parser had to repair never runs: a dropped field could take wrong input.
-        // Only the designer opens it, to repair and save it.
-        const { model, form, isNew, repairs } = parsed.data;
-        if (!isNew && (!form || repairs.length > 0)) {
-          throw new Error(
-            `Form "${formId}" in CONFIG.FORM could not be read. Open it in Form Design (FC) to repair it.`,
-          );
-        }
-        if (!form?.frmElements.sections.length) {
+        if (isApiNotFound(res)) {
           throw new Error(`No form "${formId}" in CONFIG.FORM. Create it in Form Design (FC).`);
         }
-        return compileFormSpec(model, form);
+        if (!isApiSuccess(res) || !res.data) {
+          throw new Error(res.message || `Failed to load form "${formId}" from CONFIG.FORM`);
+        }
+        return res.data;
       },
     });
   },

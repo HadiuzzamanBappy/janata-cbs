@@ -179,6 +179,10 @@ export type CbsListMode = (typeof CbsListMode)[keyof typeof CbsListMode];
 /* -------------------------------------------------------------------------- */
 /* 2. Target Control Table Identifiers                                       */
 /* -------------------------------------------------------------------------- */
+
+/** The `MENU.TREE` record everyone's menu is read from (one menu for everyone, for now). */
+export const CBS_MAIN_MENU_ID = "MENU.ONE";
+
 export const CbsControlTable = {
   BRANCH: "BRANCH",
   CONTROL: "CONTROL",

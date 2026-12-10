@@ -1,50 +1,49 @@
+import { clientConfig } from "@/lib/core-config";
 import type { CbsWirePayload } from "@/lib/data-schemas";
-import { type CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import { type CbsControlTable, CbsListMode, CbsRecordFunction, CbsRequestType } from "@/types";
 
 export interface ModelOptions {
   servicePath?: string;
   idempotencyKey?: string;
-  recordFunction?: CbsRecordFunction;
 }
 
+/** One page of a list (`GET` + `L`). */
+export interface ListOptions extends ModelOptions {
+  /** Defaults to `clientConfig.lookupPageSize` */
+  perPage?: number;
+  /** 1-based; defaults to 1 */
+  curPage?: number;
+  /** Record IDs starting with this ("" for all) */
+  idQuery?: string;
+}
+
+/**
+ * The requests a screen sends for one table, each named after what the core does and each one
+ * pair of `CBS_REQUEST_PAIRS`. Screens build requests only through these methods.
+ */
 export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
   readonly controlName: string;
   readonly servicePath?: string;
 
-  /** S: See / Read single record */
-  get: (
-    recordId: string,
-    options?: ModelOptions & { recordFunction?: CbsRecordFunction },
-  ) => CbsWirePayload;
-
-  /** L: List records */
-  list: (options?: ModelOptions & { criteria?: Record<string, unknown> }) => CbsWirePayload;
-
-  /** L: Search record IDs ('SBI') for record finder lookups */
-  searchIds: (options?: ModelOptions & { recordId?: string }) => CbsWirePayload;
-
-  /** N: Get New Record Id sequence or user-defined draft ('GNI') */
+  /** `GET` + `S`: the record; the core returns the copy to work on. */
+  get: (recordId: string, options?: ModelOptions) => CbsWirePayload;
+  /** `GET` + `L`: one page of whole records. */
+  list: (options?: ListOptions) => CbsWirePayload;
+  /** `GET` + `L`: one page of record IDs only, for the record finder. */
+  searchIds: (options?: ListOptions & { recordId?: string }) => CbsWirePayload;
+  /** `GET` + `ID`: a new record ID; the core accepts, rejects or replaces a typed candidate. */
   getNewId: (options?: ModelOptions & { recordId?: string }) => CbsWirePayload;
-
-  /** I: Insert or Update */
-  save: (
-    data: TData,
-    options?: ModelOptions & {
-      recordId?: string;
-      recordFunction?: CbsRecordFunction;
-    },
-  ) => CbsWirePayload;
-
-  /** A: Authorize under Maker-Checker */
+  /** `PUT` + `N`: insert a new record (the whole record). */
+  insert: (data: TData, options: ModelOptions & { recordId: string }) => CbsWirePayload;
+  /** `PUT` + `U`: update a loaded record (the whole record). */
+  update: (data: TData, options: ModelOptions & { recordId: string }) => CbsWirePayload;
+  /** `PUT` + `H`: hold the whole draft. */
+  hold: (recordId: string, data: TData, options?: ModelOptions) => CbsWirePayload;
+  /** `PUT` + `A`: authorize. */
   authorize: (recordId: string, options?: ModelOptions) => CbsWirePayload;
-
-  /** D: Delete record */
+  /** `DEL` + `D`: delete. */
   delete: (recordId: string, options?: ModelOptions) => CbsWirePayload;
-
-  /** H: Hold draft record */
-  hold: (recordId: string, data?: TData, options?: ModelOptions) => CbsWirePayload;
-
-  /** R: Reverse live record */
+  /** `REV` + `R`: reverse; the core treats it as a reject on a pending copy. */
   reverse: (recordId: string, options?: ModelOptions) => CbsWirePayload;
 }
 
@@ -74,50 +73,57 @@ export function createModelPayloads<TData = Record<string, unknown>>(
     data,
   });
 
+  const listOf = (listMode: CbsListMode, idQuery: string, opts?: ListOptions): CbsWirePayload =>
+    toPayload(
+      CbsRequestType.GET,
+      CbsRecordFunction.LIST,
+      "",
+      {
+        queryData: {
+          listMode,
+          idQuery: idQuery.trim().toUpperCase(),
+          perPage: opts?.perPage ?? clientConfig.lookupPageSize,
+          curPage: opts?.curPage ?? 1,
+        },
+      },
+      opts,
+    );
+
+  const record = (data: TData) => data as Record<string, unknown>;
+
   return {
     controlName: control,
     servicePath,
 
-    get: (id, opts) =>
-      toPayload(
-        CbsRequestType.GET,
-        opts?.recordFunction || CbsRecordFunction.SEE,
-        id,
-        undefined,
-        opts,
-      ),
+    get: (id, opts) => toPayload(CbsRequestType.GET, CbsRecordFunction.SEE, id, undefined, opts),
 
-    list: (opts) => toPayload(CbsRequestType.GRL, CbsRecordFunction.LIST, "", opts?.criteria, opts),
+    list: (opts) => listOf(CbsListMode.RECORDS, opts?.idQuery ?? "", opts),
 
-    searchIds: (opts) =>
-      toPayload(CbsRequestType.SBI, CbsRecordFunction.LIST, opts?.recordId || "", undefined, opts),
+    searchIds: (opts) => listOf(CbsListMode.IDS, opts?.recordId ?? opts?.idQuery ?? "", opts),
 
     getNewId: (opts) =>
-      toPayload(CbsRequestType.GNI, CbsRecordFunction.INPUT, opts?.recordId || "", undefined, opts),
+      toPayload(CbsRequestType.GET, CbsRecordFunction.NEW_ID, opts?.recordId, undefined, opts),
 
-    save: (data, opts) =>
+    insert: (data, opts) =>
       toPayload(
         CbsRequestType.PUT,
-        opts?.recordFunction || CbsRecordFunction.INPUT,
-        opts?.recordId,
-        data as Record<string, unknown>,
+        CbsRecordFunction.INSERT_ONLY,
+        opts.recordId,
+        record(data),
         opts,
       ),
 
-    authorize: (id, opts) =>
-      toPayload(CbsRequestType.AUT, CbsRecordFunction.AUTHORIZE, id, undefined, opts),
-
-    delete: (id, opts) =>
-      toPayload(CbsRequestType.PUT, CbsRecordFunction.DELETE, id, undefined, opts),
+    update: (data, opts) =>
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.UPDATE, opts.recordId, record(data), opts),
 
     hold: (id, data, opts) =>
-      toPayload(
-        CbsRequestType.HLD,
-        CbsRecordFunction.HOLD,
-        id,
-        (data || {}) as Record<string, unknown>,
-        opts,
-      ),
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.HOLD, id, record(data), opts),
+
+    authorize: (id, opts) =>
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.AUTHORIZE, id, undefined, opts),
+
+    delete: (id, opts) =>
+      toPayload(CbsRequestType.DEL, CbsRecordFunction.DELETE, id, undefined, opts),
 
     reverse: (id, opts) =>
       toPayload(CbsRequestType.REV, CbsRecordFunction.REVERSE, id, undefined, opts),

@@ -18,7 +18,7 @@ import {
   isArrayLookup,
   isLookupParameter,
 } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import {
   DROPDOWN_LOOKUP_SECTION,
   DROPDOWN_OPTIONS_SECTION,
@@ -178,7 +178,7 @@ export function InspectorLookupConfig({
         values={effectiveValues}
         onChange={handleFieldChange}
         disabled={disabled}
-        mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+        mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
         hideHeader
         layout="stacked"
         className="overflow-visible"

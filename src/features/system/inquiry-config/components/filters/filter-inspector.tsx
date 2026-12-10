@@ -3,7 +3,7 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import type { INQSelectField, InquiryFieldType, SelectionOperand } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { FILTER_INSPECTOR_SECTIONS } from "../../fields/ic-filter-fields";
 import type { InquiryValidationErrorItem } from "../../hooks/ic-validation";
 import { InspectorHeader } from "../shared/inspector-header";
@@ -106,7 +106,7 @@ export function FilterInspector({
             onRecordChange={handleRecordChange}
             errors={errorMap}
             disabled={disabled}
-            mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+            mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           />
         </div>
       </div>

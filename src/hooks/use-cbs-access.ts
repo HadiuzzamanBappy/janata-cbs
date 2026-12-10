@@ -11,16 +11,16 @@ import { useSessionStore } from "@/store";
 export function useCbsAccess(context: CbsAccessContext = {}): CbsAccessResult {
   const sessionUser = useSessionStore((state) => state.user);
   const user = context.user ?? sessionUser;
-  const { recordStatus, recordInputter, mode, userId, grantedRights } = context;
+  const { recordInputter, recordOrigin, mode, userId, grantedRights } = context;
 
   return React.useMemo(() => {
     return evaluateCbsAccess({
-      recordStatus,
       recordInputter,
+      recordOrigin,
       mode,
       userId,
       grantedRights,
       user,
     });
-  }, [recordStatus, recordInputter, mode, userId, grantedRights, user]);
+  }, [recordInputter, recordOrigin, mode, userId, grantedRights, user]);
 }

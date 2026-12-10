@@ -1,12 +1,17 @@
 import type { CbsControlTable } from "@/types";
 import { createModelPayloads } from "./payloads/base-model";
-import { formConfigPayloads } from "./payloads/form-config";
 import { inquiryConfigPayloads, inquiryPayloads } from "./payloads/inquiry";
 import { menuTreePayloads } from "./payloads/menu-tree";
-import { modelConfigPayloads } from "./payloads/model-config";
-import { branchPayloads, controlPayloads, menuPayloads } from "./payloads/system-directories";
+import {
+  branchPayloads,
+  controlPayloads,
+  formConfigPayloads,
+  menuPayloads,
+  modelConfigPayloads,
+} from "./payloads/system-directories";
 import { lookupQueries } from "./queries/lookups";
 import {
+  buildOperationalForm,
   ModelConfigNotFoundError,
   modelConfigRecordKey,
   SCHEMA_ROOT_KEYS,
@@ -15,8 +20,9 @@ import {
 import { cbsAuth } from "./transport/auth-client";
 import { type SendCbsOptions, sendCbsRequest } from "./transport/proxy-client";
 
+export type { CbsModelPayloadFactory } from "./payloads/base-model";
 export type { SendCbsOptions };
-export { cbsAuth, ModelConfigNotFoundError };
+export { buildOperationalForm, cbsAuth, ModelConfigNotFoundError };
 
 /**
  * Unified TanStack v5 queryOptions facade:

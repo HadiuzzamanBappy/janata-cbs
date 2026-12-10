@@ -8,6 +8,7 @@
  * - Delegates grid classes and cell spans to getGridColsClass and getFieldColSpanClass.
  */
 
+import { isRecordEditable } from "@/lib/cbs-access";
 import {
   evaluateFieldCondition,
   getFieldColSpanClass,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
 import { DEFAULT_FORM_DENSITY, type FormSection } from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, type CbsScreenMode } from "@/types";
 import { FORM_DENSITY_CLASSES, useFormLayout } from "../form-layout-context";
 import { UnifiedFieldFactory } from "./field-factory";
 
@@ -36,12 +37,12 @@ export function FieldGrid({
   onChange,
   errors = {},
   disabled = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
   numCols,
 }: FieldGridProps) {
   const { density: rootDensity } = useFormLayout();
   const effectiveCols = numCols || section.columns || 1;
-  const isViewMode = mode !== CbsRecordFunction.INPUT;
+  const isViewMode = !isRecordEditable(mode);
   const effectiveDensity = section.containerConfig?.density || rootDensity || DEFAULT_FORM_DENSITY;
   const gridGapClass = isViewMode
     ? FORM_DENSITY_CLASSES[effectiveDensity].gridGapView

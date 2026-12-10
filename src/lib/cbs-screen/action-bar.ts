@@ -1,187 +1,46 @@
 // ============================================================================
-// CBS Screen Action Bar Capability Decision Engine
+// CBS Screen Action Bar: which buttons a state shows, and whether each is enabled
 // ============================================================================
 
-import type { CbsAccessResult } from "@/lib/cbs-access";
-import { CBS_IDLE_MODE, CbsRecordFunction, CbsRecordStatus, type CbsScreenMode } from "@/types";
+import { type CbsAccessResult, type CbsRecordAction, RECORD_ACTIONS } from "@/lib/cbs-access";
+import { CBS_IDLE_MODE, type CbsScreenMode } from "@/types";
 
-export interface ActionCapability {
+export interface CbsActionBarItem {
+  readonly action: CbsRecordAction;
   readonly enabled: boolean;
   readonly reason?: string;
 }
 
-export interface CbsActionBarCapabilities {
-  // Idle state actions
-  readonly amend: ActionCapability;
-  readonly view: ActionCapability;
-  readonly performAction: ActionCapability;
-
-  // Active state actions
-  readonly commit: ActionCapability;
-  readonly validate: ActionCapability;
-  readonly hold: ActionCapability;
-  readonly delete: ActionCapability;
-  readonly authorize: ActionCapability;
-  readonly reverse: ActionCapability;
-  readonly process: ActionCapability;
-  readonly returnToSearch: ActionCapability;
-}
-
 export interface CbsActionBarOptions {
   readonly mode: CbsScreenMode;
+  /** The record ID typed in the lookup; the IDLE buttons need one */
   readonly searchVal?: string;
-  readonly recordStatus?: string;
-  readonly command?: string;
   readonly submitting?: boolean;
-  /** Resolved RIDASHL + Four-Eyes access (callers obtain it via `useCbsAccess()`). */
+  /** Rights and Four-Eyes for the user and record (callers obtain it via `useCbsAccess()`) */
   readonly access: CbsAccessResult;
-  // Handlers passed from screen
-  readonly onAmend?: () => void;
-  readonly onView?: () => void;
-  readonly onPerformAction?: () => void;
-  readonly onSubmit?: () => void;
-  readonly onValidate?: () => void;
-  readonly onHold?: () => void;
-  readonly onDelete?: () => void;
-  readonly onAuthorize?: () => void;
-  readonly onReverse?: () => void;
-  readonly onProcessAction?: () => void;
-  readonly onReturnToSearch?: () => void;
+  /** The screen's handler for each button; a button without one stays disabled */
+  readonly handlers: Partial<Record<CbsRecordAction, () => void>>;
 }
 
 /**
- * Pure, headless capability decision engine for the CBS Action Toolbar.
- * Implements deterministic enabled/disabled matrix and permission enforcement.
+ * The toolbar buttons of a form state, in `RECORD_ACTIONS` order (the record lookup draws
+ * `FIND` and `NEW_ID`). A button is enabled when the screen handles it, nothing is being sent,
+ * IDLE has a record ID, and its right and Four-Eyes allow it (`access.getDisableReason`).
  */
 export function resolveCbsActionBar({
   mode,
   searchVal = "",
-  recordStatus,
   submitting = false,
   access,
-  onAmend,
-  onView,
-  onPerformAction,
-  onSubmit,
-  onValidate,
-  onHold,
-  onDelete,
-  onAuthorize,
-  onReverse,
-  onProcessAction,
-  onReturnToSearch,
-}: CbsActionBarOptions): CbsActionBarCapabilities {
-  const hasTargetId = Boolean(searchVal.trim());
-  const cleanStatus = (recordStatus || "").toUpperCase().trim();
-  const isIdle = mode === CBS_IDLE_MODE;
-  const isSee = mode === CbsRecordFunction.SEE;
-  const isAuth = mode === CbsRecordFunction.AUTHORIZE;
-  const { isViewOnly } = access; // See/Authorize lock Commit/Validate/Hold (rule lives in cbs-access)
-  // A new entry is told by its status (NEW, from `resolveRecordStatus`), not by the search box:
-  // the header never passes `searchVal` here, and a new entry often has an allocated ID already.
-  const isCreate = mode === CbsRecordFunction.INPUT && cleanStatus === CbsRecordStatus.NEW;
-
-  // 1. Idle Amend (Pencil)
-  const amendEnabled = Boolean(isIdle && onAmend && !submitting && hasTargetId && access.canInput);
-  const amendReason = !hasTargetId
-    ? "Enter or select a Record ID to edit"
-    : !access.canInput
-      ? access.getDisableReason(CbsRecordFunction.INPUT) || "Requires Input/Amend ('I') permission"
-      : undefined;
-
-  // 2. Idle View (Search)
-  const viewEnabled = Boolean(isIdle && onView && !submitting && hasTargetId && access.canSee);
-  const viewReason = !hasTargetId
-    ? "Enter or select a Record ID to view"
-    : !access.canSee
-      ? access.getDisableReason(CbsRecordFunction.SEE) || "Requires See ('S') permission"
-      : undefined;
-
-  // 3. Idle Perform Action (Wrench)
-  const performActionEnabled = Boolean(isIdle && onPerformAction && !submitting && hasTargetId);
-  const performActionReason = !onPerformAction
-    ? "No lifecycle action available for this record"
-    : !hasTargetId
-      ? "Enter or select a Record ID to perform action"
-      : undefined;
-
-  // 4. Commit / Save (Check ✓)
-  const commitEnabled = Boolean(!isViewOnly && onSubmit && !submitting && access.canInput);
-  const commitReason = isViewOnly
-    ? "Disabled in View mode (Read-Only)"
-    : !access.canInput
-      ? access.getDisableReason(CbsRecordFunction.INPUT) || "Requires Input ('I') permission"
-      : undefined;
-
-  // 5. Validate (?✓)
-  const validateEnabled = Boolean(!isViewOnly && onValidate && !submitting && access.canInput);
-  const validateReason = isViewOnly
-    ? "Disabled in View mode"
-    : !access.canInput
-      ? access.getDisableReason(CbsRecordFunction.INPUT) || "Requires Input ('I') permission"
-      : undefined;
-
-  // 6. Hold (❚❚)
-  const holdEnabled = Boolean(!isViewOnly && onHold && !submitting && access.canHold);
-  const holdReason = isViewOnly
-    ? "Disabled in View mode"
-    : !access.canHold
-      ? access.getDisableReason(CbsRecordFunction.HOLD) ||
-        "Requires Input ('I') permission to hold draft"
-      : undefined;
-
-  // 7. Delete (✕) - Only in Delete ('D') mode, on a pending (UA) or live (AU) record (`canDelete`)
-  const deleteEnabled = Boolean(onDelete && !submitting && access.canDelete);
-  const deleteReason = !access.canDelete
-    ? access.getDisableReason(CbsRecordFunction.DELETE) || "Requires Delete ('D') permission"
-    : undefined;
-
-  // 8. Authorize (✓✓) - Only permitted in Authorize ('A') mode for unauthorized records (UA)
-  const isPendingAuth =
-    !cleanStatus || cleanStatus === CbsRecordStatus.UA || cleanStatus === CbsRecordStatus.NEW;
-  const authorizeEnabled = Boolean(
-    isAuth && onAuthorize && !submitting && access.canAuthorize && isPendingAuth,
-  );
-  const authorizeReason = isSee
-    ? "Disabled in View mode"
-    : isCreate
-      ? "Cannot authorize an uncommitted record"
-      : cleanStatus === CbsRecordStatus.AU
-        ? "Record is already authorized. Use Reversal (✕✓) instead."
-        : !access.canAuthorize
-          ? access.getDisableReason(CbsRecordFunction.AUTHORIZE) ||
-            "Requires Authorize ('A') permission"
-          : undefined;
-
-  // 9. Reverse (✕✓) - Authorize ('A') or Reverse ('R') mode: reverses a live AU record, or (in
-  //    Authorize mode) rejects the pending UA request beside Authorize. Status rules: `canReverse`.
-  const isRevOrAuth = isAuth || mode === CbsRecordFunction.REVERSE;
-  const reverseEnabled = Boolean(isRevOrAuth && onReverse && !submitting && access.canReverse);
-  const reverseReason = isSee
-    ? "Disabled in View mode"
-    : isCreate
-      ? "Cannot reverse an uncommitted record"
-      : !access.canReverse
-        ? access.getDisableReason(CbsRecordFunction.REVERSE) || "Requires Reverse ('R') permission"
-        : undefined;
-
-  // 10. Process (▶)
-  const processEnabled = Boolean(!submitting && onProcessAction);
-
-  // 11. Return to Search (⬆)
-  const returnToSearchEnabled = Boolean(onReturnToSearch && !submitting);
-
-  return {
-    amend: { enabled: amendEnabled, reason: amendReason },
-    view: { enabled: viewEnabled, reason: viewReason },
-    performAction: { enabled: performActionEnabled, reason: performActionReason },
-    commit: { enabled: commitEnabled, reason: commitReason },
-    validate: { enabled: validateEnabled, reason: validateReason },
-    hold: { enabled: holdEnabled, reason: holdReason },
-    delete: { enabled: deleteEnabled, reason: deleteReason },
-    authorize: { enabled: authorizeEnabled, reason: authorizeReason },
-    reverse: { enabled: reverseEnabled, reason: reverseReason },
-    process: { enabled: processEnabled },
-    returnToSearch: { enabled: returnToSearchEnabled },
-  };
+  handlers,
+}: CbsActionBarOptions): CbsActionBarItem[] {
+  const needsId = mode === CBS_IDLE_MODE && !searchVal.trim();
+  return RECORD_ACTIONS.filter((row) => row.state === mode && !row.inLookup).map(({ action }) => {
+    const reason = needsId ? "Enter or select a Record ID" : access.getDisableReason(action);
+    return {
+      action,
+      enabled: Boolean(handlers[action]) && !submitting && !reason,
+      reason: reason ?? undefined,
+    };
+  });
 }

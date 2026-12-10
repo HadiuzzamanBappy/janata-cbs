@@ -42,7 +42,7 @@ A cacheable read is still stored only when `isCacheableReply(reply)`: a success 
 After every request that succeeds, `/api/proxy` calls `autoInvalidateOnMutation(envelope)`. It does nothing unless **both** of these are true:
 
 1. the control is one of the cached configs above, and
-2. the request is a mutation: `isCbsMutationRequest()`, or record function `I`, `A`, `D` or `R`. A `GET` is never a mutation, so a new-ID read (`GET` + `ID`) is ignored.
+2. the request is a mutation (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`). A `GET` is never a mutation, so a new-ID read (`GET` + `ID`) is ignored.
 
 It then finds the target ID from the payload (`TABLENAME`, `formId`, `inquiryId` or `targetModel`, or else `recordId`), and `invalidateCache(id)` deletes that ID's form, model, inquiry and menu keys plus every user menu. The next screen that opens gets the new spec.
 

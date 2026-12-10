@@ -1,13 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { toastValidationIssues } from "@/components/cbs-screen";
+import {
+  type RecordReadResult,
+  toastValidationIssues,
+  useRecordOpener,
+} from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { parseInquiryConfig } from "@/lib/data-parsers";
 import { isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
-import { CBS_IDLE_MODE, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsScreenMode } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
 import { useIcActionOps } from "./use-ic-action-ops";
 import { useIcActions } from "./use-ic-actions";
@@ -21,11 +25,12 @@ export function useInquiryConfig(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
+    setRecordOrigin,
     formData,
     setFormData,
     baseline,
     hydrate,
-    rebaseline,
     reset,
     isDirty,
     dirtyKeys,
@@ -48,89 +53,102 @@ export function useInquiryConfig(tabId?: string) {
     setRawRecord(undefined);
   }, [reset]);
 
-  // 2. Initialize new inquiry draft (the inquiry ID is NOT the target controller)
+  // 2. A new inquiry draft (the inquiry ID is NOT the target controller)
   const initDraft = React.useCallback(
     (cleanId: string) => {
       hydrate({ ...INITIAL_INQUIRY_CONFIG, INQInfo: { ...INITIAL_INQUIRY_CONFIG.INQInfo } });
       setRawRecord(undefined);
       setRecordId(cleanId);
-      setMode(CbsRecordFunction.INPUT);
       setValidationErrors([]);
-      toast.add({
-        title: "New Inquiry Draft",
-        description: `#${cleanId} does not exist yet. Configure it and commit to create.`,
-        type: "info",
-      });
     },
-    [hydrate, setRecordId, setMode],
+    [hydrate, setRecordId],
   );
 
-  // 3. Load the maintenance record (bypasses the runtime schema cache).
-  // recordFunction travels on the wire so the core serves the INAU copy for I/A.
+  /** No such inquiry: back to IDLE, keeping the ID in the search box. */
+  const idleWithId = React.useCallback(
+    (cleanId: string) => {
+      resetToIdle();
+      setRecordId(cleanId);
+    },
+    [resetToIdle, setRecordId],
+  );
+
+  // 3. One `GET` + `S` of the maintenance record (bypasses the runtime schema cache)
+  const readRecord = React.useCallback(
+    async (cleanId: string): Promise<RecordReadResult> => {
+      try {
+        const res = await cbs.send<unknown>(cbs.inquiryConfig.get(cleanId), { silent: true });
+        if (isApiSuccess(res) && res.data) {
+          const parsed = parseInquiryConfig(res.data);
+          if (!parsed.success) return { result: "failed", message: parsed.error };
+          setRawRecord(res.data);
+          hydrate(parsed.data);
+          setRecordId(cleanId);
+          setValidationErrors([]);
+          return { result: "found" };
+        }
+        const missing = isApiSuccess(res) || isApiNotFound(res);
+        return { result: missing ? "missing" : "failed", message: res.message };
+      } catch {
+        return { result: "failed" }; // the transport already notified the user
+      }
+    },
+    [hydrate, setRecordId],
+  );
+
+  const openRecord = useRecordOpener({
+    title: "INQUIRY",
+    read: readRecord,
+    setOrigin: setRecordOrigin,
+    setMode,
+    startNew: initDraft,
+    onAbsent: idleWithId,
+  });
+
   const loadRecord = React.useCallback(
-    async (idToLoad: string, targetMode: CbsScreenMode = CbsRecordFunction.SEE) => {
+    async (idToLoad: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
       const cleanId = (idToLoad || "").trim().toUpperCase();
       if (!cleanId) return;
       setLoading(true);
       try {
-        const recordFunction = targetMode === CBS_IDLE_MODE ? CbsRecordFunction.SEE : targetMode;
-        const res = await cbs.send<unknown>(cbs.inquiryConfig.get(cleanId, { recordFunction }), {
-          silent: true,
-        });
-
-        if (isApiSuccess(res) && res.data) {
-          const parsed = parseInquiryConfig(res.data);
-          if (!parsed.success) {
-            toast.add({
-              title: "Invalid Inquiry Record",
-              description: parsed.error,
-              type: "error",
-            });
-            return;
-          }
-          setRawRecord(res.data);
-          hydrate(parsed.data);
-          setRecordId(cleanId);
-          setMode(targetMode);
-          setValidationErrors([]);
-          return;
-        }
-
-        const notFound = isApiNotFound(res);
-        if (notFound && targetMode === CbsRecordFunction.INPUT) {
-          initDraft(cleanId);
-          return;
-        }
-        // Nothing to act on in A/S/H/R/D: back to idle, keeping the ID in the search box
-        if (notFound) {
-          resetToIdle();
-          setRecordId(cleanId);
-        }
-
-        toast.add({
-          title: notFound ? "Record Not Found" : "Load Failed",
-          description: res.message || `Inquiry configuration "${cleanId}" could not be loaded.`,
-          type: "error",
-        });
-      } catch (err: unknown) {
-        toast.add({
-          title: "Network Error",
-          description: err instanceof Error ? err.message : "Failed to load inquiry record",
-          type: "error",
-        });
+        await openRecord(cleanId, targetMode);
       } finally {
         setLoading(false);
       }
     },
-    [hydrate, initDraft, resetToIdle, setMode, setRecordId],
+    [openRecord],
   );
 
-  // 4. Initial auto-load
+  const reloadRecord = React.useCallback(
+    async (cleanId: string) => (await readRecord(cleanId)).result !== "missing",
+    [readRecord],
+  );
+
+  /** A new inquiry with the ID the core gave (`GET` + `ID`): the empty draft, origin `new`, EDIT. */
+  const handleCreateNew = React.useCallback(
+    (newId?: string) => {
+      const cleanId = (newId || "").trim().toUpperCase();
+      if (!cleanId) return;
+      initDraft(cleanId);
+      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setMode(CBS_EDIT_MODE);
+      toast.add({
+        title: "New Inquiry Draft",
+        description: `New inquiry #${cleanId}. Configure it and commit to create.`,
+        type: "info",
+      });
+    },
+    [initDraft, setRecordOrigin, setMode],
+  );
+
+  // 4. Opened with an inquiry: read it once. A new inquiry with unsaved edits keeps its draft.
+  const hasLoadedInitialRef = React.useRef(false);
   React.useEffect(() => {
-    if (resolvedInitialId) {
-      loadRecord(resolvedInitialId, resolvedInitialMode || CbsRecordFunction.SEE);
-    }
-  }, [resolvedInitialId, resolvedInitialMode, loadRecord]);
+    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
+    hasLoadedInitialRef.current = true;
+    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
+    loadRecord(resolvedInitialId, resolvedInitialMode);
+  }, [resolvedInitialId, resolvedInitialMode, loadRecord, recordOrigin, isDirty]);
 
   // 5. Validate against the save rules
   const handleValidate = React.useCallback((): boolean => {
@@ -157,14 +175,15 @@ export function useInquiryConfig(tabId?: string) {
   }, [mode]);
 
   // 6. Action operations via specialized hook
-  const { submitting, handleSubmit } = useIcActions({
+  const actions = useIcActions({
     formData,
     recordId,
-    handleValidate,
-    rebaseline,
-    resetToIdle,
+    recordOrigin,
+    setRecordOrigin,
     setMode,
-    setValidationErrors,
+    handleValidate,
+    reloadRecord,
+    resetToIdle,
   });
 
   return {
@@ -172,20 +191,20 @@ export function useInquiryConfig(tabId?: string) {
     setRecordId,
     mode,
     setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,
     loading,
-    submitting,
     rawRecord,
     isDirty,
     dirtyKeys,
     validationErrors,
     resetToIdle,
-    initDraft,
+    handleCreateNew,
     loadRecord,
     handleValidate,
-    handleSubmit,
+    ...actions,
     filterOps,
     columnOps,
     actionOps,

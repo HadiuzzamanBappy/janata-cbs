@@ -21,7 +21,7 @@ import {
   type ModelProperty,
   type PropertyType,
 } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { AUTO_WIDTH, FIELD_GENERAL_PROPERTIES_SECTION } from "../../../fields/fc-field-fields";
 import { getContextualWidgetSection } from "../../../fields/fc-widget-fields";
 import { useDesignerContext } from "../context/designer-context";
@@ -273,7 +273,7 @@ export function FieldInspector({
             onChange={handleFieldPropertyChange}
             errors={errors}
             disabled={disabled}
-            mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+            mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
             hideHeader
             layout="stacked"
             className="overflow-visible"
@@ -298,7 +298,7 @@ export function FieldInspector({
                 values={field as Record<string, unknown>}
                 onChange={handleFieldPropertyChange}
                 disabled={disabled}
-                mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+                mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
                 hideHeader
                 layout="stacked"
                 className="overflow-visible"

@@ -9,10 +9,11 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { isRecordEditable } from "@/lib/cbs-access";
 import { resolveTabGroupConfig } from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
 import { DEFAULT_FORM_DENSITY, type FormSection } from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, type CbsScreenMode } from "@/types";
 import { containerBadgeTone, FORM_DENSITY_CLASSES, useFormLayout } from "../form-layout-context";
 import { CardContainer } from "./card-container";
 
@@ -41,7 +42,7 @@ export function TabGroupContainer({
   onChange,
   errors = {},
   disabled = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
 }: TabGroupContainerProps) {
   const currentActiveId = activeTabId || tabSections[0]?.id;
   const activeSection = tabSections.find((t) => t.id === currentActiveId) || tabSections[0];
@@ -57,7 +58,7 @@ export function TabGroupContainer({
       : undefined;
 
   const { density: rootDensity } = useFormLayout();
-  const isViewMode = mode !== CbsRecordFunction.INPUT;
+  const isViewMode = !isRecordEditable(mode);
   const effectiveDensity = activeConfig.density || rootDensity || DEFAULT_FORM_DENSITY;
   const tabBodyPadding = isViewMode
     ? FORM_DENSITY_CLASSES[effectiveDensity].cardPaddingView

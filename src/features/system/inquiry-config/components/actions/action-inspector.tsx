@@ -3,7 +3,7 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import type { INQCmd } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { getActionInspectorSections } from "../../fields/ic-action-fields";
 import type { InquiryValidationErrorItem } from "../../hooks/ic-validation";
 import { InspectorEmptyState } from "../shared/inspector-empty-state";
@@ -107,7 +107,7 @@ export function ActionInspector({
             onRecordChange={(next) => onUpdateAction(selectedActionIdx, next)}
             errors={errorMap}
             disabled={disabled}
-            mode={disabled ? CbsRecordFunction.SEE : CbsRecordFunction.INPUT}
+            mode={disabled ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           />
         </div>
       </div>

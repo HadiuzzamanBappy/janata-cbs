@@ -13,7 +13,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
-import { CBS_SCREEN_MODES, CbsControlTable, CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
 import { McGeneralTab } from "./components/mc-general-tab";
 import { McJsonTab } from "./components/mc-json-tab";
 import { McPreviewTab } from "./components/mc-preview-tab";
@@ -27,6 +27,8 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
     recordId,
     setRecordId,
     mode,
+    setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,
@@ -127,16 +129,15 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       commandCode={CbsControlTable.MODEL_CONFIG}
       recordId={recordId}
       mode={mode}
+      recordOrigin={recordOrigin}
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) =>
-        fetchRecord(searchedId.toUpperCase(), CbsRecordFunction.INPUT)
-      }
+      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CBS_EDIT_MODE)}
       onCreateNew={handleCreateNew}
       onReturnToSearch={resetToIdle}
       onReset={
-        mode !== CBS_SCREEN_MODES[0] && recordId ? () => fetchRecord(recordId, mode) : undefined
+        mode === CBS_EDIT_MODE && recordId ? () => fetchRecord(recordId, CBS_EDIT_MODE) : undefined
       }
       onValidate={handleValidate}
       onSubmit={handleSubmit}
@@ -144,15 +145,16 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       onDelete={handleDelete}
       onAuthorize={handleAuthorize}
       onReverse={handleReverse}
-      onView={() => recordId && fetchRecord(recordId, CbsRecordFunction.SEE)}
-      onAmend={() => recordId && fetchRecord(recordId, CbsRecordFunction.INPUT)}
+      onView={() => recordId && fetchRecord(recordId, CBS_VIEW_MODE)}
+      onAmend={() => recordId && fetchRecord(recordId, CBS_EDIT_MODE)}
+      onEdit={() => setMode(CBS_EDIT_MODE)}
       submitting={submitting || loading}
       availableItems={[]}
       moreActions={createCopyPasteActions({
         code: CbsControlTable.MODEL_CONFIG,
         getValues: () => formData as unknown as Record<string, unknown>,
         canPaste: () => {
-          if (!isRecordEditable(mode)) return "Switch to Input mode to paste record data.";
+          if (!isRecordEditable(mode)) return "Switch to Edit to paste record data.";
           if ((baseline.PROPERTIES?.length ?? 0) > 0) {
             return "Cannot paste over a committed model.";
           }

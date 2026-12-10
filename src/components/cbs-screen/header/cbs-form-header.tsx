@@ -3,18 +3,17 @@
 import { ArrowDownToLine, Lock } from "lucide-react";
 import * as React from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { CbsAccessResult } from "@/lib/cbs-access";
+import { CBS_RECORD_ACTION, type CbsAccessResult, type CbsRecordAction } from "@/lib/cbs-access";
 import type { CbsScreenValidationError, MoreActionItem, RecordLookupItem } from "@/lib/cbs-screen";
 import { CBS_SCREEN_EVENT, resolveMoreActions } from "@/lib/cbs-screen";
 import { logger } from "@/lib/core-logger";
-import { CBS_IDLE_MODE, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_IDLE_MODE, type CbsScreenMode } from "@/types";
 import { useCbsAuthLevel } from "../cbs-auth-level";
 import { useRecordLookup } from "../hooks/use-record-lookup";
 import { ActionBtn } from "./action-btn";
 import { ActionMoreMenu } from "./action-more-menu";
-import { ActiveActions } from "./active-actions";
 import { CbsValidationChecklist } from "./cbs-validation-checklist";
-import { IdleActions } from "./idle-actions";
+import { RecordActions } from "./record-actions";
 import { RecordLookupBar } from "./record-lookup-bar";
 
 export interface CbsFormHeaderProps {
@@ -24,21 +23,10 @@ export interface CbsFormHeaderProps {
   onRecordIdChange?: (id: string) => void;
   onRecordSearch?: (id: string) => void;
   onReset?: () => void;
-  onSubmit?: () => void;
-  onHold?: () => void;
-  onDelete?: () => void;
-  onValidate?: () => void;
-  onAmend?: () => void;
-  onView?: () => void;
-  onPerformAction?: () => void;
-  onAuthorize?: () => void;
-  onReverse?: () => void;
-  onProcessAction?: () => void;
-  onReturnToSearch?: () => void;
+  /** The screen's handler for each toolbar button (`RECORD_ACTIONS`) */
+  actionHandlers: Partial<Record<CbsRecordAction, () => void>>;
   onCreateNew?: (newId?: string) => void;
   mode?: CbsScreenMode;
-  recordStatus?: string;
-  recordInputter?: string;
   submitting?: boolean;
   access: CbsAccessResult;
   moreActions?: MoreActionItem[];
@@ -59,21 +47,9 @@ export function CbsFormHeader({
   onRecordIdChange,
   onRecordSearch,
   onReset,
-  onSubmit,
-  onHold,
-  onDelete,
-  onValidate,
-  onAmend,
-  onView,
-  onPerformAction,
-  onAuthorize,
-  onReverse,
-  onProcessAction,
-  onReturnToSearch,
+  actionHandlers,
   onCreateNew,
   mode = CBS_IDLE_MODE,
-  recordStatus,
-  recordInputter,
   submitting = false,
   access,
   moreActions = [],
@@ -105,20 +81,21 @@ export function CbsFormHeader({
     setInputVal(recordId);
   }, [recordId]);
 
-  // Action 2: Chevron Dropdown open triggers server-side SBI lookup, filtered by inputVal prefix
+  // Action 2: Chevron Dropdown open runs the record finder (`GET` + `L`), filtered by inputVal prefix
+  const canFind = access.can(CBS_RECORD_ACTION.FIND);
   const handleDropdownOpenChange = React.useCallback(
     (open: boolean) => {
       setIsDropdownOpen(open);
-      if (open) {
+      if (open && canFind) {
         fetchRecordList(inputVal.trim());
       }
     },
-    [fetchRecordList, inputVal],
+    [canFind, fetchRecordList, inputVal],
   );
 
   const itemsToDisplay = lookupItems.length > 0 ? lookupItems : availableItems;
 
-  // Action 1: Typing Record ID + Enter -> Load Record in Mode 'I'
+  // Action 1: Typing Record ID + Enter -> the screen loads the record
   const handlePerformSearch = (e?: React.SubmitEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
     const query = inputVal.trim();
@@ -137,7 +114,7 @@ export function CbsFormHeader({
     onRecordIdChange?.(cleanId);
   };
 
-  // Action 3: New Button (+) -> Allocates sequence ID via 'GNI' or initializes user-defined draft
+  // Action 3: New Button (+) -> asks the core for a new ID (`GET` + `ID`), then a new record
   const handleCreateNewClick = React.useCallback(async () => {
     try {
       const candidateId = inputVal.trim();
@@ -175,35 +152,14 @@ export function CbsFormHeader({
       >
         {/* ROW 1: Minimalist CBS Action Toolbar (Breaks naturally on small widths in exact order without scroll barriers) */}
         <div className="flex flex-wrap items-center gap-1.5 px-2 py-1 border-b border-border/50 bg-background/90 text-xs">
-          {mode === CBS_IDLE_MODE ? (
-            <IdleActions
-              searchVal={inputVal}
-              command={commandCode}
-              submitting={submitting}
-              access={access}
-              onAmend={onAmend}
-              onView={onView}
-              onPerformAction={onPerformAction}
-            />
-          ) : (
-            <ActiveActions
-              mode={mode}
-              recordStatus={recordStatus}
-              recordInputter={recordInputter}
-              command={commandCode}
-              recordId={recordId || inputVal}
-              submitting={submitting}
-              access={access}
-              onSubmit={onSubmit}
-              onValidate={onValidate}
-              onHold={onHold}
-              onDelete={onDelete}
-              onAuthorize={onAuthorize}
-              onReverse={onReverse}
-              onProcessAction={onProcessAction}
-              onReturnToSearch={onReturnToSearch}
-            />
-          )}
+          <RecordActions
+            mode={mode}
+            command={commandCode}
+            recordId={mode === CBS_IDLE_MODE ? inputVal : recordId || inputVal}
+            submitting={submitting}
+            access={access}
+            handlers={actionHandlers}
+          />
 
           <span className="h-4 w-px bg-border/60 mx-1 hidden sm:inline-block" />
 
@@ -216,8 +172,8 @@ export function CbsFormHeader({
             />
           </div>
 
-          {/* Validation Checklist Indicator & Drawer (visible only in active edit mode 'I') */}
-          {mode === CbsRecordFunction.INPUT && validationErrors.length > 0 && (
+          {/* Validation Checklist Indicator & Drawer (visible only in EDIT) */}
+          {mode === CBS_EDIT_MODE && validationErrors.length > 0 && (
             <>
               <span className="h-4 w-px bg-border/60 mx-1 hidden sm:inline-block" />
               <CbsValidationChecklist
@@ -275,14 +231,14 @@ export function CbsFormHeader({
               submitting={submitting}
               loadingItems={lookupLoading}
               generatingId={generatingId}
-              canCreate={access.canInput}
+              canCreate={access.can(CBS_RECORD_ACTION.NEW_ID)}
             />
           ) : (
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="font-mono text-2xs font-bold px-2 py-0.5 rounded-xs border border-border bg-background text-foreground shrink-0 shadow-2xs flex items-center gap-1.5">
                 <Lock className="size-3 text-muted-foreground" />
                 {inputVal.trim() ||
-                  (mode === CbsRecordFunction.INPUT && !inputVal.trim()
+                  (mode === CBS_EDIT_MODE && !inputVal.trim()
                     ? "NEW"
                     : commandCode
                       ? `[${commandCode}]`

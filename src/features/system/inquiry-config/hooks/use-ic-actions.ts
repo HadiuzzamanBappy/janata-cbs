@@ -2,110 +2,86 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { useIdempotentSend } from "@/components/cbs-screen";
+import { useRecordLifecycle } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
 import { sanitizeInquiryConfigRecord } from "@/lib/data-parsers";
-import { type InquiryConfigRecord, isApiSuccess } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction, type CbsScreenMode } from "@/types";
-import type { InquiryValidationErrorItem } from "./ic-validation";
+import type { InquiryConfigRecord } from "@/lib/data-schemas";
+import { CbsControlTable, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
 
 export interface UseIcActionsOptions {
   formData: InquiryConfigRecord;
   recordId: string;
-  handleValidate: () => boolean;
-  rebaseline: () => void;
-  resetToIdle: () => void;
+  recordOrigin: CbsRecordOrigin | null;
+  setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
   setMode: (mode: CbsScreenMode) => void;
-  setValidationErrors: (errors: InquiryValidationErrorItem[]) => void;
+  handleValidate: () => boolean;
+  /** The screen's read of the inquiry; false when the core no longer has it. */
+  reloadRecord: (id: string) => Promise<boolean>;
+  resetToIdle: () => void;
 }
 
+/**
+ * The inquiry designer's record actions on `useRecordLifecycle`. Only Commit needs a complete
+ * definition; Hold parks work in progress, and the rest act on the stored record.
+ */
 export function useIcActions({
   formData,
   recordId,
-  handleValidate,
-  rebaseline,
-  resetToIdle,
+  recordOrigin,
+  setRecordOrigin,
   setMode,
-  setValidationErrors,
+  handleValidate,
+  reloadRecord,
+  resetToIdle,
 }: UseIcActionsOptions) {
-  const [submitting, setSubmitting] = React.useState<boolean>(false);
-  const { sendMutation } = useIdempotentSend();
   const queryClient = useQueryClient();
-
-  const handleSubmit = React.useCallback(
-    async (funcCode: CbsRecordFunction = CbsRecordFunction.INPUT) => {
-      // The record key is the inquiry ID (e.g. GET.BRANCH) — never the target controller.
-      const targetId = recordId.trim().toUpperCase();
-      if (!targetId) {
-        toast.add({
-          title: "Missing Inquiry ID",
-          description: "Enter or open an inquiry ID before performing this operation.",
-          type: "error",
-        });
-        return false;
-      }
-
-      // Only a commit (I) needs a complete definition; H parks work-in-progress,
-      // and A/D/R act on the stored record, not on the form.
-      if (funcCode === CbsRecordFunction.INPUT && !handleValidate()) return false;
-
-      setSubmitting(true);
-      try {
-        const sanitized = sanitizeInquiryConfigRecord(formData);
-
-        const payload =
-          funcCode === CbsRecordFunction.AUTHORIZE
-            ? cbs.inquiryConfig.authorize(targetId)
-            : funcCode === CbsRecordFunction.DELETE
-              ? cbs.inquiryConfig.delete(targetId)
-              : funcCode === CbsRecordFunction.HOLD
-                ? cbs.inquiryConfig.hold(targetId, sanitized)
-                : funcCode === CbsRecordFunction.REVERSE
-                  ? cbs.inquiryConfig.reverse(targetId)
-                  : cbs.inquiryConfig.save(sanitized, { recordId: targetId });
-
-        const res = await sendMutation(payload);
-        if (isApiSuccess(res)) {
-          toast.add({
-            title: "Operation Successful",
-            description: `Inquiry ${targetId} processed successfully (${funcCode}).`,
-            type: "success",
-          });
-
-          rebaseline();
-          broadcastRecordMutation(CbsControlTable.INQUIRY_CONFIG, targetId);
-          await queryClient.invalidateQueries({ queryKey: cbsQueries.inquiryConfig.schemaRootKey });
-          setValidationErrors([]);
-
-          if (funcCode === CbsRecordFunction.HOLD) {
-            setMode(CbsRecordFunction.HOLD);
-          } else {
-            resetToIdle();
-          }
-          return true;
-        }
-
-        return false; // the transport already notified the user
-      } catch {
-        return false;
-      } finally {
-        setSubmitting(false);
-      }
+  const onSuccess = React.useCallback(
+    (id: string) => {
+      broadcastRecordMutation(CbsControlTable.INQUIRY_CONFIG, id);
+      void queryClient.invalidateQueries({ queryKey: cbsQueries.inquiryConfig.schemaRootKey });
     },
-    [
-      formData,
-      recordId,
-      handleValidate,
-      rebaseline,
-      queryClient,
-      setValidationErrors,
-      setMode,
-      resetToIdle,
-      sendMutation,
-    ],
+    [queryClient],
   );
 
-  return { submitting, handleSubmit };
+  const { submitting, commit, hold, authorize, remove, reverse } = useRecordLifecycle({
+    payloads: cbs.inquiryConfig,
+    title: "INQUIRY",
+    origin: recordOrigin,
+    setOrigin: setRecordOrigin,
+    setMode,
+    reload: reloadRecord,
+    onGone: resetToIdle,
+    onSuccess,
+  });
+
+  return React.useMemo(() => {
+    // The record key is the inquiry ID (e.g. GET.BRANCH), never the target controller
+    const targetId = (): string | null => {
+      const id = recordId.trim().toUpperCase();
+      if (id) return id;
+      toast.add({
+        title: "Missing Inquiry ID",
+        description: "Enter or open an inquiry ID before performing this operation.",
+        type: "error",
+      });
+      return null;
+    };
+    const withId = (action: (id: string) => Promise<boolean>) => async () => {
+      const id = targetId();
+      if (id) await action(id);
+    };
+    return {
+      submitting,
+      handleSubmit: async () => {
+        const id = targetId();
+        if (id && handleValidate()) await commit(id, sanitizeInquiryConfigRecord(formData));
+      },
+      handleHold: withId((id) => hold(id, sanitizeInquiryConfigRecord(formData))),
+      handleAuthorize: withId(authorize),
+      handleDelete: withId(remove),
+      handleReverse: withId(reverse),
+    };
+  }, [recordId, submitting, handleValidate, commit, formData, hold, authorize, remove, reverse]);
 }

@@ -73,13 +73,6 @@ const INVALIDATABLE_CONTROLS: ReadonlySet<string> = new Set<string>([
   CbsControlTable.MENU,
 ]);
 
-const MUTATION_RECORD_FUNCTIONS: ReadonlySet<string> = new Set<string>([
-  CbsRecordFunction.INPUT,
-  CbsRecordFunction.AUTHORIZE,
-  CbsRecordFunction.DELETE,
-  CbsRecordFunction.REVERSE,
-]);
-
 /* -------------------------------------------------------------------------- */
 /* Cache Key & Specification Descriptor Resolution                            */
 /* -------------------------------------------------------------------------- */
@@ -133,10 +126,7 @@ export async function autoInvalidateOnMutation(target: {
   const ctrl = (target.controlName || "").toUpperCase().trim();
   if (!INVALIDATABLE_CONTROLS.has(ctrl)) return 0;
 
-  const recFunc = (target.recordFunction || "").toUpperCase().trim();
-  if (!isCbsMutationRequest(reqType) && !MUTATION_RECORD_FUNCTIONS.has(recFunc)) {
-    return 0;
-  }
+  if (!isCbsMutationRequest(reqType)) return 0;
 
   // Spec keys are the record ID, which can differ from the ID the data names (model `USER.MGT`
   // has TABLENAME `USER_MGT`), so both are cleared.

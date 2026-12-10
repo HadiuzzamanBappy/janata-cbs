@@ -1,8 +1,10 @@
 import {
+  CBS_EDIT_LETTER,
+  CBS_EDIT_MODE,
   CBS_FUNCTION_CODES,
   CBS_IDLE_MODE,
+  CBS_VIEW_MODE,
   type CbsCommandLetter,
-  CbsRecordFunction,
   type CbsScreenMode,
 } from "@/types";
 import { resolveCommandAlias, resolveCommandTitle } from "../registry/alias";
@@ -91,12 +93,14 @@ export class FormCommandHandler implements CommandHandler {
       }
     }
 
-    // Screen mode resolution:
-    // 1. With recordId: use explicit function code, or default to "S" (standard view)
-    // 2. Without recordId (bare model, zero-auth comma, or function code only): strictly loads model in IDLE state (record lookup / search prompt)
-    const screenMode: CbsScreenMode = recordId
-      ? functionCode || CbsRecordFunction.SEE
-      : CBS_IDLE_MODE;
+    // Screen state asked for: with a record ID, `I` asks for EDIT (the loaded record decides) and
+    // any other letter, or none, opens VIEW; without one (bare model, zero-auth comma, or a letter
+    // only) the form opens in IDLE on the record lookup.
+    const screenMode: CbsScreenMode = !recordId
+      ? CBS_IDLE_MODE
+      : functionCode === CBS_EDIT_LETTER
+        ? CBS_EDIT_MODE
+        : CBS_VIEW_MODE;
     const displayTitle = recordId ? `${appTitle} #${recordId}` : appTitle;
 
     return {

@@ -10,7 +10,7 @@
  * 5. Reversible Keystroke Dirty Tracking (evaluateDirty: returns to clean when value is reverted)
  * 6. Baseline Snapshot & Rebaseline Lifecycle (createBaseline & rebaseline)
  * 7. Line-by-Line Myers Text Diff (computeLineDiff: insert, delete, equal with line counts)
- * 8. Record Save Data (recordSaveData: new entry sends every field, amendment only its changes)
+ * 8. Loaded State (resolveLoadedState: the record read decides the origin and the state)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-record.ts
@@ -21,9 +21,11 @@ import {
   computeLineDiff,
   createBaseline,
   evaluateDirty,
+  NO_UPDATE_RIGHT_REASON,
   rebaseline,
-  recordSaveData,
+  resolveLoadedState,
 } from "@/lib/cbs-record";
+import { CBS_EDIT_MODE, CBS_IDLE_MODE, CBS_RECORD_ORIGIN, CBS_VIEW_MODE } from "@/types";
 
 interface TestCase {
   title: string;
@@ -186,23 +188,45 @@ async function runSuite() {
       diffResult.items.some((i) => i.type === "insert" && i.text.includes("75000")),
   );
 
-  // ── 7. Record Save Data (recordSaveData) ──
-  // Regression: "New" after a loaded record kept that record as the baseline, so the new record
-  // was saved as a diff against it and every field equal to the old record's was left out.
-  console.log("\n── 7. Record Save Data (recordSaveData) ──");
-  const recordA = { branchCode: "001", currency: "BDT", accountTitle: "Record A" };
-  const recordB = { branchCode: "001", currency: "BDT", accountTitle: "Record B" };
-  const newEntry = recordSaveData({}, recordB, true);
-  const amendment = recordSaveData(recordA, recordB, true);
-  const unchanged = recordSaveData(recordA, recordA, true);
-  recordTest(
-    "7.1 A new entry (empty baseline) sends every field; an amendment sends only its changes; an unchanged amendment sends the record",
-    { baselineA: recordA, draftB: recordB },
-    { newEntry, amendment, unchanged },
-    JSON.stringify(newEntry) === JSON.stringify(recordB) &&
-      JSON.stringify(amendment) === JSON.stringify({ accountTitle: "Record B" }) &&
-      JSON.stringify(unchanged) === JSON.stringify(recordA),
-  );
+  // ── 7. Loaded State (resolveLoadedState) ──
+  // A requested state is a request: the record read answers it, in OpsForm and every designer
+  console.log("\n── 7. Loaded State (resolveLoadedState) ──");
+  const loadedCases = [
+    {
+      title: "7.1 A found record asked for in EDIT, with the U right, opens loaded in EDIT",
+      input: { found: true, requested: CBS_EDIT_MODE, canUpdate: true },
+      expected: { origin: CBS_RECORD_ORIGIN.LOADED, mode: CBS_EDIT_MODE },
+    },
+    {
+      title:
+        "7.2 A found record asked for in EDIT, without the U right, opens in VIEW with the reason",
+      input: { found: true, requested: CBS_EDIT_MODE, canUpdate: false },
+      expected: {
+        origin: CBS_RECORD_ORIGIN.LOADED,
+        mode: CBS_VIEW_MODE,
+        reason: NO_UPDATE_RIGHT_REASON,
+      },
+    },
+    {
+      title: "7.3 A found record asked for in VIEW opens loaded in VIEW, with no reason",
+      input: { found: true, requested: CBS_VIEW_MODE, canUpdate: false },
+      expected: { origin: CBS_RECORD_ORIGIN.LOADED, mode: CBS_VIEW_MODE },
+    },
+    {
+      title: "7.4 A missing record asked for in EDIT starts a new record in EDIT",
+      input: { found: false, requested: CBS_EDIT_MODE, canUpdate: false },
+      expected: { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE },
+    },
+    {
+      title: "7.5 A missing record asked for in VIEW goes back to IDLE",
+      input: { found: false, requested: CBS_VIEW_MODE, canUpdate: true },
+      expected: { origin: null, mode: CBS_IDLE_MODE },
+    },
+  ] as const;
+  for (const c of loadedCases) {
+    const out = resolveLoadedState(c.input);
+    recordTest(c.title, c.input, out, JSON.stringify(out) === JSON.stringify(c.expected));
+  }
 
   // Consolidated Summary
   const passedTests = testCases.filter((t) => t.passed).length;

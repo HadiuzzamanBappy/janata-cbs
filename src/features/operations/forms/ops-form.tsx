@@ -3,14 +3,14 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { CbsErrorState, CbsScreenScaffold } from "@/components/cbs-screen";
-import { resolveRecordStatus } from "@/lib/cbs-access";
+import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
 import {
   type CbsScreenProps,
   createCopyPasteActions,
   getDefaultMoreActions,
 } from "@/lib/cbs-screen";
 import type { AuditData } from "@/lib/data-schemas";
-import { CBS_IDLE_MODE, CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE } from "@/types";
 import { FormSkeleton } from "./components/form-skeleton";
 import { useFormActions } from "./hooks/use-form-actions";
 import { useFormMutations } from "./hooks/use-form-mutations";
@@ -32,14 +32,14 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
   const {
     screenMode,
     setScreenMode,
+    recordOrigin,
+    setRecordOrigin,
     searchRecordId,
     setSearchRecordId,
     values,
     setValue,
     setValues,
     hydrate,
-    baseline,
-    rebaseline,
     errors,
     isDirty,
     validate,
@@ -55,39 +55,34 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     setSearchRecordId,
     screenMode,
     setScreenMode,
+    recordOrigin,
+    setRecordOrigin,
+    isDirty,
     hydrate,
     clearForm,
     validate,
   });
 
-  // The record's audit as the core sent it, and its effective status (`resolveRecordStatus`: NEW
-  // for an entry with no audit yet, AU / UA worked out when the core sends an empty status). The
-  // panel shows that status, and the Authorize / Reverse choice reads it, as the action bar does.
+  // The record's audit as the core sent it; its status is the core's, or NEW for a new record
   const loadedAudit = values.auditData as AuditData | undefined;
-  const recordStatus = resolveRecordStatus(loadedAudit, screenMode);
+  const recordStatus = resolveRecordStatus(loadedAudit, recordOrigin);
   const shownAudit: AuditData = {
     ...loadedAudit,
     recStatus: (recordStatus || undefined) as AuditData["recStatus"],
   };
 
-  // 4. CBS Transactional Mutations (Commit, Hold, Delete, Authorize/Reverse)
-  const { loadRecordData } = actions;
-  const reloadRecord = React.useCallback(
-    (recordId: string) => loadRecordData(recordId, screenMode, { quiet: true }),
-    [loadRecordData, screenMode],
-  );
+  // 4. Record actions (Commit, Hold, Delete, Authorize, Reverse), each followed by a re-read
   const mutations = useFormMutations({
     modelCode,
     schema,
     searchRecordId,
-    screenMode,
     values,
-    baseline,
-    recordStatus,
+    recordOrigin,
+    setRecordOrigin,
+    setScreenMode,
     validate,
-    rebaseline,
     clearForm,
-    reloadRecord,
+    reloadRecord: actions.reloadRecord,
   });
 
   const validationErrors = React.useMemo(() => {
@@ -118,6 +113,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       title={schema.title}
       commandCode={command.trim().toUpperCase()}
       mode={screenMode}
+      recordOrigin={recordOrigin}
       recordId={searchRecordId}
       isDirty={isDirty}
       auditContext={loadedAudit}
@@ -126,13 +122,13 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       onCreateNew={actions.handleCreateNew}
       onAmend={actions.handleAmend}
       onView={actions.handleView}
-      onPerformAction={actions.handlePerformAction}
+      onEdit={actions.handleEdit}
+      onReturnToSearch={clearForm}
       onHold={mutations.handleHold}
       onDelete={mutations.handleDelete}
       onAuthorize={mutations.handleAuthorize}
       onReverse={mutations.handleReverse}
-      onReturnToSearch={clearForm}
-      onReset={screenMode !== CBS_IDLE_MODE ? revertForm : undefined}
+      onReset={screenMode === CBS_EDIT_MODE ? revertForm : undefined}
       onSubmit={mutations.handleSubmit}
       onValidate={actions.handleValidate}
       submitting={mutations.submitting}
@@ -142,7 +138,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
         ...createCopyPasteActions({
           code: modelCode,
           getValues: () => values,
-          canPaste: () => screenMode === CbsRecordFunction.INPUT,
+          canPaste: () => screenMode === CBS_EDIT_MODE,
           onPaste: (copied) =>
             setValues({
               ...copied,
@@ -157,7 +153,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
         values={values}
         onChange={setValue}
         errors={errors}
-        disabled={mutations.submitting || screenMode === CbsRecordFunction.SEE}
+        disabled={mutations.submitting || !isRecordEditable(screenMode)}
         mode={screenMode}
         auditData={shownAudit}
         showAuditSection

@@ -1,4 +1,4 @@
-import type { CbsRecordFunction } from "@/types";
+import { CbsRecordFunction } from "@/types";
 import type { CommandGuideInfo, RidashOption } from "../types";
 
 interface CommandGuidanceProps {
@@ -56,10 +56,10 @@ export function CommandGuidance({
         </span>
       )}
 
-      {guideInfo.typedFn && !hasRight(guideInfo.typedFn as CbsRecordFunction) && (
+      {guideInfo.typedFn && !hasRight(CbsRecordFunction.SEE) && (
         <div className="text-3xs text-destructive font-medium mt-0.5 flex items-center gap-1">
           <span>⚠ Access Denied:</span>
-          <span>You do not have '{guideInfo.typedFn}' function permission.</span>
+          <span>Opening a record needs the '{CbsRecordFunction.SEE}' right.</span>
         </div>
       )}
     </div>

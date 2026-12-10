@@ -2,19 +2,29 @@
  * Canonical CBS UI Screen & Workspace Presentation Modes
  */
 
-import { CBS_FUNCTION_CODES, type CbsCommandLetter } from "./access";
-
-/** Screen mode before any record function is chosen (search / landing state). */
+/** A form with no record open: the record lookup. */
 export const CBS_IDLE_MODE = "IDLE" as const;
-export type CbsIdleMode = typeof CBS_IDLE_MODE;
+/** A record open read-only, with the actions that work on it (Edit, Authorize, Reverse, Delete). */
+export const CBS_VIEW_MODE = "VIEW" as const;
+/** A record (new or loaded) open for editing, with Commit and Hold. */
+export const CBS_EDIT_MODE = "EDIT" as const;
 
 /**
- * Resulting UI screen display mode: `CBS_IDLE_MODE` or a command letter
- * ("S" | "I" | "D" | "A" | "R" | "H" | "L"). The send-only functions (`ID`, `Q`, `N`, `U`, `M`)
- * are never modes.
+ * The three states of a form. Each kind of screen owns its states: an inquiry has
+ * `CBS_INQUIRY_STEP`. Record function letters are never screen states.
  */
-export const CBS_SCREEN_MODES = [CBS_IDLE_MODE, ...CBS_FUNCTION_CODES] as const;
-export type CbsScreenMode = CbsIdleMode | CbsCommandLetter;
+export const CBS_SCREEN_MODES = [CBS_IDLE_MODE, CBS_VIEW_MODE, CBS_EDIT_MODE] as const;
+export type CbsScreenMode = (typeof CBS_SCREEN_MODES)[number];
+
+/**
+ * Where the open record came from, set once when it opens: `new` (a new ID, never saved, so
+ * Commit inserts) or `loaded` (the core returned it, so Commit updates). `null` with no record.
+ */
+export const CBS_RECORD_ORIGIN = {
+  NEW: "new",
+  LOADED: "loaded",
+} as const;
+export type CbsRecordOrigin = (typeof CBS_RECORD_ORIGIN)[keyof typeof CBS_RECORD_ORIGIN];
 
 /**
  * Workspace rendering display targets:

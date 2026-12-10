@@ -2,101 +2,61 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { useIdempotentSend } from "@/components/cbs-screen";
+import { useRecordLifecycle } from "@/components/cbs-screen";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { sanitizeMenuTreeRecord } from "@/lib/data-parsers";
-import {
-  isApiSuccess,
-  type MenuDesignerValidationError,
-  type MenuTreeRecord,
-} from "@/lib/data-schemas";
+import type { MenuTreeRecord } from "@/lib/data-schemas";
+import type { CbsRecordOrigin, CbsScreenMode } from "@/types";
 
 export interface UseMdActionsOptions {
   formData: MenuTreeRecord;
   recordId: string;
+  recordOrigin: CbsRecordOrigin | null;
+  setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
+  setMode: (mode: CbsScreenMode) => void;
   handleValidate: () => boolean;
-  rebaseline: () => void;
-  setValidationErrors: (errors: MenuDesignerValidationError[]) => void;
-  reset: () => void;
+  /** The screen's read of the tree; false when the core no longer has it. */
+  reloadTree: (id: string) => Promise<boolean>;
+  resetToIdle: () => void;
 }
 
+/** Commit (the whole sanitized tree) and Authorize on `useRecordLifecycle`; the sidebar refetches. */
 export function useMdActions({
   formData,
   recordId,
+  recordOrigin,
+  setRecordOrigin,
+  setMode,
   handleValidate,
-  rebaseline,
-  setValidationErrors,
-  reset,
+  reloadTree,
+  resetToIdle,
 }: UseMdActionsOptions) {
-  const [submitting, setSubmitting] = React.useState(false);
-  const { sendMutation } = useIdempotentSend();
   const queryClient = useQueryClient();
-
-  const invalidateMenuCaches = React.useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: cbsQueries.menuTree.active().queryKey });
+  const onSuccess = React.useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: cbsQueries.menuTree.active().queryKey });
   }, [queryClient]);
 
-  const handleSubmit = React.useCallback(async () => {
-    if (!handleValidate()) return false;
+  const { submitting, commit, authorize } = useRecordLifecycle({
+    payloads: cbs.menuTree,
+    title: "MENU.TREE",
+    origin: recordOrigin,
+    setOrigin: setRecordOrigin,
+    setMode,
+    reload: reloadTree,
+    onGone: resetToIdle,
+    onSuccess,
+  });
 
-    setSubmitting(true);
-    try {
-      const wireData = sanitizeMenuTreeRecord(formData);
-      const json = await sendMutation(
-        cbs.menuTree.save(wireData, {
-          recordId: formData.recordId || recordId,
-        }),
-        {
-          successTitle: "Navigation Tree Committed",
-          successMessage: `Saved hierarchy ${formData.recordId || recordId} to MENU.TREE`,
-        },
-      );
-
-      if (isApiSuccess(json)) {
-        rebaseline();
-        await invalidateMenuCaches();
-        setValidationErrors([]);
-        reset();
-        return true;
-      }
-      return false;
-    } catch {
-      return false; // the transport already notified the user
-    } finally {
-      setSubmitting(false);
-    }
-  }, [
-    formData,
-    recordId,
-    reset,
-    rebaseline,
-    invalidateMenuCaches,
-    handleValidate,
-    setValidationErrors,
-    sendMutation,
-  ]);
-
-  const handleAuthorize = React.useCallback(async () => {
-    if (!recordId.trim()) return false;
-    setSubmitting(true);
-    try {
-      const json = await sendMutation(cbs.menuTree.authorize(recordId.trim().toUpperCase()), {
-        successTitle: "Navigation Tree Authorized",
-        successMessage: `Authorized live menu tree #${recordId}`,
-      });
-      if (isApiSuccess(json)) {
-        rebaseline();
-        await invalidateMenuCaches();
-        reset();
-        return true;
-      }
-      return false;
-    } catch {
-      return false; // the transport already notified the user
-    } finally {
-      setSubmitting(false);
-    }
-  }, [recordId, reset, rebaseline, invalidateMenuCaches, sendMutation]);
-
-  return { submitting, handleSubmit, handleAuthorize };
+  return React.useMemo(() => {
+    const id = recordId.trim().toUpperCase();
+    return {
+      submitting,
+      handleSubmit: async () => {
+        if (id && handleValidate()) await commit(id, sanitizeMenuTreeRecord(formData));
+      },
+      handleAuthorize: async () => {
+        if (id) await authorize(id);
+      },
+    };
+  }, [recordId, submitting, handleValidate, commit, formData, authorize]);
 }

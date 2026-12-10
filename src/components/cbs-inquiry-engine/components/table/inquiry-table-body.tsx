@@ -149,7 +149,7 @@ const InquiryRecord = React.memo(function InquiryRecord({
               striped ? "bg-muted/95" : "bg-card/95",
             )}
           >
-            <InquiryRowActions actions={actions} row={row} user={user} />
+            <InquiryRowActions actions={actions} user={user} />
           </td>
         )}
       </tr>

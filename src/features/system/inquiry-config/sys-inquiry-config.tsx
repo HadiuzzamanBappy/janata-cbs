@@ -5,7 +5,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenProps, CbsScreenTab } from "@/lib/cbs-screen";
-import { CBS_IDLE_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
 import { IcActionsTab } from "./components/ic-actions-tab";
 import { IcColumnsTab } from "./components/ic-columns-tab";
 import { IcFilterTab } from "./components/ic-filter-tab";
@@ -21,6 +21,8 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
     recordId,
     setRecordId,
     mode,
+    setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,
@@ -30,10 +32,14 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
     rawRecord,
     validationErrors,
     resetToIdle,
-    initDraft,
+    handleCreateNew,
     loadRecord,
     handleValidate,
     handleSubmit,
+    handleHold,
+    handleDelete,
+    handleAuthorize,
+    handleReverse,
     filterOps,
     columnOps,
     actionOps,
@@ -146,23 +152,25 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
       commandCode={CbsControlTable.INQUIRY_CONFIG}
       recordId={recordId || formData.INQInfo?.controllerName}
       mode={mode}
+      recordOrigin={recordOrigin}
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) =>
-        loadRecord(searchedId.toUpperCase(), CbsRecordFunction.INPUT)
-      }
-      onCreateNew={(newId?: string) => newId && initDraft(newId.toUpperCase())}
+      onRecordSearch={(searchedId: string) => loadRecord(searchedId, CBS_EDIT_MODE)}
+      onCreateNew={handleCreateNew}
       onReturnToSearch={resetToIdle}
-      onReset={mode !== CBS_IDLE_MODE && recordId ? () => loadRecord(recordId, mode) : undefined}
-      onAmend={() => recordId && loadRecord(recordId, CbsRecordFunction.INPUT)}
-      onView={() => recordId && loadRecord(recordId, CbsRecordFunction.SEE)}
+      onReset={
+        mode === CBS_EDIT_MODE && recordId ? () => loadRecord(recordId, CBS_EDIT_MODE) : undefined
+      }
+      onAmend={() => recordId && loadRecord(recordId, CBS_EDIT_MODE)}
+      onView={() => recordId && loadRecord(recordId, CBS_VIEW_MODE)}
+      onEdit={() => setMode(CBS_EDIT_MODE)}
       onValidate={handleValidate}
-      onSubmit={() => handleSubmit(CbsRecordFunction.INPUT)}
-      onHold={() => handleSubmit(CbsRecordFunction.HOLD)}
-      onDelete={() => handleSubmit(CbsRecordFunction.DELETE)}
-      onAuthorize={() => handleSubmit(CbsRecordFunction.AUTHORIZE)}
-      onReverse={() => handleSubmit(CbsRecordFunction.REVERSE)}
+      onSubmit={handleSubmit}
+      onHold={handleHold}
+      onDelete={handleDelete}
+      onAuthorize={handleAuthorize}
+      onReverse={handleReverse}
       submitting={submitting || loading}
       availableItems={[]}
       variant="system"

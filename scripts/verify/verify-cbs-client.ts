@@ -3,12 +3,14 @@
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * capability exposed by the canonical `cbs` facade with explicit Input and Output visualization:
- * 1. cbs.model(control) - Universal CRUD lifecycle (get, list, searchIds, getNewId, save, authorize, delete, hold, reverse)
- * 2. cbs.branch, cbs.control, cbs.menu, cbs.menuTree - System directory models
- * 3. cbs.modelConfig, cbs.formConfig, cbs.inquiryConfig - Meta-config protocol overrides
- * 4. cbs.inquiry - Runtime inquiry query execution (INQ)
+ * 1. cbs.model(control) - one method per request pair (get, list, searchIds, getNewId, insert,
+ *    update, hold, authorize, delete, reverse); lists send queryData with lookupPageSize
+ * 2. cbs.branch, cbs.control, cbs.menu, cbs.menuTree (the main menu is MENU.ONE)
+ * 3. cbs.modelConfig, cbs.formConfig, cbs.inquiryConfig - the same verbs on the config tables
+ * 4. cbs.inquiry - Runtime inquiry search (GET + Q)
  * 6. cbs.send - Universal transport dispatcher (pre-flight validation, HTTP dispatch, 401 handling, cancellation,
- *    single notification per failure), and form loading (one GFC per form, no model-only form)
+ *    single notification per failure), and form loading (one CONFIG.FORM read per form, no
+ *    model-only form)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-client.ts
@@ -17,8 +19,16 @@
 import { z } from "zod";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { registerCommandAdapter } from "@/lib/cbs-command";
+import { clientConfig } from "@/lib/core-config";
 import type { CbsWirePayload } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import {
+  CBS_MAIN_MENU_ID,
+  CbsControlTable,
+  CbsListMode,
+  CbsRecordFunction,
+  CbsRequestType,
+  isAllowedPair,
+} from "@/types";
 
 interface TestCase {
   title: string;
@@ -55,231 +65,153 @@ async function runSuite() {
   console.log(" Pattern      : Single Unique Test per Client Capability with Visible Wire IO");
   console.log("================================================================================");
 
-  // --- 1. cbs.model (Universal CRUD Lifecycle Engine) ---
+  // --- 1. cbs.model (one method per pair of CBS_REQUEST_PAIRS) ---
   console.log("\n── 1. Universal Model Engine (cbs.model) ──");
   const account = cbs.model("ACCOUNT");
-
-  // 1.1 GET
-  const getPayload = account.get("10001");
-  recordTest(
-    "1.1 cbs.model.get: Builds GET/SEE wire envelope",
-    'account.get("10001")',
-    getPayload,
-    getPayload.requestType === CbsRequestType.GET &&
-      getPayload.recordFunction === CbsRecordFunction.SEE &&
-      getPayload.recordId === "10001",
-  );
-
-  // 1.1b GET with explicit recordFunction
-  const getAuthPayload = account.get("10001", { recordFunction: CbsRecordFunction.AUTHORIZE });
-  recordTest(
-    "1.1b cbs.model.get: Builds GET envelope with custom recordFunction (e.g. AUTHORIZE)",
-    'account.get("10001", { recordFunction: CbsRecordFunction.AUTHORIZE })',
-    getAuthPayload,
-    getAuthPayload.requestType === CbsRequestType.GET &&
-      getAuthPayload.recordFunction === CbsRecordFunction.AUTHORIZE &&
-      getAuthPayload.recordId === "10001",
-  );
-
-  // 1.2 LIST
-  const listPayload = account.list({ criteria: { branch: "0101" } });
-  recordTest(
-    "1.2 cbs.model.list: Builds GRL/LIST wire envelope with criteria",
-    'account.list({ criteria: { branch: "0101" } })',
-    listPayload,
-    listPayload.requestType === CbsRequestType.GRL &&
-      listPayload.recordFunction === CbsRecordFunction.LIST &&
-      (listPayload.data as Record<string, unknown>)?.branch === "0101",
-  );
-
-  // 1.3 SEARCH IDS
-  const searchPayload = account.searchIds({ recordId: "100" });
-  recordTest(
-    "1.3 cbs.model.searchIds: Builds SBI/LIST lookup wire envelope",
-    'account.searchIds({ recordId: "100" })',
-    searchPayload,
-    searchPayload.requestType === CbsRequestType.SBI &&
-      searchPayload.recordFunction === CbsRecordFunction.LIST &&
-      searchPayload.recordId === "100",
-  );
-
-  // 1.4 GET NEW ID
-  const newIdPayload = account.getNewId();
-  recordTest(
-    "1.4 cbs.model.getNewId: Builds GNI/INPUT sequence allocation envelope",
-    "account.getNewId()",
-    newIdPayload,
-    newIdPayload.requestType === CbsRequestType.GNI &&
-      newIdPayload.recordFunction === CbsRecordFunction.INPUT,
-  );
-
-  // 1.5 SAVE / COMMIT
   const sampleIdemUuid = "550e8400-e29b-41d4-a716-446655440000";
-  const savePayload = account.save(
-    { title: "Savings A/C" },
-    { recordId: "10001", idempotencyKey: sampleIdemUuid },
-  );
+  const draft = { title: "Savings A/C" };
+  const pairOf = (p: CbsWirePayload) => `${p.requestType} ${p.recordFunction}`;
+  const inPairs = (p: CbsWirePayload) => isAllowedPair(p.requestType, p.recordFunction);
+
+  const methods = {
+    get: account.get(" 10001 "),
+    getNewId: account.getNewId(),
+    insert: account.insert(draft, { recordId: "10001", idempotencyKey: sampleIdemUuid }),
+    update: account.update(draft, { recordId: "10001", idempotencyKey: sampleIdemUuid }),
+    hold: account.hold("10001", draft),
+    authorize: account.authorize("10001"),
+    delete: account.delete("10001"),
+    reverse: account.reverse("10001"),
+  };
+  const sent = Object.fromEntries(Object.entries(methods).map(([name, p]) => [name, pairOf(p)]));
   recordTest(
-    "1.5 cbs.model.save: Builds PUT/INPUT envelope with data & UUID idempotencyKey",
-    `account.save({ title: "Savings A/C" }, { recordId: "10001", idempotencyKey: "${sampleIdemUuid}" })`,
-    savePayload,
-    savePayload.requestType === CbsRequestType.PUT &&
-      savePayload.recordFunction === CbsRecordFunction.INPUT &&
-      savePayload.idempotencyKey === sampleIdemUuid &&
-      (savePayload.data as Record<string, unknown>)?.title === "Savings A/C",
+    "1.1 Each factory method sends its pair from CBS_REQUEST_PAIRS: get GET S, getNewId GET ID, insert PUT N, update PUT U, hold PUT H, authorize PUT A, delete DEL D, reverse REV R",
+    Object.keys(methods),
+    sent,
+    Object.values(methods).every(inPairs) &&
+      JSON.stringify(sent) ===
+        JSON.stringify({
+          get: "GET S",
+          getNewId: "GET ID",
+          insert: "PUT N",
+          update: "PUT U",
+          hold: "PUT H",
+          authorize: "PUT A",
+          delete: "DEL D",
+          reverse: "REV R",
+        }) &&
+      methods.get.recordId === "10001" &&
+      !("save" in account) &&
+      !("upsert" in account),
   );
 
-  // 1.6 AUTHORIZE
-  const authPayload = account.authorize("10001");
   recordTest(
-    "1.6 cbs.model.authorize: Builds AUT/AUTHORIZE approval envelope",
-    'account.authorize("10001")',
-    authPayload,
-    authPayload.requestType === CbsRequestType.AUT &&
-      authPayload.recordFunction === CbsRecordFunction.AUTHORIZE &&
-      authPayload.recordId === "10001",
+    "1.2 Saves and holds send the whole record they were given, with the caller's idempotency key; reads and ID actions send no data",
+    "insert / update / hold vs get / authorize / delete / reverse",
+    {
+      insert: methods.insert.data,
+      update: methods.update.data,
+      hold: methods.hold.data,
+      key: methods.update.idempotencyKey,
+    },
+    methods.insert.data === draft &&
+      methods.update.data === draft &&
+      methods.hold.data === draft &&
+      methods.update.idempotencyKey === sampleIdemUuid &&
+      [methods.get, methods.authorize, methods.delete, methods.reverse].every(
+        (p) => p.data === undefined,
+      ),
   );
 
-  // 1.7 DELETE
-  const delPayload = account.delete("10001");
+  const listDefault = account.list();
+  const listPaged = account.list({ idQuery: " ac1 ", perPage: 50, curPage: 3 });
+  const idSearch = account.searchIds({ recordId: "100" });
   recordTest(
-    "1.7 cbs.model.delete: Builds PUT/DELETE lifecycle envelope",
-    'account.delete("10001")',
-    delPayload,
-    delPayload.requestType === CbsRequestType.PUT &&
-      delPayload.recordFunction === CbsRecordFunction.DELETE,
-  );
-
-  // 1.8 HOLD
-  const holdPayload = account.hold("10001", { reason: "Review" });
-  recordTest(
-    "1.8 cbs.model.hold: Builds HLD/HOLD queue envelope",
-    'account.hold("10001", { reason: "Review" })',
-    holdPayload,
-    holdPayload.requestType === CbsRequestType.HLD &&
-      holdPayload.recordFunction === CbsRecordFunction.HOLD &&
-      (holdPayload.data as Record<string, unknown>)?.reason === "Review",
-  );
-
-  // 1.9 REVERSE
-  const revPayload = account.reverse("10001");
-  recordTest(
-    "1.9 cbs.model.reverse: Builds REV/REVERSE ledger transaction envelope",
-    'account.reverse("10001")',
-    revPayload,
-    revPayload.requestType === CbsRequestType.REV &&
-      revPayload.recordFunction === CbsRecordFunction.REVERSE,
+    "1.3 list and searchIds are GET L with queryData { listMode, idQuery, perPage, curPage }: all four keys always, perPage defaulting to lookupPageSize",
+    [
+      "list()",
+      'list({ idQuery: " ac1 ", perPage: 50, curPage: 3 })',
+      'searchIds({ recordId: "100" })',
+    ],
+    { listDefault: listDefault.data, listPaged: listPaged.data, idSearch: idSearch.data },
+    [listDefault, listPaged, idSearch].every((p) => pairOf(p) === "GET L" && p.recordId === "") &&
+      JSON.stringify(listDefault.data) ===
+        JSON.stringify({
+          queryData: {
+            listMode: CbsListMode.RECORDS,
+            idQuery: "",
+            perPage: clientConfig.lookupPageSize,
+            curPage: 1,
+          },
+        }) &&
+      JSON.stringify(listPaged.data) ===
+        JSON.stringify({
+          queryData: { listMode: CbsListMode.RECORDS, idQuery: "AC1", perPage: 50, curPage: 3 },
+        }) &&
+      JSON.stringify(idSearch.data) ===
+        JSON.stringify({
+          queryData: {
+            listMode: CbsListMode.IDS,
+            idQuery: "100",
+            perPage: clientConfig.lookupPageSize,
+            curPage: 1,
+          },
+        }),
   );
 
   // --- 2. System Directories (branch, control, menu, menuTree) ---
   console.log("\n── 2. System Directory & Navigation Models ──");
-  const branchList = cbs.branch.list();
   recordTest(
-    "2.1 cbs.branch: Pre-bound model for BRANCH directory",
-    "cbs.branch.list()",
-    branchList,
-    cbs.branch.controlName === CbsControlTable.BRANCH && branchList.controlName === "BRANCH",
-  );
-
-  recordTest(
-    "2.2 cbs.control: Pre-bound model for CONTROL command catalog",
-    "cbs.control.controlName",
-    { controlName: cbs.control.controlName },
-    cbs.control.controlName === CbsControlTable.CONTROL,
-  );
-
-  const menuList = cbs.menu.list();
-  recordTest(
-    "2.3 cbs.menu: Pre-bound model for MENU catalog",
-    "cbs.menu.list()",
-    menuList,
-    cbs.menu.controlName === CbsControlTable.MENU && menuList.controlName === "MENU",
-  );
-
-  const treeGet = cbs.menuTree.get();
-  recordTest(
-    "2.4 cbs.menuTree: Pre-bound model for MENU.TREE navigation hierarchy via GUM",
-    "cbs.menuTree.get()",
-    treeGet,
-    cbs.menuTree.controlName === CbsControlTable.MENU_TREE &&
-      treeGet.requestType === CbsRequestType.GUM &&
-      treeGet.controlName === "MENU.TREE" &&
-      treeGet.recordId === "",
-  );
-
-  // --- 3. Meta-Configuration Protocol ---
-  console.log("\n── 3. Meta-Configuration Protocol ──");
-  const mcGet = cbs.modelConfig.get("branch");
-  const mcGetPending = cbs.modelConfig.get("BRANCH", { recordFunction: CbsRecordFunction.HOLD });
-  const mcSave = cbs.modelConfig.save({ TABLENAME: "BRANCH" }, { recordId: "BRANCH" });
-  const mcAuth = cbs.modelConfig.authorize("BRANCH");
-  const mcHold = cbs.modelConfig.hold("BRANCH", { TABLENAME: "BRANCH" });
-  recordTest(
-    "3.1 cbs.modelConfig: Model verbs GMC (SEE, or the screen's function), SMC and AMC on MODEL.CONFIG, keyed by model; Hold stays HLD",
-    'cbs.modelConfig.{get("branch"), get(…, H), save(…, { recordId: "BRANCH" }), authorize("BRANCH"), hold("BRANCH")}',
+    "2.1 cbs.branch, cbs.control, cbs.menu: pre-bound to their tables",
+    "controlName of each",
     {
-      get: [mcGet.requestType, mcGet.recordFunction, mcGet.recordId],
-      getPending: [mcGetPending.requestType, mcGetPending.recordFunction],
-      save: [mcSave.requestType, mcSave.recordFunction, mcSave.recordId],
-      auth: [mcAuth.requestType, mcAuth.recordFunction],
-      hold: mcHold.requestType,
+      branch: cbs.branch.list().controlName,
+      control: cbs.control.controlName,
+      menu: cbs.menu.list().controlName,
     },
-    mcGet.requestType === CbsRequestType.GMC &&
-      mcGet.recordFunction === CbsRecordFunction.SEE &&
-      mcGet.recordId === "BRANCH" &&
-      mcGetPending.requestType === CbsRequestType.GMC &&
-      mcGetPending.recordFunction === CbsRecordFunction.HOLD &&
-      mcSave.requestType === CbsRequestType.SMC &&
-      mcSave.recordFunction === CbsRecordFunction.INPUT &&
-      mcSave.recordId === "BRANCH" &&
-      mcAuth.requestType === CbsRequestType.AMC &&
-      mcAuth.recordFunction === CbsRecordFunction.AUTHORIZE &&
-      mcHold.requestType === CbsRequestType.HLD &&
-      [mcGet, mcSave, mcAuth, mcHold].every((p) => p.controlName === CbsControlTable.MODEL_CONFIG),
+    cbs.branch.list().controlName === CbsControlTable.BRANCH &&
+      cbs.control.controlName === CbsControlTable.CONTROL &&
+      cbs.menu.list().controlName === CbsControlTable.MENU,
   );
 
-  const fcGet = cbs.formConfig.get("USER.MGT,V1");
-  const fcSave = cbs.formConfig.save({ title: "User Form" }, { recordId: "USER.MGT,V1" });
+  const mainMenu = cbs.menuTree.get();
+  const namedTree = cbs.menuTree.get(" tree.ops ");
   recordTest(
-    "3.2 cbs.formConfig: Emits dedicated GFC and SFC presentation wire verbs",
-    'cbs.formConfig.{get, save}("USER.MGT,V1")',
-    { get: fcGet.requestType, save: fcSave.requestType },
-    fcGet.requestType === CbsRequestType.GFC &&
-      fcSave.requestType === CbsRequestType.SFC &&
-      fcGet.controlName === CbsControlTable.FORM_CONFIG,
+    "2.2 cbs.menuTree: GET S on MENU.TREE; everyone reads the main menu MENU.ONE, the designer reads the tree it names",
+    'cbs.menuTree.get() · cbs.menuTree.get(" tree.ops ")',
+    { mainMenu: [pairOf(mainMenu), mainMenu.recordId], namedTree: namedTree.recordId },
+    pairOf(mainMenu) === "GET S" &&
+      mainMenu.controlName === CbsControlTable.MENU_TREE &&
+      mainMenu.recordId === CBS_MAIN_MENU_ID &&
+      namedTree.recordId === "TREE.OPS",
   );
 
-  const inqConfig = cbs.inquiryConfig.get("TODAY.TXN.ENTRY");
-  recordTest(
-    "3.3 cbs.inquiryConfig: Targets INQUIRY definition table",
-    'cbs.inquiryConfig.get("TODAY.TXN.ENTRY")',
-    inqConfig,
-    inqConfig.controlName === CbsControlTable.INQUIRY_CONFIG &&
-      inqConfig.requestType === CbsRequestType.GET,
-  );
-
-  // Regression: FORM.CONFIG and MODEL.CONFIG held without the draft, so unsaved edits were lost
-  // (and the form designer marked them saved). Hold parks the draft the screen sends with it.
-  const heldForm = { title: "User Form", frmElements: { elements: [] } };
+  // --- 3. Config tables use the same verbs ---
+  console.log("\n── 3. Config Tables (same verbs) ──");
   const heldModel = { TABLENAME: "BRANCH", PROPERTIES: [] };
-  const holds = {
-    form: cbs.formConfig.hold("USER.MGT,V1", heldForm),
-    model: cbs.modelConfig.hold("BRANCH", heldModel),
+  const configs = {
+    modelGet: cbs.modelConfig.get("branch"),
+    modelHold: cbs.modelConfig.hold("BRANCH", heldModel),
+    formGet: cbs.formConfig.get("USER.MGT,V1"),
+    formUpdate: cbs.formConfig.update({ title: "User Form" }, { recordId: "USER.MGT,V1" }),
+    inquiryGet: cbs.inquiryConfig.get("TODAY.TXN.ENTRY"),
   };
   recordTest(
-    "3.4 Hold: config holds are HLD with function H and carry the draft they park",
-    'cbs.formConfig.hold("USER.MGT,V1", draft) · cbs.modelConfig.hold("BRANCH", draft)',
-    {
-      form: [holds.form.requestType, holds.form.recordFunction, holds.form.data],
-      model: [holds.model.requestType, holds.model.recordFunction, holds.model.data],
-    },
-    Object.values(holds).every(
-      (p) => p.requestType === CbsRequestType.HLD && p.recordFunction === CbsRecordFunction.HOLD,
-    ) &&
-      holds.form.data === heldForm &&
-      holds.model.data === heldModel &&
-      holds.form.controlName === CbsControlTable.FORM_CONFIG &&
-      holds.model.controlName === CbsControlTable.MODEL_CONFIG,
+    "3.1 MODEL.CONFIG, CONFIG.FORM and INQUIRY are plain model factories: GET S reads, PUT U saves, PUT H holds the draft",
+    Object.keys(configs),
+    Object.fromEntries(
+      Object.entries(configs).map(([name, p]) => [name, [p.controlName, pairOf(p), p.recordId]]),
+    ),
+    configs.modelGet.controlName === CbsControlTable.MODEL_CONFIG &&
+      pairOf(configs.modelGet) === "GET S" &&
+      configs.modelGet.recordId === "BRANCH" &&
+      pairOf(configs.modelHold) === "PUT H" &&
+      configs.modelHold.data === heldModel &&
+      configs.formGet.controlName === CbsControlTable.FORM_CONFIG &&
+      pairOf(configs.formGet) === "GET S" &&
+      pairOf(configs.formUpdate) === "PUT U" &&
+      configs.inquiryGet.controlName === CbsControlTable.INQUIRY_CONFIG &&
+      pairOf(configs.inquiryGet) === "GET S",
   );
 
   // --- 4. Runtime Inquiries (cbs.inquiry) ---
@@ -288,10 +220,10 @@ async function runSuite() {
     { selectFieldName: "CURRENCY", selectFieldOperator: "EQ", selectFieldValue: "BDT" },
   ]);
   recordTest(
-    "4.1 cbs.inquiry.executeQuery: names the saved inquiry (recordId) and sends filters + curPage",
+    "4.1 cbs.inquiry.executeQuery: GET Q naming the saved inquiry (recordId), with filters and curPage only",
     'cbs.inquiry.executeQuery(" get.txns ", [CURRENCY EQ BDT])',
     inqRun,
-    inqRun.requestType === CbsRequestType.INQ &&
+    pairOf(inqRun) === "GET Q" &&
       inqRun.recordId === "GET.TXNS" &&
       inqRun.controlName === undefined &&
       inqRun.servicePath === undefined &&
@@ -316,7 +248,9 @@ async function runSuite() {
   }
   let missingMutationKeyRejected = false;
   try {
-    await cbs.send(account.save({ title: "Missing Key" }, { recordId: "10001" }), { silent: true });
+    await cbs.send(account.update({ title: "Missing Key" }, { recordId: "10001" }), {
+      silent: true,
+    });
   } catch {
     missingMutationKeyRejected = true;
   }
@@ -347,12 +281,12 @@ async function runSuite() {
 
     const readRes = await cbs.send(account.get("101"), { silent: true });
     const mutRes = await cbs.send(
-      account.save({ title: "Savings A/C" }, { recordId: "101", idempotencyKey: sampleIdemUuid }),
+      account.update({ title: "Savings A/C" }, { recordId: "101", idempotencyKey: sampleIdemUuid }),
       { silent: true },
     );
     recordTest(
       "6.2 cbs.send: Dispatches reads without fake keys and forwards mutation UUIDv4 idempotencyKey",
-      'cbs.send(account.get("101")) & cbs.send(account.save(..., { idempotencyKey }))',
+      'cbs.send(account.get("101")) & cbs.send(account.update(..., { idempotencyKey }))',
       {
         idempotencyKey: capturedBody.idempotencyKey,
         readStatus: readRes.status,
@@ -471,18 +405,12 @@ async function runSuite() {
         htmlNotices[0] === "Service Unavailable",
     );
 
-    // F. An operational form is a CONFIG.FORM entry read only by GFC: no separate model read, never a model-only form
-    const gfcModel = {
-      TABLENAME: "ACCOUNT",
-      DESCRIPTION: "Account",
-      ACCESS: "B",
-      SERVICEPATH: "default",
-      PROPERTIES: [{ SN: "1", NAME: "accountTitle", TYPE: "String", STRUCTURE: "S", LENGTH: 50 }],
-    };
-    const gfcLayout = {
+    // F. An operational form's layout is its CONFIG.FORM record (GET + S); the model is read
+    // beside it, and no layout means no form (never a model-only form)
+    const formLayout = {
       title: "Account Maintenance",
       frmElements: {
-        elements: [
+        sections: [
           {
             id: "sec_1",
             containerType: "card",
@@ -492,10 +420,9 @@ async function runSuite() {
       },
     };
     const runFormQuery = async (command: string, reply: Record<string, unknown>) => {
-      const sent: Array<{ requestType: unknown; recordId: unknown }> = [];
+      const sent: CbsWirePayload[] = [];
       globalThis.fetch = async (_url, init) => {
-        const body = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
-        sent.push({ requestType: body.requestType, recordId: body.recordId });
+        sent.push(JSON.parse(String(init?.body || "{}")) as CbsWirePayload);
         return new Response(JSON.stringify(reply), { status: 200 });
       };
       // The query ignores its context, so it runs without a QueryClient
@@ -509,31 +436,36 @@ async function runSuite() {
         return { sent, title: undefined, error: err instanceof Error ? err.message : String(err) };
       }
     };
-    const withLayout = { status: "SUCCESS", data: { ...gfcModel, FORMCONTROL: gfcLayout } };
-    const withoutLayout = { status: "SUCCESS", data: { ...gfcModel, FORMCONTROL: {} } };
+    const withLayout = { status: "SUCCESS", data: formLayout };
 
     const versioned = await runFormQuery("ACCOUNT,1.0.0", withLayout);
     const bare = await runFormQuery("ACCOUNT", withLayout);
     const trailingComma = await runFormQuery("ACCOUNT,", withLayout);
-    const noEntry = await runFormQuery("ACCOUNT", withoutLayout);
     const notFound = await runFormQuery("NOPE", {
       status: "RECORD_NOT_FOUND",
-      message: "Form specification for NOPE not found",
+      message: "Record NOPE not found",
     });
-    const onlyGfc = (r: { sent: Array<{ requestType: unknown }> }) =>
-      r.sent.length === 1 && r.sent[0].requestType === CbsRequestType.GFC;
+    const oneLayoutRead = (r: { sent: CbsWirePayload[] }) =>
+      r.sent.length === 1 &&
+      r.sent[0].requestType === CbsRequestType.GET &&
+      r.sent[0].recordFunction === CbsRecordFunction.SEE &&
+      r.sent[0].controlName === CbsControlTable.FORM_CONFIG;
     recordTest(
-      "6.7 cbsQueries.formConfig.schema: One GFC per form; no entry fails with no separate model read and no model-only form",
-      ["ACCOUNT,1.0.0", "ACCOUNT", "ACCOUNT,", "ACCOUNT (empty FORMCONTROL)", "NOPE (not found)"],
-      { versioned, bare, trailingComma, noEntry, notFound },
-      [versioned, bare, trailingComma, noEntry, notFound].every(onlyGfc) &&
+      "6.7 cbsQueries.formConfig.schema: one GET S on CONFIG.FORM per form, keyed by the form ID; no record fails (no model-only form)",
+      ["ACCOUNT,1.0.0", "ACCOUNT", "ACCOUNT,", "NOPE (not found)"],
+      {
+        versioned: [versioned.sent[0]?.recordId, versioned.title],
+        bare: [bare.sent[0]?.recordId, bare.title],
+        trailingComma: trailingComma.sent[0]?.recordId,
+        notFound: notFound.error,
+      },
+      [versioned, bare, trailingComma, notFound].every(oneLayoutRead) &&
         versioned.sent[0].recordId === "ACCOUNT,1.0.0" &&
         bare.sent[0].recordId === "ACCOUNT" &&
         trailingComma.sent[0].recordId === "ACCOUNT" &&
         versioned.title === "Account Maintenance" &&
         bare.title === "Account Maintenance" &&
-        noEntry.error === 'No form "ACCOUNT" in CONFIG.FORM. Create it in Form Design (FC).' &&
-        notFound.error === "Form specification for NOPE not found",
+        notFound.error === 'No form "NOPE" in CONFIG.FORM. Create it in Form Design (FC).',
     );
   } finally {
     globalThis.fetch = originalFetch;

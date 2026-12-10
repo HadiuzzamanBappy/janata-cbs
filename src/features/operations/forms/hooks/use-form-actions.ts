@@ -1,13 +1,20 @@
 "use client";
 
 import * as React from "react";
+import { type RecordReadResult, useRecordOpener } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
-import { recordFunctionOfMode } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
 import { type FormConfigRecord, isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
-import { CBS_IDLE_MODE, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import {
+  CBS_EDIT_MODE,
+  CBS_IDLE_MODE,
+  CBS_RECORD_ORIGIN,
+  CBS_VIEW_MODE,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 export interface UseFormActionsProps {
   modelCode: string;
@@ -16,13 +23,17 @@ export interface UseFormActionsProps {
   setSearchRecordId: (id: string) => void;
   screenMode: CbsScreenMode;
   setScreenMode: (mode: CbsScreenMode) => void;
+  recordOrigin: CbsRecordOrigin | null;
+  setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
+  isDirty: boolean;
   hydrate: (record: Record<string, unknown>) => void;
   clearForm: () => void;
   validate: () => boolean;
 }
 
 /**
- * Handles record lifecycle actions: Auto-fetch, GNI sequence, Amend, View, and Validate.
+ * Opens records (Load, Edit, a typed command, a reopened tab or popup), new IDs, the local
+ * VIEW → EDIT switch and Validate. Every open is one `GET` + `S` (`useRecordOpener`).
  */
 export function useFormActions({
   modelCode,
@@ -31,91 +42,82 @@ export function useFormActions({
   setSearchRecordId,
   screenMode,
   setScreenMode,
+  recordOrigin,
+  setRecordOrigin,
+  isDirty,
   hydrate,
   clearForm,
   validate,
 }: UseFormActionsProps) {
-  // Query record by ID. Only a loaded record changes the screen: a failure keeps it as it is.
-  // `quiet` skips the "Loaded record" toast (a re-read after Hold already told the operator).
-  const loadRecordData = React.useCallback(
-    async (recordIdToLoad: string, modeToSet: CbsScreenMode, { quiet = false } = {}) => {
-      const cleanId = recordIdToLoad?.trim();
-      if (!schema || !cleanId || !modelCode) return;
+  // The record last read (or started new), so the mount-time effect never reads it twice
+  const lastLoadedKeyRef = React.useRef<string | null>(null);
+  const keyOf = React.useCallback((id: string) => `${modelCode}:${id}`, [modelCode]);
 
+  /** One `GET` + `S`: a found record is hydrated (dates to ISO once, here). */
+  const readRecord = React.useCallback(
+    async (recordId: string): Promise<RecordReadResult> => {
+      if (!schema || !modelCode) return { result: "failed" };
+      lastLoadedKeyRef.current = keyOf(recordId);
       try {
-        const res = await cbs.send<Record<string, unknown>>(
-          cbs.model(modelCode).get(cleanId, { recordFunction: recordFunctionOfMode(modeToSet) }),
-          { silent: true },
-        );
-
+        const res = await cbs.send<Record<string, unknown>>(cbs.model(modelCode).get(recordId), {
+          silent: true,
+        });
         if (isApiSuccess(res) && res.data) {
-          // Inbound dates become ISO once, here, so the baseline and every later save are ISO
           hydrate(normalizeRecordDates(schema, res.data));
-          setScreenMode(modeToSet);
-          if (cleanId !== searchRecordId) {
-            setSearchRecordId(cleanId);
-          }
-          if (quiet) return;
-          const toastTitle =
-            modeToSet === CbsRecordFunction.AUTHORIZE
-              ? "Authorizing Record"
-              : modeToSet === CbsRecordFunction.SEE
-                ? "Viewing Record"
-                : "Editing Record";
-
-          toast.add({
-            title: toastTitle,
-            description: `Loaded record #${cleanId} for ${schema.title}`,
-            type: "success",
-          });
-          return;
+          if (recordId !== searchRecordId) setSearchRecordId(recordId);
+          return { result: "found" };
         }
-
-        // A missing record and a failed read are told apart, so an outage never reads as "not found"
-        const notFound = isApiSuccess(res) || isApiNotFound(res);
-        // A mode that acts on a stored copy (A, S, H, R, D) has nothing to act on: back to idle,
-        // keeping the ID in the search box. An outage keeps the screen as it is.
-        if (notFound && modeToSet !== CbsRecordFunction.INPUT) {
-          clearForm();
-          setSearchRecordId(cleanId);
-        }
-        toast.add(
-          notFound
-            ? {
-                title: "Record Not Found",
-                description: `Record #${cleanId} does not exist in ${schema.title}.`,
-                type: "warning",
-              }
-            : {
-                title: "Record Could Not Be Loaded",
-                description: res.message || `Failed to load record #${cleanId}.`,
-                type: "error",
-              },
-        );
+        const missing = isApiSuccess(res) || isApiNotFound(res);
+        return { result: missing ? "missing" : "failed", message: res.message };
       } catch {
-        // cbs.send already reported it (session expiry) or it was aborted; keep the screen as it is
+        // cbs.send already reported it (session expiry) or it was aborted
+        return { result: "failed" };
       }
     },
-    [schema, modelCode, setScreenMode, hydrate, searchRecordId, setSearchRecordId, clearForm],
+    [schema, modelCode, keyOf, hydrate, searchRecordId, setSearchRecordId],
   );
 
-  // Auto-fetch record data when opened with initial query/mode
-  const lastLoadedKeyRef = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    if (!schema) return;
-    const cleanId = searchRecordId?.trim();
-    if (cleanId && screenMode !== CBS_IDLE_MODE) {
-      const loadKey = `${modelCode}:${cleanId}:${screenMode}`;
-      if (lastLoadedKeyRef.current === loadKey) return;
-      lastLoadedKeyRef.current = loadKey;
-      loadRecordData(cleanId, screenMode);
-    }
-  }, [schema, searchRecordId, screenMode, modelCode, loadRecordData]);
+  /** An empty form keeping the ID: the start of a new record, or IDLE after a miss. */
+  const emptyWithId = React.useCallback(
+    (recordId: string) => {
+      clearForm();
+      setSearchRecordId(recordId);
+      lastLoadedKeyRef.current = keyOf(recordId);
+    },
+    [clearForm, setSearchRecordId, keyOf],
+  );
 
-  // Real-time record mutation subscriber
+  const openRecord = useRecordOpener({
+    title: schema?.title ?? modelCode,
+    read: readRecord,
+    setOrigin: setRecordOrigin,
+    setMode: setScreenMode,
+    startNew: emptyWithId,
+    onAbsent: emptyWithId,
+  });
+
+  /** The screen's re-read after an action: false only when the core no longer has the record. */
+  const reloadRecord = React.useCallback(
+    async (recordId: string) => (await readRecord(recordId)).result !== "missing",
+    [readRecord],
+  );
+
+  // Opened with a record (a typed command, a reopened tab or popup): read it once. A new entry
+  // with unsaved edits carried in by a remount or dock keeps its draft: the core has nothing yet.
+  React.useEffect(() => {
+    const cleanId = searchRecordId?.trim();
+    if (!schema || !cleanId || screenMode === CBS_IDLE_MODE) return;
+    const loadKey = keyOf(cleanId);
+    if (lastLoadedKeyRef.current === loadKey) return;
+    lastLoadedKeyRef.current = loadKey;
+    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
+    void openRecord(cleanId, screenMode);
+  }, [schema, searchRecordId, screenMode, keyOf, recordOrigin, isDirty, openRecord]);
+
+  // Another window changed this record: show what the core now holds
   useRecordMutationSubscriber((mutation) => {
     if (searchRecordId && mutation.recordId === searchRecordId.trim().toUpperCase()) {
-      loadRecordData(searchRecordId, screenMode);
+      void readRecord(searchRecordId.trim());
     }
   }, modelCode);
 
@@ -136,45 +138,41 @@ export function useFormActions({
     [searchRecordId],
   );
 
-  /** A new entry: an empty record and an empty baseline, so its save sends every field. */
+  /** A new record with the ID the core gave (`GET` + `ID`): empty values, origin `new`, EDIT. */
   const handleCreateNew = React.useCallback(
     (allocatedId?: string) => {
-      if (!schema || !modelCode) return;
-      const targetId = (allocatedId || searchRecordId || "").trim();
-      clearForm();
-      if (targetId) setSearchRecordId(targetId);
-      setScreenMode(CbsRecordFunction.INPUT);
+      const targetId = (allocatedId || "").trim();
+      if (!schema || !targetId) return;
+      emptyWithId(targetId);
+      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setScreenMode(CBS_EDIT_MODE);
       toast.add({
         title: "New Record Entry",
-        description: targetId
-          ? `Draft initiated with ID #${targetId}`
-          : "Draft initiated for new record.",
+        description: `New record #${targetId} for ${schema.title}`,
         type: "info",
       });
     },
-    [schema, clearForm, setScreenMode, searchRecordId, modelCode, setSearchRecordId],
+    [schema, emptyWithId, setRecordOrigin, setScreenMode],
   );
 
   const handleAmend = React.useCallback(
     (targetId?: unknown) => {
       const id = resolveTargetId(targetId, "edit");
-      if (id) loadRecordData(id, CbsRecordFunction.INPUT);
+      if (id) void openRecord(id, CBS_EDIT_MODE);
     },
-    [resolveTargetId, loadRecordData],
+    [resolveTargetId, openRecord],
   );
 
   const handleView = React.useCallback(
     (targetId?: unknown) => {
       const id = resolveTargetId(targetId, "view");
-      if (id) loadRecordData(id, CbsRecordFunction.SEE);
+      if (id) void openRecord(id, CBS_VIEW_MODE);
     },
-    [resolveTargetId, loadRecordData],
+    [resolveTargetId, openRecord],
   );
 
-  const handlePerformAction = React.useCallback(() => {
-    const id = resolveTargetId(undefined, "authorize");
-    if (id) loadRecordData(id, CbsRecordFunction.AUTHORIZE);
-  }, [resolveTargetId, loadRecordData]);
+  /** VIEW → EDIT on the record already shown; nothing is sent. */
+  const handleEdit = React.useCallback(() => setScreenMode(CBS_EDIT_MODE), [setScreenMode]);
 
   const handleValidate = React.useMemo(() => {
     if (screenMode === CBS_IDLE_MODE || !schema) return undefined;
@@ -189,11 +187,11 @@ export function useFormActions({
   }, [screenMode, schema, validate]);
 
   return {
-    loadRecordData,
+    reloadRecord,
     handleCreateNew,
     handleAmend,
     handleView,
-    handlePerformAction,
+    handleEdit,
     handleValidate,
   };
 }

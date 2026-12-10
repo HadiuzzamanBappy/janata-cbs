@@ -6,7 +6,7 @@
  * 1. Protobuf Value Decoding (decodeProtobufValue: decodes string_value, struct_value, list_value)
  * 2. Record Envelope Unwrapping (unwrapRecordsPayload: extracts arrays; never re-decodes)
  * 3. Operator Auth Response Parsing (parseAuthWirePayload: the REST login reply to the session user)
- * 4. Combined GFC Specification Parsing (parseGfcResponse: extracts model and presentation)
+ * 4. Form Parsing from its two records (parseFormConfig: model + CONFIG.FORM layout, none = new)
  * 5. Form Config Spec Sanitization (sanitizeFormConfigRecord: cleans sparse database wire layout)
  * 6. Model Config Spec Sanitization (sanitizeModelConfigRecord: cleans table metadata)
  * 7. Tabular Inquiry Row Extraction (parseInquiryRecords: unpacks records array & totals)
@@ -21,7 +21,7 @@ import {
   decodeProtobufValue,
   LoginRefusedError,
   parseAuthWirePayload,
-  parseGfcResponse,
+  parseFormConfig,
   parseInquiryConfig,
   parseInquiryRecords,
   sanitizeFormConfigRecord,
@@ -201,7 +201,7 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 4. Combined GFC Response Parser (Model + Form presentation)
+  // 4. Form Parser: the model (MODEL.CONFIG) and the layout (CONFIG.FORM), read separately
   // ----------------------------------------------------------------------------
   const gfcRaw = {
     TABLENAME: "TEST_TABLE",
@@ -235,20 +235,26 @@ async function runSuite() {
       },
     },
   };
-  const parsedGfc = parseGfcResponse(gfcRaw);
+  const { FORMCONTROL: layoutRecord, ...modelRecord } = gfcRaw;
+  const parsedGfc = parseFormConfig(modelRecord, layoutRecord);
+  const parsedNew = parseFormConfig(modelRecord, null);
 
   recordTest(
-    "4. Combined GFC Parser: Splits backend response into typed Model and Form specs",
-    { table: gfcRaw.TABLENAME, formTitle: gfcRaw.FORMCONTROL.title },
+    "4. Form Parser: reads the model and its stored layout into typed specs; no layout record makes the form new",
+    { table: modelRecord.TABLENAME, formTitle: layoutRecord.title, newForm: "layout null" },
     {
       success: parsedGfc.success,
       isNew: parsedGfc.success ? parsedGfc.data.isNew : false,
       tableName: parsedGfc.success ? parsedGfc.data.model.TABLENAME : undefined,
+      newIsNew: parsedNew.success ? parsedNew.data.isNew : false,
     },
     parsedGfc.success === true &&
       parsedGfc.data.isNew === false &&
       parsedGfc.data.model.TABLENAME === "TEST_TABLE" &&
-      parsedGfc.data.form?.title === "Test Account Layout",
+      parsedGfc.data.form?.title === "Test Account Layout" &&
+      parsedNew.success === true &&
+      parsedNew.data.isNew === true &&
+      parsedNew.data.form === null,
   );
 
   // ----------------------------------------------------------------------------
@@ -367,9 +373,9 @@ async function runSuite() {
       },
     ],
   };
-  // Production path: GET/GFC records reach the client through parseGfcResponse, which
-  // unwraps the envelope and runs sanitizeModelConfigRecord on the model half.
-  const parsedModel = parseGfcResponse(rawModelPayload);
+  // Production path: model records reach a form through parseFormConfig, which unwraps the
+  // envelope and runs sanitizeModelConfigRecord on the model.
+  const parsedModel = parseFormConfig(rawModelPayload, null);
   const sanitizedModel = parsedModel.success ? parsedModel.data.model : undefined;
   const p1 = sanitizedModel?.PROPERTIES[0] as unknown as Record<string, unknown>;
   const p2 = sanitizedModel?.PROPERTIES[1];
@@ -416,7 +422,7 @@ async function runSuite() {
       },
     },
   };
-  const parsedGfcEnvelope = parseGfcResponse(envelopePayload);
+  const parsedGfcEnvelope = parseFormConfig(envelopePayload, null);
   const parsedEnvelope = parsedGfcEnvelope.success
     ? ({ success: true, data: parsedGfcEnvelope.data.model } as const)
     : ({ success: false } as const);

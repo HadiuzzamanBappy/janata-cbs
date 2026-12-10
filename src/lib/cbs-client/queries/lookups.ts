@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { clientConfig } from "@/lib/core-config";
+import { logger } from "@/lib/core-logger";
 import { parseBranchDirectory, unwrapRecordsPayload } from "@/lib/data-parsers";
 import {
   type ControlCommand,
@@ -12,6 +13,21 @@ import type { CbsControlTable } from "@/types";
 import { createModelPayloads } from "../payloads/base-model";
 import { branchPayloads, controlPayloads, menuPayloads } from "../payloads/system-directories";
 import { sendCbsRequest } from "../transport/proxy-client";
+
+/**
+ * A lookup reads one page of `clientConfig.lookupPageSize` rows (the factories' `list()` default).
+ * A full page may mean the list was cut off, so it is logged.
+ */
+function warnIfCutOff<T>(rows: T[], table: string): T[] {
+  if (rows.length >= clientConfig.lookupPageSize) {
+    logger.warn(
+      `${table} lookup returned a full page of ${rows.length} rows; the list may be cut off`,
+      undefined,
+      "CBS_LOOKUPS",
+    );
+  }
+  return rows;
+}
 
 export interface BranchDirectoryItem {
   code: string;
@@ -33,7 +49,7 @@ export const lookupQueries = {
           throw new Error(res.message || "Failed to load branch directory");
         }
 
-        const records = parseBranchDirectory(res.data);
+        const records = warnIfCutOff(parseBranchDirectory(res.data), "BRANCH");
         if (records.length === 0) {
           throw new Error("No branch records found from core banking service");
         }
@@ -47,7 +63,7 @@ export const lookupQueries = {
       },
     }),
 
-  /** GRL rows of the referenced model; a failed or empty list yields no options. */
+  /** One page of the referenced model's rows (`GET` + `L`); a failed or empty list yields no options. */
   modelLookup: (controlName: CbsControlTable | string) => {
     const cleanModel = (controlName || "").trim().toUpperCase();
     return queryOptions<unknown[]>({
@@ -61,7 +77,7 @@ export const lookupQueries = {
         if (!isApiSuccess(res)) {
           throw new Error(res.message || `Failed to load ${cleanModel} lookup`);
         }
-        return unwrapRecordsPayload(res.data);
+        return warnIfCutOff(unwrapRecordsPayload(res.data), cleanModel);
       },
     });
   },
@@ -77,7 +93,7 @@ export const lookupQueries = {
         }
         if (!res.data) return [];
 
-        const rawList = unwrapRecordsPayload(res.data);
+        const rawList = warnIfCutOff(unwrapRecordsPayload(res.data), "MENU");
         return (rawList as Record<string, unknown>[])
           .filter((r) => Boolean(r.recordId || r.id))
           .map((r) => ({
@@ -101,7 +117,7 @@ export const lookupQueries = {
         }
         if (!res.data) return [];
 
-        const rawList = unwrapRecordsPayload(res.data);
+        const rawList = warnIfCutOff(unwrapRecordsPayload(res.data), "CONTROL");
         return (rawList as Record<string, unknown>[])
           .filter((r) => Boolean(r.command || r.controlName || r.recordId || r.id))
           .map((r) => {

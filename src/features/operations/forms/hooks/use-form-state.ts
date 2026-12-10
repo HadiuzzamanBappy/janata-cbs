@@ -18,8 +18,8 @@ export interface UseFormStateOptions {
  * Delegates tab persistence, baseline snapshots, and dirty tracking strictly
  * to the centralized `useCbsPersistence` engine (@/components/cbs-screen).
  *
- * The baseline is the record as loaded (or empty for a new entry): a save sends only what differs
- * from it, so every operation that changes which record is on screen resets it too.
+ * The baseline is the record as loaded (or empty for a new entry): it drives the unsaved-changes
+ * prompt, so every operation that changes which record is on screen resets it too.
  */
 export function useFormState({ schema, tabId }: UseFormStateOptions) {
   const {
@@ -27,10 +27,11 @@ export function useFormState({ schema, tabId }: UseFormStateOptions) {
     setRecordId: setSearchRecordId,
     mode: screenMode,
     setMode: setScreenMode,
+    recordOrigin,
+    setRecordOrigin,
     formData: values,
     setFormData: setValuesState,
     baseline,
-    rebaseline,
     hydrate: hydrateRecord,
     reset,
     isDirty,
@@ -77,7 +78,7 @@ export function useFormState({ schema, tabId }: UseFormStateOptions) {
     [hydrateRecord],
   );
 
-  /** Back to idle with an empty record and an empty baseline (after a save, or Return). */
+  /** Back to idle with an empty record and an empty baseline (Return, or a record now gone). */
   const clearForm = React.useCallback(() => {
     reset();
     setErrors({});
@@ -102,14 +103,14 @@ export function useFormState({ schema, tabId }: UseFormStateOptions) {
   return {
     screenMode,
     setScreenMode,
+    recordOrigin,
+    setRecordOrigin,
     searchRecordId,
     setSearchRecordId,
     values,
     setValue,
     setValues,
     hydrate,
-    baseline,
-    rebaseline,
     errors,
     isDirty,
     validate,

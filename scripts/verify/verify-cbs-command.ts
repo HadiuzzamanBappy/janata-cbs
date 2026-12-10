@@ -10,7 +10,7 @@
  * 5. System Quick Actions: Settings navigation and terminal shortcuts
  * 6. Aliases & Registry: Shorthand resolution and canonical screen mapping
  * 7. Catalog & Menu Indexing: Master commands and recursive menu extraction
- * 8. RBAC Security Validation: RIDASH enforcement, session check, and function rights
+ * 8. RBAC Security Validation: opening a record needs only S; terminal lock
  * 9. Execution Pipeline: Adapter routing, payload drafting, and window popup staging
  *
  * Usage:
@@ -29,7 +29,13 @@ import {
 } from "@/lib/cbs-command";
 import { clientConfig } from "@/lib/core-config";
 import type { MenuItem } from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsUserSecurityContext } from "@/types";
+import {
+  CBS_EDIT_LETTER,
+  CBS_EDIT_MODE,
+  CBS_VIEW_MODE,
+  CbsRecordFunction,
+  type CbsUserSecurityContext,
+} from "@/types";
 
 interface TestCase {
   title: string;
@@ -118,8 +124,8 @@ async function runSuite() {
     },
     formAst.application === "ACCOUNT" &&
       formAst.version === "VIP" &&
-      formAst.functionCode === CbsRecordFunction.INPUT &&
-      formAst.screenMode === "I" &&
+      formAst.functionCode === CBS_EDIT_LETTER &&
+      formAst.screenMode === CBS_EDIT_MODE &&
       formAst.recordId === "10001" &&
       formAst.isValid,
   );
@@ -174,19 +180,19 @@ async function runSuite() {
       commaAst.authLevel === 0 &&
       commaAst.version === "" &&
       commaAst.recordId === "20002" &&
-      commaAst.screenMode === "S" &&
+      commaAst.screenMode === CBS_VIEW_MODE &&
       bareCommaAst.application === "USERS" &&
       bareCommaAst.authLevel === 0 &&
       bareCommaAst.screenMode === "IDLE" &&
       bareCommaAst.functionCode === undefined &&
-      commaWithFunc.screenMode === "I" &&
+      commaWithFunc.screenMode === CBS_EDIT_MODE &&
       commaWithFunc.authLevel === 0 &&
       commaVersionFunc.application === "ACCOUNT" &&
       commaVersionFunc.version === "VIP" &&
       commaVersionFunc.authLevel === 0 &&
       commaFormConfig.application === "FORM.CONFIG" &&
       commaFormConfig.authLevel === 0 &&
-      standardLookup.screenMode === "S" &&
+      standardLookup.screenMode === CBS_VIEW_MODE &&
       versionNamedI.application === "USERS" &&
       versionNamedI.version === "I" &&
       versionNamedI.authLevel === 1 &&
@@ -194,7 +200,7 @@ async function runSuite() {
       versionNamedIWithId.application === "USERS" &&
       versionNamedIWithId.version === "I" &&
       versionNamedIWithId.recordId === "10001" &&
-      versionNamedIWithId.screenMode === "S" &&
+      versionNamedIWithId.screenMode === CBS_VIEW_MODE &&
       versionNamedIZeroAuth.application === "USERS" &&
       versionNamedIZeroAuth.version === "I" &&
       versionNamedIZeroAuth.authLevel === 0 &&
@@ -203,7 +209,7 @@ async function runSuite() {
       versionNamedIWithFunc.version === "I" &&
       versionNamedIWithFunc.functionCode === "I" &&
       versionNamedIWithFunc.recordId === "10001" &&
-      versionNamedIWithFunc.screenMode === "I" &&
+      versionNamedIWithFunc.screenMode === CBS_EDIT_MODE &&
       bareFuncAst.application === "USERS" &&
       bareFuncAst.functionCode === "A" &&
       bareFuncAst.recordId === undefined &&
@@ -239,10 +245,10 @@ async function runSuite() {
     },
     inqAst.type === "INQUIRY" &&
       inqAst.application === "GET.CUSTOMER.PORTFOLIO" &&
-      inqAst.screenMode === "S" &&
-      inqWithFuncS.screenMode === "S" &&
-      inqWithFuncI.screenMode === "I" &&
-      inqWithFuncL.screenMode === "L" &&
+      inqAst.screenMode === CBS_VIEW_MODE &&
+      inqWithFuncS.screenMode === CBS_VIEW_MODE &&
+      inqWithFuncI.screenMode === CBS_VIEW_MODE &&
+      inqWithFuncL.screenMode === CBS_VIEW_MODE &&
       inqLongInput.type === "INQUIRY" &&
       !inqMissingQuery.isValid &&
       !inqBareMissing.isValid,
@@ -347,42 +353,46 @@ async function runSuite() {
   // 8. RBAC Security Clearance: RIDASH enforcement & role restrictions
   // ----------------------------------------------------------------------------
   const deleteCmd = cbsCommand.parse("ACCOUNT D 99001");
-  const readOnlyUser: CbsUserSecurityContext = {
+  const authorizeCmd = cbsCommand.parse("ACCOUNT A 99001");
+  const seeOnlyUser: CbsUserSecurityContext = {
     userId: "AUDITOR_01",
     commandLine: true,
-    accessibility: ["R", "S"],
+    accessibility: ["S"],
   };
-  const adminUser: CbsUserSecurityContext = {
+  const noSeeUser: CbsUserSecurityContext = {
     userId: "OFFICER_01",
     commandLine: true,
-    accessibility: ["R", "I", "D", "A", "S", "H"],
+    accessibility: ["D", "A", "R", "H", "U", "N"],
   };
   const terminalLockedUser: CbsUserSecurityContext = {
     userId: "TELLER_LOCKED",
     commandLine: false,
-    accessibility: ["R", "I", "D", "A", "S", "H"],
+    accessibility: ["S", "D", "A", "R", "H"],
   };
 
-  const auditorCheck = validateSecurityPermissions(deleteCmd, readOnlyUser);
-  const officerCheck = validateSecurityPermissions(deleteCmd, adminUser);
+  const seeOnlyDelete = validateSecurityPermissions(deleteCmd, seeOnlyUser);
+  const seeOnlyAuthorize = validateSecurityPermissions(authorizeCmd, seeOnlyUser);
+  const noSeeCheck = validateSecurityPermissions(deleteCmd, noSeeUser);
   const lockedCheck = validateSecurityPermissions(deleteCmd, terminalLockedUser);
 
   recordTest(
-    "8. RBAC Security Clearance: Enforcing RIDASH rights on Delete function and terminal lock",
+    "8. RBAC Security Clearance: Opening a record by any letter needs only 'S' (the buttons check their own rights); terminal lock",
     {
-      command: "ACCOUNT D 99001",
-      users: [readOnlyUser.userId, adminUser.userId, terminalLockedUser.userId],
+      commands: ["ACCOUNT D 99001", "ACCOUNT A 99001"],
+      users: [seeOnlyUser.userId, noSeeUser.userId, terminalLockedUser.userId],
     },
     {
-      auditorAllowed: auditorCheck.allowed,
-      auditorReason: auditorCheck.reason,
-      officerAllowed: officerCheck.allowed,
+      seeOnlyDelete: seeOnlyDelete.allowed,
+      seeOnlyAuthorize: seeOnlyAuthorize.allowed,
+      noSeeAllowed: noSeeCheck.allowed,
+      noSeeRight: noSeeCheck.requiredRight,
       lockedAllowed: lockedCheck.allowed,
       lockedReason: lockedCheck.reason,
     },
-    !auditorCheck.allowed &&
-      auditorCheck.requiredRight === "D" &&
-      officerCheck.allowed === true &&
+    seeOnlyDelete.allowed === true &&
+      seeOnlyAuthorize.allowed === true &&
+      !noSeeCheck.allowed &&
+      noSeeCheck.requiredRight === CbsRecordFunction.SEE &&
       !lockedCheck.allowed &&
       Boolean(lockedCheck.reason?.includes("Command Line access enabled")),
   );
@@ -392,7 +402,7 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   const dispatchedTabs: CommandTabPayload[] = [];
   const teardownAdapter = registerCommandAdapter({
-    getCurrentUser: () => adminUser,
+    getCurrentUser: () => seeOnlyUser,
     openTab: (tab) => dispatchedTabs.push(tab),
   });
 
@@ -450,7 +460,7 @@ async function runSuite() {
       },
       dispatchedTabs.length === 1 &&
         dispatchedTabs[0]?.screenId === "ACCOUNT" &&
-        dispatchedTabs[0]?.screenMode === "I" &&
+        dispatchedTabs[0]?.screenMode === CBS_EDIT_MODE &&
         openedUrl.includes("/screen/ACCOUNT") &&
         stagedAtOpen &&
         keptAfterOpen,

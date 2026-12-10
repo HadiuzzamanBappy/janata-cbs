@@ -1,5 +1,5 @@
 import { hasAccessibilityRight } from "@/lib/cbs-access";
-import { CBS_FUNCTION_DEFINITIONS, CbsRecordFunction, type CbsUserSecurityContext } from "@/types";
+import { CbsRecordFunction, type CbsUserSecurityContext } from "@/types";
 import type { CommandValidationResult, ParsedCommand } from "../types";
 
 /**
@@ -38,13 +38,14 @@ export function validateSecurityPermissions(
     };
   }
 
-  // 5. Function rights (RIDASHL) check via centralized access helper
-  if (command.functionCode && !hasAccessibilityRight(user.accessibility, command.functionCode)) {
-    const funcName = CBS_FUNCTION_DEFINITIONS[command.functionCode]?.label || command.functionCode;
+  // 5. A command that opens a record (a letter or a record ID) needs the See right, whatever its
+  //    letter: `I` only asks for EDIT, and without the Update right the record opens in VIEW.
+  const opensRecord = Boolean(command.functionCode || command.recordId);
+  if (opensRecord && !hasAccessibilityRight(user.accessibility, CbsRecordFunction.SEE)) {
     return {
       allowed: false,
-      reason: `Permission Denied: User lacks ${funcName} rights for application ${command.application}.`,
-      requiredRight: command.functionCode,
+      reason: `Permission Denied: User lacks See rights for application ${command.application}.`,
+      requiredRight: CbsRecordFunction.SEE,
     };
   }
 

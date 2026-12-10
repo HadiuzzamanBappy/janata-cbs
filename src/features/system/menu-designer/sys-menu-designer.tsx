@@ -5,7 +5,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenTab, CbsScreenProps as ScreenProps } from "@/lib/cbs-screen";
-import { CBS_IDLE_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
 import { MdCanvasTab } from "./components/md-canvas-tab";
 import { MdGeneralTab } from "./components/md-general-tab";
 import { MdJsonTab } from "./components/md-json-tab";
@@ -18,6 +18,8 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
     recordId,
     setRecordId,
     mode,
+    setMode,
+    recordOrigin,
     formData,
     setFormData,
     baseline,
@@ -108,17 +110,21 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       commandCode={CbsControlTable.MENU_TREE}
       recordId={recordId || formData.recordId}
       mode={mode}
+      recordOrigin={recordOrigin}
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(id) => setRecordId(id.toUpperCase())}
-      onRecordSearch={(id) => fetchTreeRecord(id.toUpperCase(), CbsRecordFunction.INPUT)}
+      onRecordSearch={(id) => fetchTreeRecord(id, CBS_EDIT_MODE)}
       onCreateNew={(id) => handleCreateNew(id?.toUpperCase())}
       onReturnToSearch={resetToIdle}
       onReset={
-        mode !== CBS_IDLE_MODE && recordId ? () => fetchTreeRecord(recordId, mode) : undefined
+        mode === CBS_EDIT_MODE && recordId
+          ? () => fetchTreeRecord(recordId, CBS_EDIT_MODE)
+          : undefined
       }
-      onAmend={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.INPUT)}
-      onView={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.SEE)}
+      onAmend={() => recordId && fetchTreeRecord(recordId, CBS_EDIT_MODE)}
+      onView={() => recordId && fetchTreeRecord(recordId, CBS_VIEW_MODE)}
+      onEdit={() => setMode(CBS_EDIT_MODE)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onAuthorize={handleAuthorize}

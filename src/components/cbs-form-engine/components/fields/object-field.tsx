@@ -13,10 +13,11 @@
 import { Minus, Plus } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { isRecordEditable } from "@/lib/cbs-access";
 import { evaluateFieldCondition, getFieldColSpanClass, getFieldValue } from "@/lib/cbs-form-spec";
 import { formatNameToLabel } from "@/lib/core-utils";
 import { CBS_PROPERTY_STRUCTURE, type FormElement } from "@/lib/data-schemas";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, type CbsScreenMode } from "@/types";
 import { useFormLayout } from "../form-layout-context";
 import { UnifiedFieldFactory } from "./field-factory";
 
@@ -35,7 +36,7 @@ export function ObjectField({
   onChange,
   errors = {},
   disabled = false,
-  mode = CbsRecordFunction.INPUT,
+  mode = CBS_EDIT_MODE,
 }: ObjectFieldProps) {
   const { layout } = useFormLayout();
   const isStacked = layout === "stacked";
@@ -43,7 +44,7 @@ export function ObjectField({
   const isMulti = field.STRUCTURE === CBS_PROPERTY_STRUCTURE.MULTI;
   const groupKey = field.NAME;
   const label = field.LABEL?.trim() ? field.LABEL.trim() : formatNameToLabel(field.NAME);
-  const isInputMode = mode === CbsRecordFunction.INPUT;
+  const isInputMode = isRecordEditable(mode);
   const isReadOnly = disabled || !isInputMode;
   const subFields = (field.PROP || []) as FormElement[];
 

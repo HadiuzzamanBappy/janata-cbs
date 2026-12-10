@@ -9,13 +9,15 @@
  * 4. More Actions Resolution & Preset Inheritance (resolveMoreActions & getDefaultMoreActions)
  * 5. Zod Issue to Tab Validation Mapping (mapZodIssuesToTabs: tab routing & message extraction)
  * 6. Workbench Popup Tab ID Generation (makePopupTabId: formatting & normalization)
+ * 9. Action bar per state: its buttons, each enabled only by its right (resolveCbsActionBar)
+ * 10. Record origin in a docked tab (dockTabPayloadSchema)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-screen.ts
  */
 
 import { z } from "zod";
-import { evaluateCbsAccess } from "@/lib/cbs-access";
+import { CBS_RECORD_ACTION, evaluateCbsAccess } from "@/lib/cbs-access";
 import {
   clearAllWorkbenchDrafts,
   clearWorkbenchDraft,
@@ -32,7 +34,16 @@ import {
   setWorkbenchDraft,
 } from "@/lib/cbs-screen";
 import { clientConfig } from "@/lib/core-config";
-import { type CbsCommandLetter, CbsRecordFunction } from "@/types";
+import { dockTabPayloadSchema } from "@/lib/data-schemas";
+import {
+  CBS_EDIT_MODE,
+  CBS_IDLE_MODE,
+  CBS_RECORD_ORIGIN,
+  CBS_VIEW_MODE,
+  CbsRecordFunction,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 interface TestCase {
   title: string;
@@ -91,18 +102,19 @@ async function runSuite() {
   console.log("\n── 2. Screen Mode Precedence & Resolution (resolveInitialScreenMode) ──");
   const modeWithId = resolveInitialScreenMode(undefined, "REC001", "IDLE");
   recordTest(
-    "2.1 Automatically defaults to 'I' (INPUT) when record ID exists without mode",
+    "2.1 Defaults to VIEW when a record ID exists without a mode (the read decides the rest)",
     { tabMode: undefined, resolvedId: "REC001", fallbackMode: "IDLE" },
     { resolvedMode: modeWithId },
-    modeWithId === CbsRecordFunction.INPUT,
+    modeWithId === CBS_VIEW_MODE,
   );
 
-  const modeWithTab = resolveInitialScreenMode("S", "REC001", "IDLE");
+  const modeWithTab = resolveInitialScreenMode(CBS_EDIT_MODE, "REC001", "IDLE");
+  const legacyLetter = resolveInitialScreenMode("I", "REC001", "IDLE");
   recordTest(
-    "2.2 Honors canonical tab mode ('S' -> SEE) over record ID presence",
-    { tabMode: "S", resolvedId: "REC001" },
-    { resolvedMode: modeWithTab },
-    modeWithTab === CbsRecordFunction.SEE,
+    "2.2 Honors a saved tab state (EDIT) over record ID presence; a saved function letter is not a state",
+    { tabModes: ["EDIT", "I"], resolvedId: "REC001" },
+    { modeWithTab, legacyLetter },
+    modeWithTab === CBS_EDIT_MODE && legacyLetter === CBS_VIEW_MODE,
   );
 
   // ── 3. Zod-Validated Form Data Resolution ──
@@ -291,52 +303,133 @@ async function runSuite() {
     leftover.size === 1 && leftover.has(session.workbenchTabs),
   );
 
-  // ── 9. Action bar Delete: only the Delete ('D') record function enables ✕ ──
-  console.log("\n── 9. Action Bar Delete Only in Delete Mode (resolveCbsActionBar) ──");
-  const fullRights: CbsRecordFunction[] = ["R", "I", "D", "A", "S", "H", "L"];
-  const deleteFor = (recordStatus: string, mode: CbsCommandLetter) =>
+  // ── 9. Action bar: each state shows its buttons, each enabled only by its right ──
+  console.log("\n── 9. Action Bar per State (resolveCbsActionBar) ──");
+  const allRights = Object.values(CbsRecordFunction);
+  const handleAll = Object.fromEntries(
+    Object.values(CBS_RECORD_ACTION).map((action) => [action, () => {}]),
+  );
+  const barFor = (
+    mode: CbsScreenMode,
+    grantedRights: readonly CbsRecordFunction[],
+    recordOrigin: CbsRecordOrigin | null = CBS_RECORD_ORIGIN.LOADED,
+    searchVal = "REC001",
+  ) =>
     resolveCbsActionBar({
       mode,
-      recordStatus,
-      access: evaluateCbsAccess({ grantedRights: fullRights, recordStatus, mode }),
-      onDelete: () => {},
-    }).delete;
-  const pendingDelete = deleteFor("UA", CbsRecordFunction.DELETE);
-  const liveDelete = deleteFor("AU", CbsRecordFunction.DELETE);
-  const inputDelete = deleteFor("UA", CbsRecordFunction.INPUT);
-  const authDelete = deleteFor("UA", CbsRecordFunction.AUTHORIZE);
+      searchVal,
+      access: evaluateCbsAccess({
+        userId: "CHECKER",
+        recordInputter: "MAKER",
+        recordOrigin,
+        mode,
+        grantedRights,
+      }),
+      handlers: handleAll,
+    });
+  const actionsOf = (items: ReturnType<typeof barFor>) => items.map((item) => item.action);
+  const shown = {
+    IDLE: actionsOf(barFor(CBS_IDLE_MODE, allRights)),
+    VIEW: actionsOf(barFor(CBS_VIEW_MODE, allRights)),
+    EDIT: actionsOf(barFor(CBS_EDIT_MODE, allRights)),
+  };
   recordTest(
-    "9.1 Delete: enabled in D mode for UA and AU; disabled in Input and Authorize modes with the D-mode reason",
-    ["UA/D", "AU/D", "UA/I", "UA/A"],
-    { pendingDelete, liveDelete, inputDelete, authDelete },
-    pendingDelete.enabled &&
-      liveDelete.enabled &&
-      !inputDelete.enabled &&
-      !authDelete.enabled &&
-      (inputDelete.reason ?? "").includes("Delete ('D') mode"),
+    "9.1 Each state shows its buttons (the lookup draws Find and New ID); VIEW and EDIT offer Return",
+    "every state, every right",
+    shown,
+    JSON.stringify(shown) ===
+      JSON.stringify({
+        IDLE: [CBS_RECORD_ACTION.AMEND, CBS_RECORD_ACTION.LOAD],
+        VIEW: [
+          CBS_RECORD_ACTION.EDIT,
+          CBS_RECORD_ACTION.AUTHORIZE,
+          CBS_RECORD_ACTION.REVERSE,
+          CBS_RECORD_ACTION.DELETE,
+          CBS_RECORD_ACTION.RETURN,
+        ],
+        EDIT: [
+          CBS_RECORD_ACTION.COMMIT,
+          CBS_RECORD_ACTION.VALIDATE,
+          CBS_RECORD_ACTION.HOLD,
+          CBS_RECORD_ACTION.RETURN,
+        ],
+      }),
   );
 
-  // ── 10. Authorize mode on a pending record: ✓✓ and ✕✓ (reject) both enabled, each its own handler ──
-  console.log("\n── 10. Authorize and Reject in Authorize Mode (resolveCbsActionBar) ──");
-  const barFor = (recordStatus: string, mode: CbsCommandLetter) =>
-    resolveCbsActionBar({
-      mode,
-      recordStatus,
-      access: evaluateCbsAccess({ grantedRights: fullRights, recordStatus, mode }),
-      onAuthorize: () => {},
-      onReverse: () => {},
-    });
-  const pendingAuth = barFor("UA", CbsRecordFunction.AUTHORIZE);
-  const pendingInput = barFor("UA", CbsRecordFunction.INPUT);
+  const enabledOf = (items: ReturnType<typeof barFor>) =>
+    items.filter((item) => item.enabled).map((item) => item.action);
+  const seeOnlyView = enabledOf(barFor(CBS_VIEW_MODE, [CbsRecordFunction.SEE]));
+  const idleNoId = barFor(CBS_IDLE_MODE, allRights, null, "  ");
   recordTest(
-    "10.1 UA in Authorize mode: Authorize and Reverse (reject) enabled; UA outside Authorize mode: Reverse disabled",
-    ["UA/A", "UA/I"],
-    {
-      authorize: pendingAuth.authorize,
-      reverse: pendingAuth.reverse,
-      inputReverse: pendingInput.reverse,
-    },
-    pendingAuth.authorize.enabled && pendingAuth.reverse.enabled && !pendingInput.reverse.enabled,
+    "9.2 A see-only user in VIEW can only Return; IDLE buttons wait for a record ID",
+    { seeOnlyView: "rights [S]", idleNoId: "searchVal '  '" },
+    { seeOnlyView, idleNoId },
+    JSON.stringify(seeOnlyView) === JSON.stringify([CBS_RECORD_ACTION.RETURN]) &&
+      idleNoId.every((item) => !item.enabled && item.reason === "Enter or select a Record ID"),
+  );
+
+  const commitFor = (origin: CbsRecordOrigin, right: CbsRecordFunction) =>
+    barFor(CBS_EDIT_MODE, [right], origin).find((item) => item.action === CBS_RECORD_ACTION.COMMIT)
+      ?.enabled;
+  const commitCases = {
+    newWithN: commitFor(CBS_RECORD_ORIGIN.NEW, CbsRecordFunction.INSERT_ONLY),
+    newWithU: commitFor(CBS_RECORD_ORIGIN.NEW, CbsRecordFunction.UPDATE),
+    loadedWithU: commitFor(CBS_RECORD_ORIGIN.LOADED, CbsRecordFunction.UPDATE),
+    loadedWithN: commitFor(CBS_RECORD_ORIGIN.LOADED, CbsRecordFunction.INSERT_ONLY),
+  };
+  recordTest(
+    "9.3 Commit needs 'N' on a new record and 'U' on a loaded one",
+    ["new + N", "new + U", "loaded + U", "loaded + N"],
+    commitCases,
+    commitCases.newWithN === true &&
+      commitCases.newWithU === false &&
+      commitCases.loadedWithU === true &&
+      commitCases.loadedWithN === false,
+  );
+
+  const sending = resolveCbsActionBar({
+    mode: CBS_EDIT_MODE,
+    submitting: true,
+    access: evaluateCbsAccess({ mode: CBS_EDIT_MODE, grantedRights: allRights }),
+    handlers: handleAll,
+  });
+  const unhandled = resolveCbsActionBar({
+    mode: CBS_VIEW_MODE,
+    access: evaluateCbsAccess({
+      userId: "CHECKER",
+      recordInputter: "MAKER",
+      mode: CBS_VIEW_MODE,
+      grantedRights: allRights,
+    }),
+    handlers: { [CBS_RECORD_ACTION.RETURN]: () => {} },
+  });
+  recordTest(
+    "9.4 Nothing is enabled while a request is being sent, and a button the screen doesn't handle stays disabled",
+    "submitting: true; handlers: Return only",
+    { sending: enabledOf(sending), unhandled: enabledOf(unhandled) },
+    enabledOf(sending).length === 0 &&
+      JSON.stringify(enabledOf(unhandled)) === JSON.stringify([CBS_RECORD_ACTION.RETURN]),
+  );
+
+  // ── 10. A tab docked back from a popup carries its record origin ──
+  console.log("\n── 10. Record Origin in a Docked Tab (dockTabPayloadSchema) ──");
+  const dockBase = { screenId: "CUSTOMER", title: "Customer", componentName: "OpsForm" };
+  const originCases = {
+    new: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: "new" }).success,
+    loaded: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: "loaded" }).success,
+    none: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: null }).success,
+    other: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: "draft" }).success,
+    letterMode: dockTabPayloadSchema.safeParse({ ...dockBase, screenMode: "I" }).success,
+  };
+  recordTest(
+    "10.1 dockTabPayloadSchema accepts recordOrigin new, loaded or none, and refuses any other origin or a function letter as the state",
+    ["new", "loaded", "null", "draft", "screenMode I"],
+    originCases,
+    originCases.new &&
+      originCases.loaded &&
+      originCases.none &&
+      !originCases.other &&
+      !originCases.letterMode,
   );
 
   // Consolidated Summary

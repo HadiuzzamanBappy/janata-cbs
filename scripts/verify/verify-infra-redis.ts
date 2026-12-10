@@ -208,11 +208,11 @@ async function runSuite() {
   const mutationDesc = resolveCacheDescriptor({
     requestType: CbsRequestType.PUT,
     controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.INPUT,
+    recordFunction: CbsRecordFunction.UPDATE,
     recordId: "ACCOUNT",
   });
   recordTest(
-    "8. Mutations (PUT/INPUT) are strictly non-cacheable (returns null)",
+    "8. Mutations (PUT/UPDATE) are strictly non-cacheable (returns null)",
     { requestType: "PUT", func: "I" },
     mutationDesc,
     mutationDesc === null,
@@ -304,7 +304,7 @@ async function runSuite() {
   const opMutationResult = await autoInvalidateOnMutation({
     requestType: CbsRequestType.ATT,
     controlName: "ACCOUNT.TRANSFER",
-    recordFunction: CbsRecordFunction.INPUT,
+    recordFunction: CbsRecordFunction.UPDATE,
     recordId: "TXN123456",
   });
   recordTest(

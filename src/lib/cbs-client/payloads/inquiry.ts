@@ -14,17 +14,17 @@ export const inquiryConfigPayloads = createModelPayloads(CbsControlTable.INQUIRY
  */
 export const inquiryPayloads = {
   /**
-   * Run a saved inquiry ('INQ'). The browser names the inquiry (its INQUIRY record ID) and sends
-   * the operator's filter values; `/api/proxy` resolves the controller, service, fixed selection,
-   * branch and row cap from the saved definition.
+   * Run a saved inquiry (`GET` + `Q`). The browser names the inquiry (its INQUIRY record ID) and
+   * sends the operator's filter values and the page; `/api/proxy` builds the search from the saved
+   * definition (controller, service, fixed selection, branch, page size).
    */
   executeQuery: (
     inquiryId: string,
     queryString: readonly InquiryOperatorCriterion[] = [],
     curPage = 1,
   ): CbsWirePayload => ({
-    requestType: CbsRequestType.INQ,
-    recordFunction: CbsRecordFunction.SEE,
+    requestType: CbsRequestType.GET,
+    recordFunction: CbsRecordFunction.QUERY,
     recordId: inquiryId.trim().toUpperCase(),
     data: { queryString: [...queryString], curPage },
   }),

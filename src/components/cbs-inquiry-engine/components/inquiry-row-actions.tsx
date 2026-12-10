@@ -7,31 +7,33 @@ import { cbsCommand } from "@/lib/cbs-command";
 import type { InquiryRowAction } from "@/lib/cbs-inquiry-spec";
 import { cn } from "@/lib/core-utils";
 import {
-  CBS_EDIT_LETTER,
   type CbsCommandLetter,
   CbsRecordFunction,
   type CbsUserSecurityContext,
+  openFunctionOfLetter,
 } from "@/types";
 
 /** The icon follows the letter in the template (`A` shows the authorize icon); it decides nothing. */
 const FUNCTION_ICONS: Partial<Record<CbsCommandLetter, typeof Eye>> = {
   [CbsRecordFunction.SEE]: Eye,
-  [CBS_EDIT_LETTER]: Pencil,
+  [CbsRecordFunction.INSERT]: Pencil,
   [CbsRecordFunction.AUTHORIZE]: ShieldCheck,
 };
 
 /**
  * Why a row button can't run, or null: the same check as a typed command. It needs a value for
- * each of the command's fields, and the See right to open the record. The screen it opens
- * applies the rights and Four-Eyes of its own buttons.
+ * each of the command's fields, and the right of the function its letter opens the record with
+ * (`openFunctionOfLetter`). The screen it opens applies the rights and Four-Eyes of its own
+ * buttons.
  */
 function disableReason(
   action: InquiryRowAction,
   user: CbsUserSecurityContext | null,
 ): string | null {
   if (!action.command) return "This row has no value for the command's fields";
-  if (!hasAccessibilityRight(user?.accessibility, CbsRecordFunction.SEE)) {
-    return `Access Denied: Missing '${CbsRecordFunction.SEE}' capability in user profile.`;
+  const right = openFunctionOfLetter(action.func);
+  if (!hasAccessibilityRight(user?.accessibility, right)) {
+    return `Access Denied: Missing '${right}' capability in user profile.`;
   }
   return null;
 }

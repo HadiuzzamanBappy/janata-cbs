@@ -78,6 +78,7 @@ export function TabMenuItems({
       tabId: popupTabId,
       screenMode: tab.screenMode,
       recordId: tab.searchRecordId,
+      openFunction: tab.openFunction ?? undefined,
       inquiryState: tab.inquiryState,
     });
     removeTab(tab.id);

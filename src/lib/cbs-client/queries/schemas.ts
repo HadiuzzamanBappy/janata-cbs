@@ -14,6 +14,7 @@ import {
   type MenuItem,
   type ModelConfigRecord,
 } from "@/lib/data-schemas";
+import { type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { inquiryConfigPayloads } from "../payloads/inquiry";
 import { menuTreePayloads } from "../payloads/menu-tree";
 import { formConfigPayloads, modelConfigPayloads } from "../payloads/system-directories";
@@ -105,19 +106,21 @@ export const schemaQueries = {
     }),
 
   /**
-   * A MODEL.CONFIG record (`GET` + `S`; the core returns the copy to work on), fetched and
-   * cached once for forms and designers.
+   * A MODEL.CONFIG record, fetched and cached once for forms and designers: `GET` + `S`, or
+   * the function Model Config opens it with (the core returns the copy for it). Each function is
+   * its own cache entry under `modelConfigRecordKey`.
    */
-  modelConfigRecord: (modelId: string) => {
+  modelConfigRecord: (modelId: string, recordFunction: CbsOpenFunction = CbsRecordFunction.SEE) => {
     const cleanId = modelConfigRecordId(modelId);
     return queryOptions<ModelConfigRecord>({
-      queryKey: modelConfigRecordKey(cleanId),
+      queryKey: [...modelConfigRecordKey(cleanId), recordFunction] as const,
       enabled: Boolean(cleanId),
       staleTime: 5 * 60 * 1000,
       queryFn: async () => {
-        const res = await sendCbsRequest<unknown>(modelConfigPayloads.get(cleanId), {
-          silent: true,
-        });
+        const res = await sendCbsRequest<unknown>(
+          modelConfigPayloads.get(cleanId, { recordFunction }),
+          { silent: true },
+        );
         const record = isApiSuccess(res) ? extractModelConfigRecord(res.data) : null;
         if (!record) {
           const message = res.message || `Failed to load MODEL.CONFIG for "${cleanId}"`;

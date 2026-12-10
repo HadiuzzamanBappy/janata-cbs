@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CBS_INQUIRY_STEP,
+  CBS_OPEN_FUNCTIONS,
   CBS_RECORD_ORIGIN,
   CBS_SCREEN_COMPONENTS,
   CBS_SCREEN_MODES,
@@ -19,6 +20,8 @@ export const popupSearchParamsSchema = z.object({
   tabId: urlValue(z.string().min(1)),
   mode: urlValue(z.enum(CBS_SCREEN_MODES)),
   recordId: urlValue(z.string()),
+  /** The function the record is opened with (`GET` + it); `S` when absent */
+  fn: urlValue(z.enum(CBS_OPEN_FUNCTIONS)),
   title: urlValue(z.string().min(1)),
   component: urlValue(z.enum(CBS_SCREEN_COMPONENTS)),
   step: urlValue(z.enum(CBS_INQUIRY_STEP)),
@@ -36,6 +39,7 @@ export const dockTabPayloadSchema = z.object({
   componentName: z.string().min(1),
   screenMode: z.enum(CBS_SCREEN_MODES).optional(),
   recordOrigin: z.enum(CBS_RECORD_ORIGIN).nullable().optional(),
+  openFunction: z.enum(CBS_OPEN_FUNCTIONS).nullable().optional(),
   searchRecordId: z.string().optional(),
   formData: z.record(z.string(), z.unknown()).optional(),
   baseline: z.record(z.string(), z.unknown()).optional(),

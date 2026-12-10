@@ -3,11 +3,12 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import type { CbsModelPayloadFactory } from "@/lib/cbs-client";
+import { modeOfOpenFunction } from "@/lib/cbs-record";
 import { type CbsWirePayload, isApiSuccess } from "@/lib/data-schemas";
 import {
-  CBS_EDIT_MODE,
   CBS_RECORD_ORIGIN,
-  CBS_VIEW_MODE,
+  type CbsOpenFunction,
+  CbsRecordFunction,
   type CbsRecordOrigin,
   type CbsScreenMode,
 } from "@/types";
@@ -22,11 +23,12 @@ export interface RecordLifecycleOptions<TData> {
   readonly origin: CbsRecordOrigin | null;
   readonly setOrigin: (origin: CbsRecordOrigin | null) => void;
   readonly setMode: (mode: CbsScreenMode) => void;
+  readonly setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
   /**
-   * The screen's own read of the record (`GET` + `S`), which shows what the core now holds.
-   * Resolves false only when the core no longer has the record.
+   * The screen's own read of the record (`GET` + the function), which shows what the core now
+   * holds. Resolves false only when the core no longer has the record.
    */
-  readonly reload: (recordId: string) => Promise<boolean>;
+  readonly reload: (recordId: string, openFunction: CbsOpenFunction) => Promise<boolean>;
   /** The record is gone (after a Delete): the screen goes back to IDLE */
   readonly onGone: () => void;
   /** Runs after every successful action, before the re-read (for example, tell other windows) */
@@ -42,9 +44,9 @@ function answeredRecordId(data: unknown): string {
 /**
  * The record actions of a form, written once for `OpsForm` and every designer. Each sends one
  * request through `useIdempotentSend().sendMutation()`. On success it shows the core's message,
- * marks the record `loaded`, sets the state (EDIT after Hold, VIEW after anything else) and
- * re-reads the record; when the record no longer exists, the origin is cleared and `onGone`
- * runs. A failure changes nothing (its toast comes from `cbs.send()`).
+ * marks the record `loaded` and re-reads it: with `I` after Hold (EDIT goes on), with `S`
+ * after anything else (VIEW). When the record no longer exists, the origin is cleared and
+ * `onGone` runs. A failure changes nothing (its toast comes from `cbs.send()`).
  */
 export function useRecordLifecycle<TData>({
   payloads,
@@ -52,6 +54,7 @@ export function useRecordLifecycle<TData>({
   origin,
   setOrigin,
   setMode,
+  setOpenFunction,
   reload,
   onGone,
   onSuccess,
@@ -64,7 +67,7 @@ export function useRecordLifecycle<TData>({
       recordId: string,
       payload: CbsWirePayload,
       done: string,
-      nextMode: CbsScreenMode,
+      reread: CbsOpenFunction,
     ): Promise<boolean> => {
       setSubmitting(true);
       try {
@@ -78,9 +81,11 @@ export function useRecordLifecycle<TData>({
         });
         onSuccess?.(resolvedId);
         setOrigin(CBS_RECORD_ORIGIN.LOADED);
-        setMode(nextMode);
-        if (!(await reload(resolvedId))) {
+        setOpenFunction(reread);
+        setMode(modeOfOpenFunction(reread));
+        if (!(await reload(resolvedId, reread))) {
           setOrigin(null);
+          setOpenFunction(null);
           onGone();
         }
         return true;
@@ -88,7 +93,7 @@ export function useRecordLifecycle<TData>({
         setSubmitting(false);
       }
     },
-    [sendMutation, title, onSuccess, setOrigin, setMode, reload, onGone],
+    [sendMutation, title, onSuccess, setOrigin, setOpenFunction, setMode, reload, onGone],
   );
 
   const actions = React.useMemo(
@@ -101,18 +106,18 @@ export function useRecordLifecycle<TData>({
             ? payloads.insert(values, { recordId })
             : payloads.update(values, { recordId }),
           "Saved",
-          CBS_VIEW_MODE,
+          CbsRecordFunction.SEE,
         ),
-      /** Hold: `PUT` + `H`, the whole draft; the form stays in EDIT */
+      /** Hold: `PUT` + `H`, the whole draft; re-read with `I`, so the form stays in EDIT */
       hold: (recordId: string, values: TData) =>
-        run(recordId, payloads.hold(recordId, values), "Held", CBS_EDIT_MODE),
+        run(recordId, payloads.hold(recordId, values), "Held", CbsRecordFunction.INSERT),
       authorize: (recordId: string) =>
-        run(recordId, payloads.authorize(recordId), "Authorized", CBS_VIEW_MODE),
+        run(recordId, payloads.authorize(recordId), "Authorized", CbsRecordFunction.SEE),
       /** Reverse: the core treats it as a reject on a pending copy, a reversal on a live record */
       reverse: (recordId: string) =>
-        run(recordId, payloads.reverse(recordId), "Reversed", CBS_VIEW_MODE),
+        run(recordId, payloads.reverse(recordId), "Reversed", CbsRecordFunction.SEE),
       remove: (recordId: string) =>
-        run(recordId, payloads.delete(recordId), "Deleted", CBS_VIEW_MODE),
+        run(recordId, payloads.delete(recordId), "Deleted", CbsRecordFunction.SEE),
     }),
     [run, origin, payloads],
   );

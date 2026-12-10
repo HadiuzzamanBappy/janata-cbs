@@ -4,14 +4,14 @@
  * Validates domain security, Four-Eyes Maker-Checker compliance,
  * and record lifecycle action gating:
  *
- * 1. One right per record function (no mapping, no 'I' right)
+ * 1. One right per record function (no mapping; 'I' opens a record for input)
  * 2. RECORD_ACTIONS row by row: each button enabled by its right only (Commit: N new, U loaded)
  * 3. Four-Eyes: the maker and a record with no maker can't authorize or reverse; the maker deletes
  * 4. The record status the panel shows (resolveRecordStatus)
  * 5. Only EDIT unlocks fields (isRecordEditable, isReadOnly)
  * 6. hasAccessibilityRight Predicate Helper
  * 11. The proxy's rights gate (verifyUserRecordAccess)
- * 12. Server-side Four-Eyes (verifyFourEyes, one GET + S read) and the audit fields a save may carry (withoutClientAudit)
+ * 12. Server-side Four-Eyes (verifyFourEyes, one GET + A or GET + R read) and the audit fields a save may carry (withoutClientAudit)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-access.ts
@@ -34,7 +34,6 @@ import {
 } from "@/lib/cbs-access";
 import type { ApiResponse, GrpcEnvelope } from "@/lib/data-schemas";
 import {
-  CBS_EDIT_LETTER,
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
@@ -96,11 +95,11 @@ const rightCases = Object.fromEntries(
   ]),
 );
 recordTest(
-  "1.1 Each record function is its own right: granted alone it allows itself and nothing else; no 'I' right exists",
+  "1.1 Each record function is its own right, 'I' (open for input) included: granted alone it allows itself and nothing else",
   allRights,
   rightCases,
   Object.values(rightCases).every((c) => c.alone && !c.others) &&
-    !(allRights as readonly string[]).includes(CBS_EDIT_LETTER),
+    allRights.includes(CbsRecordFunction.INSERT),
 );
 
 // --- 2. RECORD_ACTIONS, row by row: each button is enabled by its right only ---
@@ -140,15 +139,25 @@ recordTest(
 );
 
 const idleEdit = recordActionRow(CBS_RECORD_ACTION.AMEND);
+const viewEdit = recordActionRow(CBS_RECORD_ACTION.EDIT);
+const idleLoad = recordActionRow(CBS_RECORD_ACTION.LOAD);
 const viewReturn = RECORD_ACTIONS.find(
   (row) => row.state === CBS_VIEW_MODE && row.action === CBS_RECORD_ACTION.RETURN,
 );
 recordTest(
-  "2.2 Edit in IDLE checks 'S' (the record decides EDIT or VIEW after the read); VIEW offers Return",
+  "2.2 Edit in IDLE and in VIEW needs 'I' (GET + I opens the record for input); Load needs 'S'; VIEW offers Return",
   "RECORD_ACTIONS",
-  { idleEditRight: idleEdit?.right, viewReturn: Boolean(viewReturn) },
+  {
+    idleEditRight: idleEdit?.right,
+    viewEditRight: viewEdit?.right,
+    loadRight: idleLoad?.right,
+    viewReturn: Boolean(viewReturn),
+  },
   idleEdit?.state === CBS_IDLE_MODE &&
-    idleEdit.right === CbsRecordFunction.SEE &&
+    idleEdit.right === CbsRecordFunction.INSERT &&
+    viewEdit?.state === CBS_VIEW_MODE &&
+    viewEdit.right === CbsRecordFunction.INSERT &&
+    idleLoad?.right === CbsRecordFunction.SEE &&
     Boolean(viewReturn),
 );
 
@@ -313,6 +322,8 @@ const gate = (requestType: string, recordFunction?: string) => {
 };
 const gateCases = {
   "GET S": gate("GET", "S"),
+  "GET I": gate("GET", "I"),
+  "GET D": gate("GET", "D"),
   "GET L": gate("GET", "L"),
   "PUT U": gate("PUT", "U"),
   "PUT n": gate(" put ", " n "),
@@ -325,6 +336,7 @@ const gateCases = {
   "PUT (no function)": gate("PUT"),
   "PUT S": gate("PUT", "S"),
   "GET A": gate("GET", "A"),
+  "GET H": gate("GET", "H"),
   "AUT A": gate("AUT", "A"),
   "INQ S": gate("INQ", "S"),
 };
@@ -335,6 +347,8 @@ recordTest(
   JSON.stringify(gateCases) ===
     JSON.stringify({
       "GET S": "allowed",
+      "GET I": "allowed",
+      "GET D": "D",
       "GET L": "allowed",
       "PUT U": "allowed",
       "PUT n": "allowed",
@@ -346,7 +360,8 @@ recordTest(
       "PUT I": "refused",
       "PUT (no function)": "refused",
       "PUT S": "refused",
-      "GET A": "refused",
+      "GET A": "A",
+      "GET H": "refused",
       "AUT A": "refused",
       "INQ S": "refused",
     }),
@@ -431,7 +446,7 @@ async function verifyServerFourEyes() {
     )?.status,
   };
   recordTest(
-    "12.2 The maker's own authorize (PUT A, on a record or a model) gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked; each check is one GET + S read of the same table",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked; each check is one GET + A read of the same table",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads },
     results.maker === 403 &&
@@ -442,16 +457,16 @@ async function verifyServerFourEyes() {
       results.modelMaker === 403 &&
       JSON.stringify(reads) ===
         JSON.stringify([
-          "GET S ACCOUNT",
-          "GET S ACCOUNT",
-          "GET S ACCOUNT",
-          "GET S ACCOUNT",
-          "GET S MODEL.CONFIG",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
+          "GET A MODEL.CONFIG",
         ]),
   );
 
   // 12.2b A reverse (reject of a pending record, or reversal of a live one) gets the same check,
-  // with the same single GET + S read: the core decides which copy it returns.
+  // with one GET + R read: the core decides which copy it returns for a reverse.
   const reverse = (userId: string) =>
     authorize(userId, { requestType: "REV", recordFunction: "R" });
   reads.length = 0;
@@ -461,13 +476,13 @@ async function verifyServerFourEyes() {
     notFound: (await verifyFourEyes(reverse("TELLER02"), stored(null, 404)))?.status,
   };
   recordTest(
-    "12.2b The maker's own reverse gets 403; another user passes; a record that can't be read is refused; one GET + S read each, no second read",
+    "12.2b The maker's own reverse gets 403; another user passes; a record that can't be read is refused; one GET + R read each, no second read",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...revResults, reads },
     revResults.byMaker === 403 &&
       revResults.byChecker === "allowed" &&
       revResults.notFound === 404 &&
-      JSON.stringify(reads) === JSON.stringify(["GET S ACCOUNT", "GET S ACCOUNT", "GET S ACCOUNT"]),
+      JSON.stringify(reads) === JSON.stringify(["GET R ACCOUNT", "GET R ACCOUNT", "GET R ACCOUNT"]),
   );
 
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name

@@ -23,6 +23,7 @@ import { clientConfig } from "@/lib/core-config";
 import type { CbsWirePayload } from "@/lib/data-schemas";
 import {
   CBS_MAIN_MENU_ID,
+  CBS_OPEN_FUNCTIONS,
   CbsControlTable,
   CbsListMode,
   CbsRecordFunction,
@@ -103,6 +104,21 @@ async function runSuite() {
       methods.get.recordId === "10001" &&
       !("save" in account) &&
       !("upsert" in account),
+  );
+
+  const opened = Object.fromEntries(
+    CBS_OPEN_FUNCTIONS.map((fn) => [fn, account.get("10001", { recordFunction: fn })]),
+  );
+  const openedPairs = Object.fromEntries(Object.entries(opened).map(([fn, p]) => [fn, pairOf(p)]));
+  recordTest(
+    "1.1b get opens a record with a function: GET + S (the default), I (for input), A, D or R; each is an allowed pair",
+    CBS_OPEN_FUNCTIONS,
+    openedPairs,
+    Object.values(opened).every(inPairs) &&
+      JSON.stringify(openedPairs) ===
+        JSON.stringify({ S: "GET S", I: "GET I", A: "GET A", D: "GET D", R: "GET R" }) &&
+      cbs.menuTree.get("TREE.OPS", { recordFunction: CbsRecordFunction.INSERT }).recordFunction ===
+        CbsRecordFunction.INSERT,
   );
 
   recordTest(

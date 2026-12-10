@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
 import type { FormConfigRecord } from "@/lib/data-schemas";
-import type { CbsRecordOrigin, CbsScreenMode } from "@/types";
+import type { CbsOpenFunction, CbsRecordOrigin, CbsScreenMode } from "@/types";
 
 export interface UseFormMutationsProps {
   modelCode: string;
@@ -16,10 +16,11 @@ export interface UseFormMutationsProps {
   recordOrigin: CbsRecordOrigin | null;
   setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
   setScreenMode: (mode: CbsScreenMode) => void;
+  setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
   validate: () => boolean;
   clearForm: () => void;
-  /** The form's read of the record (`GET` + `S`); false when the core no longer has it. */
-  reloadRecord: (recordId: string) => Promise<boolean>;
+  /** The form's read of the record (`GET` + the function); false when the core no longer has it. */
+  reloadRecord: (recordId: string, openFunction: CbsOpenFunction) => Promise<boolean>;
 }
 
 /**
@@ -34,6 +35,7 @@ export function useFormMutations({
   recordOrigin,
   setRecordOrigin,
   setScreenMode,
+  setOpenFunction,
   validate,
   clearForm,
   reloadRecord,
@@ -49,6 +51,7 @@ export function useFormMutations({
     origin: recordOrigin,
     setOrigin: setRecordOrigin,
     setMode: setScreenMode,
+    setOpenFunction,
     reload: reloadRecord,
     onGone: clearForm,
     onSuccess,

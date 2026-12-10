@@ -680,9 +680,8 @@ async function runSuite() {
     return wireOf(type, fn);
   });
   const refusedPairs: Array<[string, string | undefined]> = [
-    ["GET", "A"],
     ["GET", "H"],
-    ["GET", "I"],
+    ["GET", "U"],
     ["PUT", "D"],
     ["PUT", "I"],
     ["PUT", undefined],
@@ -701,14 +700,14 @@ async function runSuite() {
     recordFunction: " s ",
   });
   recordTest(
-    "7b. Wire Schema: accepts every pair in CBS_REQUEST_PAIRS and nothing else (old request types, GET + A / H / I, PUT + D / I / no function, DEL + R, REV + A); both are trimmed and uppercased",
+    "7b. Wire Schema: accepts every pair in CBS_REQUEST_PAIRS and nothing else (old request types, GET + H / U, PUT + D / I / no function, DEL + R, REV + A); both are trimmed and uppercased",
     { allowed: allowedPairs, refused: refusedPairs, normalized: "' get ' + ' s '" },
     {
       allowedAccepted,
       refusedAccepted,
       lowerGet: lowerGet.success && `${lowerGet.data.requestType} ${lowerGet.data.recordFunction}`,
     },
-    allowedPairs.length === 11 &&
+    allowedPairs.length === 15 &&
       allowedAccepted.every(Boolean) &&
       refusedAccepted.every((ok) => !ok) &&
       lowerGet.success &&
@@ -1027,22 +1026,29 @@ async function runSuite() {
     component: "INQUIRY_SCREEN",
     step: "RESULTS",
     page: "2",
+    fn: "A",
   });
   const popupTampered = popupSearchParamsSchema.safeParse({
     mode: "DROP TABLE",
     step: "<script>",
     page: "abc",
+    fn: "U",
     recordId: "1001",
   });
   recordTest(
-    "Popup search params: valid values parse (page numbers coerced); a tampered field becomes undefined, the rest survive",
-    { valid: "mode=VIEW&step=RESULTS&page=2", tampered: "mode=DROP TABLE&step=<script>&page=abc" },
+    "Popup search params: valid values parse (page numbers coerced, fn an open function); a tampered field (fn=U too) becomes undefined, the rest survive",
+    {
+      valid: "mode=VIEW&step=RESULTS&page=2&fn=A",
+      tampered: "mode=DROP TABLE&step=<script>&page=abc&fn=U",
+    },
     { valid: popupOk.data, tampered: popupTampered.data },
     popupOk.success &&
       popupOk.data.mode === "VIEW" &&
       popupOk.data.page === 2 &&
       popupOk.data.component === "INQUIRY_SCREEN" &&
+      popupOk.data.fn === "A" &&
       popupTampered.success &&
+      popupTampered.data.fn === undefined &&
       popupTampered.data.mode === undefined &&
       popupTampered.data.step === undefined &&
       popupTampered.data.page === undefined &&

@@ -9,9 +9,10 @@ import {
 import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
+import { reopenFunction } from "@/lib/cbs-record";
 import { parseInquiryConfig } from "@/lib/data-parsers";
 import { isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
 import { useIcActionOps } from "./use-ic-action-ops";
 import { useIcActions } from "./use-ic-actions";
@@ -27,6 +28,8 @@ export function useInquiryConfig(tabId?: string) {
     setMode,
     recordOrigin,
     setRecordOrigin,
+    openFunction,
+    setOpenFunction,
     formData,
     setFormData,
     baseline,
@@ -73,11 +76,13 @@ export function useInquiryConfig(tabId?: string) {
     [resetToIdle, setRecordId],
   );
 
-  // 3. One `GET` + `S` of the maintenance record (bypasses the runtime schema cache)
+  // 3. One `GET` + the function of the maintenance record (bypasses the runtime schema cache)
   const readRecord = React.useCallback(
-    async (cleanId: string): Promise<RecordReadResult> => {
+    async (cleanId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       try {
-        const res = await cbs.send<unknown>(cbs.inquiryConfig.get(cleanId), { silent: true });
+        const res = await cbs.send<unknown>(cbs.inquiryConfig.get(cleanId, { recordFunction }), {
+          silent: true,
+        });
         if (isApiSuccess(res) && res.data) {
           const parsed = parseInquiryConfig(res.data);
           if (!parsed.success) return { result: "failed", message: parsed.error };
@@ -101,17 +106,18 @@ export function useInquiryConfig(tabId?: string) {
     read: readRecord,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     startNew: initDraft,
     onAbsent: idleWithId,
   });
 
   const loadRecord = React.useCallback(
-    async (idToLoad: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
+    async (idToLoad: string, recordFunction: CbsOpenFunction) => {
       const cleanId = (idToLoad || "").trim().toUpperCase();
       if (!cleanId) return;
       setLoading(true);
       try {
-        await openRecord(cleanId, targetMode);
+        await openRecord(cleanId, recordFunction);
       } finally {
         setLoading(false);
       }
@@ -120,7 +126,8 @@ export function useInquiryConfig(tabId?: string) {
   );
 
   const reloadRecord = React.useCallback(
-    async (cleanId: string) => (await readRecord(cleanId)).result !== "missing",
+    async (cleanId: string, recordFunction: CbsOpenFunction) =>
+      (await readRecord(cleanId, recordFunction)).result !== "missing",
     [readRecord],
   );
 
@@ -131,6 +138,7 @@ export function useInquiryConfig(tabId?: string) {
       if (!cleanId) return;
       initDraft(cleanId);
       setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setOpenFunction(CbsRecordFunction.INSERT);
       setMode(CBS_EDIT_MODE);
       toast.add({
         title: "New Inquiry Draft",
@@ -138,7 +146,7 @@ export function useInquiryConfig(tabId?: string) {
         type: "info",
       });
     },
-    [initDraft, setRecordOrigin, setMode],
+    [initDraft, setRecordOrigin, setOpenFunction, setMode],
   );
 
   // 4. Opened with an inquiry: read it once. A new inquiry with unsaved edits keeps its draft.
@@ -147,8 +155,8 @@ export function useInquiryConfig(tabId?: string) {
     if (hasLoadedInitialRef.current || !resolvedInitialId) return;
     hasLoadedInitialRef.current = true;
     if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
-    loadRecord(resolvedInitialId, resolvedInitialMode);
-  }, [resolvedInitialId, resolvedInitialMode, loadRecord, recordOrigin, isDirty]);
+    loadRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
+  }, [resolvedInitialId, resolvedInitialMode, openFunction, loadRecord, recordOrigin, isDirty]);
 
   // 5. Validate against the save rules
   const handleValidate = React.useCallback((): boolean => {
@@ -181,6 +189,7 @@ export function useInquiryConfig(tabId?: string) {
     recordOrigin,
     setRecordOrigin,
     setMode,
+    setOpenFunction,
     handleValidate,
     reloadRecord,
     resetToIdle,
@@ -190,7 +199,6 @@ export function useInquiryConfig(tabId?: string) {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,

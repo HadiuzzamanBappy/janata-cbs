@@ -1,4 +1,4 @@
-import { CBS_SCREEN_COMPONENTS } from "@/types";
+import { CBS_SCREEN_COMPONENTS, openFunctionOfLetter } from "@/types";
 import { findCommandHandler, parseCbsCommand } from "../engine/grammar";
 import { validateSecurityPermissions } from "../engine/validator";
 import { resolveCommandTitle } from "../registry/alias";
@@ -62,6 +62,7 @@ export function executeCbsCommand(rawInput: string, options?: ExecutionOptions):
   const screenTitle = options?.title || catalogTitle || parsed.title;
   const targetMode = options?.screenMode || parsed.screenMode;
   const targetRecordId = options?.recordId || parsed.recordId;
+  const openFunction = options?.openFunction ?? openFunctionOfLetter(parsed.functionCode);
 
   if (adapter.openTab) {
     const screenId = resolveScreenId(parsed);
@@ -76,6 +77,7 @@ export function executeCbsCommand(rawInput: string, options?: ExecutionOptions):
           : CBS_SCREEN_COMPONENTS.DYNAMIC_FORM,
       screenMode: targetMode,
       searchRecordId: targetRecordId,
+      openFunction,
       inquiryState: parsed.type === "INQUIRY" ? options?.inquiryState : undefined,
       formData: options?.formData,
     });

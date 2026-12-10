@@ -14,7 +14,7 @@ import {
   type ModelConfigRecord,
   savedModelIssues,
 } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import { CbsControlTable, type CbsOpenFunction, CbsRecordFunction, CbsRequestType } from "@/types";
 
 /** A refused request: the HTTP status, the message, and every issue found. */
 export interface GuardRefusal {
@@ -40,11 +40,14 @@ export function actsOnStoredRecord(recordFunction?: string | null): boolean {
 const isModelConfig = (request: GrpcEnvelope): boolean =>
   request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_CONFIG;
 
-/** The same record, read with `GET` + `S` (no key, no data): the copy the core says to work on. */
-const readOf = (request: GrpcEnvelope): GrpcEnvelope => ({
+/**
+ * The same record, read with `GET` + a function (no key, no data): the copy the core returns
+ * for that function (`S` the copy to view, `A` the copy to authorize, `R` the copy to reverse).
+ */
+const readOf = (request: GrpcEnvelope, recordFunction: CbsOpenFunction): GrpcEnvelope => ({
   ...request,
   requestType: CbsRequestType.GET,
-  recordFunction: CbsRecordFunction.SEE,
+  recordFunction,
   idempotencyKey: undefined,
   data: {},
 });
@@ -59,8 +62,9 @@ export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
 /**
  * Four-Eyes, enforced here and not only in the screen: an authorize (`PUT` + `A`), and a reverse
  * (`REV` + `R`: a reversal of a live record or a reject of a pending one), is refused when the
- * session user is the record's maker. One `GET` + `S` read returns the copy the action works on;
- * whether the action is allowed on that copy is the core's answer. It fails closed: when the
+ * session user is the record's maker. One read with the action's own function (`GET` + `A`, or
+ * `GET` + `R`) returns the copy the action works on; whether the action is allowed on that copy
+ * is the core's answer. It fails closed: when the
  * record can't be read, or names no maker, nobody can authorize or reverse it.
  */
 export async function verifyFourEyes(
@@ -71,7 +75,9 @@ export async function verifyFourEyes(
   if (!isReverse && !isAuthorizeRequest(request.requestType, request.recordFunction)) return null;
   const verb = isReverse ? "reverse" : "authorize";
 
-  const res = await load(readOf(request));
+  const res = await load(
+    readOf(request, isReverse ? CbsRecordFunction.REVERSE : CbsRecordFunction.AUTHORIZE),
+  );
   if (!isApiSuccess(res) || !res.data) {
     return {
       status: isApiNotFound(res) ? 404 : 503,
@@ -109,7 +115,7 @@ export async function verifySavedModel(
 
   // Always the saved model on the core (`GET` + `S`), whatever service the save names
   const res = await load({
-    ...readOf({ ...request, controlName: CbsControlTable.MODEL_CONFIG }),
+    ...readOf({ ...request, controlName: CbsControlTable.MODEL_CONFIG }, CbsRecordFunction.SEE),
     servicePath: DEFAULT_SERVICE,
   });
   if (!isApiSuccess(res)) {

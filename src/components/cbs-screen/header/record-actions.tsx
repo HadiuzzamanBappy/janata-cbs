@@ -4,7 +4,7 @@ import { ArrowUp, Check, Pause, Pencil, Search, X } from "lucide-react";
 import type * as React from "react";
 import { CBS_RECORD_ACTION, type CbsAccessResult, type CbsRecordAction } from "@/lib/cbs-access";
 import { resolveCbsActionBar } from "@/lib/cbs-screen";
-import { CBS_EDIT_LETTER, CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CbsRecordFunction, type CbsScreenMode } from "@/types";
 import { ActionBtn } from "./action-btn";
 
 export interface RecordActionsProps {
@@ -36,7 +36,7 @@ const LOOKS: Partial<Record<CbsRecordAction, ButtonLook>> = {
   [CBS_RECORD_ACTION.AMEND]: {
     icon: <Pencil className="size-3" />,
     tooltip: "Edit Record",
-    letter: CBS_EDIT_LETTER,
+    letter: CbsRecordFunction.INSERT,
   },
   [CBS_RECORD_ACTION.LOAD]: {
     icon: <Search className="size-3" />,

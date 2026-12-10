@@ -1,6 +1,6 @@
 import { clientConfig } from "@/lib/core-config";
 import { cbsStorage, generateIdempotencyKey } from "@/lib/core-utils";
-import { CBS_SCREEN_COMPONENTS } from "@/types";
+import { CBS_SCREEN_COMPONENTS, CbsRecordFunction, openFunctionOfLetter } from "@/types";
 import type { ExecutionOptions, ParsedCommand } from "../types";
 import { resolveScreenId } from "./adapter";
 
@@ -14,6 +14,7 @@ export function spawnDetachedPopupWindow(parsed: ParsedCommand, options?: Execut
   const title = options?.title || parsed.title;
   const mode = options?.screenMode || parsed.screenMode;
   const recordId = options?.recordId || parsed.recordId;
+  const openFunction = options?.openFunction ?? openFunctionOfLetter(parsed.functionCode);
 
   params.set("title", title);
   const component =
@@ -23,6 +24,7 @@ export function spawnDetachedPopupWindow(parsed: ParsedCommand, options?: Execut
   params.set("component", component);
   if (mode) params.set("mode", mode);
   if (recordId) params.set("recordId", recordId);
+  if (openFunction !== CbsRecordFunction.SEE) params.set("fn", openFunction);
 
   const inquiry = options?.inquiryState;
   if (inquiry?.step) params.set("step", inquiry.step);

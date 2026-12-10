@@ -4,6 +4,7 @@ import * as React from "react";
 import { type RecordReadResult, useRecordOpener } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
+import { reopenFunction } from "@/lib/cbs-record";
 import { parseMenuTreeRecord } from "@/lib/data-parsers";
 import {
   isApiNotFound,
@@ -12,7 +13,7 @@ import {
   type MenuItem,
   menuTreeRecordSchema,
 } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { mapMdZodIssues, validateMenuTreeDomain } from "./md-validation";
 import { useMdActions } from "./use-md-actions";
 import { useMdCatalog } from "./use-md-catalog";
@@ -27,6 +28,8 @@ export function useMenuDesigner(tabId?: string) {
     setMode,
     recordOrigin,
     setRecordOrigin,
+    openFunction,
+    setOpenFunction,
     formData,
     setFormData,
     baseline,
@@ -81,11 +84,13 @@ export function useMenuDesigner(tabId?: string) {
     [reset, setRecordId],
   );
 
-  /** One `GET` + `S` of the tree; a record the parser can't read is a failed read. */
+  /** One `GET` + the function of the tree; a record the parser can't read is a failed read. */
   const readTree = React.useCallback(
-    async (id: string): Promise<RecordReadResult> => {
+    async (id: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       try {
-        const json = await cbs.send<unknown>(cbs.menuTree.get(id), { silent: true });
+        const json = await cbs.send<unknown>(cbs.menuTree.get(id, { recordFunction }), {
+          silent: true,
+        });
         if (isApiSuccess(json) && json.data) {
           const res = parseMenuTreeRecord(json.data);
           if (!res.success) return { result: "failed", message: `Tree ${id} could not be read.` };
@@ -109,17 +114,18 @@ export function useMenuDesigner(tabId?: string) {
     read: readTree,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     startNew: startNewTree,
     onAbsent: idleWithId,
   });
 
   const fetchTreeRecord = React.useCallback(
-    async (idToFetch: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
+    async (idToFetch: string, recordFunction: CbsOpenFunction) => {
       const id = idToFetch.trim().toUpperCase();
       if (!id) return;
       setLoading(true);
       try {
-        await openTree(id, targetMode);
+        await openTree(id, recordFunction);
       } finally {
         setLoading(false);
       }
@@ -128,7 +134,8 @@ export function useMenuDesigner(tabId?: string) {
   );
 
   const reloadTree = React.useCallback(
-    async (id: string) => (await readTree(id)).result !== "missing",
+    async (id: string, recordFunction: CbsOpenFunction) =>
+      (await readTree(id, recordFunction)).result !== "missing",
     [readTree],
   );
 
@@ -138,8 +145,15 @@ export function useMenuDesigner(tabId?: string) {
     if (hasLoadedInitialRef.current || !resolvedInitialId) return;
     hasLoadedInitialRef.current = true;
     if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
-    fetchTreeRecord(resolvedInitialId, resolvedInitialMode);
-  }, [resolvedInitialId, resolvedInitialMode, fetchTreeRecord, recordOrigin, isDirty]);
+    fetchTreeRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
+  }, [
+    resolvedInitialId,
+    resolvedInitialMode,
+    openFunction,
+    fetchTreeRecord,
+    recordOrigin,
+    isDirty,
+  ]);
 
   const handleValidate = React.useCallback((): boolean => {
     const result = menuTreeRecordSchema.safeParse(formData);
@@ -177,6 +191,7 @@ export function useMenuDesigner(tabId?: string) {
     recordOrigin,
     setRecordOrigin,
     setMode,
+    setOpenFunction,
     handleValidate,
     reloadTree,
     resetToIdle,
@@ -189,16 +204,16 @@ export function useMenuDesigner(tabId?: string) {
       if (!nextId) return;
       startNewTree(nextId);
       setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setOpenFunction(CbsRecordFunction.INSERT);
       setMode(CBS_EDIT_MODE);
     },
-    [startNewTree, setRecordOrigin, setMode],
+    [startNewTree, setRecordOrigin, setOpenFunction, setMode],
   );
 
   return {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,

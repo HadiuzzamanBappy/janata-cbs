@@ -6,7 +6,7 @@ import { useRecordLifecycle } from "@/components/cbs-screen";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { sanitizeMenuTreeRecord } from "@/lib/data-parsers";
 import type { MenuTreeRecord } from "@/lib/data-schemas";
-import type { CbsRecordOrigin, CbsScreenMode } from "@/types";
+import type { CbsOpenFunction, CbsRecordOrigin, CbsScreenMode } from "@/types";
 
 export interface UseMdActionsOptions {
   formData: MenuTreeRecord;
@@ -14,9 +14,10 @@ export interface UseMdActionsOptions {
   recordOrigin: CbsRecordOrigin | null;
   setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
   setMode: (mode: CbsScreenMode) => void;
+  setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
   handleValidate: () => boolean;
-  /** The screen's read of the tree; false when the core no longer has it. */
-  reloadTree: (id: string) => Promise<boolean>;
+  /** The screen's read of the tree (`GET` + the function); false when the core no longer has it. */
+  reloadTree: (id: string, openFunction: CbsOpenFunction) => Promise<boolean>;
   resetToIdle: () => void;
 }
 
@@ -27,6 +28,7 @@ export function useMdActions({
   recordOrigin,
   setRecordOrigin,
   setMode,
+  setOpenFunction,
   handleValidate,
   reloadTree,
   resetToIdle,
@@ -42,6 +44,7 @@ export function useMdActions({
     origin: recordOrigin,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     reload: reloadTree,
     onGone: resetToIdle,
     onSuccess,

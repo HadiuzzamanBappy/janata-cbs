@@ -1,6 +1,7 @@
 import type { InquiryTabState } from "@/lib/data-schemas";
 import type {
   CbsCommandLetter,
+  CbsOpenFunction,
   CbsRecordFunction,
   CbsScreenMode,
   CbsUserSecurityContext,
@@ -39,6 +40,8 @@ export interface ExecutionOptions {
   readonly title?: string;
   readonly screenMode?: CbsScreenMode;
   readonly recordId?: string;
+  /** The function the record is opened with; otherwise the typed letter's (`openFunctionOfLetter`) */
+  readonly openFunction?: CbsOpenFunction;
   /** Seed data for a workspace tab. Popups read a draft staged with `setWorkbenchDraft(tabId)`. */
   readonly formData?: Record<string, unknown>;
   readonly inquiryState?: InquiryTabState;

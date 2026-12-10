@@ -8,7 +8,12 @@ import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
 import { sanitizeInquiryConfigRecord } from "@/lib/data-parsers";
 import type { InquiryConfigRecord } from "@/lib/data-schemas";
-import { CbsControlTable, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
+import {
+  CbsControlTable,
+  type CbsOpenFunction,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 export interface UseIcActionsOptions {
   formData: InquiryConfigRecord;
@@ -16,9 +21,10 @@ export interface UseIcActionsOptions {
   recordOrigin: CbsRecordOrigin | null;
   setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
   setMode: (mode: CbsScreenMode) => void;
+  setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
   handleValidate: () => boolean;
-  /** The screen's read of the inquiry; false when the core no longer has it. */
-  reloadRecord: (id: string) => Promise<boolean>;
+  /** The screen's read of the inquiry (`GET` + the function); false when the core no longer has it. */
+  reloadRecord: (id: string, openFunction: CbsOpenFunction) => Promise<boolean>;
   resetToIdle: () => void;
 }
 
@@ -32,6 +38,7 @@ export function useIcActions({
   recordOrigin,
   setRecordOrigin,
   setMode,
+  setOpenFunction,
   handleValidate,
   reloadRecord,
   resetToIdle,
@@ -51,6 +58,7 @@ export function useIcActions({
     origin: recordOrigin,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     reload: reloadRecord,
     onGone: resetToIdle,
     onSuccess,

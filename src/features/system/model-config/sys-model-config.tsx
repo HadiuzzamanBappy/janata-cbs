@@ -13,7 +13,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
+import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { McGeneralTab } from "./components/mc-general-tab";
 import { McJsonTab } from "./components/mc-json-tab";
 import { McPreviewTab } from "./components/mc-preview-tab";
@@ -27,7 +27,6 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,
@@ -133,11 +132,13 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CBS_EDIT_MODE)}
+      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CbsRecordFunction.INSERT)}
       onCreateNew={handleCreateNew}
       onReturnToSearch={resetToIdle}
       onReset={
-        mode === CBS_EDIT_MODE && recordId ? () => fetchRecord(recordId, CBS_EDIT_MODE) : undefined
+        mode === CBS_EDIT_MODE && recordId
+          ? () => fetchRecord(recordId, CbsRecordFunction.INSERT)
+          : undefined
       }
       onValidate={handleValidate}
       onSubmit={handleSubmit}
@@ -145,9 +146,9 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       onDelete={handleDelete}
       onAuthorize={handleAuthorize}
       onReverse={handleReverse}
-      onView={() => recordId && fetchRecord(recordId, CBS_VIEW_MODE)}
-      onAmend={() => recordId && fetchRecord(recordId, CBS_EDIT_MODE)}
-      onEdit={() => setMode(CBS_EDIT_MODE)}
+      onView={() => recordId && fetchRecord(recordId, CbsRecordFunction.SEE)}
+      onAmend={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
+      onEdit={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
       submitting={submitting || loading}
       availableItems={[]}
       moreActions={createCopyPasteActions({

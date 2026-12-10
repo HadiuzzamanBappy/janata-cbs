@@ -5,7 +5,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenProps, CbsScreenTab } from "@/lib/cbs-screen";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
+import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { IcActionsTab } from "./components/ic-actions-tab";
 import { IcColumnsTab } from "./components/ic-columns-tab";
 import { IcFilterTab } from "./components/ic-filter-tab";
@@ -21,7 +21,6 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,
@@ -156,15 +155,17 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) => loadRecord(searchedId, CBS_EDIT_MODE)}
+      onRecordSearch={(searchedId: string) => loadRecord(searchedId, CbsRecordFunction.INSERT)}
       onCreateNew={handleCreateNew}
       onReturnToSearch={resetToIdle}
       onReset={
-        mode === CBS_EDIT_MODE && recordId ? () => loadRecord(recordId, CBS_EDIT_MODE) : undefined
+        mode === CBS_EDIT_MODE && recordId
+          ? () => loadRecord(recordId, CbsRecordFunction.INSERT)
+          : undefined
       }
-      onAmend={() => recordId && loadRecord(recordId, CBS_EDIT_MODE)}
-      onView={() => recordId && loadRecord(recordId, CBS_VIEW_MODE)}
-      onEdit={() => setMode(CBS_EDIT_MODE)}
+      onAmend={() => recordId && loadRecord(recordId, CbsRecordFunction.INSERT)}
+      onView={() => recordId && loadRecord(recordId, CbsRecordFunction.SEE)}
+      onEdit={() => recordId && loadRecord(recordId, CbsRecordFunction.INSERT)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onHold={handleHold}

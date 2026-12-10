@@ -14,7 +14,12 @@ import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
 import { sanitizeModelConfigRecord } from "@/lib/data-parsers";
 import type { ModelConfigRecord } from "@/lib/data-schemas";
-import { CbsControlTable, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
+import {
+  CbsControlTable,
+  type CbsOpenFunction,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 export interface UseMcActionsParams {
   formData: ModelConfigRecord;
@@ -24,8 +29,9 @@ export interface UseMcActionsParams {
   recordOrigin: CbsRecordOrigin | null;
   setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
   setMode: (mode: CbsScreenMode) => void;
-  /** The screen's read of the model; false when the core no longer has it. */
-  reloadRecord: (id: string) => Promise<boolean>;
+  setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
+  /** The screen's read of the model (`GET` + the function); false when the core no longer has it. */
+  reloadRecord: (id: string, openFunction: CbsOpenFunction) => Promise<boolean>;
   resetToIdle: () => void;
 }
 
@@ -36,6 +42,7 @@ export function useMcActions({
   recordOrigin,
   setRecordOrigin,
   setMode,
+  setOpenFunction,
   reloadRecord,
   resetToIdle,
 }: UseMcActionsParams) {
@@ -58,6 +65,7 @@ export function useMcActions({
     origin: recordOrigin,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     reload: reloadRecord,
     onGone: resetToIdle,
     onSuccess,

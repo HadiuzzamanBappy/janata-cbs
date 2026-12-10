@@ -13,7 +13,12 @@ import {
   resolveInitialScreenMode,
 } from "@/lib/cbs-screen";
 import { useWorkbenchStore } from "@/store";
-import { CBS_IDLE_MODE, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
+import {
+  CBS_IDLE_MODE,
+  type CbsOpenFunction,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 export interface UseCbsPersistenceReturn<TRecord> {
   // Identity & Mode
@@ -24,6 +29,9 @@ export interface UseCbsPersistenceReturn<TRecord> {
   /** Where the open record came from; `null` with no record (reset clears it) */
   recordOrigin: CbsRecordOrigin | null;
   setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
+  /** The function the open record was read with; `null` with no record (reset clears it) */
+  openFunction: CbsOpenFunction | null;
+  setOpenFunction: (fn: CbsOpenFunction | null) => void;
 
   // Form State & Mutators
   formData: TRecord;
@@ -80,6 +88,9 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
   const [mode, setModeState] = React.useState<CbsScreenMode>(resolvedInitialMode);
   const [recordOrigin, setRecordOriginState] = React.useState<CbsRecordOrigin | null>(
     currentTab?.recordOrigin ?? null,
+  );
+  const [openFunction, setOpenFunctionState] = React.useState<CbsOpenFunction | null>(
+    currentTab?.openFunction ?? null,
   );
 
   // Tier 1: Fast local state for instant keystroke response
@@ -138,6 +149,14 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
     [tabId, updateTabState],
   );
 
+  const setOpenFunction = React.useCallback(
+    (fn: CbsOpenFunction | null) => {
+      setOpenFunctionState(fn);
+      if (tabId) updateTabState(tabId, { openFunction: fn });
+    },
+    [tabId, updateTabState],
+  );
+
   // ---------------------------------------------------------------------------
   // 5. Canonical CBS Lifecycle Mutators
   // ---------------------------------------------------------------------------
@@ -166,6 +185,7 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
     pendingDraftRef.current = false;
     setModeState(CBS_IDLE_MODE);
     setRecordOriginState(null);
+    setOpenFunctionState(null);
     setRecordIdState("");
     setFormData(initialData);
     baselineRef.current = structuredClone(initialData);
@@ -174,6 +194,7 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
         searchRecordId: "",
         screenMode: CBS_IDLE_MODE,
         recordOrigin: null,
+        openFunction: null,
         formData: initialData,
         baseline: initialData,
         isDirty: false,
@@ -207,6 +228,8 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
     setMode,
     recordOrigin,
     setRecordOrigin,
+    openFunction,
+    setOpenFunction,
     formData,
     setFormData,
     hydrate,

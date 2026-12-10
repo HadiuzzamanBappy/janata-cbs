@@ -10,7 +10,7 @@
  * 5. Zod Issue to Tab Validation Mapping (mapZodIssuesToTabs: tab routing & message extraction)
  * 6. Workbench Popup Tab ID Generation (makePopupTabId: formatting & normalization)
  * 9. Action bar per state: its buttons, each enabled only by its right (resolveCbsActionBar)
- * 10. Record origin in a docked tab (dockTabPayloadSchema)
+ * 10. Record origin and open function in a docked tab (dockTabPayloadSchema)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-screen.ts
@@ -420,16 +420,22 @@ async function runSuite() {
     none: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: null }).success,
     other: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: "draft" }).success,
     letterMode: dockTabPayloadSchema.safeParse({ ...dockBase, screenMode: "I" }).success,
+    openInsert: dockTabPayloadSchema.safeParse({ ...dockBase, openFunction: "I" }).success,
+    openNone: dockTabPayloadSchema.safeParse({ ...dockBase, openFunction: null }).success,
+    openUpdate: dockTabPayloadSchema.safeParse({ ...dockBase, openFunction: "U" }).success,
   };
   recordTest(
-    "10.1 dockTabPayloadSchema accepts recordOrigin new, loaded or none, and refuses any other origin or a function letter as the state",
-    ["new", "loaded", "null", "draft", "screenMode I"],
+    "10.1 dockTabPayloadSchema accepts recordOrigin new, loaded or none and an open function (S I A D R) or none; it refuses any other origin, a function letter as the state, or U as the open function",
+    ["new", "loaded", "null", "draft", "screenMode I", "openFunction I / null / U"],
     originCases,
     originCases.new &&
       originCases.loaded &&
       originCases.none &&
       !originCases.other &&
-      !originCases.letterMode,
+      !originCases.letterMode &&
+      originCases.openInsert &&
+      originCases.openNone &&
+      !originCases.openUpdate,
   );
 
   // Consolidated Summary

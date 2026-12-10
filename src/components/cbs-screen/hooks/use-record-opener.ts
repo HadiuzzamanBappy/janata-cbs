@@ -2,55 +2,61 @@
 
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
-import { useCbsAccess } from "@/hooks";
 import { resolveLoadedState } from "@/lib/cbs-record";
 import {
   CBS_EDIT_MODE,
   CBS_RECORD_ORIGIN,
-  CbsRecordFunction,
+  type CbsOpenFunction,
   type CbsRecordOrigin,
   type CbsScreenMode,
 } from "@/types";
 
-/** How a record read (`GET` + `S`) ended. A failure keeps its message (none: already reported). */
+/** How a record read ended. A failure keeps its message (none: already reported). */
 export type RecordReadResult =
   | { readonly result: "found" }
   | { readonly result: "missing"; readonly message?: string }
   | { readonly result: "failed"; readonly message?: string };
 
+/** The screen's read: `GET` + the open function, shows a found record and says how it ended. */
+export type RecordRead = (
+  recordId: string,
+  openFunction: CbsOpenFunction,
+) => Promise<RecordReadResult>;
+
 export interface RecordOpenerOptions {
   /** The screen's title, for the messages */
   readonly title: string;
-  /** The screen's read: shows a found record (values, baseline) and says how it ended */
-  readonly read: (recordId: string) => Promise<RecordReadResult>;
+  readonly read: RecordRead;
   readonly setOrigin: (origin: CbsRecordOrigin | null) => void;
   readonly setMode: (mode: CbsScreenMode) => void;
-  /** No record and EDIT asked for: start an empty new record with this ID */
+  /** The function the open record was read with; re-reads use it (`null` with no record) */
+  readonly setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
+  /** No record and opened with `I`: start an empty new record with this ID */
   readonly startNew: (recordId: string) => void;
   /** No record otherwise: back to IDLE, keeping the ID in the search box */
   readonly onAbsent: (recordId: string) => void;
 }
 
 /**
- * Opens a record in the state asked for, in `OpsForm` and every designer: one read, then
- * `resolveLoadedState` decides the origin and state (a found record in EDIT or VIEW, a new one in
- * EDIT, or IDLE). A failed read changes nothing, so an outage never reads as "not found".
+ * Opens a record with a function, in `OpsForm` and every designer: one read (`GET` + the
+ * function), then `resolveLoadedState` decides the origin and state (a found record in EDIT for
+ * `I` or VIEW for the others, a new one in EDIT, or IDLE). A failed read changes nothing, so an
+ * outage never reads as "not found".
  */
 export function useRecordOpener({
   title,
   read,
   setOrigin,
   setMode,
+  setOpenFunction,
   startNew,
   onAbsent,
 }: RecordOpenerOptions) {
-  const { hasFunctionRight } = useCbsAccess();
-
   return React.useCallback(
-    async (recordId: string, requested: CbsScreenMode) => {
+    async (recordId: string, openFunction: CbsOpenFunction) => {
       const id = recordId.trim();
       if (!id) return;
-      const read$ = await read(id);
+      const read$ = await read(id, openFunction);
       if (read$.result === "failed") {
         if (read$.message !== undefined) {
           toast.add({
@@ -61,14 +67,11 @@ export function useRecordOpener({
         }
         return;
       }
-      const state = resolveLoadedState({
-        found: read$.result === "found",
-        requested,
-        canUpdate: hasFunctionRight(CbsRecordFunction.UPDATE),
-      });
+      const state = resolveLoadedState({ found: read$.result === "found", openFunction });
       if (state.origin === CBS_RECORD_ORIGIN.NEW) startNew(id);
       else if (state.origin === null) onAbsent(id);
       setOrigin(state.origin);
+      setOpenFunction(state.origin === null ? null : openFunction);
       setMode(state.mode);
 
       if (state.origin === CBS_RECORD_ORIGIN.NEW) {
@@ -88,11 +91,11 @@ export function useRecordOpener({
       } else {
         toast.add({
           title: state.mode === CBS_EDIT_MODE ? "Editing Record" : "Viewing Record",
-          description: state.reason ?? `Loaded record #${id} for ${title}.`,
-          type: state.reason ? "warning" : "success",
+          description: `Loaded record #${id} for ${title}.`,
+          type: "success",
         });
       }
     },
-    [title, read, hasFunctionRight, startNew, onAbsent, setOrigin, setMode],
+    [title, read, startNew, onAbsent, setOrigin, setOpenFunction, setMode],
   );
 }

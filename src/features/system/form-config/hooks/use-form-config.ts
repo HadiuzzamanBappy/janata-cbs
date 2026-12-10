@@ -15,9 +15,10 @@ import {
   useRecordOpener,
 } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
+import { reopenFunction } from "@/lib/cbs-record";
 import { logger } from "@/lib/core-logger";
 import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, type CbsScreenMode } from "@/types";
+import type { CbsOpenFunction } from "@/types";
 import { readFormRecords } from "./fc-record-read";
 import { type FormConfigValidationError, validateFormConfig } from "./fc-validation";
 import { useFcActions } from "./use-fc-actions";
@@ -41,6 +42,8 @@ export function useFormConfig(tabId?: string) {
     setMode,
     recordOrigin,
     setRecordOrigin,
+    openFunction,
+    setOpenFunction,
     formData,
     setFormData,
     baseline,
@@ -129,8 +132,8 @@ export function useFormConfig(tabId?: string) {
 
   /** The model and the layout; a stored layout that can't be read is never replaced by a draft. */
   const readRecord = React.useCallback(
-    async (cleanId: string): Promise<RecordReadResult> => {
-      const read = await readFormRecords(queryClient, cleanId);
+    async (cleanId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
+      const read = await readFormRecords(queryClient, cleanId, recordFunction);
       if (!read.ok) return { result: "failed", message: read.message };
       const { model, form, isNew, repairs } = read.parsed;
       setTargetModelRecord(model);
@@ -161,18 +164,19 @@ export function useFormConfig(tabId?: string) {
     read: readRecord,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     startNew: initDraft,
     onAbsent: idleWithId,
   });
 
   const fetchRecord = React.useCallback(
-    async (id: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
+    async (id: string, recordFunction: CbsOpenFunction) => {
       const cleanId = (id || "").trim().toUpperCase();
       if (!cleanId) return;
       setRecordId(cleanId);
       setLoading(true);
       try {
-        await openRecord(cleanId, targetMode);
+        await openRecord(cleanId, recordFunction);
       } finally {
         setLoading(false);
       }
@@ -181,7 +185,8 @@ export function useFormConfig(tabId?: string) {
   );
 
   const reloadRecord = React.useCallback(
-    async (cleanId: string) => (await readRecord(cleanId)).result !== "missing",
+    async (cleanId: string, recordFunction: CbsOpenFunction) =>
+      (await readRecord(cleanId, recordFunction)).result !== "missing",
     [readRecord],
   );
 
@@ -208,6 +213,7 @@ export function useFormConfig(tabId?: string) {
     recordOrigin,
     setRecordOrigin,
     setMode,
+    setOpenFunction,
     validateBeforeSave: runValidation,
     reloadRecord,
     resetToIdle,
@@ -219,14 +225,13 @@ export function useFormConfig(tabId?: string) {
   React.useEffect(() => {
     if (hasLoadedInitialRef.current || !resolvedInitialId) return;
     hasLoadedInitialRef.current = true;
-    fetchRecord(resolvedInitialId, resolvedInitialMode);
-  }, [fetchRecord, resolvedInitialId, resolvedInitialMode]);
+    fetchRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
+  }, [fetchRecord, resolvedInitialId, resolvedInitialMode, openFunction]);
 
   return {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,

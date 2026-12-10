@@ -8,18 +8,21 @@ import type { QueryClient } from "@tanstack/react-query";
 import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
 import { type ParsedFormConfig, parseFormConfig } from "@/lib/data-parsers";
 import { isApiNotFound, isApiSuccess, type ModelConfigRecord } from "@/lib/data-schemas";
+import type { CbsOpenFunction } from "@/types";
 
 export type FormRecordsRead =
   | { readonly ok: true; readonly parsed: ParsedFormConfig; readonly layout: unknown }
   | { readonly ok: false; readonly message?: string };
 
 /**
- * One `GET` + `S` each: the model (MODEL.CONFIG, read fresh; no model, no form) and the layout
- * (CONFIG.FORM; none makes the form new). A failure keeps its message (none: already reported).
+ * The model (MODEL.CONFIG, `GET` + `S`, read fresh; no model, no form) and the layout
+ * (CONFIG.FORM, `GET` + the function it is opened with; none makes the form new). A failure
+ * keeps its message (none: already reported).
  */
 export async function readFormRecords(
   queryClient: QueryClient,
   formId: string,
+  recordFunction: CbsOpenFunction,
 ): Promise<FormRecordsRead> {
   const modelId = formId.split(",")[0].trim();
   let model: ModelConfigRecord;
@@ -36,9 +39,10 @@ export async function readFormRecords(
 
   let layout: Record<string, unknown> | null = null;
   try {
-    const res = await cbs.send<Record<string, unknown>>(cbs.formConfig.get(formId), {
-      silent: true,
-    });
+    const res = await cbs.send<Record<string, unknown>>(
+      cbs.formConfig.get(formId, { recordFunction }),
+      { silent: true },
+    );
     if (isApiSuccess(res) && res.data) layout = res.data;
     else if (!isApiSuccess(res) && !isApiNotFound(res)) return { ok: false, message: res.message };
   } catch {

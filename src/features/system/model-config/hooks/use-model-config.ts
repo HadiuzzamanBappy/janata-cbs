@@ -17,8 +17,9 @@ import {
 import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
+import { reopenFunction } from "@/lib/cbs-record";
 import type { ModelConfigRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsScreenMode } from "@/types";
+import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type ModelValidationErrorItem, validateModelConfig } from "./mc-validation";
 import { useMcActions } from "./use-mc-actions";
 import { INITIAL_MODEL, useModelConfigPersistence } from "./use-mc-persistence";
@@ -32,6 +33,8 @@ export function useModelConfig(tabId?: string) {
     setMode,
     recordOrigin,
     setRecordOrigin,
+    openFunction,
+    setOpenFunction,
     formData,
     setFormData,
     hydrate,
@@ -81,15 +84,18 @@ export function useModelConfig(tabId?: string) {
   );
 
   /**
-   * One fresh `GET` + `S` (another user may have saved or authorized the model). Only a model the
+   * One fresh `GET` + the function (another user may have saved or authorized the model). Only a model the
    * core says doesn't exist is missing: any other failure keeps the screen as it is, since a blank
    * draft saved over an existing model would drop its columns.
    */
   const readRecord = React.useCallback(
-    async (cleanId: string): Promise<RecordReadResult> => {
+    async (cleanId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       try {
         // `enabled` is observer-only, and `cleanId` is already known to be non-empty
-        const { enabled: _enabled, ...recordQuery } = cbsQueries.modelConfig.record(cleanId);
+        const { enabled: _enabled, ...recordQuery } = cbsQueries.modelConfig.record(
+          cleanId,
+          recordFunction,
+        );
         const record = await queryClient.query({ ...recordQuery, staleTime: 0 });
         if (!record?.TABLENAME) return { result: "missing" };
         setRawRecord(record);
@@ -108,19 +114,20 @@ export function useModelConfig(tabId?: string) {
     read: readRecord,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     startNew: initDraft,
     onAbsent: idleWithId,
   });
 
   const fetchRecord = React.useCallback(
-    async (targetId: string, targetMode: CbsScreenMode = CBS_EDIT_MODE) => {
+    async (targetId: string, recordFunction: CbsOpenFunction) => {
       const cleanId = targetId.trim().toUpperCase();
       if (!cleanId) return;
       setLoading(true);
       setRecordId(cleanId);
       setValidationErrors([]);
       try {
-        await openRecord(cleanId, targetMode);
+        await openRecord(cleanId, recordFunction);
       } finally {
         setLoading(false);
       }
@@ -129,7 +136,8 @@ export function useModelConfig(tabId?: string) {
   );
 
   const reloadRecord = React.useCallback(
-    async (cleanId: string) => (await readRecord(cleanId)).result !== "missing",
+    async (cleanId: string, recordFunction: CbsOpenFunction) =>
+      (await readRecord(cleanId, recordFunction)).result !== "missing",
     [readRecord],
   );
 
@@ -159,6 +167,7 @@ export function useModelConfig(tabId?: string) {
       recordOrigin,
       setRecordOrigin,
       setMode,
+      setOpenFunction,
       reloadRecord,
       resetToIdle,
     });
@@ -170,6 +179,7 @@ export function useModelConfig(tabId?: string) {
       if (!cleanId) return;
       initDraft(cleanId);
       setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
+      setOpenFunction(CbsRecordFunction.INSERT);
       setMode(CBS_EDIT_MODE);
       toast.add({
         title: "New Model Draft",
@@ -177,7 +187,7 @@ export function useModelConfig(tabId?: string) {
         type: "info",
       });
     },
-    [initDraft, setRecordOrigin, setMode],
+    [initDraft, setRecordOrigin, setOpenFunction, setMode],
   );
 
   React.useEffect(() => {
@@ -190,14 +200,13 @@ export function useModelConfig(tabId?: string) {
     if (hasLoadedInitialRef.current || !resolvedInitialId) return;
     hasLoadedInitialRef.current = true;
     if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
-    fetchRecord(resolvedInitialId, resolvedInitialMode);
-  }, [fetchRecord, resolvedInitialId, resolvedInitialMode, recordOrigin, isDirty]);
+    fetchRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
+  }, [fetchRecord, resolvedInitialId, resolvedInitialMode, openFunction, recordOrigin, isDirty]);
 
   return {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,

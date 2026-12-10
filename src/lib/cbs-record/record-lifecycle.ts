@@ -3,51 +3,52 @@ import {
   CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
   CBS_VIEW_MODE,
+  type CbsOpenFunction,
+  CbsRecordFunction,
   type CbsRecordOrigin,
   type CbsScreenMode,
 } from "@/types";
 
-/** Why a record asked for in EDIT opened in VIEW. */
-export const NO_UPDATE_RIGHT_REASON = "Opened for viewing: you don't have the Update ('U') right.";
+/** The state a record opened with a function shows: EDIT for `I`, VIEW for the others. */
+export function modeOfOpenFunction(openFunction: CbsOpenFunction): CbsScreenMode {
+  return openFunction === CbsRecordFunction.INSERT ? CBS_EDIT_MODE : CBS_VIEW_MODE;
+}
+
+/**
+ * The function a reopened tab or popup reads its record with: the one it was opened with, or for
+ * a tab saved without one, `I` in EDIT and `S` otherwise.
+ */
+export function reopenFunction(
+  saved: CbsOpenFunction | null | undefined,
+  mode: CbsScreenMode,
+): CbsOpenFunction {
+  return saved ?? (mode === CBS_EDIT_MODE ? CbsRecordFunction.INSERT : CbsRecordFunction.SEE);
+}
 
 export interface LoadedStateInput {
-  /** The core returned the record (`GET` + `S`) */
+  /** The core returned the record (`GET` + the open function) */
   readonly found: boolean;
-  /** The state asked for: a typed `I` or Edit asks for EDIT; everything else for VIEW */
-  readonly requested: CbsScreenMode;
-  /** The user holds the Update (`U`) right */
-  readonly canUpdate: boolean;
+  /** The function the record was opened with */
+  readonly openFunction: CbsOpenFunction;
 }
 
 export interface LoadedState {
   readonly origin: CbsRecordOrigin | null;
   readonly mode: CbsScreenMode;
-  /** Shown when the state differs from the one asked for */
-  readonly reason?: string;
 }
 
 /**
- * What a form shows once its record read answers. A requested state is a request; the record
- * answers it:
- * - found: `loaded`, in EDIT when asked for and the user may update, otherwise VIEW (with the
- *   reason when EDIT was asked for);
- * - not found when EDIT was asked for: a `new` record in EDIT;
+ * What a form shows once its record read (`GET` + the open function) answers:
+ * - found: `loaded`, in EDIT when opened with `I`, otherwise VIEW;
+ * - not found when opened with `I`: a `new` record in EDIT;
  * - not found otherwise: back to IDLE.
  * A typed command, an inquiry row and a reopened tab or popup all go through this one rule, in
  * the operational form and in every designer.
  */
-export function resolveLoadedState({ found, requested, canUpdate }: LoadedStateInput): LoadedState {
-  const wantsEdit = requested === CBS_EDIT_MODE;
-  if (found) {
-    if (wantsEdit && !canUpdate) {
-      return {
-        origin: CBS_RECORD_ORIGIN.LOADED,
-        mode: CBS_VIEW_MODE,
-        reason: NO_UPDATE_RIGHT_REASON,
-      };
-    }
-    return { origin: CBS_RECORD_ORIGIN.LOADED, mode: wantsEdit ? CBS_EDIT_MODE : CBS_VIEW_MODE };
+export function resolveLoadedState({ found, openFunction }: LoadedStateInput): LoadedState {
+  if (found) return { origin: CBS_RECORD_ORIGIN.LOADED, mode: modeOfOpenFunction(openFunction) };
+  if (openFunction === CbsRecordFunction.INSERT) {
+    return { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE };
   }
-  if (wantsEdit) return { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE };
   return { origin: null, mode: CBS_IDLE_MODE };
 }

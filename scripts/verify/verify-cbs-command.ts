@@ -10,7 +10,7 @@
  * 5. System Quick Actions: Settings navigation and terminal shortcuts
  * 6. Aliases & Registry: Shorthand resolution and canonical screen mapping
  * 7. Catalog & Menu Indexing: Master commands and recursive menu extraction
- * 8. RBAC Security Validation: opening a record needs only S; terminal lock
+ * 8. RBAC Security Validation: a letter needs the right of the function it opens with; terminal lock
  * 9. Execution Pipeline: Adapter routing, payload drafting, and window popup staging
  *
  * Usage:
@@ -30,7 +30,6 @@ import {
 import { clientConfig } from "@/lib/core-config";
 import type { MenuItem } from "@/lib/data-schemas";
 import {
-  CBS_EDIT_LETTER,
   CBS_EDIT_MODE,
   CBS_VIEW_MODE,
   CbsRecordFunction,
@@ -124,7 +123,7 @@ async function runSuite() {
     },
     formAst.application === "ACCOUNT" &&
       formAst.version === "VIP" &&
-      formAst.functionCode === CBS_EDIT_LETTER &&
+      formAst.functionCode === CbsRecordFunction.INSERT &&
       formAst.screenMode === CBS_EDIT_MODE &&
       formAst.recordId === "10001" &&
       formAst.isValid,
@@ -354,6 +353,8 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   const deleteCmd = cbsCommand.parse("ACCOUNT D 99001");
   const authorizeCmd = cbsCommand.parse("ACCOUNT A 99001");
+  const holdCmd = cbsCommand.parse("ACCOUNT H 99001");
+  const bareCmd = cbsCommand.parse("ACCOUNT 99001");
   const seeOnlyUser: CbsUserSecurityContext = {
     userId: "AUDITOR_01",
     commandLine: true,
@@ -370,39 +371,52 @@ async function runSuite() {
     accessibility: ["S", "D", "A", "R", "H"],
   };
 
-  const seeOnlyDelete = validateSecurityPermissions(deleteCmd, seeOnlyUser);
-  const seeOnlyAuthorize = validateSecurityPermissions(authorizeCmd, seeOnlyUser);
-  const noSeeCheck = validateSecurityPermissions(deleteCmd, noSeeUser);
-  const lockedCheck = validateSecurityPermissions(deleteCmd, terminalLockedUser);
+  const rbac = {
+    seeOnlyDelete: validateSecurityPermissions(deleteCmd, seeOnlyUser),
+    seeOnlyAuthorize: validateSecurityPermissions(authorizeCmd, seeOnlyUser),
+    seeOnlyHold: validateSecurityPermissions(holdCmd, seeOnlyUser),
+    seeOnlyBare: validateSecurityPermissions(bareCmd, seeOnlyUser),
+    noSeeDelete: validateSecurityPermissions(deleteCmd, noSeeUser),
+    noSeeBare: validateSecurityPermissions(bareCmd, noSeeUser),
+    locked: validateSecurityPermissions(deleteCmd, terminalLockedUser),
+  };
 
   recordTest(
-    "8. RBAC Security Clearance: Opening a record by any letter needs only 'S' (the buttons check their own rights); terminal lock",
+    "8. RBAC Security Clearance: D, A (and S, I, R) need their own right; H, L or no letter open with S and need 'S'; terminal lock",
     {
-      commands: ["ACCOUNT D 99001", "ACCOUNT A 99001"],
+      commands: ["ACCOUNT D 99001", "ACCOUNT A 99001", "ACCOUNT H 99001", "ACCOUNT 99001"],
       users: [seeOnlyUser.userId, noSeeUser.userId, terminalLockedUser.userId],
     },
-    {
-      seeOnlyDelete: seeOnlyDelete.allowed,
-      seeOnlyAuthorize: seeOnlyAuthorize.allowed,
-      noSeeAllowed: noSeeCheck.allowed,
-      noSeeRight: noSeeCheck.requiredRight,
-      lockedAllowed: lockedCheck.allowed,
-      lockedReason: lockedCheck.reason,
-    },
-    seeOnlyDelete.allowed === true &&
-      seeOnlyAuthorize.allowed === true &&
-      !noSeeCheck.allowed &&
-      noSeeCheck.requiredRight === CbsRecordFunction.SEE &&
-      !lockedCheck.allowed &&
-      Boolean(lockedCheck.reason?.includes("Command Line access enabled")),
+    Object.fromEntries(
+      Object.entries(rbac).map(([k, v]) => [
+        k,
+        v.allowed ? "allowed" : (v.requiredRight ?? v.reason),
+      ]),
+    ),
+    !rbac.seeOnlyDelete.allowed &&
+      rbac.seeOnlyDelete.requiredRight === CbsRecordFunction.DELETE &&
+      !rbac.seeOnlyAuthorize.allowed &&
+      rbac.seeOnlyAuthorize.requiredRight === CbsRecordFunction.AUTHORIZE &&
+      rbac.seeOnlyHold.allowed &&
+      rbac.seeOnlyBare.allowed &&
+      rbac.noSeeDelete.allowed &&
+      !rbac.noSeeBare.allowed &&
+      rbac.noSeeBare.requiredRight === CbsRecordFunction.SEE &&
+      !rbac.locked.allowed &&
+      Boolean(rbac.locked.reason?.includes("Command Line access enabled")),
   );
 
   // ----------------------------------------------------------------------------
   // 9. Command Execution Router & Storage Staging
   // ----------------------------------------------------------------------------
   const dispatchedTabs: CommandTabPayload[] = [];
+  const operatorUser: CbsUserSecurityContext = {
+    userId: "OPERATOR_01",
+    commandLine: true,
+    accessibility: ["S", "I", "A"],
+  };
   const teardownAdapter = registerCommandAdapter({
-    getCurrentUser: () => seeOnlyUser,
+    getCurrentUser: () => operatorUser,
     openTab: (tab) => dispatchedTabs.push(tab),
   });
 
@@ -440,7 +454,7 @@ async function runSuite() {
     // 9b: Detached popup window. The caller (Pop Out) stages the draft with setWorkbenchDraft;
     // the spawner must leave it in place until the popup docks.
     mockStorage.set(stagedDraftKey, JSON.stringify({ stagedFlag: true }));
-    cbsCommand.execute("ACCOUNT S 50001", {
+    cbsCommand.execute("ACCOUNT A 50001", {
       silent: true,
       target: "popup",
       tabId: "popup_tab_50001",
@@ -449,11 +463,12 @@ async function runSuite() {
     const keptAfterOpen = mockStorage.get(stagedDraftKey)?.includes("stagedFlag") ?? false;
 
     recordTest(
-      "9. Command Execution Router: Tab routing; a staged popup draft is visible at window.open and kept until dock",
-      { executeForm: "ACCOUNT I 50001", executePopup: "ACCOUNT S 50001" },
+      "9. Command Execution Router: Tab routing with the letter's open function (I in the tab, fn=A in the popup URL); a staged popup draft is visible at window.open and kept until dock",
+      { executeForm: "ACCOUNT I 50001", executePopup: "ACCOUNT A 50001" },
       {
         dispatchedTabsCount: dispatchedTabs.length,
         dispatchedScreenId: dispatchedTabs[0]?.screenId,
+        dispatchedOpenFunction: dispatchedTabs[0]?.openFunction,
         popupOpenedUrl: openedUrl,
         stagedAtOpen,
         keptAfterOpen,
@@ -461,7 +476,10 @@ async function runSuite() {
       dispatchedTabs.length === 1 &&
         dispatchedTabs[0]?.screenId === "ACCOUNT" &&
         dispatchedTabs[0]?.screenMode === CBS_EDIT_MODE &&
+        dispatchedTabs[0]?.openFunction === CbsRecordFunction.INSERT &&
         openedUrl.includes("/screen/ACCOUNT") &&
+        openedUrl.includes("fn=A") &&
+        openedUrl.includes("mode=VIEW") &&
         stagedAtOpen &&
         keptAfterOpen,
     );

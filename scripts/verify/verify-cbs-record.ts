@@ -10,7 +10,7 @@
  * 5. Reversible Keystroke Dirty Tracking (evaluateDirty: returns to clean when value is reverted)
  * 6. Baseline Snapshot & Rebaseline Lifecycle (createBaseline & rebaseline)
  * 7. Line-by-Line Myers Text Diff (computeLineDiff: insert, delete, equal with line counts)
- * 8. Loaded State (resolveLoadedState: the record read decides the origin and the state)
+ * 8. Loaded State (resolveLoadedState: the open function and the read decide the origin and the state; reopenFunction)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-record.ts
@@ -21,11 +21,17 @@ import {
   computeLineDiff,
   createBaseline,
   evaluateDirty,
-  NO_UPDATE_RIGHT_REASON,
   rebaseline,
+  reopenFunction,
   resolveLoadedState,
 } from "@/lib/cbs-record";
-import { CBS_EDIT_MODE, CBS_IDLE_MODE, CBS_RECORD_ORIGIN, CBS_VIEW_MODE } from "@/types";
+import {
+  CBS_EDIT_MODE,
+  CBS_IDLE_MODE,
+  CBS_RECORD_ORIGIN,
+  CBS_VIEW_MODE,
+  CbsRecordFunction,
+} from "@/types";
 
 interface TestCase {
   title: string;
@@ -189,44 +195,53 @@ async function runSuite() {
   );
 
   // ── 7. Loaded State (resolveLoadedState) ──
-  // A requested state is a request: the record read answers it, in OpsForm and every designer
+  // The function a record is opened with (GET + it) decides the state; the read decides the origin
   console.log("\n── 7. Loaded State (resolveLoadedState) ──");
   const loadedCases = [
     {
-      title: "7.1 A found record asked for in EDIT, with the U right, opens loaded in EDIT",
-      input: { found: true, requested: CBS_EDIT_MODE, canUpdate: true },
+      title: "7.1 A found record opened with I (the core locks it) is loaded in EDIT",
+      input: { found: true, openFunction: CbsRecordFunction.INSERT },
       expected: { origin: CBS_RECORD_ORIGIN.LOADED, mode: CBS_EDIT_MODE },
     },
-    {
-      title:
-        "7.2 A found record asked for in EDIT, without the U right, opens in VIEW with the reason",
-      input: { found: true, requested: CBS_EDIT_MODE, canUpdate: false },
-      expected: {
-        origin: CBS_RECORD_ORIGIN.LOADED,
-        mode: CBS_VIEW_MODE,
-        reason: NO_UPDATE_RIGHT_REASON,
-      },
-    },
-    {
-      title: "7.3 A found record asked for in VIEW opens loaded in VIEW, with no reason",
-      input: { found: true, requested: CBS_VIEW_MODE, canUpdate: false },
+    ...[
+      CbsRecordFunction.SEE,
+      CbsRecordFunction.AUTHORIZE,
+      CbsRecordFunction.DELETE,
+      CbsRecordFunction.REVERSE,
+    ].map((openFunction) => ({
+      title: `7.2 A found record opened with ${openFunction} is loaded in VIEW`,
+      input: { found: true, openFunction },
       expected: { origin: CBS_RECORD_ORIGIN.LOADED, mode: CBS_VIEW_MODE },
-    },
+    })),
     {
-      title: "7.4 A missing record asked for in EDIT starts a new record in EDIT",
-      input: { found: false, requested: CBS_EDIT_MODE, canUpdate: false },
+      title: "7.3 A missing record opened with I starts a new record in EDIT",
+      input: { found: false, openFunction: CbsRecordFunction.INSERT },
       expected: { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE },
     },
     {
-      title: "7.5 A missing record asked for in VIEW goes back to IDLE",
-      input: { found: false, requested: CBS_VIEW_MODE, canUpdate: true },
+      title: "7.4 A missing record opened with S or A goes back to IDLE",
+      input: { found: false, openFunction: CbsRecordFunction.AUTHORIZE },
       expected: { origin: null, mode: CBS_IDLE_MODE },
     },
-  ] as const;
+  ];
   for (const c of loadedCases) {
     const out = resolveLoadedState(c.input);
     recordTest(c.title, c.input, out, JSON.stringify(out) === JSON.stringify(c.expected));
   }
+
+  const reopened = {
+    saved: reopenFunction(CbsRecordFunction.AUTHORIZE, CBS_EDIT_MODE),
+    oldEditTab: reopenFunction(undefined, CBS_EDIT_MODE),
+    oldViewTab: reopenFunction(null, CBS_VIEW_MODE),
+  };
+  recordTest(
+    "7.5 A reopened tab reads with the function it was opened with; a tab saved without one reads with I in EDIT and S otherwise",
+    "reopenFunction(A, EDIT) · (undefined, EDIT) · (null, VIEW)",
+    reopened,
+    reopened.saved === CbsRecordFunction.AUTHORIZE &&
+      reopened.oldEditTab === CbsRecordFunction.INSERT &&
+      reopened.oldViewTab === CbsRecordFunction.SEE,
+  );
 
   // Consolidated Summary
   const passedTests = testCases.filter((t) => t.passed).length;

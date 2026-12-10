@@ -12,13 +12,13 @@ import {
 export const CBS_RECORD_ACTION = {
   /** IDLE: read the record (`GET` + `S`), then `VIEW`. */
   LOAD: "load",
-  /** IDLE: read the record (`GET` + `S`), then ask for `EDIT`; the record decides. */
+  /** IDLE: open the record for input (`GET` + `I`, the core locks it), then `EDIT`. */
   AMEND: "amend",
   /** IDLE: the record finder (`GET` + `L`). */
   FIND: "find",
   /** IDLE: a new ID (`GET` + `ID`), then `EDIT` with a new record. */
   NEW_ID: "newId",
-  /** VIEW: switch to `EDIT` locally; nothing is sent. */
+  /** VIEW: open the record shown for input (`GET` + `I`, the core locks it), then `EDIT`. */
   EDIT: "edit",
   /** VIEW: `PUT` + `A`. */
   AUTHORIZE: "authorize",
@@ -56,7 +56,7 @@ export interface RecordActionRow {
  * answers whether the action is allowed on the record. A new button is one row here.
  */
 export const RECORD_ACTIONS: readonly RecordActionRow[] = [
-  { state: CBS_IDLE_MODE, action: CBS_RECORD_ACTION.AMEND, right: CbsRecordFunction.SEE },
+  { state: CBS_IDLE_MODE, action: CBS_RECORD_ACTION.AMEND, right: CbsRecordFunction.INSERT },
   { state: CBS_IDLE_MODE, action: CBS_RECORD_ACTION.LOAD, right: CbsRecordFunction.SEE },
   {
     state: CBS_IDLE_MODE,
@@ -70,7 +70,7 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     right: CbsRecordFunction.NEW_ID,
     inLookup: true,
   },
-  { state: CBS_VIEW_MODE, action: CBS_RECORD_ACTION.EDIT, right: CbsRecordFunction.UPDATE },
+  { state: CBS_VIEW_MODE, action: CBS_RECORD_ACTION.EDIT, right: CbsRecordFunction.INSERT },
   {
     state: CBS_VIEW_MODE,
     action: CBS_RECORD_ACTION.AUTHORIZE,

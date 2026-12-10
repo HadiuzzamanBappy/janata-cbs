@@ -14,7 +14,12 @@ import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
 import { serializeFormConfigRecord } from "@/lib/data-parsers";
 import type { FormConfigRecord } from "@/lib/data-schemas";
-import { CbsControlTable, type CbsRecordOrigin, type CbsScreenMode } from "@/types";
+import {
+  CbsControlTable,
+  type CbsOpenFunction,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 export interface UseFcActionsParams {
   formData: FormConfigRecord;
@@ -22,10 +27,11 @@ export interface UseFcActionsParams {
   recordOrigin: CbsRecordOrigin | null;
   setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
   setMode: (mode: CbsScreenMode) => void;
+  setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
   /** Shows validation issues; returns true when the draft may be saved. */
   validateBeforeSave: () => boolean;
-  /** The screen's read of the form; false when the core no longer has the layout. */
-  reloadRecord: (id: string) => Promise<boolean>;
+  /** The screen's read of the form (`GET` + the function); false when the core no longer has the layout. */
+  reloadRecord: (id: string, openFunction: CbsOpenFunction) => Promise<boolean>;
   resetToIdle: () => void;
 }
 
@@ -35,6 +41,7 @@ export function useFcActions({
   recordOrigin,
   setRecordOrigin,
   setMode,
+  setOpenFunction,
   validateBeforeSave,
   reloadRecord,
   resetToIdle,
@@ -54,6 +61,7 @@ export function useFcActions({
     origin: recordOrigin,
     setOrigin: setRecordOrigin,
     setMode,
+    setOpenFunction,
     reload: reloadRecord,
     onGone: resetToIdle,
     onSuccess,

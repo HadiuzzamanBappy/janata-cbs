@@ -1,5 +1,10 @@
 import { hasAccessibilityRight } from "@/lib/cbs-access";
-import { CbsRecordFunction, type CbsUserSecurityContext } from "@/types";
+import {
+  CBS_FUNCTION_DEFINITIONS,
+  CbsRecordFunction,
+  type CbsUserSecurityContext,
+  openFunctionOfLetter,
+} from "@/types";
 import type { CommandValidationResult, ParsedCommand } from "../types";
 
 /**
@@ -38,14 +43,15 @@ export function validateSecurityPermissions(
     };
   }
 
-  // 5. A command that opens a record (a letter or a record ID) needs the See right, whatever its
-  //    letter: `I` only asks for EDIT, and without the Update right the record opens in VIEW.
+  // 5. A command that opens a record (a letter or a record ID) needs the right of the function it
+  //    opens with: `S`, `I`, `A`, `D` or `R` their own, `H`, `L` or none See.
   const opensRecord = Boolean(command.functionCode || command.recordId);
-  if (opensRecord && !hasAccessibilityRight(user.accessibility, CbsRecordFunction.SEE)) {
+  const openFunction = openFunctionOfLetter(command.functionCode);
+  if (opensRecord && !hasAccessibilityRight(user.accessibility, openFunction)) {
     return {
       allowed: false,
-      reason: `Permission Denied: User lacks See rights for application ${command.application}.`,
-      requiredRight: CbsRecordFunction.SEE,
+      reason: `Permission Denied: User lacks ${CBS_FUNCTION_DEFINITIONS[openFunction].label} rights for application ${command.application}.`,
+      requiredRight: openFunction,
     };
   }
 

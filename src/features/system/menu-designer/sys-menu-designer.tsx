@@ -5,7 +5,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenTab, CbsScreenProps as ScreenProps } from "@/lib/cbs-screen";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
+import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { MdCanvasTab } from "./components/md-canvas-tab";
 import { MdGeneralTab } from "./components/md-general-tab";
 import { MdJsonTab } from "./components/md-json-tab";
@@ -18,7 +18,6 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     setFormData,
@@ -114,17 +113,17 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(id) => setRecordId(id.toUpperCase())}
-      onRecordSearch={(id) => fetchTreeRecord(id, CBS_EDIT_MODE)}
+      onRecordSearch={(id) => fetchTreeRecord(id, CbsRecordFunction.INSERT)}
       onCreateNew={(id) => handleCreateNew(id?.toUpperCase())}
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => fetchTreeRecord(recordId, CBS_EDIT_MODE)
+          ? () => fetchTreeRecord(recordId, CbsRecordFunction.INSERT)
           : undefined
       }
-      onAmend={() => recordId && fetchTreeRecord(recordId, CBS_EDIT_MODE)}
-      onView={() => recordId && fetchTreeRecord(recordId, CBS_VIEW_MODE)}
-      onEdit={() => setMode(CBS_EDIT_MODE)}
+      onAmend={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.INSERT)}
+      onView={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.SEE)}
+      onEdit={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.INSERT)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onAuthorize={handleAuthorize}

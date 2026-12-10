@@ -134,7 +134,12 @@ export function isCbsMutationRequest(requestType: string): boolean {
  */
 export const CBS_REQUEST_PAIRS = {
   [CbsRequestType.GET]: [
+    // Opening a record (`CBS_OPEN_FUNCTIONS`): the core returns the copy for that function
     CbsRecordFunction.SEE,
+    CbsRecordFunction.INSERT,
+    CbsRecordFunction.AUTHORIZE,
+    CbsRecordFunction.DELETE,
+    CbsRecordFunction.REVERSE,
     CbsRecordFunction.LIST,
     CbsRecordFunction.NEW_ID,
     CbsRecordFunction.QUERY,

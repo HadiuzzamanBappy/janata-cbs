@@ -1,10 +1,21 @@
 import { clientConfig } from "@/lib/core-config";
 import type { CbsWirePayload } from "@/lib/data-schemas";
-import { type CbsControlTable, CbsListMode, CbsRecordFunction, CbsRequestType } from "@/types";
+import {
+  type CbsControlTable,
+  CbsListMode,
+  type CbsOpenFunction,
+  CbsRecordFunction,
+  CbsRequestType,
+} from "@/types";
 
 export interface ModelOptions {
   servicePath?: string;
   idempotencyKey?: string;
+}
+
+/** Opening a record: the function it is opened with (default `S`). */
+export interface OpenOptions extends ModelOptions {
+  recordFunction?: CbsOpenFunction;
 }
 
 /** One page of a list (`GET` + `L`). */
@@ -25,8 +36,11 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
   readonly controlName: string;
   readonly servicePath?: string;
 
-  /** `GET` + `S`: the record; the core returns the copy to work on. */
-  get: (recordId: string, options?: ModelOptions) => CbsWirePayload;
+  /**
+   * `GET` + an open function (`S` by default): the record, in the copy the core returns for
+   * that function (`I` the copy to edit, locked; `A` the copy to authorize...).
+   */
+  get: (recordId: string, options?: OpenOptions) => CbsWirePayload;
   /** `GET` + `L`: one page of whole records. */
   list: (options?: ListOptions) => CbsWirePayload;
   /** `GET` + `L`: one page of record IDs only, for the record finder. */
@@ -95,7 +109,14 @@ export function createModelPayloads<TData = Record<string, unknown>>(
     controlName: control,
     servicePath,
 
-    get: (id, opts) => toPayload(CbsRequestType.GET, CbsRecordFunction.SEE, id, undefined, opts),
+    get: (id, opts) =>
+      toPayload(
+        CbsRequestType.GET,
+        opts?.recordFunction ?? CbsRecordFunction.SEE,
+        id,
+        undefined,
+        opts,
+      ),
 
     list: (opts) => listOf(CbsListMode.RECORDS, opts?.idQuery ?? "", opts),
 

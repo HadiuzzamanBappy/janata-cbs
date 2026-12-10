@@ -120,6 +120,7 @@ export function StandaloneScreen({ screenId }: { screenId: string }) {
         componentName: url.component || CBS_SCREEN_COMPONENTS.DYNAMIC_FORM,
         screenMode: url.mode || CBS_IDLE_MODE,
         searchRecordId: url.recordId || "",
+        openFunction: url.fn ?? null,
         formData: storageDraft || undefined,
         isDirty: Boolean(storageDraft),
         inquiryState: {
@@ -141,6 +142,7 @@ export function StandaloneScreen({ screenId }: { screenId: string }) {
         componentName: currentTab?.componentName || CBS_SCREEN_COMPONENTS.DYNAMIC_FORM,
         screenMode: currentTab?.screenMode,
         recordOrigin: currentTab?.recordOrigin,
+        openFunction: currentTab?.openFunction,
         searchRecordId: currentTab?.searchRecordId,
         formData: currentTab?.formData,
         baseline: currentTab?.baseline,

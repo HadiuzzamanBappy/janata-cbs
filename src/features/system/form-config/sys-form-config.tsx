@@ -14,7 +14,7 @@ import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
 import { DEFAULT_FORM_DENSITY, DEFAULT_FORM_LAYOUT } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE, CbsControlTable } from "@/types";
+import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { FcDesignerTab } from "./components/fc-designer-tab";
 import { FcGeneralTab } from "./components/fc-general-tab";
 import { FcJsonTab } from "./components/fc-json-tab";
@@ -28,7 +28,6 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
     recordId,
     setRecordId,
     mode,
-    setMode,
     recordOrigin,
     formData,
     baseline,
@@ -186,15 +185,17 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CBS_EDIT_MODE)}
-      onCreateNew={(newId?: string) => newId && fetchRecord(newId, CBS_EDIT_MODE)}
+      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CbsRecordFunction.INSERT)}
+      onCreateNew={(newId?: string) => newId && fetchRecord(newId, CbsRecordFunction.INSERT)}
       onReturnToSearch={resetToIdle}
       onReset={
-        mode === CBS_EDIT_MODE && recordId ? () => fetchRecord(recordId, CBS_EDIT_MODE) : undefined
+        mode === CBS_EDIT_MODE && recordId
+          ? () => fetchRecord(recordId, CbsRecordFunction.INSERT)
+          : undefined
       }
-      onAmend={() => recordId && fetchRecord(recordId, CBS_EDIT_MODE)}
-      onView={() => recordId && fetchRecord(recordId, CBS_VIEW_MODE)}
-      onEdit={() => setMode(CBS_EDIT_MODE)}
+      onAmend={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
+      onView={() => recordId && fetchRecord(recordId, CbsRecordFunction.SEE)}
+      onEdit={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onHold={handleHold}

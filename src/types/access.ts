@@ -12,6 +12,8 @@
  */
 export const CbsRecordFunction = {
   SEE: "S",
+  /** Open for input: `GET` + `I`; the core locks the record and returns the copy to edit */
+  INSERT: "I",
   DELETE: "D",
   AUTHORIZE: "A",
   REVERSE: "R",
@@ -26,17 +28,27 @@ export const CbsRecordFunction = {
 
 export type CbsRecordFunction = (typeof CbsRecordFunction)[keyof typeof CbsRecordFunction];
 
-/** The command letter that asks to open a record for editing (`CUSTOMER I 123`). Never sent. */
-export const CBS_EDIT_LETTER = "I" as const;
+/**
+ * The functions a record is opened with (`GET` + one of these). The core returns the copy for
+ * that function: `I` the copy to edit (locked), `A` the copy to authorize, and so on.
+ */
+export const CBS_OPEN_FUNCTIONS = [
+  CbsRecordFunction.SEE,
+  CbsRecordFunction.INSERT,
+  CbsRecordFunction.AUTHORIZE,
+  CbsRecordFunction.DELETE,
+  CbsRecordFunction.REVERSE,
+] as const;
+export type CbsOpenFunction = (typeof CBS_OPEN_FUNCTIONS)[number];
 
 /**
- * The letters a typed command accepts (`CUSTOMER I 123`). Every letter opens the record, which
- * needs the `S` right: `I` asks for `EDIT`, the rest open `VIEW`. `ID`, `Q`, `N`, `U` and `M`
- * are sent by the app only, never typed.
+ * The letters a typed command accepts (`CUSTOMER I 123`). `S`, `I`, `A`, `D` and `R` open the
+ * record with that function; `H` and `L` open it for viewing (`openFunctionOfLetter`). `ID`,
+ * `Q`, `N`, `U` and `M` are sent by the app only, never typed.
  */
 export const CBS_FUNCTION_CODES = [
   CbsRecordFunction.SEE,
-  CBS_EDIT_LETTER,
+  CbsRecordFunction.INSERT,
   CbsRecordFunction.DELETE,
   CbsRecordFunction.AUTHORIZE,
   CbsRecordFunction.REVERSE,
@@ -44,6 +56,14 @@ export const CBS_FUNCTION_CODES = [
   CbsRecordFunction.LIST,
 ] as const;
 export type CbsCommandLetter = (typeof CBS_FUNCTION_CODES)[number];
+
+/** The function a typed letter opens the record with: its own when it is one, otherwise `S`. */
+export function openFunctionOfLetter(letter?: string | null): CbsOpenFunction {
+  const code = (letter ?? "").trim().toUpperCase();
+  return (CBS_OPEN_FUNCTIONS as readonly string[]).includes(code)
+    ? (code as CbsOpenFunction)
+    : CbsRecordFunction.SEE;
+}
 
 /** Every user gets every right until the login reply sends rights; replace this one line then. */
 export const DEFAULT_ACCESSIBILITY: readonly CbsRecordFunction[] = Object.values(CbsRecordFunction);
@@ -60,25 +80,25 @@ export const CBS_FUNCTION_DEFINITIONS = {
     label: "See / View",
     description: "Open for viewing",
   },
-  [CBS_EDIT_LETTER]: {
-    code: CBS_EDIT_LETTER,
-    label: "Insert / Update",
+  [CbsRecordFunction.INSERT]: {
+    code: CbsRecordFunction.INSERT,
+    label: "Input",
     description: "Open for editing",
   },
   [CbsRecordFunction.DELETE]: {
     code: CbsRecordFunction.DELETE,
     label: "Delete",
-    description: "Open for viewing",
+    description: "Open to delete",
   },
   [CbsRecordFunction.AUTHORIZE]: {
     code: CbsRecordFunction.AUTHORIZE,
     label: "Authorize",
-    description: "Open for viewing",
+    description: "Open to authorize",
   },
   [CbsRecordFunction.REVERSE]: {
     code: CbsRecordFunction.REVERSE,
     label: "Reverse",
-    description: "Open for viewing",
+    description: "Open to reverse",
   },
   [CbsRecordFunction.HOLD]: {
     code: CbsRecordFunction.HOLD,

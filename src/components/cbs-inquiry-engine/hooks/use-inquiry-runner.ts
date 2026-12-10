@@ -16,13 +16,34 @@ export interface InquiryRunner {
   readonly running: boolean;
 }
 
+/**
+ * The one toast of a run: the page shown ("No more records" past the last one), or, for an
+ * inquiry without paging, the match count, warning when more records exist than one page holds.
+ */
+function runToast(result: InquiryResult, curPage: number, paged: boolean) {
+  const count = result.rows.length;
+  if (!paged && result.hasMore) {
+    return {
+      title: "Query Executed",
+      description: `Showing the first ${count} records. Narrow the filters to see the rest.`,
+      type: "warning" as const,
+    };
+  }
+  const description = !paged
+    ? `Matched ${count} record(s)`
+    : count === 0 && curPage > 1
+      ? "No more records"
+      : `Page ${curPage}: ${count} record(s)`;
+  return { title: "Query Executed", description, type: "info" as const };
+}
+
 const FAILED: InquiryRunOutcome = { status: "failed" };
 const ABORTED: InquiryRunOutcome = { status: "aborted" };
 
 /**
  * Runs a saved inquiry for one screen, one query at a time: a new run aborts the one in flight and
  * an unmount aborts the last, so a late response never replaces a newer one. Each run raises
- * exactly one toast (the rows shown, saying so when more records exist, or the failure); an abort
+ * exactly one toast (`runToast`, or the failure); an abort
  * is silent.
  */
 export function useInquiryRunner(
@@ -44,13 +65,7 @@ export function useInquiryRunner(
       try {
         const result = await runInquiry(inquiryId, config, criteria, controller.signal, curPage);
         if (controller.signal.aborted) return ABORTED;
-        toast.add({
-          title: "Query Executed",
-          description: result.hasMore
-            ? `Showing the first ${result.rows.length} records. Narrow the filters to see the rest.`
-            : `Matched ${result.rows.length} record(s)`,
-          type: result.hasMore ? "warning" : "info",
-        });
+        toast.add(runToast(result, curPage, Boolean(config.INQInfo.showPagination)));
         return { status: "ok", result };
       } catch (err) {
         // An abort was superseded on purpose; UNAUTHORIZED is already handled by the transport

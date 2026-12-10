@@ -1,40 +1,25 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface InquiryPaginationProps {
   currentPage: number;
-  totalPages: number;
   pageSize: number;
-  totalCount: number;
+  /** A full page came back, so the core may have more (it sends no total) */
+  hasMore: boolean;
   onPageChange: (page: number) => void;
 }
 
+/** First, Previous, the page number and Next: each page is fetched from the core. */
 export function InquiryPagination({
   currentPage,
-  totalPages,
   pageSize,
-  totalCount,
+  hasMore,
   onPageChange,
 }: InquiryPaginationProps) {
-  const startItem = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const endItem = Math.min(currentPage * pageSize, totalCount);
-
   return (
-    <div className="flex items-center justify-between px-2 py-0.5 h-6.5 bg-card/60 border border-border/80 rounded text-2xs select-none shadow-2xs">
-      {/* Total Counter */}
-      <div className="flex items-center gap-1 font-mono text-3xs text-muted-foreground">
-        <span>Showing</span>
-        <span className="font-semibold text-foreground">
-          {startItem}-{endItem}
-        </span>
-        <span>of</span>
-        <span className="font-semibold text-foreground">{totalCount}</span>
-        <span>records</span>
-      </div>
-
-      {/* Navigation Controls */}
+    <div className="flex items-center justify-end px-2 py-0.5 h-6.5 bg-card/60 border border-border/80 rounded text-2xs select-none shadow-2xs">
       <div className="flex items-center gap-1.5">
         {/* Fixed Rows Per Page (configured by Inquiry, non-editable) */}
         <div className="flex items-center gap-1 font-mono text-3xs text-muted-foreground border-r border-border/50 pr-1.5">
@@ -42,7 +27,6 @@ export function InquiryPagination({
           <span className="font-semibold text-foreground">{pageSize}</span>
         </div>
 
-        {/* Page Buttons */}
         <div className="flex items-center gap-0.5">
           <Button
             variant="ghost"
@@ -65,29 +49,17 @@ export function InquiryPagination({
             <ChevronLeft className="size-2.5" />
           </Button>
 
-          <span className="text-3xs font-mono px-1 text-muted-foreground">
-            {currentPage} / {totalPages}
-          </span>
+          <span className="text-3xs font-mono px-1 text-muted-foreground">Page {currentPage}</span>
 
           <Button
             variant="ghost"
             size="icon-xs"
-            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-            disabled={currentPage >= totalPages}
+            onClick={() => onPageChange(currentPage + 1)}
+            disabled={!hasMore}
             className="size-5 rounded"
             title="Next page"
           >
             <ChevronRight className="size-2.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onPageChange(totalPages)}
-            disabled={currentPage >= totalPages}
-            className="size-5 rounded"
-            title="Last page"
-          >
-            <ChevronsRight className="size-2.5" />
           </Button>
         </div>
       </div>

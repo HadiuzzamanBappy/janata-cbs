@@ -52,22 +52,31 @@ function OpsInquiryBody({ inquiryId, schema, tabId, className }: OpsInquiryBodyP
     schema,
   });
   const [rows, setRows] = React.useState<InquiryRow[]>([]);
+  const [hasMore, setHasMore] = React.useState(false);
   const [sort, setSort] = React.useState<InquirySort | null>(null);
   const { run, running } = useInquiryRunner(inquiryId, schema);
 
-  /** Runs the query; `restore` keeps the page (a refresh or a restored tab), a new search starts over. */
+  /**
+   * Runs the query; `restore` keeps the page (a refresh or a restored tab), a new search starts
+   * over. A page past the last (an empty page after the first) keeps the rows shown and ends Next.
+   */
   const search = React.useCallback(
     async (searchCriteria: FilterCriteriaMap, restore: boolean, targetPage?: number) => {
       const nextPage = targetPage ?? (restore ? page : 1);
       const outcome = await run(searchCriteria, nextPage);
       if (outcome.status !== "ok") return outcome.status;
       setCriteria(searchCriteria);
+      setStep(CBS_INQUIRY_STEP.RESULTS);
+      if (nextPage > 1 && outcome.result.rows.length === 0) {
+        setHasMore(false);
+        return outcome.status;
+      }
       setRows(outcome.result.rows);
+      setHasMore(outcome.result.hasMore);
       setPage(nextPage);
       if (!restore && targetPage === undefined) {
         setSort(null);
       }
-      setStep(CBS_INQUIRY_STEP.RESULTS);
       return outcome.status;
     },
     [page, run, setCriteria, setPage, setStep],
@@ -127,6 +136,7 @@ function OpsInquiryBody({ inquiryId, schema, tabId, className }: OpsInquiryBodyP
             commands={schema.INQCmds}
             info={info}
             page={page}
+            hasMore={hasMore}
             onPageChange={(nextPage) => void search(criteria, true, nextPage)}
             sort={sort}
             onSortChange={setSort}

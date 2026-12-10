@@ -5,7 +5,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   type DerivedColumnMeta,
   deriveInquiryColumnMeta,
-  INQUIRY_UNPAGED_MAX_ROWS,
   type InquirySort,
   inquiryPageSize,
   nextInquirySort,
@@ -53,8 +52,11 @@ export interface InquiryTableProps {
   rows: readonly InquiryRow[];
   commands: readonly INQCmd[];
   info: InquiryTableInfo;
-  /** 1-based page, owned by the screen (persisted with the tab). */
+  /** 1-based page of `rows`, owned by the screen (persisted with the tab). */
   page: number;
+  /** A full page came back: Next is offered */
+  hasMore: boolean;
+  /** Fetches that page from the core */
   onPageChange: (page: number) => void;
   sort: InquirySort | null;
   onSortChange: (sort: InquirySort | null) => void;
@@ -63,8 +65,8 @@ export interface InquiryTableProps {
 
 /**
  * The result grid of an inquiry: columns, alignment and multi-line records from `INQDef`, row
- * actions from `INQCmds`, sorting, and paging by `perpageItem`. Paging is on when the
- * inquiry asks for it, and always above `INQUIRY_UNPAGED_MAX_ROWS` rows.
+ * actions from `INQCmds`, and sorting within the page. `rows` is one page from the core; the
+ * paging bar shows when the inquiry pages (`showPagination`).
  */
 export const InquiryTable = React.memo(function InquiryTable({
   columns,
@@ -72,6 +74,7 @@ export const InquiryTable = React.memo(function InquiryTable({
   commands,
   info,
   page,
+  hasMore,
   onPageChange,
   sort,
   onSortChange,
@@ -85,22 +88,12 @@ export const InquiryTable = React.memo(function InquiryTable({
   );
 
   const pageSize = inquiryPageSize(info);
-  const totalCount = rows.length;
-  const paged = info.showPagination || totalCount > INQUIRY_UNPAGED_MAX_ROWS;
-  const totalPages = paged ? Math.max(1, Math.ceil(totalCount / pageSize)) : 1;
-  const currentPage = Math.min(Math.max(1, page), totalPages);
-  const offset = paged ? (currentPage - 1) * pageSize : 0;
-  const pageRows = React.useMemo(
-    () => (paged ? sortedRows.slice(offset, offset + pageSize) : sortedRows),
-    [paged, sortedRows, offset, pageSize],
-  );
+  const currentPage = Math.max(1, page);
+  const offset = info.showPagination ? (currentPage - 1) * pageSize : 0;
 
   const handleSort = React.useCallback(
-    (column: string) => {
-      onSortChange(nextInquirySort(sort, column));
-      onPageChange(1);
-    },
-    [sort, onSortChange, onPageChange],
+    (column: string) => onSortChange(nextInquirySort(sort, column)),
+    [sort, onSortChange],
   );
 
   const showActions = commands.length > 0 || Boolean(info.cmdFromInternal && info.cmdFieldName);
@@ -123,7 +116,7 @@ export const InquiryTable = React.memo(function InquiryTable({
                 onSort={handleSort}
               />
               <InquiryTableBody
-                rows={pageRows}
+                rows={sortedRows}
                 offset={offset}
                 layout={layout}
                 commands={commands}
@@ -137,12 +130,11 @@ export const InquiryTable = React.memo(function InquiryTable({
           )}
         </div>
 
-        {paged && totalCount > 0 && (
+        {info.showPagination && (rows.length > 0 || currentPage > 1) && (
           <InquiryPagination
             currentPage={currentPage}
-            totalPages={totalPages}
             pageSize={pageSize}
-            totalCount={totalCount}
+            hasMore={hasMore}
             onPageChange={onPageChange}
           />
         )}

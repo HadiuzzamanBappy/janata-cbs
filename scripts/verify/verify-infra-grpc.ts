@@ -298,8 +298,9 @@ async function runSuite() {
       resolved.envelope.data.inqType === "DFT" &&
       resolved.envelope.servicePath === "finxurm" &&
       resolved.envelope.recordId === "" &&
-      // The fixture sets no page size, so the inquiry default applies
-      resolved.envelope.data.perPage === inquiryPageSize({ perpageItem: "" }) &&
+      // The fixture sets no paging, so one unpaged page applies
+      resolved.envelope.data.perPage ===
+        inquiryPageSize({ perpageItem: "", showPagination: false }) &&
       resolved.envelope.data.curPage === 1 &&
       sentQuery.map((c) => `${c.queryField} ${c.queryOperator} ${c.queryValue}`).join("; ") ===
         "branchCode eq JB0001; recStatus eq AU; fullName ct ali",

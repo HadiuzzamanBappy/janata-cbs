@@ -33,6 +33,7 @@ export function InquiryPreview({ inquiryId, config, draftDiffers }: InquiryPrevi
     buildDefaultCriteria(fields),
   );
   const [rows, setRows] = React.useState<InquiryRow[]>([]);
+  const [hasMore, setHasMore] = React.useState(false);
   const [page, setPage] = React.useState(1);
   const [sort, setSort] = React.useState<InquirySort | null>(null);
   const { run, running } = useInquiryRunner(inquiryId, config);
@@ -43,12 +44,18 @@ export function InquiryPreview({ inquiryId, config, draftDiffers }: InquiryPrevi
     setStep(CBS_INQUIRY_STEP.SELECTION);
   }, [fields]);
 
-  const handleSearch = async (searchCriteria: FilterCriteriaMap) => {
-    const outcome = await run(searchCriteria);
+  // A new search starts on page 1; a page past the last keeps the rows shown and ends Next
+  const runPage = async (searchCriteria: FilterCriteriaMap, nextPage: number) => {
+    const outcome = await run(searchCriteria, nextPage);
     if (outcome.status !== "ok") return;
+    if (nextPage > 1 && outcome.result.rows.length === 0) {
+      setHasMore(false);
+      return;
+    }
     setRows(outcome.result.rows);
-    setPage(1);
-    setSort(null);
+    setHasMore(outcome.result.hasMore);
+    setPage(nextPage);
+    if (nextPage === 1) setSort(null);
     setStep(CBS_INQUIRY_STEP.RESULTS);
   };
 
@@ -96,7 +103,7 @@ export function InquiryPreview({ inquiryId, config, draftDiffers }: InquiryPrevi
             fields={fields}
             criteria={criteria}
             onCriteriaChange={setCriteria}
-            onSearch={handleSearch}
+            onSearch={(searchCriteria) => void runPage(searchCriteria, 1)}
             loading={running || !inquiryId}
           />
         ) : (
@@ -106,7 +113,8 @@ export function InquiryPreview({ inquiryId, config, draftDiffers }: InquiryPrevi
             commands={config.INQCmds}
             info={config.INQInfo}
             page={page}
-            onPageChange={setPage}
+            hasMore={hasMore}
+            onPageChange={(nextPage) => void runPage(criteria, nextPage)}
             sort={sort}
             onSortChange={setSort}
           />

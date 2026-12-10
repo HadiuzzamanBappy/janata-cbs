@@ -142,9 +142,6 @@ export type InquiryConfigRecord = z.infer<typeof inquiryConfigRecordSchema>;
 /** Filter field of branch-wise inquiries. `/api/proxy` adds it, pinned to the session's branch. */
 export const INQUIRY_BRANCH_FIELD = "branchCode";
 
-/** Most rows one inquiry run returns. The proxy asks the core for this many and trims the rest. */
-export const INQUIRY_MAX_ROWS = 5000;
-
 /** One condition of an inquiry search (`data.queryData` of `GET` + `Q`), as the core reads it. */
 export interface InquiryQueryCriterion {
   readonly queryField: string;
@@ -242,9 +239,8 @@ export type InquiryRow = {
 const inquiryRowSchema = z.looseObject({ recordId: z.string() });
 
 /**
- * Inquiry search result as `/api/proxy` returns it: rows parsed once on the server, at most
- * `INQUIRY_MAX_ROWS` of them, and `hasMore`, true when a full page came back (the core sends no
- * total count).
+ * Inquiry search result as `/api/proxy` returns it: rows parsed once on the server (one page), and
+ * `hasMore`, true when a full page came back (the core sends no total count).
  */
 export const inquiryResultSchema = z.object({
   rows: z.array(inquiryRowSchema),

@@ -23,6 +23,7 @@ import {
   formatColumnCoordinates,
   formatColumnLength,
   INQUIRY_OPERAND_OPTIONS,
+  INQUIRY_UNPAGED_MAX_ROWS,
   inquiryPageSize,
   nextInquirySort,
   operandOptionsFor,
@@ -629,13 +630,14 @@ async function runSuite() {
     );
 
     const sizes = ["50", "0", "-3", "2.5", "abc", ""].map((perpageItem) =>
-      inquiryPageSize({ perpageItem }),
+      inquiryPageSize({ perpageItem, showPagination: true }),
     );
+    const unpaged = inquiryPageSize({ perpageItem: "50", showPagination: false });
     recordTest(
-      "9.2 Page size is perpageItem when it is a positive whole number, otherwise 30",
-      ["50", "0", "-3", "2.5", "abc", ""],
-      sizes,
-      sizes.join() === "50,30,30,30,30,30",
+      "9.2 With paging on, the page size is perpageItem when it is a positive whole number, otherwise 30; with paging off, one page of INQUIRY_UNPAGED_MAX_ROWS",
+      { paged: ["50", "0", "-3", "2.5", "abc", ""], unpaged: "50, paging off" },
+      { sizes, unpaged },
+      sizes.join() === "50,30,30,30,30,30" && unpaged === INQUIRY_UNPAGED_MAX_ROWS,
     );
   }
 

@@ -33,11 +33,15 @@ export function operandOptionsFor(type: InquiryFieldType): readonly InquiryOpera
 /** Rows per page when `INQInfo.perpageItem` isn't a positive whole number. */
 const DEFAULT_PAGE_SIZE = 30;
 
-/** An unpaged inquiry (`showPagination` off) is still paged above this many rows. */
-export const INQUIRY_UNPAGED_MAX_ROWS = 500;
+/** The page size of an inquiry without paging (`showPagination` off): one large page. */
+export const INQUIRY_UNPAGED_MAX_ROWS = 1000;
 
-/** The inquiry's page size (`INQInfo.perpageItem`). */
-export function inquiryPageSize(info: Pick<INQInfo, "perpageItem">): number {
+/**
+ * Rows per page, for the proxy and the table: `perpageItem` when the inquiry pages, otherwise
+ * one page of `INQUIRY_UNPAGED_MAX_ROWS`.
+ */
+export function inquiryPageSize(info: Pick<INQInfo, "perpageItem" | "showPagination">): number {
+  if (!info.showPagination) return INQUIRY_UNPAGED_MAX_ROWS;
   const size = Number(info.perpageItem);
   return Number.isInteger(size) && size > 0 ? size : DEFAULT_PAGE_SIZE;
 }

@@ -11,8 +11,8 @@ import {
 } from "@/lib/data-schemas";
 
 /**
- * Runs the saved inquiry `inquiryId` with the operator's filters and returns its rows (at most
- * `INQUIRY_MAX_ROWS`) and whether more exist. `/api/proxy` resolves everything else from the saved
+ * Runs the saved inquiry `inquiryId` with the operator's filters and returns one page of rows
+ * (`curPage`) and whether more exist. `/api/proxy` resolves everything else from the saved
  * definition. `config` (the same definition, already loaded for the screen) supplies the filter
  * fields and the date columns. Throws the core's message on rejection and rethrows an abort;
  * callers own the loading state and the single toast.

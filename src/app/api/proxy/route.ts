@@ -11,7 +11,6 @@ import {
   formConfigRecordSchema,
   formConfigSaveSchema,
   type GrpcEnvelope,
-  INQUIRY_MAX_ROWS,
   type InquiryResult,
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
@@ -85,7 +84,7 @@ const isInquirySearch = (envelope: GrpcEnvelope): boolean =>
 
 /**
  * Single decode point for core payloads, which the transport already returns flat. An inquiry
- * search (`GET` + `Q`) becomes an `InquiryResult`: at most `INQUIRY_MAX_ROWS` rows, and `hasMore`
+ * search (`GET` + `Q`) becomes an `InquiryResult`: the page's rows, and `hasMore`
  * when a full page came back (the core sends no total). Cached entries hold the decoded form,
  * so cache hits skip this step.
  */
@@ -97,7 +96,7 @@ function decodeResponse(target: GrpcEnvelope, res: ApiResponse): ApiResponse {
   const rows = parseInquiryRecords(decoded);
   const perPage = typeof target.data.perPage === "number" ? target.data.perPage : 0;
   const result: InquiryResult = {
-    rows: rows.slice(0, INQUIRY_MAX_ROWS),
+    rows,
     hasMore: perPage > 0 && rows.length >= perPage,
   };
   return { ...res, data: result };

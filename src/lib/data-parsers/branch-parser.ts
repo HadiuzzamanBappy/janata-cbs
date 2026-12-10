@@ -1,6 +1,6 @@
-import { unwrapRecordsPayload } from "./protobuf-decoder";
+import { unwrapRecordsPayload } from "./core-record-parser";
 
-/** One branch from the core's branch directory (`GRL` on `BRANCH`). */
+/** One branch from the core's branch directory (`GET` + `L` on `BRANCH`). */
 export interface BranchRecord {
   readonly code: string;
   readonly name: string;

@@ -3,8 +3,8 @@
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * parser capability exposed by `@/lib/data-parsers` with explicit Input and Output visualization:
- * 1. Protobuf Value Decoding (decodeProtobufValue: decodes string_value, struct_value, list_value)
- * 2. Record Envelope Unwrapping (unwrapRecordsPayload: extracts arrays; never re-decodes)
+ * 1. Record List Unwrapping (unwrapRecordsPayload: the records of a flattened list reply)
+ * 2. Record Maker (extractRecordInputter: auditData.recInputter of a flat record)
  * 3. Operator Auth Response Parsing (parseAuthWirePayload: the REST login reply to the session user)
  * 4. Form Parsing from its two records (parseFormConfig: model + CONFIG.FORM layout, none = new)
  * 5. Form Config Spec Sanitization (sanitizeFormConfigRecord: cleans sparse database wire layout)
@@ -21,7 +21,7 @@
 
 import { buildRenderBlocks } from "@/lib/cbs-form-spec";
 import {
-  decodeProtobufValue,
+  extractRecordInputter,
   flattenCoreData,
   isPendingCopy,
   LoginRefusedError,
@@ -78,62 +78,48 @@ async function runSuite() {
   console.log("================================================================================");
 
   // ----------------------------------------------------------------------------
-  // 1. Protobuf Struct / Value Decoder
+  // 1. Record List Unwrapper (the flattened `{ records: [...] }` reply)
   // ----------------------------------------------------------------------------
-  const protobufInput = {
-    struct_value: {
-      fields: {
-        operatorName: { string_value: "BAPPY" },
-        activeBranch: { number_value: 9999 },
-        flags: {
-          list_value: {
-            values: [{ string_value: "MAKER" }, { string_value: "CHECKER" }],
-          },
-        },
-      },
-    },
+  const listInput = {
+    records: [
+      { recordId: "REC_01", fields: { NAME: { LABEL: "Name" } } },
+      { recordId: "REC_02", title: "Second Item" },
+    ],
   };
-  const decoded = decodeProtobufValue<Record<string, unknown>>(protobufInput);
+  const unwrapped = unwrapRecordsPayload<{ recordId: string; fields?: unknown }>(listInput);
+  const notLists = [{ recordId: "ONE" }, [{ recordId: "ARR" }], null, { records: "x" }].map(
+    (input) => unwrapRecordsPayload(input).length,
+  );
 
   recordTest(
-    "1. Protobuf Value Decoding: Recursively unwraps string, number, and list wrappers",
-    protobufInput,
-    decoded,
-    decoded?.operatorName === "BAPPY" &&
-      decoded?.activeBranch === 9999 &&
-      Array.isArray(decoded?.flags) &&
-      (decoded.flags as string[])[0] === "MAKER",
+    "1. Record List Unwrapping: returns the records of { records } untouched (a `fields` key included); [] for a single record, an array, null or a non-array",
+    listInput,
+    { count: unwrapped.length, firstId: unwrapped[0]?.recordId, notLists },
+    unwrapped.length === 2 &&
+      unwrapped[0]?.recordId === "REC_01" &&
+      unwrapped[0]?.fields === listInput.records[0]?.fields &&
+      notLists.every((n) => n === 0),
   );
 
   // ----------------------------------------------------------------------------
-  // 2. Generic Envelope Unwrapper
+  // 2. Record Maker (auditData.recInputter of a flat record)
   // ----------------------------------------------------------------------------
-  const envelopeInput = {
-    data: {
-      records: [
-        { id: "REC_01", title: "First Item" },
-        { id: "REC_02", title: "Second Item" },
-      ],
-    },
+  const makers = {
+    flat: extractRecordInputter({ recordId: "C1", auditData: { recInputter: " MA0329900 " } }),
+    blank: extractRecordInputter({ recordId: "C1", auditData: { recInputter: "  " } }),
+    noAudit: extractRecordInputter({ recordId: "C1" }),
+    auditFields: extractRecordInputter({ recordId: "C1", auditFields: { recInputter: "X" } }),
+    nested: extractRecordInputter({ data: { auditData: { recInputter: "X" } } }),
   };
-  const unwrapped = unwrapRecordsPayload<{ id: string; title: string }>(envelopeInput);
-
   recordTest(
-    "2. Wire Envelope Unwrapping: Extracts array of records from nested response data",
-    envelopeInput,
-    { count: unwrapped.length, firstId: unwrapped[0]?.id },
-    unwrapped.length === 2 && unwrapped[0]?.id === "REC_01",
-  );
-
-  // Decode-once invariant: unwrapping already-decoded data must not re-run the protobuf
-  // decoder, or a genuine record attribute named `fields` gets flattened away.
-  const decodedRows = [{ id: "SEC_01", fields: { NAME: { LABEL: "Name" } } }];
-  const unwrappedDecoded = unwrapRecordsPayload<{ id: string; fields: unknown }>(decodedRows);
-  recordTest(
-    "2b. Decode-Once Invariant: Unwrapper leaves decoded records (incl. a `fields` key) untouched",
-    decodedRows,
-    unwrappedDecoded,
-    unwrappedDecoded[0]?.fields === decodedRows[0]?.fields,
+    "2. Record Maker: auditData.recInputter (trimmed) of the flat record; none when blank, missing, under auditFields or nested",
+    "flat / blank / no audit / auditFields / nested",
+    makers,
+    makers.flat === "MA0329900" &&
+      makers.blank === undefined &&
+      makers.noAudit === undefined &&
+      makers.auditFields === undefined &&
+      makers.nested === undefined,
   );
 
   // ----------------------------------------------------------------------------
@@ -421,55 +407,22 @@ async function runSuite() {
       p4?.LENGTH === 65,
   );
 
-  const envelopePayload = {
-    status: "SUCCESS",
-    data: {
-      record: {
-        ...rawModelPayload,
-        TABLENAME: "ENVELOPE_TABLE",
-        auditFields: {
-          recStatus: "AU",
-          recCurrNumber: 3,
-        },
-      },
-    },
-  };
-  const parsedGfcEnvelope = parseFormConfig(envelopePayload, null);
-  const parsedEnvelope = parsedGfcEnvelope.success
-    ? ({ success: true, data: parsedGfcEnvelope.data.model } as const)
-    : ({ success: false } as const);
-
-  recordTest(
-    "6b. Model Config Envelope Unwrapper: Unwraps nested { data: { record } } and adapts auditFields",
-    { input: "data.record envelope" },
-    {
-      parsed: parsedEnvelope.success,
-      tableName: parsedEnvelope.success ? parsedEnvelope.data.TABLENAME : undefined,
-      auditStatus: parsedEnvelope.success ? parsedEnvelope.data.auditData?.recStatus : undefined,
-    },
-    parsedEnvelope.success === true &&
-      parsedEnvelope.data.TABLENAME === "ENVELOPE_TABLE" &&
-      parsedEnvelope.data.auditData?.recStatus === "AU",
-  );
-
   // ----------------------------------------------------------------------------
   // 7. Tabular Inquiry Row Parser
   // ----------------------------------------------------------------------------
   const rawInquiryWire = {
-    data: {
-      records: [
-        { id: "TXN101", AMOUNT: 5000, STATUS: "POSTED" },
-        { recordId: " TXN102 ", id: "X", AMOUNT: 12000, STATUS: "PENDING" },
-        { recordId: 2003, STATUS: "POSTED" },
-        { accountNumber: "1001", txnReference: "FT1", STATUS: "NO KEY" },
-      ],
-    },
+    records: [
+      { id: "TXN101", AMOUNT: 5000, STATUS: "POSTED" },
+      { recordId: " TXN102 ", id: "X", AMOUNT: 12000, STATUS: "PENDING" },
+      { recordId: 2003, STATUS: "POSTED" },
+      { accountNumber: "1001", txnReference: "FT1", STATUS: "NO KEY" },
+    ],
   };
   const parsedInquiry = parseInquiryRecords(rawInquiryWire);
 
   recordTest(
     "7. Inquiry Records Parser: recordId is the row's own key (recordId, else id) or empty: never invented or guessed from other fields",
-    rawInquiryWire.data.records,
+    rawInquiryWire.records,
     parsedInquiry.map((r) => r.recordId),
     JSON.stringify(parsedInquiry.map((r) => r.recordId)) ===
       JSON.stringify(["TXN101", "TXN102", "2003", ""]) &&

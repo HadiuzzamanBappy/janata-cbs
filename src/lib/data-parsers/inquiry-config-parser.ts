@@ -6,7 +6,7 @@ import {
   type InquiryConfigRecord,
   inquiryConfigRecordSchema,
 } from "@/lib/data-schemas";
-import { unwrapRecordsPayload } from "./protobuf-decoder";
+import { unwrapRecordsPayload } from "./core-record-parser";
 
 /* -------------------------------------------------------------------------- */
 /* Inbound Wire Envelope Normalizer                                           */

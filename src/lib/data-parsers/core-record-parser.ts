@@ -53,6 +53,18 @@ export function flattenCoreData(data: unknown): unknown {
   return data;
 }
 
+/** The records of a flattened list reply (`{ records: [...] }`); `[]` for anything else. */
+export function unwrapRecordsPayload<T = unknown>(data: unknown): T[] {
+  const records = asFieldMap(data)?.records;
+  return Array.isArray(records) ? (records as T[]) : [];
+}
+
+/** The maker (`auditData.recInputter`) of a flat record; undefined when none is recorded. */
+export function extractRecordInputter(data: unknown): string | undefined {
+  const inputter = asFieldMap(asFieldMap(data)?.auditData)?.recInputter;
+  return typeof inputter === "string" && inputter.trim() ? inputter.trim() : undefined;
+}
+
 /** True when a flat record is an unauthorized copy (pending `UA` or held `HLD`) by the status the core sent. */
 export function isPendingCopy(record: unknown): boolean {
   const status = asFieldMap(asFieldMap(record)?.auditData)?.recStatus;

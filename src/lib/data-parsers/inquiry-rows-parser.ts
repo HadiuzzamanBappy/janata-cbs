@@ -1,5 +1,5 @@
 import type { InquiryRow } from "@/lib/data-schemas";
-import { unwrapRecordsPayload } from "./protobuf-decoder";
+import { unwrapRecordsPayload } from "./core-record-parser";
 
 /* -------------------------------------------------------------------------- */
 /* Dataset Rows Parser (for runtime tabular inquiry queries)                  */
@@ -12,7 +12,7 @@ function keyOf(value: unknown): string {
 }
 
 /**
- * Unpacks tabular records from a decoded INQ response payload into InquiryRow[]. `recordId` is
+ * Unpacks tabular records from a flattened inquiry search (GET + Q) reply into InquiryRow[]. `recordId` is
  * the row's own key (`recordId`, else `id`), or "" when the core sent none: a key is never
  * invented, so `@ID` commands can't open a record that doesn't exist.
  * Runs once, in the BFF proxy; clients receive the rows and only validate them.

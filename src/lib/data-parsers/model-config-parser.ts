@@ -7,7 +7,7 @@ import {
   resolvePhysicalLength,
   resolvePhysicalStructure,
 } from "@/lib/data-schemas";
-import { unwrapRecordsPayload } from "./protobuf-decoder";
+import { unwrapRecordsPayload } from "./core-record-parser";
 
 /* -------------------------------------------------------------------------- */
 /* Constants & Type Mappings                                                  */
@@ -38,9 +38,6 @@ export function extractModelConfigRecord(rawPayload: unknown): Record<string, un
   }
   if (target.record && typeof target.record === "object" && !Array.isArray(target.record)) {
     target = target.record as Record<string, unknown>;
-  }
-  if (!target.auditData && target.auditFields && typeof target.auditFields === "object") {
-    target = { ...target, auditData: target.auditFields };
   }
   return target;
 }

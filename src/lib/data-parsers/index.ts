@@ -19,4 +19,3 @@ export * from "./inquiry-config-serializer";
 export * from "./inquiry-rows-parser";
 export * from "./menu-designer-parser";
 export * from "./model-config-parser";
-export * from "./protobuf-decoder";

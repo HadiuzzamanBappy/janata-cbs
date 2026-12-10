@@ -5,10 +5,10 @@ import {
   type MenuType,
   menuTreeRecordSchema,
 } from "@/lib/data-schemas";
-import { unwrapRecordsPayload } from "./protobuf-decoder";
+import { unwrapRecordsPayload } from "./core-record-parser";
 
 /* ========================================================================== */
-/* 0. NAVIGATION MENU TREE PARSER (GUM / Sidebar Navigation)                  */
+/* 0. NAVIGATION MENU TREE PARSER (Sidebar Navigation)                        */
 /* ========================================================================== */
 
 interface RawMenuNode {
@@ -71,7 +71,7 @@ function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem
 }
 
 /**
- * Universal GUM Navigation Tree Parser used by the menu service and sidebar.
+ * Navigation tree parser used by the menu service and sidebar.
  */
 export function parseMNU(
   rawPayload: unknown,

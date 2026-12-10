@@ -1,0 +1,361 @@
+[
+  {
+    "context": {
+      "controlName": "USERS",
+      "servicePath": "default",
+      "requestType": "GET",
+      "recordFunction": "L",
+      "userId": "MA0329900",
+      "branchCode": "JB9999",
+      "authLevel": 1,
+      "channel": "web-client",
+      "dateTime": "2026-12-10T06:52:40.053082181Z",
+      "ip": "192.168.169.61"
+    },
+    "data": {
+      "queryData": {
+        "listMode": "RECORDS",
+        "idQuery": "",
+        "perPage": 10,
+        "curPage": 1
+      }
+    }
+  },
+  {
+    "status": "SUCCESS",
+    "statusCode": 200,
+    "idempotencyKey": null,
+    "message": "Transaction completed successfully.",
+    "data": {
+      "records": [
+        {
+          "recordId": "AH0028140",
+          "record": {
+            "userName": "MOHAMMAD ANIS",
+            "signOnName": "AH002814",
+            "classification": null,
+            "branchCode": null,
+            "departmentCode": [
+              "JB9999"
+            ],
+            "startDateProfile": null,
+            "endDateProfile": "2026-11-15",
+            "startTime": "2026-10-15",
+            "endTime": "2029-10-15",
+            "timeOutMinutes": "00:00:00",
+            "maxAttempts": "23:59:00",
+            "roleId": 5.0,
+            "orgUnitId": 3.0,
+            "userPermission": null,
+            "signOnOffLog": null,
+            "securityMgmtL": null,
+            "applicationLog": null,
+            "functionIdLog": null,
+            "inputDayMonth": null,
+            "deactivationDate": null,
+            "reactivationDate": null,
+            "clearScreen": null,
+            "dealerDesk": null,
+            "maxSessions": null,
+            "featureAccess": null,
+            "dispoOfficer": null,
+            "dispoRights": null,
+            "signOnItem": null,
+            "signOffItem": null,
+            "processDept": null,
+            "othBookAccess": null,
+            "othBookBlock": null,
+            "allowedDays": null,
+            "dayStTime": null,
+            "dayEndTime": null,
+            "dateFormat": null,
+            "offlineSmsProfile": null,
+            "signOnRtn": null,
+            "empBankId": null,
+            "mobileNumber": null,
+            "email": null,
+            "userMgt": null
+          }
+        },
+        {
+          "recordId": "MA0329900",
+          "record": {
+            "userName": "MD. MARUF HOSSAIN",
+            "signOnName": "MA032990",
+            "classification": "",
+            "branchCode": "JB9999",
+            "departmentCode": 1.0,
+            "startDateProfile": "2026-01-07",
+            "endDateProfile": "2028-11-14",
+            "startTime": "00:00",
+            "endTime": "23:59",
+            "timeOutMinutes": 10.0,
+            "maxAttempts": 5.0,
+            "roleId": "DEVELOPER",
+            "orgUnitId": "",
+            "userPermission": [
+              {
+                "permissionType": "",
+                "companyRestr": "",
+                "application": "",
+                "version": "",
+                "function": "",
+                "fieldNo": "",
+                "dataComparison": "",
+                "dataFrom": "",
+                "dataTo": ""
+              }
+            ],
+            "signOnOffLog": "",
+            "securityMgmtL": "",
+            "applicationLog": "",
+            "functionIdLog": "",
+            "inputDayMonth": "",
+            "deactivationDate": "",
+            "reactivationDate": "",
+            "clearScreen": "",
+            "dealerDesk": "",
+            "maxSessions": "",
+            "featureAccess": [
+              null
+            ],
+            "dispoOfficer": "",
+            "dispoRights": [
+              null
+            ],
+            "signOnItem": [
+              null
+            ],
+            "signOffItem": "",
+            "processDept": [
+              null
+            ],
+            "othBookAccess": [
+              null
+            ],
+            "othBookBlock": [
+              null
+            ],
+            "allowedDays": [
+              null
+            ],
+            "dayStTime": [
+              null
+            ],
+            "dayEndTime": [
+              null
+            ],
+            "dateFormat": "",
+            "offlineSmsProfile": "",
+            "signOnRtn": [
+              null
+            ],
+            "empBankId": "032990",
+            "mobileNumber": "",
+            "email": "",
+            "userMgt": "UM2628500071"
+          }
+        },
+        {
+          "recordId": "MA032991",
+          "record": {
+            "userName": "John Doe",
+            "signOnName": "MA03291",
+            "classification": null,
+            "branchCode": null,
+            "departmentCode": "JB9999",
+            "startDateProfile": null,
+            "endDateProfile": null,
+            "startTime": null,
+            "endTime": null,
+            "timeOutMinutes": null,
+            "maxAttempts": null,
+            "roleId": null,
+            "orgUnitId": null,
+            "userPermission": null,
+            "signOnOffLog": null,
+            "securityMgmtL": null,
+            "applicationLog": null,
+            "functionIdLog": null,
+            "inputDayMonth": null,
+            "deactivationDate": null,
+            "reactivationDate": null,
+            "clearScreen": null,
+            "dealerDesk": null,
+            "maxSessions": null,
+            "featureAccess": null,
+            "dispoOfficer": null,
+            "dispoRights": null,
+            "signOnItem": null,
+            "signOffItem": null,
+            "processDept": null,
+            "othBookAccess": null,
+            "othBookBlock": null,
+            "allowedDays": null,
+            "dayStTime": null,
+            "dayEndTime": null,
+            "dateFormat": null,
+            "offlineSmsProfile": null,
+            "signOnRtn": null,
+            "empBankId": null,
+            "mobileNumber": null,
+            "email": null,
+            "userMgt": null
+          }
+        },
+        {
+          "recordId": "NU0173590",
+          "record": {
+            "userName": "MD. AMINUL ISLAM",
+            "signOnName": "NU017359",
+            "classification": null,
+            "branchCode": null,
+            "departmentCode": [
+              "JB9999"
+            ],
+            "startDateProfile": null,
+            "endDateProfile": "2026-12-01",
+            "startTime": "2026-11-01",
+            "endTime": "2029-11-01",
+            "timeOutMinutes": "00:00:00",
+            "maxAttempts": "23:59:00",
+            "roleId": 5.0,
+            "orgUnitId": 3.0,
+            "userPermission": null,
+            "signOnOffLog": null,
+            "securityMgmtL": null,
+            "applicationLog": null,
+            "functionIdLog": null,
+            "inputDayMonth": null,
+            "deactivationDate": null,
+            "reactivationDate": null,
+            "clearScreen": null,
+            "dealerDesk": null,
+            "maxSessions": null,
+            "featureAccess": null,
+            "dispoOfficer": null,
+            "dispoRights": null,
+            "signOnItem": null,
+            "signOffItem": null,
+            "processDept": null,
+            "othBookAccess": null,
+            "othBookBlock": null,
+            "allowedDays": null,
+            "dayStTime": null,
+            "dayEndTime": null,
+            "dateFormat": null,
+            "offlineSmsProfile": null,
+            "signOnRtn": null,
+            "empBankId": null,
+            "mobileNumber": null,
+            "email": null,
+            "userMgt": null
+          }
+        },
+        {
+          "recordId": "ZZ0284570",
+          "record": {
+            "userName": "Bappy",
+            "signOnName": "ZZ028459",
+            "classification": null,
+            "branchCode": null,
+            "departmentCode": "JB0999",
+            "startDateProfile": null,
+            "endDateProfile": null,
+            "startTime": null,
+            "endTime": null,
+            "timeOutMinutes": null,
+            "maxAttempts": null,
+            "roleId": null,
+            "orgUnitId": null,
+            "userPermission": null,
+            "signOnOffLog": null,
+            "securityMgmtL": null,
+            "applicationLog": null,
+            "functionIdLog": null,
+            "inputDayMonth": null,
+            "deactivationDate": null,
+            "reactivationDate": null,
+            "clearScreen": null,
+            "dealerDesk": null,
+            "maxSessions": null,
+            "featureAccess": null,
+            "dispoOfficer": null,
+            "dispoRights": null,
+            "signOnItem": null,
+            "signOffItem": null,
+            "processDept": null,
+            "othBookAccess": null,
+            "othBookBlock": null,
+            "allowedDays": null,
+            "dayStTime": null,
+            "dayEndTime": null,
+            "dateFormat": null,
+            "offlineSmsProfile": null,
+            "signOnRtn": null,
+            "empBankId": null,
+            "mobileNumber": null,
+            "email": null,
+            "userMgt": null
+          }
+        },
+        {
+          "recordId": "ZZ0284580",
+          "record": {
+            "userName": "Bappy",
+            "signOnName": "ZZ028459",
+            "classification": null,
+            "branchCode": null,
+            "departmentCode": "JB0999",
+            "startDateProfile": null,
+            "endDateProfile": null,
+            "startTime": null,
+            "endTime": null,
+            "timeOutMinutes": null,
+            "maxAttempts": null,
+            "roleId": null,
+            "orgUnitId": null,
+            "userPermission": null,
+            "signOnOffLog": null,
+            "securityMgmtL": null,
+            "applicationLog": null,
+            "functionIdLog": null,
+            "inputDayMonth": null,
+            "deactivationDate": null,
+            "reactivationDate": null,
+            "clearScreen": null,
+            "dealerDesk": null,
+            "maxSessions": null,
+            "featureAccess": null,
+            "dispoOfficer": null,
+            "dispoRights": null,
+            "signOnItem": null,
+            "signOffItem": null,
+            "processDept": null,
+            "othBookAccess": null,
+            "othBookBlock": null,
+            "allowedDays": null,
+            "dayStTime": null,
+            "dayEndTime": null,
+            "dateFormat": null,
+            "offlineSmsProfile": null,
+            "signOnRtn": null,
+            "empBankId": null,
+            "mobileNumber": null,
+            "email": null,
+            "userMgt": null
+          }
+        },
+        {
+          "recordId": "ZZ0284590",
+          "record": {
+            "userName": "Hadiuzzaman Bappy",
+            "signOnName": "ZZ028459",
+            "email": "john@example.com"
+          }
+        }
+      ]
+    },
+    "timestamp": "2026-12-10T06:49:33.334979212Z"
+  }
+]

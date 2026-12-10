@@ -1,0 +1,14 @@
+[
+    {},
+    {
+        "status": "SUCCESS",
+        "statusCode": 200,
+        "idempotencyKey": null,
+        "message": "Logout successful.",
+        "data": {
+            "loggedOut": true
+        },
+        "errors": [],
+        "timestamp": "2026-12-10T12:19:10.424545503+06:00"
+    }
+]

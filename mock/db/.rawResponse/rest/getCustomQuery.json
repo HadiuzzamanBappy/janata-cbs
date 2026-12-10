@@ -2,14 +2,14 @@
     {
         "context": {
             "controlName": "USERS",
-            "servicePath": "URM",
+            "servicePath": "default",
             "requestType": "GET",
             "recordFunction": "Q",
             "userId": "MA0329900",
-            "branchCode": "001",
+            "branchCode": "JB9999",
             "authLevel": 1,
-            "clientId": "URM-CLIENT",
-            "dateTime": "2026-11-12T13:25:00+06:00",
+            "channel": "web-client",
+            "dateTime": "2026-12-10T06:52:40.053082181Z",
             "ip": "192.168.1.100"
         },
         "data": {
@@ -128,6 +128,6 @@
                 }
             ]
         },
-        "timestamp": "Tue, 08 Dec 2026 10:50:19 GMT+06:00"
+        "timestamp": "2026-12-10T07:03:04.810417085Z"
     }
 ]

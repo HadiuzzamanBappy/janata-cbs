@@ -8,7 +8,13 @@
 import type * as React from "react";
 import type { z } from "zod";
 import type { AuditData } from "@/lib/data-schemas";
-import type { CbsInquiryStep, CbsRecordFunction, CbsRecordOrigin, CbsScreenMode } from "@/types";
+import type {
+  CbsInquiryStep,
+  CbsOpenFunction,
+  CbsRecordFunction,
+  CbsRecordOrigin,
+  CbsScreenMode,
+} from "@/types";
 
 export interface MoreActionItem {
   readonly label: string;
@@ -61,7 +67,12 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   isDirty?: boolean;
   auditContext?: AuditData;
   onRecordIdChange?: (id: string) => void;
-  onRecordSearch?: (id: string) => void;
+  /**
+   * Opens a record with a function (`GET` + it). The scaffold calls it for every button and
+   * lookup pick that opens a record, with that action's `openFunction` from `RECORD_ACTIONS`:
+   * View `S`; Amend, Edit and a picked or typed ID `I`.
+   */
+  onOpen?: (recordId: string, openFunction: CbsOpenFunction) => void;
   onCreateNew?: (newId?: string) => void;
   onReturnToSearch?: () => void;
   onReset?: () => void;
@@ -69,12 +80,6 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   onSubmit?: () => void;
   onHold?: () => void;
   onDelete?: () => void;
-  /** IDLE: read the record, then `VIEW` */
-  onView?: () => void;
-  /** IDLE: read the record, then ask for `EDIT` */
-  onAmend?: () => void;
-  /** VIEW: switch to `EDIT` locally */
-  onEdit?: () => void;
   onAuthorize?: () => void;
   onReverse?: () => void;
   submitting?: boolean;

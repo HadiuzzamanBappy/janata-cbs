@@ -123,11 +123,8 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       isDirty={isDirty}
       auditContext={loadedAudit}
       onRecordIdChange={setSearchRecordId}
-      onRecordSearch={(query: string) => actions.handleAmend(query)}
+      onOpen={actions.openRecord}
       onCreateNew={actions.handleCreateNew}
-      onAmend={actions.handleAmend}
-      onView={actions.handleView}
-      onEdit={actions.handleEdit}
       onReturnToSearch={clearForm}
       onHold={mutations.handleHold}
       onDelete={mutations.handleDelete}

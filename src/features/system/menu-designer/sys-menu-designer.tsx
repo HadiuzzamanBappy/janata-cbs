@@ -113,7 +113,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(id) => setRecordId(id.toUpperCase())}
-      onRecordSearch={(id) => fetchTreeRecord(id, CbsRecordFunction.INSERT)}
+      onOpen={fetchTreeRecord}
       onCreateNew={(id) => handleCreateNew(id?.toUpperCase())}
       onReturnToSearch={resetToIdle}
       onReset={
@@ -121,9 +121,6 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
           ? () => fetchTreeRecord(recordId, CbsRecordFunction.INSERT)
           : undefined
       }
-      onAmend={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.INSERT)}
-      onView={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.SEE)}
-      onEdit={() => recordId && fetchTreeRecord(recordId, CbsRecordFunction.INSERT)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onAuthorize={handleAuthorize}

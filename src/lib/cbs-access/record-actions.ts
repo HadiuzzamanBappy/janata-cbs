@@ -3,6 +3,7 @@ import {
   CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
   CBS_VIEW_MODE,
+  type CbsOpenFunction,
   CbsRecordFunction,
   type CbsRecordOrigin,
   type CbsScreenMode,
@@ -14,7 +15,7 @@ export const CBS_RECORD_ACTION = {
   LOAD: "load",
   /** IDLE: open the record for input (`GET` + `I`, the core locks it), then `EDIT`. */
   AMEND: "amend",
-  /** IDLE: the record finder (`GET` + `L`). */
+  /** IDLE: the record finder (`GET` + `L`); the ID picked or typed opens with `GET` + `I`. */
   FIND: "find",
   /** IDLE: a new ID (`GET` + `ID`), then `EDIT` with a new record. */
   NEW_ID: "newId",
@@ -44,6 +45,8 @@ export interface RecordActionRow {
   readonly right: CbsRecordFunction | null;
   /** The right instead, when the record is new (Commit inserts with `N`, updates with `U`). */
   readonly newRecordRight?: CbsRecordFunction;
+  /** The function the button opens the record with (`GET` + it); only on buttons that open one. */
+  readonly openFunction?: CbsOpenFunction;
   /** Disabled for the record's maker, and for a record that names no maker (as the proxy refuses). */
   readonly fourEyes?: true;
   /** Shown in the record lookup (`FIND`, `NEW_ID`) instead of the toolbar. */
@@ -51,17 +54,28 @@ export interface RecordActionRow {
 }
 
 /**
- * Every button of a form: the state that shows it, the right that enables it, and whether
- * Four-Eyes applies. Nothing else enables a button: the record status never does, and the core
+ * Every button of a form: the state that shows it, the right that enables it, the function it
+ * opens the record with, and whether Four-Eyes applies. Nothing else enables a button: the record status never does, and the core
  * answers whether the action is allowed on the record. A new button is one row here.
  */
 export const RECORD_ACTIONS: readonly RecordActionRow[] = [
-  { state: CBS_IDLE_MODE, action: CBS_RECORD_ACTION.AMEND, right: CbsRecordFunction.INSERT },
-  { state: CBS_IDLE_MODE, action: CBS_RECORD_ACTION.LOAD, right: CbsRecordFunction.SEE },
+  {
+    state: CBS_IDLE_MODE,
+    action: CBS_RECORD_ACTION.AMEND,
+    right: CbsRecordFunction.INSERT,
+    openFunction: CbsRecordFunction.INSERT,
+  },
+  {
+    state: CBS_IDLE_MODE,
+    action: CBS_RECORD_ACTION.LOAD,
+    right: CbsRecordFunction.SEE,
+    openFunction: CbsRecordFunction.SEE,
+  },
   {
     state: CBS_IDLE_MODE,
     action: CBS_RECORD_ACTION.FIND,
     right: CbsRecordFunction.LIST,
+    openFunction: CbsRecordFunction.INSERT,
     inLookup: true,
   },
   {
@@ -70,7 +84,12 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     right: CbsRecordFunction.NEW_ID,
     inLookup: true,
   },
-  { state: CBS_VIEW_MODE, action: CBS_RECORD_ACTION.EDIT, right: CbsRecordFunction.INSERT },
+  {
+    state: CBS_VIEW_MODE,
+    action: CBS_RECORD_ACTION.EDIT,
+    right: CbsRecordFunction.INSERT,
+    openFunction: CbsRecordFunction.INSERT,
+  },
   {
     state: CBS_VIEW_MODE,
     action: CBS_RECORD_ACTION.AUTHORIZE,

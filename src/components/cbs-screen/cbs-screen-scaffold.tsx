@@ -3,7 +3,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCbsAccess } from "@/hooks";
-import { CBS_RECORD_ACTION, type CbsRecordAction } from "@/lib/cbs-access";
+import { CBS_RECORD_ACTION, type CbsRecordAction, recordActionRow } from "@/lib/cbs-access";
 import { useCbsHotkeys } from "@/lib/cbs-hotkeys";
 import { type CbsScreenScaffoldProps, resolveCbsActionBar } from "@/lib/cbs-screen";
 import { CBS_IDLE_MODE, CBS_INQUIRY_STEP } from "@/types";
@@ -16,7 +16,8 @@ import { CbsIdleState } from "./states/cbs-idle-state";
  * Universal Screen Scaffold for all Core Banking Workbench screens.
  *
  * Responsibilities:
- * 1. Enables each button of `RECORD_ACTIONS` by its right and Four-Eyes via `useCbsAccess`.
+ * 1. Enables each button of `RECORD_ACTIONS` by its right and Four-Eyes via `useCbsAccess`, and
+ *    opens a record through `onOpen` with the function the button's row names.
  * 2. Wires minimal banking terminal hotkeys (F2, Esc, F5, F6, F7, F8, F10) via `useCbsHotkeys`,
  *    each only when its toolbar button is enabled.
  * 3. Intercepts navigation when dirty via `useGuardedAction`, and asks before Delete and Reverse.
@@ -40,7 +41,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
 
   // 3. Navigation & Search Callbacks
   onRecordIdChange,
-  onRecordSearch,
+  onOpen,
   onCreateNew,
   onReturnToSearch,
   onReset,
@@ -52,9 +53,6 @@ export function CbsScreenScaffold<TTab extends string = string>({
   onDelete,
   onAuthorize,
   onReverse,
-  onView,
-  onAmend,
-  onEdit,
 
   // 5. Lookup & Toolbar Extras
   availableItems = [],
@@ -92,10 +90,22 @@ export function CbsScreenScaffold<TTab extends string = string>({
 
   const handleGuardedReturn = () => guarded.guard(onReturnToSearch);
   const handleGuardedCreateNew = (newId?: string) => guarded.guard(() => onCreateNew?.(newId));
+  /** A button that opens a record: `onOpen` with the function its `RECORD_ACTIONS` row names. */
+  const openWith = (action: CbsRecordAction) => {
+    const openFunction = recordActionRow(action)?.openFunction;
+    if (!onOpen || !openFunction) return undefined;
+    return (id: string) => onOpen(id, openFunction);
+  };
+  const openPicked = openWith(CBS_RECORD_ACTION.FIND);
   const handleGuardedRecordSearch = (searchedId: string) => {
     guarded.guard(() => {
-      onRecordSearch?.(searchedId.toUpperCase());
+      openPicked?.(searchedId.toUpperCase());
     });
+  };
+  /** View, Amend and Edit open the record whose ID the screen shows. */
+  const openShown = (action: CbsRecordAction) => {
+    const open = openWith(action);
+    return open && recordId.trim() ? () => open(recordId.trim()) : undefined;
   };
 
   // Delete and Reverse ask first: no mode chosen on purpose stands in front of them any more
@@ -105,9 +115,9 @@ export function CbsScreenScaffold<TTab extends string = string>({
   const confirmedRun = pendingConfirm === CBS_RECORD_ACTION.DELETE ? onDelete : onReverse;
 
   const actionHandlers: Partial<Record<CbsRecordAction, () => void>> = {
-    [CBS_RECORD_ACTION.LOAD]: onView,
-    [CBS_RECORD_ACTION.AMEND]: onAmend,
-    [CBS_RECORD_ACTION.EDIT]: onEdit,
+    [CBS_RECORD_ACTION.LOAD]: openShown(CBS_RECORD_ACTION.LOAD),
+    [CBS_RECORD_ACTION.AMEND]: openShown(CBS_RECORD_ACTION.AMEND),
+    [CBS_RECORD_ACTION.EDIT]: openShown(CBS_RECORD_ACTION.EDIT),
     [CBS_RECORD_ACTION.AUTHORIZE]: onAuthorize,
     [CBS_RECORD_ACTION.REVERSE]: confirmFirst(CBS_RECORD_ACTION.REVERSE, onReverse),
     [CBS_RECORD_ACTION.DELETE]: confirmFirst(CBS_RECORD_ACTION.DELETE, onDelete),

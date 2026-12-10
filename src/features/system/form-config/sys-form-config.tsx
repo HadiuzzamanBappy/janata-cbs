@@ -185,7 +185,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CbsRecordFunction.INSERT)}
+      onOpen={fetchRecord}
       onCreateNew={(newId?: string) => newId && fetchRecord(newId, CbsRecordFunction.INSERT)}
       onReturnToSearch={resetToIdle}
       onReset={
@@ -193,9 +193,6 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
           ? () => fetchRecord(recordId, CbsRecordFunction.INSERT)
           : undefined
       }
-      onAmend={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
-      onView={() => recordId && fetchRecord(recordId, CbsRecordFunction.SEE)}
-      onEdit={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onHold={handleHold}

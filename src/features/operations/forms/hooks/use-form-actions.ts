@@ -133,23 +133,6 @@ export function useFormActions({
     }
   }, modelCode);
 
-  const resolveTargetId = React.useCallback(
-    (targetId?: unknown, actionName = "edit"): string | null => {
-      const raw = typeof targetId === "string" ? targetId : searchRecordId;
-      const id = (typeof raw === "string" ? raw : String(raw || "")).trim();
-      if (!id) {
-        toast.add({
-          title: "Input Required",
-          description: `Please enter or select a Record ID to ${actionName}.`,
-          type: "warning",
-        });
-        return null;
-      }
-      return id;
-    },
-    [searchRecordId],
-  );
-
   /** A new record with the ID the core gave (`GET` + `ID`): empty values, origin `new`, EDIT. */
   const handleCreateNew = React.useCallback(
     (allocatedId?: string) => {
@@ -168,28 +151,6 @@ export function useFormActions({
     [schema, emptyWithId, setRecordOrigin, setOpenFunction, setScreenMode],
   );
 
-  const handleAmend = React.useCallback(
-    (targetId?: unknown) => {
-      const id = resolveTargetId(targetId, "edit");
-      if (id) void openRecord(id, CbsRecordFunction.INSERT);
-    },
-    [resolveTargetId, openRecord],
-  );
-
-  const handleView = React.useCallback(
-    (targetId?: unknown) => {
-      const id = resolveTargetId(targetId, "view");
-      if (id) void openRecord(id, CbsRecordFunction.SEE);
-    },
-    [resolveTargetId, openRecord],
-  );
-
-  /** VIEW → EDIT: opens the record shown for input (`GET` + `I`, the core locks it). */
-  const handleEdit = React.useCallback(() => {
-    const id = searchRecordId.trim();
-    if (id) void openRecord(id, CbsRecordFunction.INSERT);
-  }, [searchRecordId, openRecord]);
-
   const handleValidate = React.useMemo(() => {
     if (screenMode === CBS_IDLE_MODE || !schema) return undefined;
     return () => {
@@ -203,11 +164,9 @@ export function useFormActions({
   }, [screenMode, schema, validate]);
 
   return {
+    openRecord,
     reloadRecord,
     handleCreateNew,
-    handleAmend,
-    handleView,
-    handleEdit,
     handleValidate,
   };
 }

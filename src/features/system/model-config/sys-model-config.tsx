@@ -132,7 +132,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onRecordSearch={(searchedId: string) => fetchRecord(searchedId, CbsRecordFunction.INSERT)}
+      onOpen={fetchRecord}
       onCreateNew={handleCreateNew}
       onReturnToSearch={resetToIdle}
       onReset={
@@ -146,9 +146,6 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       onDelete={handleDelete}
       onAuthorize={handleAuthorize}
       onReverse={handleReverse}
-      onView={() => recordId && fetchRecord(recordId, CbsRecordFunction.SEE)}
-      onAmend={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
-      onEdit={() => recordId && fetchRecord(recordId, CbsRecordFunction.INSERT)}
       submitting={submitting || loading}
       availableItems={[]}
       moreActions={createCopyPasteActions({

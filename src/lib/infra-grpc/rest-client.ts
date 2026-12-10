@@ -116,23 +116,16 @@ export function restLogout(token: string): Promise<CoreReply> {
  * The REST body's `data` for the record function sent:
  * - `L`: the payload's `queryData` (`listMode`, `idQuery`, `perPage`, `curPage`)
  * - `Q`: the search the proxy built, as it is
- * - `ID`: none, or `{ recordId }` when the operator typed a candidate ID
  * - `N`, `U`, `M` (save) and `H` (hold): the whole record, with `auditData` beside it, always
  *   sent (`{}` for a new record; the proxy keeps only `recCurrNumber` in it)
- * - `S`, `A`, `D`, `R`: `{ recordId }`
+ * - `S`, `I`, `A`, `D`, `R` and `ID`: `{ recordId }` (`""` on a new ID with no candidate typed)
  */
-function coreDataOf({
-  recordFunction,
-  recordId,
-  data,
-}: GrpcEnvelope): Record<string, unknown> | undefined {
+function coreDataOf({ recordFunction, recordId, data }: GrpcEnvelope): Record<string, unknown> {
   switch (recordFunction) {
     case CbsRecordFunction.LIST:
       return { queryData: data.queryData };
     case CbsRecordFunction.QUERY:
       return data;
-    case CbsRecordFunction.NEW_ID:
-      return recordId ? { recordId } : undefined;
     case CbsRecordFunction.INSERT_ONLY:
     case CbsRecordFunction.UPDATE:
     case CbsRecordFunction.UPSERT:
@@ -150,7 +143,6 @@ function coreDataOf({
  * the same for every request; the idempotency key goes only on a write (`PUT`, `DEL`, `REV`).
  */
 function toCoreRequest(envelope: GrpcEnvelope) {
-  const data = coreDataOf(envelope);
   const idempotencyKey = isCbsMutationRequest(envelope.requestType)
     ? envelope.idempotencyKey
     : undefined;
@@ -163,12 +155,12 @@ function toCoreRequest(envelope: GrpcEnvelope) {
       userId: envelope.userId,
       branchCode: envelope.branchCode,
       authLevel: envelope.authLevel,
-      clientId: envelope.clientId,
+      channel: envelope.channel,
       dateTime: envelope.dateTime ?? "",
       ip: envelope.clientIp ?? "",
       ...(idempotencyKey ? { idempotencyKey } : {}),
     },
-    ...(data ? { data } : {}),
+    data: coreDataOf(envelope),
   };
 }
 

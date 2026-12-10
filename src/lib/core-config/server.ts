@@ -72,7 +72,6 @@ export const serverConfig = {
     financialTransactionTypes: env.GRPC_FINANCIAL_TRANSACTION_TYPES.split(",")
       .map((s) => s.trim().toUpperCase())
       .filter(Boolean),
-    clientId: env.CLIENT_ID,
     keepaliveTimeMs: 60_000,
     keepaliveTimeoutMs: 20_000,
   },
@@ -81,7 +80,7 @@ export const serverConfig = {
   core: {
     url: env.CORE_URL,
     timeoutMs: env.CORE_TIMEOUT_MS,
-    clientId: env.CLIENT_ID,
+    channel: env.CLIENT_ID,
   },
 
   // 4. Caching Layer (Redis)

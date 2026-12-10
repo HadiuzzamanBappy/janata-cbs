@@ -307,7 +307,7 @@ async function runSuite() {
         recordId: "BRANCH",
         authLevel: 1,
         userId: "DESIGNER",
-        clientId: "verify",
+        channel: "verify",
         data: data as Record<string, unknown>,
       },
       async (read) => {

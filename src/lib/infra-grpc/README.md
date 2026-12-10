@@ -60,13 +60,13 @@ Client Request via /api/proxy (HTTP JSON)
 
 ## 📨 The REST request
 
-`toCoreRequest(envelope)` is the one place that knows the body. `context` carries `controlName`, `servicePath` (`default` for the core), `requestType`, `recordFunction`, `userId`, `branchCode`, `authLevel`, `clientId`, `dateTime` and `ip`, plus `idempotencyKey` on a write. `buildGrpcEnvelope()` (`src/app/api/_lib/envelope.ts`) fills `userId`, `branchCode`, `clientId`, `clientIp` and `dateTime` on the server, so the browser can't supply them. `data` depends on the record function:
+`toCoreRequest(envelope)` is the one place that knows the body. `context` carries `controlName`, `servicePath` (`default` for the core), `requestType`, `recordFunction`, `userId`, `branchCode`, `authLevel`, `channel` (`CLIENT_ID`), `dateTime` and `ip`, plus `idempotencyKey` on a write. `buildGrpcEnvelope()` (`src/app/api/_lib/envelope.ts`) fills `userId`, `branchCode`, `channel`, `clientIp` and `dateTime` on the server, so the browser can't supply them. `data` depends on the record function:
 
 | Record function                  | `data`                                                     |
 | -------------------------------- | ---------------------------------------------------------- |
-| `S`, `A`, `D`, `R`               | `{ recordId }`                                             |
+| `S`, `I`, `A`, `D`, `R`          | `{ recordId }`                                             |
 | `L`                              | `{ queryData }` from the payload                           |
-| `ID`                             | none, or `{ recordId }` for a typed candidate              |
+| `ID`                             | `{ recordId }`: the typed candidate, or `""`               |
 | `Q`                              | the search the proxy built, as it is                       |
 | `N`, `U`, `M` (save), `H` (hold) | `{ recordId, record, auditData }`, `auditData` always sent |
 

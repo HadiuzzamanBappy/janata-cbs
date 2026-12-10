@@ -98,7 +98,7 @@ async function runSuite() {
   console.log("================================================================================");
   console.log(` Data Source Mode : ${serverConfig.dataSource.toUpperCase()}`);
   console.log(` gRPC Core Host   : ${serverConfig.grpc.host}`);
-  console.log(` Client ID        : ${serverConfig.grpc.clientId}`);
+  console.log(` Channel          : ${serverConfig.core.channel}`);
   console.log(` Redis Cache      : ${serverConfig.redis.enabled ? "ENABLED" : "DISABLED"}`);
   console.log("================================================================================");
 
@@ -183,7 +183,7 @@ async function runSuite() {
       recordId: rawWire.recordId || "",
       authLevel: 1,
       userId: loggedInUserId,
-      clientId: serverConfig.grpc.clientId,
+      channel: serverConfig.core.channel,
       data: rawWire.data || {},
     };
 

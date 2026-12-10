@@ -40,7 +40,7 @@ export const envSchema = z
     GRPC_USE_TLS: booleanEnv(false),
     GRPC_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
     GRPC_FINANCIAL_TRANSACTION_TYPES: z.string().trim().default("ATT,CTT,AFT"),
-    CLIENT_ID: z.string().trim().default("WEB-CLIENT"),
+    CLIENT_ID: z.string().trim().default("web-client"),
 
     // 3b. Core Banking Engine (REST): base URL without trailing slashes
     CORE_URL: z

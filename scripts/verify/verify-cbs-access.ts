@@ -416,7 +416,7 @@ async function verifyServerFourEyes() {
     recordId: "AC1004",
     authLevel: 1,
     userId,
-    clientId: "verify",
+    channel: "verify",
     data: {},
     ...overrides,
   });

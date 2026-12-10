@@ -122,7 +122,7 @@ export type CbsWirePayload = z.infer<typeof cbsWirePayloadSchema>;
 const grpcEnvelopeSchema = z
   .object({
     idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
-    clientId: z.string().min(1),
+    channel: z.string().min(1),
     requestType: z.string().min(1),
     controlName: z.string().default(""),
     recordFunction: z.string().default(""),

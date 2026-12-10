@@ -157,7 +157,7 @@ async function runSuite() {
     branchCode: "JB9999",
     authLevel: 1,
     userId: "U1",
-    clientId: "WEB-CLIENT",
+    channel: "web-client",
     data: { queryString: [], curPage: 1, perPage: 30 },
   };
   const unknown = await dispatch({ ...baseEnvelope, servicePath: "finxnone" }, "tok");
@@ -268,7 +268,7 @@ async function runSuite() {
     recordId,
     authLevel: 1,
     userId: "U1",
-    clientId: "WEB",
+    channel: "web-client",
     data,
   });
 

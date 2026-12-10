@@ -6,7 +6,7 @@ import type { SessionData } from "@/lib/infra-redis";
 type EnvelopeRequest = Pick<CbsWirePayload, "requestType"> & Partial<CbsWirePayload>;
 
 /**
- * Builds the core envelope for a BFF route. Branch, user and client identity always come from the
+ * Builds the core envelope for a BFF route. Branch, user and channel always come from the
  * server session and config, never from the browser; `clientIp` is the operator's address and
  * `dateTime` the time the BFF received the request (bank time, ISO 8601 with offset).
  */
@@ -25,7 +25,7 @@ export function buildGrpcEnvelope(
     authLevel: body.authLevel ?? 1,
     idempotencyKey: body.idempotencyKey,
     userId: session.userId,
-    clientId: serverConfig.core.clientId,
+    channel: serverConfig.core.channel,
     clientIp,
     dateTime: nowIsoDateTime(),
     data: body.data ?? {},

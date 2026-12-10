@@ -10,8 +10,7 @@ import {
   DEFAULT_SERVICE,
   type GrpcEnvelope,
 } from "@/lib/data-schemas";
-import { isStaticMode } from "./client";
-import { RestTransportError, restProcess, UPSTREAM_STATUS } from "./rest-client";
+import { isStaticMode, RestTransportError, restProcess, UPSTREAM_STATUS } from "./rest-client";
 
 const grpcLogger = logger.withContext("GRPC");
 

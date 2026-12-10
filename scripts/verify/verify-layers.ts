@@ -22,7 +22,7 @@ import { dirname, join, posix, relative, resolve } from "node:path";
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
-const EXCLUDED = ["components/ui/", "lib/infra-grpc/generated/"] as const;
+const EXCLUDED = ["components/ui/"] as const;
 
 /** Layer ranks (lower = more foundational). Prefixes are src-relative posix paths. */
 const LAYERS: ReadonlyArray<readonly [prefix: string, rank: number, label: string]> = [
@@ -45,7 +45,6 @@ const LAYERS: ReadonlyArray<readonly [prefix: string, rank: number, label: strin
 const SERVER_SPECIFIERS = [
   /^@\/lib\/infra-(grpc|redis)/,
   /^@\/lib\/core-config\/(server|env)/,
-  /^@grpc\//,
   /^ioredis$/,
 ];
 const SEALED_DIRS = ["lib/infra-grpc/", "lib/infra-redis/"] as const;

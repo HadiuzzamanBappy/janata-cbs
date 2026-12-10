@@ -12,7 +12,6 @@
       "!**/*.css",
       "!**/src/components/ui",
       "!**/src/hooks/use-mobile.ts",
-      "!**/src/lib/infra-grpc/generated",
       "!**/mock/db/.rawResponse"
     ]
   },

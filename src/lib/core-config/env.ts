@@ -16,14 +16,9 @@ export const env: Env = envSchema.parse({
   LOGIN_LIMIT: process.env.LOGIN_LIMIT,
   USE_HTTPS: process.env.USE_HTTPS,
 
-  GRPC_HOST: process.env.GRPC_HOST,
-  GRPC_USE_TLS: process.env.GRPC_USE_TLS,
-  GRPC_TIMEOUT_MS: process.env.GRPC_TIMEOUT_MS,
-  GRPC_FINANCIAL_TRANSACTION_TYPES: process.env.GRPC_FINANCIAL_TRANSACTION_TYPES,
-  CLIENT_ID: process.env.CLIENT_ID,
-
   CORE_URL: process.env.CORE_URL,
   CORE_TIMEOUT_MS: process.env.CORE_TIMEOUT_MS,
+  CLIENT_ID: process.env.CLIENT_ID,
 
   REDIS_URL: process.env.REDIS_URL,
   REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX,

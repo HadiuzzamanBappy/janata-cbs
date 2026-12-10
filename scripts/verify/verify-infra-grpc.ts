@@ -6,8 +6,6 @@
  * 1. Runtime Mode Check (isStaticMode: validates dataSource configuration)
  * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data } per
  *    function, reply normalized and flat, unknown / bad / down services, bare 401 / 403)
- * 3. Financial Transaction Classification (financial vs non-financial pipeline)
- * 4. gRPC Protocol to HTTP Status Error Translation (standard mapping matrix)
  * 5. Inquiry Branch Pinning (pinInquiryBranch: branch criteria forced to EQ the session branch)
  * 6. BFF reply status (failureHttpStatus) and JSON body parsing (parseJsonBody)
  *
@@ -135,12 +133,12 @@ async function runSuite() {
   process.env.DATA_SOURCE = "rest";
   process.env.CORE_URL = `${rest.base}/finx/`;
   process.env.SERVICE_FINXURM_URL = `${rest.base}/finxurm`;
-  process.env.SERVICE_FINXLOAN_URL = "localhost:8383";
   process.env.SERVICE_FINXBAD_URL = `${rest.base}/bad`;
   process.env.SERVICE_FINXDOWN_URL = "http://127.0.0.1:1/finxdown";
 
   const { resolveService, serverConfig } = await import("@/lib/core-config/server");
-  const { dispatch, grpcStatusToHttp, isStaticMode } = await import("@/lib/infra-grpc");
+  const { dispatch } = await import("@/lib/infra-grpc");
+  const { isStaticMode } = await import("@/lib/infra-grpc/rest-client");
 
   console.log("\n================================================================================");
   console.log("             CBS REST TRANSPORT & DISPATCH VERIFICATION                         ");
@@ -167,18 +165,16 @@ async function runSuite() {
     { servicePath: "", CORE_URL: process.env.CORE_URL },
     core,
     core?.name === "default" &&
-      core.protocol === "rest" &&
       core.address === `${rest.base}/finx` &&
       resolveService(" Default ")?.name === "default",
   );
 
   const urm = resolveService("FinXURM");
-  const loan = resolveService("finxloan");
   recordTest(
-    "2.2 SERVICE_<NAME>_URL registers NAME (any case); the address picks the protocol",
-    { FinXURM: process.env.SERVICE_FINXURM_URL, finxloan: process.env.SERVICE_FINXLOAN_URL },
-    { urm, loan },
-    urm?.name === "finxurm" && urm.protocol === "rest" && loan?.protocol === "grpc",
+    "2.2 SERVICE_<NAME>_URL registers NAME (any case) at its base URL",
+    { FinXURM: process.env.SERVICE_FINXURM_URL },
+    urm,
+    urm?.name === "finxurm" && urm.address === process.env.SERVICE_FINXURM_URL,
   );
 
   const baseEnvelope = {
@@ -207,7 +203,7 @@ async function runSuite() {
       rest.received.length === 0,
   );
 
-  // One request per data shape (Phase 4.2): what the core receives at CORE_URL + /transaction
+  // One request per data shape: what the core receives at CORE_URL + /transaction
   const queryData = { listMode: "R", idQuery: "", perPage: 1000, curPage: 1 };
   const search = { inqType: "DFT", perPage: 30, curPage: 1, queryData: [] };
   const draft = { name: "ALI", auditData: { recCurrNumber: 3, inputBy: "U9" } };
@@ -425,38 +421,6 @@ async function runSuite() {
       failures.bare403.join() === "FAIL,403" &&
       failures.cbs401.join() === "FAIL,401",
   );
-
-  // ── 3. Financial Transaction Classification ──
-  console.log("\n── 3. Financial Transaction Classification ──");
-  const financialTypes = serverConfig.grpc.financialTransactionTypes;
-  const requiredFinancialTypes = ["ATT", "CTT", "AFT"];
-  recordTest(
-    "3.1 Validates financial transaction types configured for dual-phase processing",
-    { configuredTypes: financialTypes, required: requiredFinancialTypes },
-    { isConfigured: financialTypes.length > 0, typesCount: financialTypes.length },
-    requiredFinancialTypes.every((t) => financialTypes.includes(t)),
-  );
-
-  // ── 4. gRPC Protocol to HTTP Status Translation ──
-  console.log("\n── 4. gRPC Protocol to HTTP Status Translation (grpcStatusToHttp) ──");
-  const mappingExamples: Array<{ grpcCode: number; expectedHttp: number; name: string }> = [
-    { grpcCode: 0, expectedHttp: 200, name: "OK" },
-    { grpcCode: 3, expectedHttp: 400, name: "INVALID_ARGUMENT" },
-    { grpcCode: 5, expectedHttp: 404, name: "NOT_FOUND" },
-    { grpcCode: 7, expectedHttp: 403, name: "PERMISSION_DENIED" },
-    { grpcCode: 16, expectedHttp: 401, name: "UNAUTHENTICATED" },
-    { grpcCode: 14, expectedHttp: 503, name: "UNAVAILABLE" },
-  ];
-
-  for (const item of mappingExamples) {
-    const res = grpcStatusToHttp({ code: item.grpcCode, details: `Simulated ${item.name}` });
-    recordTest(
-      `4.${item.grpcCode} Translates gRPC ${item.name} (${item.grpcCode}) to HTTP ${item.expectedHttp}`,
-      { grpcCode: item.grpcCode, name: item.name },
-      { httpStatus: res.status, message: res.message },
-      res.status === item.expectedHttp,
-    );
-  }
 
   // ── 5. Inquiry Resolution (resolveInquiryEnvelope: the GET + Q search sent to the core) ──
   console.log("\n── 5. Inquiry Resolution (resolveInquiryEnvelope) ──");

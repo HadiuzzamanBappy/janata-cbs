@@ -60,6 +60,8 @@ function recordTest(
 }
 
 async function runSuite() {
+  // This suite never calls the core; static keeps start-up from needing CORE_URL.
+  process.env.DATA_SOURCE = "static";
   const {
     cacheKey,
     circuitOpen,
@@ -125,19 +127,6 @@ async function runSuite() {
       formDesc?.ttl === serverConfig.redis.specTtlSeconds,
   );
 
-  const gfcDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GFC,
-    controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "ACCOUNT",
-  });
-  recordTest(
-    "4. Canonical GFC request maps to FORM.CONFIG spec key",
-    { requestType: "GFC", control: CbsControlTable.FORM_CONFIG, recordId: "ACCOUNT" },
-    gfcDesc,
-    gfcDesc?.key === serverConfig.redis.cacheKeys.formSpec("ACCOUNT"),
-  );
-
   const missingControlDesc = resolveCacheDescriptor({
     requestType: CbsRequestType.GET,
     recordFunction: CbsRecordFunction.SEE,
@@ -151,7 +140,7 @@ async function runSuite() {
   );
 
   const microserviceDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GFC,
+    requestType: CbsRequestType.GET,
     controlName: CbsControlTable.FORM_CONFIG,
     recordFunction: CbsRecordFunction.SEE,
     recordId: "ACCOUNT",
@@ -159,13 +148,13 @@ async function runSuite() {
   });
   recordTest(
     "4c. A microservice's spec read is never cached (spec keys carry no service)",
-    { servicePath: "finxurm", requestType: "GFC", recordId: "ACCOUNT" },
+    { servicePath: "finxurm", requestType: "GET", recordId: "ACCOUNT" },
     microserviceDesc,
     microserviceDesc === null,
   );
 
   const modelDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GMC,
+    requestType: CbsRequestType.GET,
     controlName: CbsControlTable.MODEL_CONFIG,
     recordFunction: CbsRecordFunction.SEE,
     recordId: "CUSTOMER",
@@ -191,17 +180,23 @@ async function runSuite() {
   );
 
   const menuDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GUM,
+    requestType: CbsRequestType.GET,
     controlName: CbsControlTable.MENU_TREE,
     recordFunction: CbsRecordFunction.SEE,
-    userId: "AD028459",
+    recordId: "MENU.ONE",
+  });
+  const menuWithoutId = resolveCacheDescriptor({
+    requestType: CbsRequestType.GET,
+    controlName: CbsControlTable.MENU_TREE,
+    recordFunction: CbsRecordFunction.SEE,
   });
   recordTest(
-    "7. Navigation Menu Tree maps to user menu key with menu TTL",
-    { control: CbsControlTable.MENU_TREE, userId: "AD028459" },
-    menuDesc,
-    menuDesc?.key === serverConfig.redis.cacheKeys.menu("user:AD028459") &&
-      menuDesc?.ttl === serverConfig.redis.menuTtlSeconds,
+    "7. The menu tree read (GET + S MENU.TREE MENU.ONE) maps to its menu key with the menu TTL; a menu read with no ID isn't cached",
+    { control: CbsControlTable.MENU_TREE, recordId: ["MENU.ONE", "(none)"] },
+    { menuDesc, menuWithoutId },
+    menuDesc?.key === serverConfig.redis.cacheKeys.menu("MENU.ONE") &&
+      menuDesc?.ttl === serverConfig.redis.menuTtlSeconds &&
+      menuWithoutId === null,
   );
 
   // ---------------------------------------------------------------------------
@@ -304,14 +299,14 @@ async function runSuite() {
   );
 
   const opMutationResult = await autoInvalidateOnMutation({
-    requestType: CbsRequestType.ATT,
-    controlName: "ACCOUNT.TRANSFER",
+    requestType: CbsRequestType.PUT,
+    controlName: "ACCOUNT",
     recordFunction: CbsRecordFunction.UPDATE,
-    recordId: "TXN123456",
+    recordId: "AC1001",
   });
   recordTest(
-    "13. Operational financial mutations do not invalidate metadata caches",
-    { requestType: "ATT", control: "ACCOUNT.TRANSFER" },
+    "13. A save on an operational table does not invalidate metadata caches",
+    { requestType: "PUT", recordFunction: "U", control: "ACCOUNT" },
     opMutationResult,
     opMutationResult === 0,
   );

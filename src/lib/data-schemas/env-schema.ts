@@ -29,26 +29,20 @@ export const envSchema = z
     // 1. Application & Runtime Mode
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-    DATA_SOURCE: z.enum(["grpc", "rest", "static"]).default("grpc"),
+    DATA_SOURCE: z.enum(["rest", "static"]).default("rest"),
 
     // 2. Security & Authentication
     LOGIN_LIMIT: z.coerce.number().int().positive().default(3),
     USE_HTTPS: booleanEnv(false),
 
-    // 3. Core Banking Engine (gRPC)
-    GRPC_HOST: z.string().trim().default("localhost:9090"),
-    GRPC_USE_TLS: booleanEnv(false),
-    GRPC_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
-    GRPC_FINANCIAL_TRANSACTION_TYPES: z.string().trim().default("ATT,CTT,AFT"),
-    CLIENT_ID: z.string().trim().default("web-client"),
-
-    // 3b. Core Banking Engine (REST): base URL without trailing slashes
+    // 3. Core Banking Engine (REST): base URL without trailing slashes; CLIENT_ID is the channel
     CORE_URL: z
       .string()
       .trim()
       .default("")
       .transform((url) => url.replace(/\/+$/, "")),
     CORE_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+    CLIENT_ID: z.string().trim().default("web-client"),
 
     // 4. Caching Layer (Redis)
     REDIS_URL: z.string().trim().default("redis://127.0.0.1:6379"),
@@ -66,20 +60,7 @@ export const envSchema = z
     NEXT_PUBLIC_LOOKUP_PAGE_SIZE: z.coerce.number().int().positive().default(1000),
   })
   .superRefine((data, ctx) => {
-    if (data.DATA_SOURCE === "grpc") {
-      if (!data.GRPC_HOST || data.GRPC_HOST.trim() === "") {
-        ctx.addIssue({
-          code: "custom",
-          path: ["GRPC_HOST"],
-          message: "GRPC_HOST must be provided when DATA_SOURCE is set to 'grpc'",
-        });
-      }
-    }
-
-    if (
-      data.DATA_SOURCE === "rest" &&
-      !(isRestServiceAddress(data.CORE_URL) && URL.canParse(data.CORE_URL))
-    ) {
+    if (data.DATA_SOURCE === "rest" && !isHttpBaseUrl(data.CORE_URL)) {
       ctx.addIssue({
         code: "custom",
         path: ["CORE_URL"],
@@ -104,20 +85,19 @@ export type Env = z.infer<typeof envSchema>;
 
 const SERVICE_ENV_PREFIX = "SERVICE_";
 const SERVICE_ENV_KEY = /^SERVICE_([A-Z0-9]+)_URL$/;
-const REST_ADDRESS = /^https?:\/\//i;
-const GRPC_ADDRESS = /^[\w.-]+:\d{1,5}$/;
+const HTTP_URL = /^https?:\/\//i;
 
-/** `http(s)://…` is a REST base URL (the BFF adds `/transaction`); `host:port` is gRPC. */
-export function isRestServiceAddress(address: string): boolean {
-  return REST_ADDRESS.test(address);
+/** An http(s) base URL the BFF can POST to (it adds `/auth/…` or `/transaction`). */
+function isHttpBaseUrl(address: string): boolean {
+  return HTTP_URL.test(address) && URL.canParse(address);
 }
 
 /**
  * Collects every `SERVICE_<NAME>_URL` into `{ name (lowercase): address }`. NAME is the jar name
  * and the DB `servicePath`, so a new microservice is one env line. Start-up fails on any other
  * `SERVICE_*` key (a leftover or misspelled variable), on `SERVICE_DEFAULT_URL` (the core is
- * always `CORE_URL`), and on an address that is neither `host:port` nor an http(s) URL. Trailing
- * slashes are stripped from an http(s) base URL.
+ * always `CORE_URL`), and on an address that isn't an http(s) base URL. Trailing slashes are
+ * stripped.
  */
 export const serviceEnvSchema = z
   .record(z.string(), z.string().optional())
@@ -139,16 +119,14 @@ export const serviceEnvSchema = z
           path: [key],
           message: `${key} is reserved: the core is CORE_URL`,
         });
-      } else if (
-        isRestServiceAddress(address) ? !URL.canParse(address) : !GRPC_ADDRESS.test(address)
-      ) {
+      } else if (!isHttpBaseUrl(address)) {
         ctx.addIssue({
           code: "custom",
           path: [key],
-          message: `${key} must be host:port (gRPC) or an http(s):// base URL (REST)`,
+          message: `${key} must be an http(s):// base URL`,
         });
       } else {
-        services[name] = isRestServiceAddress(address) ? address.replace(/\/+$/, "") : address;
+        services[name] = address.replace(/\/+$/, "");
       }
     }
     return services;

@@ -23,12 +23,11 @@ export interface CacheDescriptorTarget {
   controlName?: string | null;
   recordFunction?: string | null;
   recordId?: string | null;
-  userId?: string | null;
   servicePath?: string | null;
 }
 
 interface SpecCachePolicy {
-  resolveKey: (id: string, target: CacheDescriptorTarget) => string;
+  resolveKey: (id: string) => string;
   ttlSeconds: number;
   requiresRecordId: boolean;
 }
@@ -52,16 +51,14 @@ const SPEC_POLICIES: Readonly<Record<string, SpecCachePolicy>> = {
     requiresRecordId: true,
   },
   [CbsControlTable.MENU_TREE]: {
-    resolveKey: (id, target) =>
-      cacheKeys.menu(id || (target.userId ? `user:${target.userId}` : "user")),
+    resolveKey: (id) => cacheKeys.menu(id),
     ttlSeconds: menuTtlSeconds,
-    requiresRecordId: false,
+    requiresRecordId: true,
   },
   [CbsControlTable.MENU]: {
-    resolveKey: (id, target) =>
-      cacheKeys.menu(id || (target.userId ? `user:${target.userId}` : "user")),
+    resolveKey: (id) => cacheKeys.menu(id),
     ttlSeconds: menuTtlSeconds,
-    requiresRecordId: false,
+    requiresRecordId: true,
   },
 };
 
@@ -109,7 +106,7 @@ export function resolveCacheDescriptor(
   const recordId = (target.recordId || "").trim();
   if (policy.requiresRecordId && !recordId) return null;
 
-  return { key: policy.resolveKey(recordId, target), ttl: policy.ttlSeconds };
+  return { key: policy.resolveKey(recordId), ttl: policy.ttlSeconds };
 }
 
 /**

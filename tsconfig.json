@@ -25,11 +25,7 @@
       "@mock/core": ["./mock/core"],
       "@mock/core/*": ["./mock/core/*"],
       "@mock/db": ["./mock/db"],
-      "@mock/db/*": ["./mock/db/*"],
-      "@mock-core": ["./mock/core"],
-      "@mock-core/*": ["./mock/core/*"],
-      "@mock-db": ["./mock/db"],
-      "@mock-db/*": ["./mock/db/*"]
+      "@mock/db/*": ["./mock/db/*"]
     }
   },
   "include": [

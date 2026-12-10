@@ -3,7 +3,7 @@
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * capability exposed by `@/lib/core-config` with explicit Input and Output visualization:
- * 1. Runtime Environment Permutations (offline static, gRPC until Phase 8, live REST at CORE_URL)
+ * 1. Runtime Environment Permutations (offline static, live REST at CORE_URL, retired grpc rejected)
  * 2. Microservice Registry (serviceEnvSchema: SERVICE_<NAME>_URL, wire servicePath names)
  * 3. Client Storage & Cookie Keys Invariants (clientConfig)
  *
@@ -78,19 +78,14 @@ async function runSuite() {
     envOffline.success === true && envOffline.data?.DATA_SOURCE === "static",
   );
 
-  // 2. Production gRPC Permutation Validation
-  const envGrpcRaw = {
-    DATA_SOURCE: "grpc",
-    GRPC_HOST: "localhost:9090",
-    CACHE_ENABLED: "false",
-    NODE_ENV: "production",
-  };
+  // 2. The retired gRPC data source fails start-up
+  const envGrpcRaw = { DATA_SOURCE: "grpc", CACHE_ENABLED: "false", NODE_ENV: "production" };
   const envGrpc = envSchema.safeParse(envGrpcRaw);
   recordTest(
-    "2. Production Permutation: Parses gRPC data source with configured host",
+    "2. Retired Permutation: DATA_SOURCE=grpc is rejected (only rest or static)",
     envGrpcRaw,
-    { success: envGrpc.success, host: envGrpc.data?.GRPC_HOST },
-    envGrpc.success === true && envGrpc.data?.GRPC_HOST === "localhost:9090",
+    { success: envGrpc.success },
+    envGrpc.success === false,
   );
 
   // 2b. Live REST core: DATA_SOURCE=rest needs an http(s) CORE_URL, kept without trailing slashes
@@ -120,19 +115,22 @@ async function runSuite() {
 
   // 3. Microservice Registry (SERVICE_<NAME>_URL)
   const registry = serviceEnvSchema.safeParse({
-    GRPC_HOST: "172.18.18.66:50055",
+    CORE_URL: "http://172.18.18.66:8080/finx",
     SERVICE_FINXURM_URL: " http://localhost:8282/finxurm/inq ",
-    SERVICE_FINXLOAN_URL: "localhost:8383",
+    SERVICE_FINXLOAN_URL: "https://loan.local/finxloan/",
   });
   recordTest(
     "3.1 Service Registry: collects SERVICE_<NAME>_URL as lowercase names, ignores other keys",
     {
       SERVICE_FINXURM_URL: "http://localhost:8282/finxurm/inq",
-      SERVICE_FINXLOAN_URL: "localhost:8383",
+      SERVICE_FINXLOAN_URL: "https://loan.local/finxloan",
     },
     registry.data,
     JSON.stringify(registry.data) ===
-      JSON.stringify({ finxurm: "http://localhost:8282/finxurm/inq", finxloan: "localhost:8383" }),
+      JSON.stringify({
+        finxurm: "http://localhost:8282/finxurm/inq",
+        finxloan: "https://loan.local/finxloan",
+      }),
   );
 
   const rejected = [
@@ -140,10 +138,11 @@ async function runSuite() {
     { SERVICE_FINXURM_ULR: "localhost:8282" },
     { SERVICE_DEFAULT_URL: "localhost:9090" },
     { SERVICE_FINXURM_URL: "localhost" },
+    { SERVICE_FINXLOAN_URL: "localhost:8383" },
     { SERVICE_FINXURM_URL: "http://" },
   ].map((vars) => ({ vars, ok: serviceEnvSchema.safeParse(vars).success }));
   recordTest(
-    "3.2 Service Registry: start-up fails on a retired or misspelled key, the reserved default, a bad address",
+    "3.2 Service Registry: start-up fails on a retired or misspelled key, the reserved default, a non-http(s) address",
     rejected.map((r) => r.vars),
     rejected,
     rejected.every((r) => !r.ok),

@@ -11,7 +11,9 @@ import {
   type LoginInput,
 } from "@/lib/data-schemas";
 import { CbsCorePath, CbsRecordFunction, isCbsMutationRequest } from "@/types";
-import { isStaticMode } from "./client";
+
+/** Offline mode (`DATA_SOURCE=static`): the mock core answers instead of the core at `CORE_URL`. */
+export const isStaticMode = (): boolean => serverConfig.dataSource === "static";
 
 /** A REST microservice that couldn't be reached or didn't answer with a CBS envelope. */
 export class RestTransportError extends Error {

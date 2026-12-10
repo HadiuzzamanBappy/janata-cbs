@@ -19,11 +19,7 @@ const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, path.dirname(cf
 
 const files = parsed.fileNames.filter((f) => {
   const norm = f.replace(/\\/g, "/");
-  return (
-    norm.includes("/src/") &&
-    !norm.includes("/src/components/ui/") &&
-    !norm.includes("infra-grpc/generated")
-  );
+  return norm.includes("/src/") && !norm.includes("/src/components/ui/");
 });
 
 const host: ts.LanguageServiceHost = {

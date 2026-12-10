@@ -1,39 +1,18 @@
 import "server-only";
-import { DEFAULT_SERVICE, isRestServiceAddress } from "@/lib/data-schemas";
+import { DEFAULT_SERVICE } from "@/lib/data-schemas";
 import { clientConfig } from "./client";
 import { env, serviceEnv } from "./env";
 
-export const SERVICE_PROTOCOL = { GRPC: "grpc", REST: "rest" } as const;
-type ServiceProtocol = (typeof SERVICE_PROTOCOL)[keyof typeof SERVICE_PROTOCOL];
-
 interface ServiceDef {
   readonly name: string;
-  /** The REST base URL (the BFF adds `/transaction`); `host:port` for a leftover gRPC service. */
+  /** The REST base URL; the BFF adds `/transaction`. */
   readonly address: string;
-  readonly protocol: ServiceProtocol;
 }
 
-/**
- * Service registry: the core (`default`, REST at `CORE_URL`) plus every `SERVICE_<NAME>_URL`,
- * each a REST base URL. `dispatch` sends every service REST; a `host:port` address left over
- * from gRPC fails as unreachable.
- */
+/** Service registry: the core (`default`, at `CORE_URL`) plus every `SERVICE_<NAME>_URL` base URL. */
 export const SERVICES: ReadonlyMap<string, ServiceDef> = new Map<string, ServiceDef>([
-  [
-    DEFAULT_SERVICE,
-    { name: DEFAULT_SERVICE, address: env.CORE_URL, protocol: SERVICE_PROTOCOL.REST },
-  ],
-  ...Object.entries(serviceEnv).map(
-    ([name, address]) =>
-      [
-        name,
-        {
-          name,
-          address,
-          protocol: isRestServiceAddress(address) ? SERVICE_PROTOCOL.REST : SERVICE_PROTOCOL.GRPC,
-        },
-      ] as const,
-  ),
+  [DEFAULT_SERVICE, { name: DEFAULT_SERVICE, address: env.CORE_URL }],
+  ...Object.entries(serviceEnv).map(([name, address]) => [name, { name, address }] as const),
 ]);
 
 /** Service name for a `servicePath`: trimmed, lowercase, empty = the core. */
@@ -64,19 +43,7 @@ export const serverConfig = {
   loginLimit: env.LOGIN_LIMIT,
   useHttps: env.USE_HTTPS,
 
-  // 3. Core Banking Engine (gRPC)
-  grpc: {
-    host: env.GRPC_HOST,
-    useTls: env.GRPC_USE_TLS,
-    timeoutMs: env.GRPC_TIMEOUT_MS,
-    financialTransactionTypes: env.GRPC_FINANCIAL_TRANSACTION_TYPES.split(",")
-      .map((s) => s.trim().toUpperCase())
-      .filter(Boolean),
-    keepaliveTimeMs: 60_000,
-    keepaliveTimeoutMs: 20_000,
-  },
-
-  // 3b. Core Banking Engine (REST)
+  // 3. Core Banking Engine (REST)
   core: {
     url: env.CORE_URL,
     timeoutMs: env.CORE_TIMEOUT_MS,

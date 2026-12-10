@@ -1,6 +1,5 @@
 /**
- * Canonical CBS Wire Protocol Verbs & Target Controls
- * Official specification from CORE TECHNICAL DOCUMENTATION V1.0.1 (pp. 32-33).
+ * The REST core's request types, the pairs they carry, its paths and the target controls.
  */
 
 import { CbsRecordFunction } from "./access";
@@ -10,114 +9,23 @@ import { CbsRecordFunction } from "./access";
 /* -------------------------------------------------------------------------- */
 
 export const CbsRequestType = {
-  // --- Core CRUD & Lifecycle Verbs ---
-  /** Write ('PUT'): save the whole record (`N`, `U`, `M`), hold it (`H`) or authorize it (`A`) */
-  PUT: "PUT",
-  /** Read ('GET'): one record (`S`), a list (`L`), a new record ID (`ID`) or an inquiry search (`Q`) */
+  /** Read: one record (`S`, `I`, `A`, `D`, `R`), a list (`L`), a new record ID (`ID`) or an inquiry search (`Q`) */
   GET: "GET",
-  /** Delete ('DEL') an unauthorized record (`D`) */
+  /** Write: save the whole record (`N`, `U`, `M`), hold it (`H`) or authorize it (`A`) */
+  PUT: "PUT",
+  /** Delete an unauthorized record (`D`) */
   DEL: "DEL",
-  /** Authorize a record ('AUT') */
-  AUT: "AUT",
-  /** Reverse ('REV', `R`): a reversal on a live record, a reject on a pending copy; the core decides */
+  /** Reverse (`R`): a reversal on a live record, a reject on a pending copy; the core decides */
   REV: "REV",
-  /** Reverse from history ('TRV') */
-  TRV: "TRV",
-
-  // --- Record Query & Listing Verbs ---
-  /** Get list of records ('GRL') */
-  GRL: "GRL",
-  /** Get record Id list (all) ('RIL') */
-  RIL: "RIL",
-  /** Get new record Id ('GNI') */
-  GNI: "GNI",
-  /** Get record by view ('GRV') */
-  GRV: "GRV",
-  /** Get by Custom Query (max 2000) ('GCQ') */
-  GCQ: "GCQ",
-  /** Get generated report list ('GGL') */
-  GGL: "GGL",
-  /** Search by recordId / wildcard ('SBI') */
-  SBI: "SBI",
-  /** Get from materialize view ('GMV') */
-  GMV: "GMV",
-  /** Refresh materialize view ('RMV') */
-  RMV: "RMV",
-
-  // --- Model & Form Config Verbs ---
-  /** Get model definition ('GMC') */
-  GMC: "GMC",
-  /** Save model definition ('SMC') */
-  SMC: "SMC",
-  /** Authorize model definition ('AMC') */
-  AMC: "AMC",
-  /** Save form config ('SFC') */
-  SFC: "SFC",
-  /** Get form control that is form (version) and model definition ('GFC') */
-  GFC: "GFC",
-
-  // --- Menu & Tree Relation Verbs ---
-  /** Get User Menu ('GUM') */
-  GUM: "GUM",
-  /** Get child menu ('GCM') */
-  GCM: "GCM",
-  /** Save menu relation ('SMR') */
-  SMR: "SMR",
-  /** Delete tree relation ('DTR') */
-  DTR: "DTR",
-
-  // --- Financial Transaction Verbs ---
-  /** Account Transfer Transaction ('ATT') */
-  ATT: "ATT",
-  /** Cash Transfer Transaction ('CTT') */
-  CTT: "CTT",
-  /** Automated Fund Transfer ('AFT') */
-  AFT: "AFT",
-
-  // --- Security & Session Verbs ---
-  /** User login ('ULI') */
-  ULI: "ULI",
-  /** User log out ('ULO') */
-  ULO: "ULO",
-  /** Authorize a user ('UAU') */
-  UAU: "UAU",
-  /** Change password ('CPW') */
-  CPW: "CPW",
-  /** Get Password reset record ('GRR') */
-  GRR: "GRR",
-  /** Change Sign-On / User Name ('CUN') */
-  CUN: "CUN",
-
-  // --- Runtime Query & Hold Verbs ---
-  /** Hold draft status / queue ('HLD') */
-  HLD: "HLD",
-  /** Inquiry execution ('INQ') */
-  INQ: "INQ",
 } as const;
 
 export type CbsRequestType = (typeof CbsRequestType)[keyof typeof CbsRequestType];
 
-/**
- * State-changing CBS wire request verbs that strictly require an attempt-scoped
- * UUIDv4 idempotencyKey from the client origin.
- */
+/** The writes: each carries an attempt-scoped UUIDv4 `idempotencyKey` from the browser. */
 const CBS_MUTATION_REQUEST_TYPES: ReadonlySet<string> = new Set<string>([
   CbsRequestType.PUT,
   CbsRequestType.DEL,
-  CbsRequestType.AUT,
   CbsRequestType.REV,
-  CbsRequestType.TRV,
-  CbsRequestType.HLD,
-  CbsRequestType.SMC,
-  CbsRequestType.AMC,
-  CbsRequestType.SFC,
-  CbsRequestType.SMR,
-  CbsRequestType.DTR,
-  CbsRequestType.ATT,
-  CbsRequestType.CTT,
-  CbsRequestType.AFT,
-  CbsRequestType.CPW,
-  CbsRequestType.CUN,
 ]);
 
 /**

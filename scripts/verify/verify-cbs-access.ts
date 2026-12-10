@@ -144,13 +144,18 @@ const idleLoad = recordActionRow(CBS_RECORD_ACTION.LOAD);
 const viewReturn = RECORD_ACTIONS.find(
   (row) => row.state === CBS_VIEW_MODE && row.action === CBS_RECORD_ACTION.RETURN,
 );
+const find = recordActionRow(CBS_RECORD_ACTION.FIND);
+const openers = Object.fromEntries(
+  RECORD_ACTIONS.filter((row) => row.openFunction).map((row) => [row.action, row.openFunction]),
+);
 recordTest(
-  "2.2 Edit in IDLE and in VIEW needs 'I' (GET + I opens the record for input); Load needs 'S'; VIEW offers Return",
+  "2.2 Edit in IDLE and in VIEW needs 'I' and opens with GET + I; Load needs 'S' and opens with GET + S; Find opens the picked ID with GET + I; no other row opens a record; VIEW offers Return",
   "RECORD_ACTIONS",
   {
     idleEditRight: idleEdit?.right,
     viewEditRight: viewEdit?.right,
     loadRight: idleLoad?.right,
+    openers,
     viewReturn: Boolean(viewReturn),
   },
   idleEdit?.state === CBS_IDLE_MODE &&
@@ -158,6 +163,14 @@ recordTest(
     viewEdit?.state === CBS_VIEW_MODE &&
     viewEdit.right === CbsRecordFunction.INSERT &&
     idleLoad?.right === CbsRecordFunction.SEE &&
+    JSON.stringify(openers) ===
+      JSON.stringify({
+        [CBS_RECORD_ACTION.AMEND]: CbsRecordFunction.INSERT,
+        [CBS_RECORD_ACTION.LOAD]: CbsRecordFunction.SEE,
+        [CBS_RECORD_ACTION.FIND]: CbsRecordFunction.INSERT,
+        [CBS_RECORD_ACTION.EDIT]: CbsRecordFunction.INSERT,
+      }) &&
+    find?.openFunction === CbsRecordFunction.INSERT &&
     Boolean(viewReturn),
 );
 
@@ -444,9 +457,21 @@ async function verifyServerFourEyes() {
     modelMaker: (
       await verifyFourEyes(authorize("TELLER01", { controlName: "MODEL.CONFIG" }), madeByTeller)
     )?.status,
+    // The status the core sends changes nothing: only the maker is refused
+    checkerAnyStatus: await Promise.all(
+      ["UA", "HLD", "AU"].map(
+        async (recStatus) =>
+          (
+            await verifyFourEyes(
+              authorize("TELLER02"),
+              stored({ auditData: { recInputter: "teller01", recStatus } }),
+            )
+          )?.status ?? "allowed",
+      ),
+    ),
   };
   recordTest(
-    "12.2 The maker's own authorize (PUT A, on a record or a model) gets 403; another user passes; a record that can't be read or names no maker is refused; a save isn't checked; each check is one GET + A read of the same table",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets 403; another user passes whatever the status (UA, HLD, AU); a record that can't be read or names no maker is refused; a save isn't checked; each check is one GET + A read of the same table",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads },
     results.maker === 403 &&
@@ -455,6 +480,7 @@ async function verifyServerFourEyes() {
       results.notFound === 404 &&
       results.save === "allowed" &&
       results.modelMaker === 403 &&
+      results.checkerAnyStatus.every((status) => status === "allowed") &&
       JSON.stringify(reads) ===
         JSON.stringify([
           "GET A ACCOUNT",
@@ -462,6 +488,9 @@ async function verifyServerFourEyes() {
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A MODEL.CONFIG",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
         ]),
   );
 

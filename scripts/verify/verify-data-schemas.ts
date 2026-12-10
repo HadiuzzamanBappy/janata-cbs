@@ -7,6 +7,7 @@
  * 2. User Session & Roles (banking operator profile and access level)
  * 3. Form and Model Metadata Specifications (form / model record and save schemas)
  * 4. Navigation Menu Hierarchy Schema (menuTreeRecordSchema)
+ * 5. REST core contract (coreReplySchema, coreLoginDataSchema) and screen modes in URLs and tabs
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-data-schemas.ts
@@ -17,7 +18,10 @@ import {
   apiResponseSchema,
   cbsWirePayloadSchema,
   changePasswordSchema,
+  coreLoginDataSchema,
+  coreReplySchema,
   currentUserSchema,
+  dockTabPayloadSchema,
   formConfigRecordSchema,
   formConfigSaveSchema,
   formElementSchema,
@@ -1070,6 +1074,91 @@ async function runSuite() {
       notFoundCases.byCode &&
       !notFoundCases.outage &&
       !notFoundCases.success,
+  );
+
+  // 11. The REST core's reply envelope: optional keys may be omitted or null; extras are dropped
+  const replyBase = { status: "SUCCESS", statusCode: 200, timestamp: "2026-12-10T10:00:00+06:00" };
+  const replyNulls = coreReplySchema.safeParse({
+    ...replyBase,
+    errors: null,
+    idempotencyKey: null,
+    message: null,
+    data: null,
+    traceId: "x",
+  });
+  const replyCases = {
+    omitted: coreReplySchema.safeParse(replyBase).success,
+    nulls: replyNulls.success,
+    extraDropped: replyNulls.success && !("traceId" in replyNulls.data),
+    noTimestamp: coreReplySchema.safeParse({ status: "SUCCESS", statusCode: 200 }).success,
+    textCode: coreReplySchema.safeParse({ ...replyBase, statusCode: "200" }).success,
+  };
+  recordTest(
+    "11. Core Reply Schema: errors, idempotencyKey, message and data may be omitted or null; extra keys are dropped; status, a numeric statusCode and timestamp are required",
+    Object.keys(replyCases),
+    replyCases,
+    replyCases.omitted &&
+      replyCases.nulls &&
+      replyCases.extraDropped &&
+      !replyCases.noTimestamp &&
+      !replyCases.textCode,
+  );
+
+  // 12. The core's login data: only the fields the session uses; optional user fields nullable
+  const loginData = {
+    userId: "MA0329900",
+    user: {
+      signOnName: "MA032990",
+      userName: null,
+      branchCode: "JB9999",
+      roleId: null,
+      timeOutMinutes: null,
+      txnDate: null,
+      initLogin: null,
+      commandLine: null,
+      email: "",
+    },
+    userActivity: { isActive: true, roleId: "DEVELOPER" },
+    authenticated: true,
+    jwtToken: "jwt",
+    extra: 1,
+  };
+  const loginParsed = coreLoginDataSchema.safeParse(loginData);
+  const loginCases = {
+    nullableAccepted: loginParsed.success,
+    extrasDropped:
+      loginParsed.success &&
+      !("extra" in loginParsed.data) &&
+      !("signOnName" in loginParsed.data.user) &&
+      !("email" in loginParsed.data.user),
+    blankUserId: coreLoginDataSchema.safeParse({ ...loginData, userId: "  " }).success,
+    noToken: coreLoginDataSchema.safeParse({ ...loginData, jwtToken: undefined }).success,
+  };
+  recordTest(
+    "12. Core Login Data Schema: nullable optional user fields accepted, every other field (signOnName included) dropped; a blank userId or missing token refused",
+    Object.keys(loginCases),
+    loginCases,
+    loginCases.nullableAccepted &&
+      loginCases.extrasDropped &&
+      !loginCases.blankUserId &&
+      !loginCases.noToken,
+  );
+
+  // 13. Screen modes: a popup URL or a docked tab carries only IDLE, VIEW or EDIT
+  const urlMode = (mode: string) => popupSearchParamsSchema.parse({ mode }).mode ?? "dropped";
+  const dockMode = (screenMode: string) =>
+    dockTabPayloadSchema.safeParse({ screenId: "S1", title: "T", componentName: "C", screenMode })
+      .success;
+  const modeCases = {
+    url: ["IDLE", "VIEW", "EDIT", "INPUT", "AUTHORIZE", "SEE"].map(urlMode),
+    dock: ["IDLE", "VIEW", "EDIT", "INPUT", "AUTHORIZE"].map(dockMode),
+  };
+  recordTest(
+    "13. Screen Modes: the popup URL keeps IDLE, VIEW and EDIT and drops any other mode; a docked tab with another mode is refused",
+    { url: "IDLE VIEW EDIT INPUT AUTHORIZE SEE", dock: "IDLE VIEW EDIT INPUT AUTHORIZE" },
+    modeCases,
+    modeCases.url.join() === "IDLE,VIEW,EDIT,dropped,dropped,dropped" &&
+      modeCases.dock.join() === "true,true,true,false,false",
   );
 
   // Final Summary

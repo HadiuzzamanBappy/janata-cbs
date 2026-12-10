@@ -114,7 +114,7 @@ The project includes specialized verification scripts ensuring that all banking 
 ```bash
 pnpm verify:all         # Runs the 16 offline suites (includes verify:layers)
 pnpm verify:access      # Run a single suite; the full list is in AGENTS.md §2
-pnpm verify:api         # Live core + running dev server required (not part of verify:all)
+pnpm verify:api         # Live core, read-only; TEST_USERNAME / TEST_PASSWORD (not part of verify:all)
 ```
 
 The complete list of suites, one per library, is in [AGENTS.md §2](AGENTS.md#2-commands).

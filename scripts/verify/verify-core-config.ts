@@ -3,7 +3,7 @@
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * capability exposed by `@/lib/core-config` with explicit Input and Output visualization:
- * 1. Runtime Environment Permutations (Offline static vs Production gRPC)
+ * 1. Runtime Environment Permutations (offline static, gRPC until Phase 8, live REST at CORE_URL)
  * 2. Microservice Registry (serviceEnvSchema: SERVICE_<NAME>_URL, wire servicePath names)
  * 3. Client Storage & Cookie Keys Invariants (clientConfig)
  *
@@ -91,6 +91,31 @@ async function runSuite() {
     envGrpcRaw,
     { success: envGrpc.success, host: envGrpc.data?.GRPC_HOST },
     envGrpc.success === true && envGrpc.data?.GRPC_HOST === "localhost:9090",
+  );
+
+  // 2b. Live REST core: DATA_SOURCE=rest needs an http(s) CORE_URL, kept without trailing slashes
+  const restEnv = (CORE_URL?: string) =>
+    envSchema.safeParse({ DATA_SOURCE: "rest", CACHE_ENABLED: "false", CORE_URL });
+  const restOk = restEnv(" http://172.18.18.66:8080/finx// ");
+  const restCases = {
+    url: restOk.data?.CORE_URL,
+    lookupPageSize: restOk.data?.NEXT_PUBLIC_LOOKUP_PAGE_SIZE,
+    missing: restEnv(undefined).success,
+    noScheme: restEnv("172.18.18.66:8080/finx").success,
+    otherScheme: restEnv("ftp://172.18.18.66/finx").success,
+    bareScheme: restEnv("http://").success,
+  };
+  recordTest(
+    "2b. REST Permutation: CORE_URL must be an http(s) base URL (trailing slashes stripped); NEXT_PUBLIC_LOOKUP_PAGE_SIZE defaults to 1000",
+    ["http://172.18.18.66:8080/finx//", "(none)", "no scheme", "ftp://", "http://"],
+    restCases,
+    restOk.success &&
+      restCases.url === "http://172.18.18.66:8080/finx" &&
+      restCases.lookupPageSize === 1000 &&
+      !restCases.missing &&
+      !restCases.noScheme &&
+      !restCases.otherScheme &&
+      !restCases.bareScheme,
   );
 
   // 3. Microservice Registry (SERVICE_<NAME>_URL)

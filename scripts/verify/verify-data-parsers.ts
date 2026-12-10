@@ -11,6 +11,9 @@
  * 6. Model Config Spec Sanitization (sanitizeModelConfigRecord: cleans table metadata)
  * 7. Tabular Inquiry Row Extraction (parseInquiryRecords: unpacks records array & totals)
  * 8. Navigation Menu Serialization (sanitizeMenuTreeRecord: transforms tree to database wire JSON)
+ * 9. REST Core Record Flattening (flattenCoreData: one record, list, IDs; audit data cleaned once)
+ * 10. Unauthorized Copy Detection (isPendingCopy: UA / HLD)
+ * 11. Config Records Without Audit (Form, Model, Inquiry, Menu record schemas)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-data-parsers.ts
@@ -19,6 +22,8 @@
 import { buildRenderBlocks } from "@/lib/cbs-form-spec";
 import {
   decodeProtobufValue,
+  flattenCoreData,
+  isPendingCopy,
   LoginRefusedError,
   parseAuthWirePayload,
   parseFormConfig,
@@ -31,7 +36,13 @@ import {
   toStoredFormConfig,
   unwrapRecordsPayload,
 } from "@/lib/data-parsers";
-import { type FormConfigRecord, formConfigRecordSchema } from "@/lib/data-schemas";
+import {
+  type FormConfigRecord,
+  formConfigRecordSchema,
+  inquiryConfigRecordSchema,
+  menuTreeRecordSchema,
+  modelConfigRecordSchema,
+} from "@/lib/data-schemas";
 import { DEFAULT_ACCESSIBILITY } from "@/types";
 
 interface TestCase {
@@ -670,6 +681,114 @@ async function runSuite() {
       sanitizedTree.menuTree[0]?.children[0]?.label === "Customer Account" &&
       sanitizedTree.menuTree[0]?.children[0]?.command === "ACCOUNT I" &&
       sanitizedTree.menuTree[0]?.children[0]?.orderIndex === 1,
+  );
+
+  // ----------------------------------------------------------------------------
+  // 9. REST Core Record Flattener (flattenCoreData: the `data` of every core reply)
+  // ----------------------------------------------------------------------------
+  const flatOf = (auditData: unknown) =>
+    flattenCoreData({ recordId: "C1", record: { name: "ALI" }, auditData });
+  const flatCases = {
+    beside: flattenCoreData({
+      recordId: "C1",
+      record: { name: "ALI" },
+      auditData: { recStatus: "AU", recInputter: "U1", recAuthorizer: null, recAuthTime: "" },
+    }),
+    inside: flattenCoreData({
+      recordId: "C1",
+      record: { name: "ALI", auditData: { recStatus: "UA", recInputter: "U1" } },
+    }),
+    missing: flattenCoreData({ recordId: "C1", record: { name: "ALI" } }),
+    nullAudit: flatOf(null),
+    emptyAudit: flatOf({}),
+    nullFields: flatOf({ recStatus: null, recInputter: "" }),
+    list: flattenCoreData({
+      records: [
+        { recordId: "C1", record: { name: "ALI" }, auditData: { recStatus: "AU" } },
+        { recordId: "C2", record: { name: "RAHIM" }, auditData: null },
+      ],
+    }),
+    ids: flattenCoreData({ recordIds: ["C1", "C2"] }),
+    newId: flattenCoreData({ recordId: "N0001" }),
+    none: flattenCoreData(null),
+  };
+  const noAudit = { recordId: "C1", name: "ALI" };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  recordTest(
+    "9. Core Record Flattener: one record, audit beside or inside record, a list, record IDs; a missing, null or empty audit block and null or empty fields give no auditData; anything else unchanged",
+    Object.keys(flatCases),
+    flatCases,
+    same(flatCases.beside, {
+      recordId: "C1",
+      name: "ALI",
+      auditData: { recStatus: "AU", recInputter: "U1" },
+    }) &&
+      same(flatCases.inside, {
+        recordId: "C1",
+        name: "ALI",
+        auditData: { recStatus: "UA", recInputter: "U1" },
+      }) &&
+      [flatCases.missing, flatCases.nullAudit, flatCases.emptyAudit, flatCases.nullFields].every(
+        (flat) => same(flat, noAudit),
+      ) &&
+      same(flatCases.list, {
+        records: [
+          { recordId: "C1", name: "ALI", auditData: { recStatus: "AU" } },
+          { recordId: "C2", name: "RAHIM" },
+        ],
+      }) &&
+      same(flatCases.ids, { records: [{ recordId: "C1" }, { recordId: "C2" }] }) &&
+      same(flatCases.newId, { recordId: "N0001" }) &&
+      flatCases.none === null,
+  );
+
+  // ----------------------------------------------------------------------------
+  // 10. Unauthorized copy (isPendingCopy: never cached, by the status the core sent)
+  // ----------------------------------------------------------------------------
+  const pendingCases = {
+    UA: isPendingCopy(flatOf({ recStatus: "UA" })),
+    HLD: isPendingCopy(flatOf({ recStatus: "HLD" })),
+    AU: isPendingCopy(flatOf({ recStatus: "AU" })),
+    noAudit: isPendingCopy(flatOf(null)),
+    notARecord: isPendingCopy(null),
+  };
+  recordTest(
+    "10. isPendingCopy: a UA or HLD copy is pending; AU, no audit and no record are not",
+    ["UA", "HLD", "AU", "no audit", "null"],
+    pendingCases,
+    pendingCases.UA &&
+      pendingCases.HLD &&
+      !pendingCases.AU &&
+      !pendingCases.noAudit &&
+      !pendingCases.notARecord,
+  );
+
+  // ----------------------------------------------------------------------------
+  // 11. Config records with no audit still parse (audit data is optional)
+  // ----------------------------------------------------------------------------
+  const unaudited = (record: Record<string, unknown>) =>
+    flattenCoreData({ recordId: "X1", record, auditData: null });
+  const configCases = {
+    form: formConfigRecordSchema.safeParse(
+      unaudited({ title: "Customer", frmElements: { sections: [] } }),
+    ).success,
+    model: modelConfigRecordSchema.safeParse(
+      unaudited({
+        DESCRIPTION: "Customer",
+        TABLENAME: "CUSTOMER",
+        ACCESS: "G",
+        SERVICEPATH: "default",
+      }),
+    ).success,
+    inquiry: inquiryConfigRecordSchema.safeParse(unaudited({})).success,
+    menu: menuTreeRecordSchema.safeParse(unaudited({ treeDescription: "Main", menuTree: [] }))
+      .success,
+  };
+  recordTest(
+    "11. The Form, Model, Inquiry and Menu record schemas parse a flat record with no audit data",
+    "flattenCoreData({ recordId, record, auditData: null }) per config",
+    configCases,
+    Object.values(configCases).every(Boolean),
   );
 
   // ----------------------------------------------------------------------------

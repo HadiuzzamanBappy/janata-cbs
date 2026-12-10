@@ -349,7 +349,7 @@ All clean except `verify:schemas` case `10d`, kept failing by choice: it expects
 
 ## 13. Still open
 
-- [ ] **`pnpm verify:api` against a live core** (`DATA_SOURCE=grpc`, dev server running) before shipping.
+- [ ] **`pnpm verify:api` against a live core** (read-only; `TEST_USERNAME` / `TEST_PASSWORD`, `TEST_SCREEN` for a form) before shipping.
 - [ ] **`GET CONFIG.FORM` with function `A` on the live core.** The proxy's Four-Eyes check reads a pending form that way (the mock supports it). If the core serves forms only through GFC, every form authorize is refused, and the check must read the layout's own audit block from `FORMCONTROL` instead (GFC's top-level audit block is the model's).
 - [ ] **Core team: audit fields on save.** The core reads `auditData` on every save and fails (500, `jnAuditData` is null) without it, so the proxy always sends one: `{}` for a new record, `{ recCurrNumber }` for an amendment. Confirm the core accepts an empty block for a new record.
 - [ ] **`authNumber`** on CONFIG.FORM is edited but read by nothing in the frontend (authorization comes from the model's `AUTHLEVEL`); waiting on the core team.

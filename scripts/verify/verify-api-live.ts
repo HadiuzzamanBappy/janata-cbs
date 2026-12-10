@@ -1,19 +1,23 @@
 /**
- * Live CBS API & Backend Dispatch Verification Suite
+ * Live REST Core Verification Suite (read-only)
  *
- * Verifies that the CBS backend / API dispatcher returns valid, well-formed
- * responses against actual wire requests across all key banking domains:
- * 1. Operator Authentication & Token Acquisition (LoginProcess)
- * 2. Menu Item Catalog List (GRL on MENU)
- * 3. Menu Tree ID Search (SBI on MENU.TREE)
- * 4. Navigation Menu Tree Structure (GET on MENU.TREE)
- * 5. Data Metamodel Introspection (GMC on MODEL.CONFIG)
- * 6. Form Layout Presentation Spec (GFC on CONFIG.FORM)
- * 7. Branch Directory Catalog (GRL on BRANCH)
- * 8. Live HTTP Proxy Endpoint (/api/proxy) probe
+ * Signs in at the live core (`CORE_URL`) and sends each request the way the browser and the proxy
+ * build it: a payload factory from `@/lib/cbs-client`, the proxy's wire schema, `buildGrpcEnvelope`
+ * (user and branch from the session) and `dispatch`. It writes nothing to the core: no `PUT`,
+ * `DEL`, `REV`, and no `GET` + `I` (that opens a record for input and locks it).
+ * 1. Login: the reply parses into the session user (`data.userId`) and a token
+ * 2. Main menu (GET + S on MENU.TREE MENU.ONE) parses into menu nodes
+ * 3. Lists (GET + L): USERS IDs and records, BRANCH records into the branch directory
+ * 4. New ID (GET + ID on ACCOUNT) returns a record ID
+ * 5. Optional: model and form of TEST_SCREEN (GET + S on MODEL.CONFIG and CONFIG.FORM) compile
+ * 6. Optional: inquiry TEST_INQUIRY (GET + Q built from the saved inquiry, as the proxy does)
+ * 7. A token the core refuses comes back as 401 (the proxy then ends the session)
+ * 8. Logout at the core
+ * 9. /api/proxy without a session cookie answers 401 (skipped when `pnpm dev` isn't running)
  *
- * Usage:
- *   pnpm tsx scripts/verify/verify-api-live.ts
+ * Usage (credentials only from the environment, never in code):
+ *   TEST_USERNAME=<sign-on name> TEST_PASSWORD=<password> pnpm verify:api
+ *   optional: TEST_SCREEN=<model / form ID> TEST_INQUIRY=<inquiry ID>
  */
 
 // Load environment variables from .env.local without external dependencies
@@ -72,301 +76,251 @@ function recordTest(
   testCases.push({ title, input, output, passed: condition, error });
   const statusTag = condition ? "\x1b[32m✔ [PASS]\x1b[0m" : "\x1b[31m✖ [FAIL]\x1b[0m";
   console.log(`\n${statusTag} ${title}`);
-  console.log(
-    `       Input Request  : ${typeof input === "string" ? input : JSON.stringify(input)}`,
-  );
-  console.log(
-    `       Output Response: ${typeof output === "string" ? output : JSON.stringify(output)}`,
-  );
+  console.log(`       Input  : ${typeof input === "string" ? input : JSON.stringify(input)}`);
+  console.log(`       Output : ${typeof output === "string" ? output : JSON.stringify(output)}`);
   if (!condition && error) {
-    console.error(`       Error Details  : ${error}`);
+    console.error(`       Error  : ${error}`);
   }
 }
 
+const CLIENT_IP = "127.0.0.1";
+
 async function runSuite() {
+  const username = process.env.TEST_USERNAME?.trim();
+  const password = process.env.TEST_PASSWORD;
+  if (!username || !password) {
+    console.error(
+      "Set TEST_USERNAME and TEST_PASSWORD (a test user of the live core) to run this.",
+    );
+    process.exit(1);
+  }
+
   const { serverConfig } = await import("@/lib/core-config/server");
-  const { decodeProtobufValue, unwrapRecordsPayload } = await import("@/lib/data-parsers");
-  const typeModule = await import("@/types");
-  const { CbsRequestType, CbsRecordFunction } = typeModule;
-  const { dispatch } = await import("@/lib/infra-grpc/dispatch");
-  const { restLogin } = await import("@/lib/infra-grpc/rest-client");
-  const schemasModule = await import("@/lib/data-schemas");
-  const { cbsWirePayloadSchema } = schemasModule;
+  const { buildOperationalForm, cbs } = await import("@/lib/cbs-client");
+  const { cbsWirePayloadSchema, modelConfigRecordSchema } = await import("@/lib/data-schemas");
+  const { parseAuthWirePayload, parseBranchDirectory, parseMNU } = await import(
+    "@/lib/data-parsers"
+  );
+  const { dispatch } = await import("@/lib/infra-grpc");
+  const { restLogin, restLogout } = await import("@/lib/infra-grpc/rest-client");
+  const { buildGrpcEnvelope } = await import("../../src/app/api/_lib/envelope");
+  const { resolveInquiryEnvelope } = await import("../../src/app/api/_lib/inquiry");
+  type Payload = ReturnType<typeof cbs.branch.list>;
 
   console.log("\n================================================================================");
-  console.log("             CBS LIVE API & BACKEND RESPONSE VERIFICATION SUITE                 ");
+  console.log("             CBS LIVE REST CORE VERIFICATION (read-only)                         ");
   console.log("================================================================================");
-  console.log(` Data Source Mode : ${serverConfig.dataSource.toUpperCase()}`);
-  console.log(` gRPC Core Host   : ${serverConfig.grpc.host}`);
-  console.log(` Channel          : ${serverConfig.core.channel}`);
-  console.log(` Redis Cache      : ${serverConfig.redis.enabled ? "ENABLED" : "DISABLED"}`);
+  console.log(` Data Source : ${serverConfig.dataSource.toUpperCase()}`);
+  console.log(` Core URL    : ${serverConfig.core.url}`);
+  console.log(` Channel     : ${serverConfig.core.channel}`);
   console.log("================================================================================");
 
-  let authToken = "";
-  let loggedInUserId = process.env.TEST_USERNAME || "ZZ028459";
-
-  // ── 1. Authentication & Live Token Acquisition ──
-  console.log("\n── 1. Operator Authentication & Live Token Handshake ──");
+  // ── 1. Login ──
+  console.log("\n── 1. Login (POST CORE_URL/auth/login) ──");
+  let login: ReturnType<typeof parseAuthWirePayload> | undefined;
   try {
-    const loginPayload = {
-      username: process.env.TEST_USERNAME || "ZZ028459",
-      password: process.env.TEST_PASSWORD || "sc1234567",
-    };
-
-    const loginRes = await restLogin(loginPayload);
-    const loginData = (loginRes.data ?? {}) as Record<string, unknown>;
-    loggedInUserId = String(loginData.userId || loginPayload.username);
-    authToken = String(loginData.jwtToken || "mock-token-session");
-
+    const reply = await restLogin({ username, password });
+    login = reply.status === "SUCCESS" ? parseAuthWirePayload(reply.data) : undefined;
     recordTest(
-      "1.1 Authenticates operator credentials and exchanges for bearer token",
-      { username: loginPayload.username },
+      "1.1 The core signs the user in; the reply parses into the session user (data.userId) and a token",
+      { username },
       {
-        status: loginRes.status,
-        statusCode: loginRes.statusCode,
-        hasToken: Boolean(authToken),
-        userId: loginData.userId || loginPayload.username,
+        status: reply.status,
+        statusCode: reply.statusCode,
+        userId: login?.currUser.userId,
+        branchCode: login?.currUser.branchCode,
+        hasToken: Boolean(login?.token),
       },
-      loginRes.status === "SUCCESS" ||
-        loginRes.statusCode === 200 ||
-        serverConfig.dataSource === "static",
-      loginRes.status !== "SUCCESS" ? (loginRes.message ?? undefined) : undefined,
+      Boolean(login?.currUser.userId && login.token),
+      reply.status === "SUCCESS" ? undefined : (reply.message ?? undefined),
     );
   } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    recordTest("1.1 The core signs the user in", { username }, { error: message }, false, message);
+  }
+  if (!login) return finish();
+
+  const { currUser, token } = login;
+  const now = Date.now();
+  const session = { userId: currUser.userId, token, currUser, createdAt: now, lastActiveAt: now };
+
+  /** Sends one payload as the proxy would; returns the flat reply data, or undefined on failure. */
+  async function send(title: string, payload: Payload, check: (data: unknown) => unknown) {
+    const wire = cbsWirePayloadSchema.safeParse(payload);
+    if (!wire.success) {
+      recordTest(title, payload, { wireRefused: wire.error.issues }, false);
+      return undefined;
+    }
+    const reply = await dispatch(buildGrpcEnvelope(session, wire.data, CLIENT_IP), token);
+    const summary = check(reply.data);
     recordTest(
-      "1.1 Authenticates operator credentials and exchanges for bearer token",
-      "SYSADMIN login",
-      { error: err instanceof Error ? err.message : String(err) },
-      serverConfig.dataSource === "static",
-      err instanceof Error ? err.message : String(err),
+      title,
+      `${payload.requestType} ${payload.recordFunction} ${payload.controlName ?? ""} ${payload.recordId ?? ""}`.trim(),
+      { status: reply.status, statusCode: reply.statusCode, result: summary },
+      reply.status === "SUCCESS" && Boolean(summary),
+      reply.status === "SUCCESS" ? undefined : reply.message,
     );
+    return reply.status === "SUCCESS" ? reply.data : undefined;
+  }
+  const recordsOf = (data: unknown) =>
+    (data as { records?: unknown[] } | null)?.records?.length ?? 0;
+
+  // ── 2. Main menu ──
+  console.log("\n── 2. Main Menu (GET + S on MENU.TREE) ──");
+  await send("2.1 The main menu MENU.ONE parses into menu nodes", cbs.menuTree.get(), (data) => {
+    const menu = parseMNU(data);
+    return menu.success && menu.data.length > 0 ? { groups: menu.data.length } : null;
+  });
+
+  // ── 3. Lists ──
+  console.log("\n── 3. Lists (GET + L) ──");
+  const users = cbs.model("USERS");
+  await send("3.1 USERS IDs: one page of record IDs", users.searchIds({ perPage: 10 }), (data) =>
+    recordsOf(data) > 0 ? { ids: recordsOf(data) } : null,
+  );
+  await send("3.2 USERS records: one page of whole records", users.list({ perPage: 10 }), (data) =>
+    recordsOf(data) > 0 ? { records: recordsOf(data) } : null,
+  );
+  await send("3.3 BRANCH records parse into the branch directory", cbs.branch.list(), (data) => {
+    const branches = parseBranchDirectory(data);
+    return branches.length > 0 ? { branches: branches.length } : null;
+  });
+
+  // ── 4. New ID ──
+  console.log("\n── 4. New ID (GET + ID) ──");
+  await send(
+    "4.1 ACCOUNT: the core returns a new record ID",
+    cbs.model("ACCOUNT").getNewId(),
+    (data) => {
+      const recordId = (data as { recordId?: unknown } | null)?.recordId;
+      return typeof recordId === "string" && recordId.trim() ? { recordId } : null;
+    },
+  );
+
+  // ── 5. Model and form of one screen (optional) ──
+  const screen = process.env.TEST_SCREEN?.trim().toUpperCase();
+  if (screen) {
+    console.log(`\n── 5. Model and Form of ${screen} (GET + S on MODEL.CONFIG and CONFIG.FORM) ──`);
+    const model = await send(
+      `5.1 MODEL.CONFIG ${screen} is read`,
+      cbs.modelConfig.get(screen),
+      (d) => (d ? { read: true } : null),
+    );
+    const form = await send(`5.2 CONFIG.FORM ${screen} is read`, cbs.formConfig.get(screen), (d) =>
+      d ? { read: true } : null,
+    );
+    // The browser's own path: parseFormConfig, then compileFormSpec (buildOperationalForm)
+    let compiled: { sections: number } | { error: string } = { error: "model or form not read" };
+    const modelRecord = modelConfigRecordSchema.safeParse(model);
+    if (modelRecord.success && form) {
+      try {
+        const spec = buildOperationalForm(
+          screen,
+          modelRecord.data,
+          form as Record<string, unknown>,
+        );
+        compiled = { sections: spec.frmElements.sections.length };
+      } catch (err: unknown) {
+        compiled = { error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+    recordTest(
+      `5.3 The model and form of ${screen} compile into the operational form`,
+      { screen },
+      compiled,
+      "sections" in compiled && compiled.sections > 0,
+    );
+  } else {
+    console.log("\n── 5. Model and form: skipped (set TEST_SCREEN to a model / form ID) ──");
   }
 
-  // ── Helper to execute and assert backend envelopes ──
-  async function testDispatch(
-    title: string,
-    rawWire: {
-      requestType: string;
-      controlName: string;
-      recordFunction: string;
-      recordId?: string;
-      data?: Record<string, unknown>;
-    },
-    assertFn: (res: {
-      status: string;
-      statusCode?: number;
-      message?: string;
-      data?: unknown;
-      cleanData: unknown;
-      records: unknown[];
-    }) => boolean,
-  ) {
-    const parsed = cbsWirePayloadSchema.safeParse(rawWire);
-    if (!parsed.success) {
-      recordTest(
-        title,
-        rawWire,
-        { schemaError: parsed.error.issues },
-        false,
-        "Client wire validation failed",
-      );
-      return;
-    }
-
-    const envelope = {
-      idempotencyKey: parsed.data.idempotencyKey,
-      servicePath: "default",
-      requestType: rawWire.requestType,
-      controlName: rawWire.controlName,
-      branchCode: serverConfig.centralBranch,
-      recordFunction: rawWire.recordFunction,
-      recordId: rawWire.recordId || "",
-      authLevel: 1,
-      userId: loggedInUserId,
-      channel: serverConfig.core.channel,
-      data: rawWire.data || {},
-    };
-
-    try {
-      const res = await dispatch(envelope, authToken);
-      const cleanData = res.data ? decodeProtobufValue(res.data) : res.data;
-      const records = cleanData ? unwrapRecordsPayload(cleanData) : [];
-
-      const outputSummary = {
-        status: res.status,
-        statusCode: res.statusCode,
-        message: res.message || "OK",
-        recordsCount: records.length,
-        hasData: Boolean(cleanData),
-      };
-
-      const passed = res.status === "SUCCESS" && assertFn({ ...res, cleanData, records });
-      recordTest(
-        title,
-        rawWire,
-        outputSummary,
-        passed,
-        res.status !== "SUCCESS" ? res.message : undefined,
-      );
-    } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      recordTest(title, rawWire, { error: errMsg }, false, errMsg);
-    }
+  // ── 6. Inquiry (optional) ──
+  const inquiryId = process.env.TEST_INQUIRY?.trim().toUpperCase();
+  if (inquiryId) {
+    console.log(`\n── 6. Inquiry ${inquiryId} (GET + Q) ──`);
+    const wire = cbsWirePayloadSchema.parse(cbs.inquiry.executeQuery(inquiryId));
+    const resolved = await resolveInquiryEnvelope(
+      buildGrpcEnvelope(session, wire, CLIENT_IP),
+      (envelope) => dispatch(envelope, token),
+    );
+    const reply = resolved.ok ? await dispatch(resolved.envelope, token) : undefined;
+    recordTest(
+      `6.1 Inquiry ${inquiryId}: the search built from the saved inquiry returns a page`,
+      { inquiryId },
+      resolved.ok
+        ? { status: reply?.status, statusCode: reply?.statusCode, rows: recordsOf(reply?.data) }
+        : resolved,
+      reply?.status === "SUCCESS",
+      resolved.ok ? reply?.message : resolved.message,
+    );
+  } else {
+    console.log("\n── 6. Inquiry: skipped (set TEST_INQUIRY to an inquiry ID) ──");
   }
 
-  // ── 2. Menu Item Catalog (MENU) ──
-  console.log("\n── 2. Menu Item Catalog List (MENU) ──");
-  await testDispatch(
-    "2.1 GRL on MENU: Returns list of leaf action records",
-    {
-      requestType: CbsRequestType.GRL,
-      controlName: "MENU",
-      recordFunction: CbsRecordFunction.LIST,
-      recordId: "",
-    },
-    (res) =>
-      res.records.length > 0 || (res.cleanData !== null && typeof res.cleanData === "object"),
+  // ── 7. A token the core refuses ──
+  console.log("\n── 7. Refused Token ──");
+  const menuWire = cbsWirePayloadSchema.parse(cbs.menuTree.get());
+  const refused = await dispatch(buildGrpcEnvelope(session, menuWire, CLIENT_IP), "not-a-token");
+  recordTest(
+    "7.1 A token the core refuses comes back as 401, so the proxy ends the session",
+    "GET S MENU.TREE MENU.ONE with a made-up token",
+    { status: refused.status, statusCode: refused.statusCode, message: refused.message },
+    refused.statusCode === 401,
   );
 
-  // ── 3. Menu Tree ID Search (MENU.TREE) ──
-  console.log("\n── 3. Menu Tree Lookups (MENU.TREE) ──");
-  await testDispatch(
-    "3.1 SBI on MENU.TREE: Returns available menu tree identifiers",
-    {
-      requestType: CbsRequestType.SBI,
-      controlName: "MENU.TREE",
-      recordFunction: CbsRecordFunction.LIST,
-      recordId: "",
-    },
-    (res) => res.status === "SUCCESS",
-  );
-
-  await testDispatch(
-    "3.2 GET on MENU.TREE: Returns specific hierarchical menu tree",
-    {
-      requestType: CbsRequestType.GET,
-      controlName: "MENU.TREE",
-      recordFunction: CbsRecordFunction.SEE,
-      recordId: "MENU.ONE",
-    },
-    (res) => {
-      const d = res.cleanData as Record<string, unknown> | null;
-      return Boolean(d && (d.menuTree || d.treeDescription || d.recordId));
-    },
-  );
-
-  await testDispatch(
-    "3.3 GUM on MENU.TREE: Returns active user navigation menu tree",
-    {
-      requestType: CbsRequestType.GUM,
-      controlName: "MENU.TREE",
-      recordFunction: CbsRecordFunction.SEE,
-      recordId: "",
-    },
-    (res) => {
-      const { parseMNU } = require("@/lib/data-parsers");
-      const parsed = parseMNU(res.cleanData);
-      return parsed.success && parsed.data.length > 0;
-    },
-  );
-
-  // ── 4. Metamodel Form Schema (MODEL.CONFIG / GMC) ──
-  console.log("\n── 4. Metamodel Spec Introspection (MODEL.CONFIG / GET) ──");
-  await testDispatch(
-    "4.1 GMC on MODEL.CONFIG for ACCOUNT: Returns field property definitions",
-    {
-      requestType: CbsRequestType.GMC,
-      controlName: "MODEL.CONFIG",
-      recordFunction: CbsRecordFunction.SEE,
-      recordId: "ACCOUNT",
-    },
-    (res) => {
-      const d = res.cleanData as Record<string, unknown> | null;
-      const model = (d?.record || d) as Record<string, unknown> | null;
-      return Boolean(model && (Array.isArray(model.PROPERTIES) || model.TABLENAME === "ACCOUNT"));
-    },
-  );
-
-  // ── 5. Form Presentation Spec (CONFIG.FORM / GFC) ──
-  console.log("\n── 5. Form Presentation Spec (CONFIG.FORM / GFC) ──");
-  await testDispatch(
-    "5.1 GFC on CONFIG.FORM for ACCOUNT,1.0.0: Returns layout elements",
-    {
-      requestType: CbsRequestType.GFC,
-      controlName: "CONFIG.FORM",
-      recordFunction: CbsRecordFunction.SEE,
-      recordId: "ACCOUNT,1.0.0",
-    },
-    (res) => res.status === "SUCCESS",
-  );
-
-  // ── 6. Branch Directory Catalog (BRANCH) ──
-  console.log("\n── 6. Branch Directory Catalog (BRANCH) ──");
-  await testDispatch(
-    "6.1 GRL on BRANCH: Returns operational branch directory records",
-    {
-      requestType: CbsRequestType.GRL,
-      controlName: "BRANCH",
-      recordFunction: CbsRecordFunction.LIST,
-      recordId: "",
-    },
-    (res) => res.status === "SUCCESS",
-  );
-
-  // ── 7. HTTP /api/proxy Route Live Check (Optional if server is up) ──
-  console.log("\n── 7. Next.js Route Gateway (/api/proxy) Live Check ──");
+  // ── 8. Logout ──
+  console.log("\n── 8. Logout (POST CORE_URL/auth/logout) ──");
   try {
-    const proxyUrl = "http://localhost:3000/api/proxy";
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
+    const out = await restLogout(token);
+    recordTest(
+      "8.1 The core signs the user out",
+      "the session's token",
+      { status: out.status, statusCode: out.statusCode, message: out.message },
+      out.status === "SUCCESS",
+      out.status === "SUCCESS" ? undefined : (out.message ?? undefined),
+    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    recordTest("8.1 The core signs the user out", "token", { error: message }, false, message);
+  }
 
-    const probeRes = await fetch(proxyUrl, {
+  // ── 9. /api/proxy (needs `pnpm dev`) ──
+  console.log("\n── 9. /api/proxy Without a Session ──");
+  try {
+    const probe = await fetch("http://localhost:3000/api/proxy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requestType: CbsRequestType.GRL,
-        controlName: "BRANCH",
-        recordFunction: CbsRecordFunction.LIST,
-        recordId: "",
-      }),
-      signal: controller.signal,
-    }).finally(() => clearTimeout(timeout));
-
-    const json = (await probeRes.json()) as { status?: string; message?: string };
+      body: JSON.stringify(cbs.branch.list()),
+      signal: AbortSignal.timeout(2000),
+    });
     recordTest(
-      "7.1 Next.js HTTP /api/proxy Gateway Reachability",
-      "POST http://localhost:3000/api/proxy",
-      { httpStatus: probeRes.status, status: json.status, message: json.message },
-      probeRes.status === 200 || probeRes.status === 401, // 401 without cookie is expected and confirms proxy is running
-      probeRes.status >= 500 ? "Server error on /api/proxy" : undefined,
+      "9.1 /api/proxy refuses a request without a session cookie with 401",
+      "POST http://localhost:3000/api/proxy, no cookie",
+      { httpStatus: probe.status },
+      probe.status === 401,
     );
   } catch {
     console.log(
-      `       ℹ Local Next.js dev server (http://localhost:3000) is currently offline.\n` +
-        `         Start server with "pnpm dev" to test HTTP proxy boundary.`,
+      "       ℹ The dev server (http://localhost:3000) is offline: start it with pnpm dev.",
     );
   }
 
-  // ── Final Consolidated Summary ──
-  const passedTests = testCases.filter((t) => t.passed).length;
-  const failedTests = testCases.filter((t) => !t.passed).length;
+  finish();
+}
 
+function finish() {
+  const failed = testCases.filter((t) => !t.passed).length;
   console.log("\n================================================================================");
-  if (failedTests === 0) {
+  if (failed === 0 && testCases.length > 0) {
+    console.log(`>>> SUCCESS: ALL ${testCases.length} LIVE CORE CHECKS PASSED <<<`);
     console.log(
-      `>>> SUCCESS: ALL ${passedTests} API RESPONSE CAPABILITIES RETURNED VALID RESPONSES! <<<`,
+      "================================================================================\n",
     );
-  } else {
-    console.error(
-      `>>> WARNING: ${failedTests} OF ${testCases.length} API CALLS RETURNED ERRORS FROM HOST! <<<`,
-    );
-    console.error(`Check gRPC connection, credentials, or table names in core database.`);
+    return;
   }
+  console.error(`>>> FAILURE: ${failed} OF ${testCases.length} LIVE CORE CHECKS FAILED <<<`);
   console.log("================================================================================\n");
-
-  if (failedTests > 0 && serverConfig.dataSource === "static") {
-    process.exit(1);
-  }
+  process.exit(1);
 }
 
 runSuite().catch((err: unknown) => {

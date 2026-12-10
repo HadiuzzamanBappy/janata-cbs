@@ -73,9 +73,11 @@ async function runSuite() {
     clearRateLimit,
     cacheRead,
     SPEC_CACHE_PATTERNS,
+    sessionTtlSeconds,
   } = await import("@/lib/infra-redis");
   const { CbsControlTable, CbsRecordFunction, CbsRequestType } = await import("@/types");
   const { serverConfig } = await import("@/lib/core-config/server");
+  const { currentUserSchema } = await import("@/lib/data-schemas");
 
   console.log("================================================================================");
   console.log("   CBS INFRA REDIS SPECIFICATION & RESILIENCE VERIFICATION SUITE               ");
@@ -382,6 +384,30 @@ async function runSuite() {
     SPEC_CACHE_PATTERNS.length === 2 &&
       SPEC_CACHE_PATTERNS.includes(`${prefix}:spec:*`) &&
       SPEC_CACHE_PATTERNS.includes(`${prefix}:menu:*`),
+  );
+
+  // ---------------------------------------------------------------------------
+  // 8. Session lifetime follows the user's idle timeout from the core
+  // ---------------------------------------------------------------------------
+  const userWith = (idleTimeoutMinutes?: number) =>
+    currentUserSchema.parse({
+      userId: "U1",
+      branchCode: "JB9999",
+      accessibility: [],
+      commandLine: true,
+      initLogin: false,
+      idleTimeoutMinutes,
+    });
+  const ttlCases = {
+    twentyFive: sessionTtlSeconds(userWith(25)),
+    none: sessionTtlSeconds(userWith(undefined)),
+    fallback: serverConfig.auth.sessionMaxAgeSeconds,
+  };
+  recordTest(
+    "19. Session TTL: the user's idle timeout plus one minute (the browser logs out first); without one, NEXT_PUBLIC_LOGOUT_TIME plus one minute",
+    { idleTimeoutMinutes: [25, "none"] },
+    ttlCases,
+    ttlCases.twentyFive === 26 * 60 && ttlCases.none === ttlCases.fallback,
   );
 
   // ---------------------------------------------------------------------------

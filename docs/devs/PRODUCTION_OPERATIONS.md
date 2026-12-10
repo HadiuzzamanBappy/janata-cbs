@@ -122,7 +122,7 @@ Login always goes to the core. Spec reads (forms, models, inquiries) from a micr
 ## 7. Checking a release
 
 - Before deploying: `pnpm lint`, `pnpm typecheck`, `pnpm verify:all` and `pnpm build`.
-- Against a staging core, with the app running on that machine and dev dependencies installed: `pnpm verify:api`. It signs on with `TEST_USERNAME` / `TEST_PASSWORD`, calls the core directly, and probes `http://localhost:3000/api/proxy`.
+- Against a staging core, with dev dependencies installed: `TEST_USERNAME=… TEST_PASSWORD=… pnpm verify:api` (credentials only from the environment). It is read-only: it signs on, reads the main menu, lists, a new ID, optionally one screen's model and form (`TEST_SCREEN`) and one inquiry (`TEST_INQUIRY`), checks that a refused token comes back as 401, signs out, and probes `http://localhost:3000/api/proxy` when `pnpm dev` is running.
 - By hand: sign on, open a form and an inquiry, pop a screen out and dock it back, and sign on as a record's inputter to confirm Authorize is disabled with the Four-Eyes tooltip.
 
 Known limits (record-status rules on the server, core menu items this app can't open yet) are listed in the [Architecture & Security Audit Checklist](ARCHITECTURE_AUDIT_CHECKLIST.md) and the `cbs-command-and-navigation` skill.

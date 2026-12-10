@@ -1,10 +1,11 @@
 /**
- * Automated Verification Suite for Core gRPC Infrastructure & Gateway Protocol (@/lib/infra-grpc)
+ * Automated Verification Suite for the REST Transport & Dispatch (@/lib/infra-grpc)
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * capability exposed by `@/lib/infra-grpc` with explicit Input and Output visualization:
  * 1. Runtime Mode Check (isStaticMode: validates dataSource configuration)
- * 2. Service Routing (SERVICE_<NAME>_URL registry, REST round-trip, unknown / bad / down services)
+ * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data } per
+ *    function, reply normalized and flat, unknown / bad / down services, bare 401 / 403)
  * 3. Financial Transaction Classification (financial vs non-financial pipeline)
  * 4. gRPC Protocol to HTTP Status Error Translation (standard mapping matrix)
  * 5. Inquiry Branch Pinning (pinInquiryBranch: branch criteria forced to EQ the session branch)
@@ -14,6 +15,7 @@
  *   pnpm tsx scripts/verify/verify-infra-grpc.ts
  */
 
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -60,36 +62,62 @@ function recordTest(
   }
 }
 
-/** Local REST microservice: records what dispatch() sends; /finxurm/inq answers a CBS envelope. */
-async function startRestService(): Promise<{
+type Received = { url: string; auth: string; body: Record<string, unknown> };
+
+/** The CBS reply envelope a test server answers with. */
+const cbsReply = (data: unknown, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    status: "SUCCESS",
+    statusCode: 200,
+    message: null,
+    errors: null,
+    idempotencyKey: null,
+    timestamp: "2026-12-10T10:00:00+06:00",
+    data,
+    ...extra,
+  });
+
+/**
+ * Local core (`/finx/transaction`) and microservice (`/finxurm/transaction`): records what
+ * dispatch() sends. The core answers by `context.controlName`: `BARE401` / `BARE403` with a
+ * bare status, `CBS401` with a CBS envelope carrying 401, anything else one record with nulls.
+ * Any other path answers HTTP 500 text.
+ */
+async function startRestServer(): Promise<{
   base: string;
-  received: Array<{ url: string; auth: string; body: Record<string, unknown> }>;
+  received: Received[];
   close: () => void;
 }> {
-  const received: Array<{ url: string; auth: string; body: Record<string, unknown> }> = [];
+  const received: Received[] = [];
   const server = createServer((req, res) => {
     let raw = "";
     req.on("data", (chunk) => {
       raw += chunk;
     });
     req.on("end", () => {
-      received.push({
-        url: req.url ?? "",
-        auth: req.headers.authorization ?? "",
-        body: JSON.parse(raw || "{}"),
-      });
-      if (req.url === "/finxurm/inq") {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(
-          JSON.stringify({
-            status: "SUCCESS",
-            statusCode: 200,
-            message: "ok",
-            errors: null,
-            idempotencyKey: null,
-            data: { records: [{ recordId: "UM1" }] },
+      const body = JSON.parse(raw || "{}") as Record<string, unknown>;
+      received.push({ url: req.url ?? "", auth: req.headers.authorization ?? "", body });
+      const control = (body.context as Record<string, unknown> | undefined)?.controlName;
+      const json = (status: number, text: string) => {
+        res.writeHead(status, { "Content-Type": "application/json" });
+        res.end(text);
+      };
+      if (req.url === "/finx/transaction" && (control === "BARE401" || control === "BARE403")) {
+        res.writeHead(control === "BARE401" ? 401 : 403, { "Content-Type": "text/plain" });
+        res.end("Refused");
+      } else if (req.url === "/finx/transaction" && control === "CBS401") {
+        json(401, cbsReply(null, { status: "FAIL", statusCode: 401, message: "Token expired" }));
+      } else if (req.url === "/finx/transaction") {
+        json(
+          200,
+          cbsReply({
+            recordId: "C1",
+            record: { name: "ALI" },
+            auditData: { recStatus: "AU", recCurrNumber: 2, authBy: null },
           }),
         );
+      } else if (req.url === "/finxurm/transaction") {
+        json(200, cbsReply({ records: [{ recordId: "UM1", record: { fullName: "RAHIM" } }] }));
       } else {
         res.writeHead(500, { "Content-Type": "text/plain" });
         res.end("Internal Server Error");
@@ -102,21 +130,22 @@ async function startRestService(): Promise<{
 }
 
 async function runSuite() {
-  // Service env must exist before core-config loads (it is read once, at start-up)
-  const rest = await startRestService();
-  process.env.DATA_SOURCE = "grpc";
-  process.env.SERVICE_FINXURM_URL = `${rest.base}/finxurm/inq`;
+  // The env must exist before core-config loads (it is read once, at start-up)
+  const rest = await startRestServer();
+  process.env.DATA_SOURCE = "rest";
+  process.env.CORE_URL = `${rest.base}/finx/`;
+  process.env.SERVICE_FINXURM_URL = `${rest.base}/finxurm`;
   process.env.SERVICE_FINXLOAN_URL = "localhost:8383";
   process.env.SERVICE_FINXBAD_URL = `${rest.base}/bad`;
-  process.env.SERVICE_FINXDOWN_URL = "http://127.0.0.1:1/finxdown/inq";
+  process.env.SERVICE_FINXDOWN_URL = "http://127.0.0.1:1/finxdown";
 
   const { resolveService, serverConfig } = await import("@/lib/core-config/server");
   const { dispatch, grpcStatusToHttp, isStaticMode } = await import("@/lib/infra-grpc");
 
   console.log("\n================================================================================");
-  console.log("             CBS GRPC INFRASTRUCTURE & DISPATCH VERIFICATION                   ");
+  console.log("             CBS REST TRANSPORT & DISPATCH VERIFICATION                         ");
   console.log("================================================================================");
-  console.log(" Architecture : Server-Side gRPC Gateway & Protocol Mapper (@/lib/infra-grpc)");
+  console.log(" Architecture : Server-Side REST Transport & Dispatch (@/lib/infra-grpc)");
   console.log(" Pattern      : Single Unique Test per Infra Capability with Visible IO");
   console.log("================================================================================");
 
@@ -130,14 +159,17 @@ async function runSuite() {
     isStatic === (serverConfig.dataSource === "static"),
   );
 
-  // ── 2. Service Routing ──
-  console.log("\n── 2. Service Routing (resolveService, dispatch) ──");
+  // ── 2. Service Routing & the REST request ──
+  console.log("\n── 2. Service Routing & REST Request (resolveService, dispatch) ──");
   const core = resolveService("");
   recordTest(
-    "2.1 Empty or default servicePath routes to the core over gRPC at GRPC_HOST",
-    { servicePath: "" },
+    "2.1 Empty or default servicePath routes to the core over REST at CORE_URL (trailing slash stripped)",
+    { servicePath: "", CORE_URL: process.env.CORE_URL },
     core,
-    core?.name === "default" && core.protocol === "grpc" && core.address === serverConfig.grpc.host,
+    core?.name === "default" &&
+      core.protocol === "rest" &&
+      core.address === `${rest.base}/finx` &&
+      resolveService(" Default ")?.name === "default",
   );
 
   const urm = resolveService("FinXURM");
@@ -150,52 +182,248 @@ async function runSuite() {
   );
 
   const baseEnvelope = {
-    requestType: "INQ",
-    controlName: "USER.MGT",
-    recordFunction: "S",
-    recordId: "",
+    servicePath: "",
+    controlName: "CUSTOMER",
+    recordId: "C1",
     branchCode: "JB9999",
     authLevel: 1,
     userId: "U1",
     channel: "web-client",
-    data: { queryString: [], curPage: 1, perPage: 30 },
+    clientIp: "10.0.0.7",
+    dateTime: "2026-12-10T10:00:00+06:00",
+    data: {},
   };
-  const unknown = await dispatch({ ...baseEnvelope, servicePath: "finxnone" }, "tok");
+  const unknown = await dispatch(
+    { ...baseEnvelope, servicePath: "finxnone", requestType: "GET", recordFunction: "S" },
+    "tok",
+  );
   recordTest(
     "2.3 An unregistered service fails with 503 and is never sent to the core",
     { servicePath: "finxnone" },
     { status: unknown.status, statusCode: unknown.statusCode, message: unknown.message },
     resolveService("finxnone") === undefined &&
       unknown.status === "FAIL" &&
-      unknown.statusCode === 503,
+      unknown.statusCode === 503 &&
+      rest.received.length === 0,
   );
 
-  const viaRest = await dispatch({ ...baseEnvelope, servicePath: "finxurm" }, "tok");
-  const sent = rest.received.find((r) => r.url === "/finxurm/inq");
+  // One request per data shape (Phase 4.2): what the core receives at CORE_URL + /transaction
+  const queryData = { listMode: "R", idQuery: "", perPage: 1000, curPage: 1 };
+  const search = { inqType: "DFT", perPage: 30, curPage: 1, queryData: [] };
+  const draft = { name: "ALI", auditData: { recCurrNumber: 3, inputBy: "U9" } };
+  const shapes: Array<{
+    label: string;
+    requestType: string;
+    recordFunction: string;
+    recordId?: string;
+    data?: Record<string, unknown>;
+    expected: unknown;
+    write: boolean;
+  }> = [
+    {
+      label: "GET S",
+      requestType: "GET",
+      recordFunction: "S",
+      expected: { recordId: "C1" },
+      write: false,
+    },
+    {
+      label: "GET I",
+      requestType: "GET",
+      recordFunction: "I",
+      expected: { recordId: "C1" },
+      write: false,
+    },
+    {
+      label: "GET L",
+      requestType: "GET",
+      recordFunction: "L",
+      data: { queryData, extra: 1 },
+      expected: { queryData },
+      write: false,
+    },
+    {
+      label: "GET ID",
+      requestType: "GET",
+      recordFunction: "ID",
+      recordId: "",
+      expected: { recordId: "" },
+      write: false,
+    },
+    {
+      label: "GET Q",
+      requestType: "GET",
+      recordFunction: "Q",
+      recordId: "",
+      data: search,
+      expected: search,
+      write: false,
+    },
+    {
+      label: "PUT N",
+      requestType: "PUT",
+      recordFunction: "N",
+      data: { name: "ALI" },
+      expected: { recordId: "C1", record: { name: "ALI" }, auditData: {} },
+      write: true,
+    },
+    {
+      label: "PUT U",
+      requestType: "PUT",
+      recordFunction: "U",
+      data: draft,
+      expected: { recordId: "C1", record: { name: "ALI" }, auditData: draft.auditData },
+      write: true,
+    },
+    {
+      label: "PUT H",
+      requestType: "PUT",
+      recordFunction: "H",
+      data: draft,
+      expected: { recordId: "C1", record: { name: "ALI" }, auditData: draft.auditData },
+      write: true,
+    },
+    {
+      label: "PUT A",
+      requestType: "PUT",
+      recordFunction: "A",
+      expected: { recordId: "C1" },
+      write: true,
+    },
+    {
+      label: "DEL D",
+      requestType: "DEL",
+      recordFunction: "D",
+      expected: { recordId: "C1" },
+      write: true,
+    },
+    {
+      label: "REV R",
+      requestType: "REV",
+      recordFunction: "R",
+      expected: { recordId: "C1" },
+      write: true,
+    },
+  ];
+  const sentBodies: Record<string, unknown> = {};
+  const shapeChecks: Record<string, boolean> = {};
+  for (const shape of shapes) {
+    const idempotencyKey = randomUUID();
+    rest.received.length = 0;
+    await dispatch(
+      {
+        ...baseEnvelope,
+        requestType: shape.requestType,
+        recordFunction: shape.recordFunction,
+        recordId: shape.recordId ?? baseEnvelope.recordId,
+        data: shape.data ?? {},
+        // Sent on every request here: only a write may forward it
+        idempotencyKey,
+      },
+      "tok",
+    );
+    const got = rest.received[0];
+    const context = (got?.body.context ?? {}) as Record<string, unknown>;
+    sentBodies[shape.label] = got?.body.data;
+    shapeChecks[shape.label] =
+      got?.url === "/finx/transaction" &&
+      got.auth === "Bearer tok" &&
+      JSON.stringify(Object.keys(got.body).sort()) === JSON.stringify(["context", "data"]) &&
+      JSON.stringify(got.body.data) === JSON.stringify(shape.expected) &&
+      context.controlName === "CUSTOMER" &&
+      context.servicePath === "default" &&
+      context.requestType === shape.requestType &&
+      context.recordFunction === shape.recordFunction &&
+      context.userId === "U1" &&
+      context.branchCode === "JB9999" &&
+      context.authLevel === 1 &&
+      context.channel === "web-client" &&
+      context.dateTime === baseEnvelope.dateTime &&
+      context.ip === "10.0.0.7" &&
+      (shape.write ? context.idempotencyKey === idempotencyKey : !("idempotencyKey" in context));
+  }
   recordTest(
-    "2.4 REST service gets the same flat request + servicePath, Bearer token, at its exact URL",
-    { servicePath: "finxurm" },
-    { sent, reply: { status: viaRest.status, errors: viaRest.errors, data: viaRest.data } },
-    sent?.auth === "Bearer tok" &&
-      sent.body.servicePath === "finxurm" &&
-      sent.body.requestType === "INQ" &&
-      sent.body.userId === "U1" &&
-      viaRest.status === "SUCCESS" &&
-      Array.isArray(viaRest.errors) &&
-      viaRest.errors.length === 0,
+    "2.4 The core gets { context, data } at CORE_URL + /transaction with the Bearer token: the same context on every request (idempotencyKey only on PUT / DEL / REV) and data by function (saves and holds send record + auditData)",
+    shapes.map((shape) => shape.label),
+    { sentBodies, failed: Object.keys(shapeChecks).filter((label) => !shapeChecks[label]) },
+    Object.values(shapeChecks).every(Boolean),
   );
 
-  const bad = await dispatch({ ...baseEnvelope, servicePath: "finxbad" }, "tok");
-  const down = await dispatch({ ...baseEnvelope, servicePath: "finxdown" }, "tok");
+  const read = await dispatch({ ...baseEnvelope, requestType: "GET", recordFunction: "S" }, "tok");
+  recordTest(
+    '2.5 The reply is normalized: null idempotencyKey / message become "", null errors [], data flat with null audit fields dropped',
+    "core: { recordId, record: { name }, auditData: { recStatus, recCurrNumber, authBy: null } }, nulls",
+    read,
+    read.status === "SUCCESS" &&
+      read.statusCode === 200 &&
+      read.idempotencyKey === "" &&
+      read.message === "" &&
+      Array.isArray(read.errors) &&
+      read.errors.length === 0 &&
+      JSON.stringify(read.data) ===
+        JSON.stringify({
+          recordId: "C1",
+          name: "ALI",
+          auditData: { recStatus: "AU", recCurrNumber: 2 },
+        }),
+  );
+
+  rest.received.length = 0;
+  const viaService = await dispatch(
+    {
+      ...baseEnvelope,
+      servicePath: " FinXURM ",
+      requestType: "GET",
+      recordFunction: "L",
+      data: { queryData },
+    },
+    "tok",
+  );
+  const toService = rest.received[0];
+  recordTest(
+    "2.6 A microservice gets the same request at its base URL + /transaction, servicePath as configured, Bearer token; its list comes back flat",
+    { servicePath: " FinXURM ", SERVICE_FINXURM_URL: process.env.SERVICE_FINXURM_URL },
+    {
+      url: toService?.url,
+      auth: toService?.auth,
+      context: toService?.body.context,
+      data: viaService.data,
+    },
+    toService?.url === "/finxurm/transaction" &&
+      toService.auth === "Bearer tok" &&
+      (toService.body.context as Record<string, unknown>).servicePath === "FinXURM" &&
+      JSON.stringify(viaService.data) ===
+        JSON.stringify({ records: [{ recordId: "UM1", fullName: "RAHIM" }] }),
+  );
+
+  const failureOf = async (servicePath: string, controlName = "CUSTOMER") => {
+    const reply = await dispatch(
+      { ...baseEnvelope, servicePath, controlName, requestType: "GET", recordFunction: "S" },
+      "tok",
+    );
+    return [reply.status, reply.statusCode] as const;
+  };
+  const failures = {
+    bad: await failureOf("finxbad"),
+    down: await failureOf("finxdown"),
+    bare401: await failureOf("", "BARE401"),
+    bare403: await failureOf("", "BARE403"),
+    cbs401: await failureOf("", "CBS401"),
+  };
   rest.close();
   recordTest(
-    "2.5 A non-CBS reply fails with 502; an unreachable service fails with 503",
-    { finxbad: "HTTP 500 text", finxdown: "nothing listening" },
-    { bad: [bad.status, bad.statusCode], down: [down.status, down.statusCode] },
-    bad.status === "FAIL" &&
-      bad.statusCode === 502 &&
-      down.status === "FAIL" &&
-      down.statusCode === 503,
+    "2.7 Failures: a non-CBS reply is 502, an unreachable service 503; a bare 401 / 403 keeps its status, and so does a CBS reply carrying 401 (the proxy then ends the session)",
+    {
+      finxbad: "HTTP 500 text",
+      finxdown: "nothing listening",
+      core: "bare 401, bare 403, CBS 401",
+    },
+    failures,
+    failures.bad.join() === "FAIL,502" &&
+      failures.down.join() === "FAIL,503" &&
+      failures.bare401.join() === "FAIL,401" &&
+      failures.bare403.join() === "FAIL,403" &&
+      failures.cbs401.join() === "FAIL,401",
   );
 
   // ── 3. Financial Transaction Classification ──
@@ -413,7 +641,7 @@ async function runSuite() {
   console.log("\n================================================================================");
   if (failedTests === 0) {
     console.log(
-      `>>> SUCCESS: ALL ${passedTests} GRPC INFRASTRUCTURE CAPABILITIES VALIDATED 100% CLEAN! <<<`,
+      `>>> SUCCESS: ALL ${passedTests} REST TRANSPORT CAPABILITIES VALIDATED 100% CLEAN! <<<`,
     );
   } else {
     console.error(`>>> FAILURE: ${failedTests} TESTS FAILED! <<<`);

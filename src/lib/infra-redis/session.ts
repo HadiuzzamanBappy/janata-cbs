@@ -34,12 +34,12 @@ const DEFAULT_TTL_SECONDS = serverConfig.auth.sessionMaxAgeSeconds;
  * A session's sliding lifetime: the user's idle timeout from the core, else
  * `NEXT_PUBLIC_LOGOUT_TIME`, plus one minute so the browser's own idle logout comes first.
  */
-function ttlSecondsOf(currUser: CurrentUser): number {
+export function sessionTtlSeconds(currUser: CurrentUser): number {
   const minutes = currUser.idleTimeoutMinutes;
   return minutes ? (minutes + 1) * 60 : DEFAULT_TTL_SECONDS;
 }
 
-const sessionTtl = (session: SessionData) => ttlSecondsOf(session.currUser);
+const sessionTtl = (session: SessionData) => sessionTtlSeconds(session.currUser);
 
 declare global {
   var __memorySessionStore: Map<string, SessionData> | undefined;
@@ -146,7 +146,7 @@ export async function createSession(
   const oldId = store.get(COOKIE_NAME)?.value;
 
   // 1. Single Active Login: Invalidate any prior active session for this user across all devices
-  const ttlSeconds = ttlSecondsOf(data.currUser);
+  const ttlSeconds = sessionTtlSeconds(data.currUser);
   const userKey = getUserSessionRedisKey(data.userId);
   const existingSessionId = await load(
     userKey,

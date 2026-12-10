@@ -66,17 +66,17 @@ pnpm deprecated         # usages of @deprecated symbols (scripts/tools/check-dep
 
 Verification suites are standalone `tsx` scripts in `scripts/verify/` (not Jest/Vitest; no per-case filter). Run one directly with `pnpm exec tsx scripts/verify/<file>.ts`.
 
-| Suite              | Covers                                                | Suite            | Covers                                                                            |
-| ------------------ | ----------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------- |
-| `verify:all`       | the 16 below (no `api`); shows output only on failure | `verify:layers`  | ranks, barrels, client/server boundary (strict, no allowlist)                     |
-| `verify:access`    | RIDASHL, Four-Eyes                                    | `verify:command` | grammar, aliases, RBAC                                                            |
-| `verify:client`    | payload factories                                     | `verify:record`  | deltas, dirty state                                                               |
-| `verify:form-spec` | form compiler                                         | `verify:inquiry` | inquiry spec                                                                      |
-| `verify:schemas`   | Zod contracts                                         | `verify:parsers` | wire parsers                                                                      |
-| `verify:config`    | env, services                                         | `verify:logger`  | PII redaction                                                                     |
-| `verify:utils`     | formatters, storage, IDs                              | `verify:grpc`    | gRPC gateway                                                                      |
-| `verify:redis`     | cache, sessions                                       | `verify:mock`    | offline core                                                                      |
-| `verify:screen`    | screen, popups                                        | `verify:api`     | **live** core + dev server (`DATA_SOURCE=grpc`); run before shipping wire changes |
+| Suite              | Covers                                                | Suite            | Covers                                                                                                            |
+| ------------------ | ----------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `verify:all`       | the 16 below (no `api`); shows output only on failure | `verify:layers`  | ranks, barrels, client/server boundary (strict, no allowlist)                                                     |
+| `verify:access`    | RIDASHL, Four-Eyes                                    | `verify:command` | grammar, aliases, RBAC                                                                                            |
+| `verify:client`    | payload factories                                     | `verify:record`  | deltas, dirty state                                                                                               |
+| `verify:form-spec` | form compiler                                         | `verify:inquiry` | inquiry spec                                                                                                      |
+| `verify:schemas`   | Zod contracts                                         | `verify:parsers` | wire parsers                                                                                                      |
+| `verify:config`    | env, services                                         | `verify:logger`  | PII redaction                                                                                                     |
+| `verify:utils`     | formatters, storage, IDs                              | `verify:grpc`    | gRPC gateway                                                                                                      |
+| `verify:redis`     | cache, sessions                                       | `verify:mock`    | offline core                                                                                                      |
+| `verify:screen`    | screen, popups                                        | `verify:api`     | **live** REST core at `CORE_URL`, read-only (`TEST_USERNAME` / `TEST_PASSWORD`); run before shipping wire changes |
 
 ## 3. Invariants
 

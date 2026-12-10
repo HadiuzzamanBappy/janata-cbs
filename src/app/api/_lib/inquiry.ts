@@ -2,8 +2,8 @@ import { composeInquiryQuery, inquiryPageSize } from "@/lib/cbs-inquiry-spec";
 import { parseInquiryConfig } from "@/lib/data-parsers";
 import {
   type ApiResponse,
+  type CoreEnvelope,
   DEFAULT_SERVICE,
-  type GrpcEnvelope,
   inquiryRunDataSchema,
   isApiSuccess,
   SERVICE_NAME_PATTERN,
@@ -11,11 +11,11 @@ import {
 import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
 
 export type InquiryResolution =
-  | { readonly ok: true; readonly envelope: GrpcEnvelope }
+  | { readonly ok: true; readonly envelope: CoreEnvelope }
   | { readonly ok: false; readonly status: number; readonly message: string };
 
 /** Reads the saved inquiry (`GET INQUIRY S <id>`) through the proxy's cached dispatch. */
-export type InquiryDefinitionLoader = (envelope: GrpcEnvelope) => Promise<ApiResponse>;
+export type InquiryDefinitionLoader = (envelope: CoreEnvelope) => Promise<ApiResponse>;
 
 const refuse = (status: number, message: string): InquiryResolution => ({
   ok: false,
@@ -32,7 +32,7 @@ const refuse = (status: number, message: string): InquiryResolution => ({
  * browser sends can pick another table, drop a fixed condition or read another branch.
  */
 export async function resolveInquiryEnvelope(
-  request: GrpcEnvelope,
+  request: CoreEnvelope,
   load: InquiryDefinitionLoader,
 ): Promise<InquiryResolution> {
   const inquiryId = request.recordId.trim().toUpperCase();

@@ -1,6 +1,6 @@
-# ⚡ CBS Infrastructure: Core Gateway (`@/lib/infra-grpc`)
+# ⚡ CBS Infrastructure: Core Gateway (`@/lib/infra-core`)
 
-A pure, server-only dispatching and authentication engine connecting the **Janata Core Banking Workbench (BFF)** to the Java core and its microservices over REST. The folder keeps its gRPC name until Phase 8 of the REST migration renames it to `infra-core`.
+A pure, server-only dispatching and authentication engine connecting the **Janata Core Banking Workbench (BFF)** to the Java core and its microservices over REST.
 
 It enforces a strict security boundary (`import "server-only"`), sends every request as a REST `{ context, data }` body, forwards attempt-scoped idempotency keys on writes, flattens every reply to the record shape the app reads, and manages the operator session lifecycle via Redis.
 
@@ -9,12 +9,10 @@ It enforces a strict security boundary (`import "server-only"`), sends every req
 ## 📦 What It Contains
 
 ```text
-src/lib/infra-grpc/
+src/lib/infra-core/
 ├── auth.ts         # loginUser / logoutUser: core login / logout, then createSession / destroySession in @/lib/infra-redis
-├── client.ts       # isStaticMode, and the gRPC status mapping kept until Phase 8
 ├── dispatch.ts     # Routes by servicePath to the core or a microservice (static: every service to the core)
-├── rest-client.ts  # sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body), restProcess
-├── generated/      # Protobuf stubs (ts-proto), unused; deleted in Phase 8
+├── rest-client.ts  # isStaticMode, sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body), restProcess
 └── index.ts        # Server-only barrel export
 ```
 
@@ -59,7 +57,7 @@ Client Request via /api/proxy (HTTP JSON)
 
 ## 📨 The REST request
 
-`toCoreRequest(envelope)` is the one place that knows the body. `context` carries `controlName`, `servicePath` (`default` for the core), `requestType`, `recordFunction`, `userId`, `branchCode`, `authLevel`, `channel` (`CLIENT_ID`), `dateTime` and `ip`, plus `idempotencyKey` on a write. `buildGrpcEnvelope()` (`src/app/api/_lib/envelope.ts`) fills `userId`, `branchCode`, `channel`, `clientIp` and `dateTime` on the server, so the browser can't supply them. `data` depends on the record function:
+`toCoreRequest(envelope)` is the one place that knows the body. `context` carries `controlName`, `servicePath` (`default` for the core), `requestType`, `recordFunction`, `userId`, `branchCode`, `authLevel`, `channel` (`CLIENT_ID`), `dateTime` and `ip`, plus `idempotencyKey` on a write. `buildCoreEnvelope()` (`src/app/api/_lib/envelope.ts`) fills `userId`, `branchCode`, `channel`, `clientIp` and `dateTime` on the server, so the browser can't supply them. `data` depends on the record function:
 
 | Record function                  | `data`                                                     |
 | -------------------------------- | ---------------------------------------------------------- |
@@ -80,11 +78,11 @@ Client Request via /api/proxy (HTTP JSON)
 Used inside Next.js API routes (e.g. `/api/proxy`). Never build the envelope by hand:
 
 ```typescript
-import { dispatch } from "@/lib/infra-grpc";
+import { dispatch } from "@/lib/infra-core";
 import { getClientIp } from "../_lib/response";
-import { buildGrpcEnvelope } from "../_lib/envelope";
+import { buildCoreEnvelope } from "../_lib/envelope";
 
-const envelope = buildGrpcEnvelope(session, body, getClientIp(req)); // body: the validated cbsWirePayload
+const envelope = buildCoreEnvelope(session, body, getClientIp(req)); // body: the validated cbsWirePayload
 const response = await dispatch(envelope, session.token);
 ```
 
@@ -100,7 +98,7 @@ const response = await dispatch(envelope, session.token);
 ### 3. Authentication & Session Management (`loginUser`, `logoutUser`)
 
 ```typescript
-import { loginUser, logoutUser } from "@/lib/infra-grpc";
+import { loginUser, logoutUser } from "@/lib/infra-core";
 
 const result = await loginUser({ username: "teller01", password: "secret" });
 await logoutUser();
@@ -123,7 +121,7 @@ await logoutUser();
 ## 🧪 Verification
 
 ```bash
-pnpm verify:grpc
+pnpm verify:core
 ```
 
-Until Phase 7 of the REST migration rewrites it, two cases still expect the gRPC core and exact service URLs and fail.
+Runs against a local REST server the suite starts: service routing, the request body per data shape, transport failures and the reply checks. `pnpm verify:api` checks the live core read-only.

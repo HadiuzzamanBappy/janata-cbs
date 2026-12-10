@@ -7,10 +7,10 @@ import { parseInquiryRecords, toStoredFormConfig } from "@/lib/data-parsers";
 import {
   type ApiResponse,
   type CbsWirePayload,
+  type CoreEnvelope,
   cbsWirePayloadSchema,
   formConfigRecordSchema,
   formConfigSaveSchema,
-  type GrpcEnvelope,
   type InquiryResult,
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
@@ -18,7 +18,7 @@ import {
   modelConfigRecordSchema,
   modelConfigSaveSchema,
 } from "@/lib/data-schemas";
-import { dispatch } from "@/lib/infra-grpc";
+import { dispatch } from "@/lib/infra-core";
 import {
   autoInvalidateOnMutation,
   destroySession,
@@ -28,7 +28,7 @@ import {
   resolveCacheDescriptor,
 } from "@/lib/infra-redis";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
-import { buildGrpcEnvelope } from "../_lib/envelope";
+import { buildCoreEnvelope } from "../_lib/envelope";
 import { resolveInquiryEnvelope } from "../_lib/inquiry";
 import {
   actsOnStoredRecord,
@@ -78,7 +78,7 @@ function saveDataSchemaFor(body: CbsWirePayload): ZodType | undefined {
 }
 
 /** An inquiry search: `GET` + `Q`. */
-const isInquirySearch = (envelope: GrpcEnvelope): boolean =>
+const isInquirySearch = (envelope: CoreEnvelope): boolean =>
   envelope.requestType === CbsRequestType.GET &&
   envelope.recordFunction === CbsRecordFunction.QUERY;
 
@@ -88,7 +88,7 @@ const isInquirySearch = (envelope: GrpcEnvelope): boolean =>
  * when a full page came back (the core sends no total). Cached entries hold the decoded form,
  * so cache hits skip this step.
  */
-function decodeResponse(target: GrpcEnvelope, res: ApiResponse): ApiResponse {
+function decodeResponse(target: CoreEnvelope, res: ApiResponse): ApiResponse {
   if (!isApiSuccess(res)) return res;
   // Dates are ISO inside the system: audit timestamps are converted once, here
   const decoded = res.data ? normalizeAuditTimes(res.data) : undefined;
@@ -149,13 +149,13 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       );
     }
 
-    // 3. Canonical GrpcEnvelope Assembly (branch and user come from the session). A checked
+    // 3. Canonical CoreEnvelope Assembly (branch and user come from the session). A checked
     // config save forwards the parsed record, so keys the schema strips never reach the core;
     // Authorize, Delete and Reverse forward no data at all, so a crafted call can't slip an
     // unchecked record through them. A mutation never forwards the audit fields the core
     // stamps (maker, authorizer, status), only the version it edited.
     const checkedData = dataCheck ? (dataCheck.data as Record<string, unknown>) : body.data;
-    const requested = buildGrpcEnvelope(
+    const requested = buildCoreEnvelope(
       session,
       {
         ...body,
@@ -174,7 +174,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
         decodeResponse(target, await dispatch(target, token));
       // One dispatch per miss: concurrent callers share its result; failures and pending copies
       // are never cached.
-      const dispatchCached = (target: GrpcEnvelope): Promise<ApiResponse> => {
+      const dispatchCached = (target: CoreEnvelope): Promise<ApiResponse> => {
         const cacheDesc = resolveCacheDescriptor(target);
         return cacheDesc
           ? getOrSet(cacheDesc.key, () => dispatchFresh(target), cacheDesc.ttl, isCacheableReply)

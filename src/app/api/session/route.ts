@@ -2,7 +2,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
 import { parseBranchDirectory } from "@/lib/data-parsers";
 import { type ApiResponse, isApiSuccess, updateBranchSessionSchema } from "@/lib/data-schemas";
-import { dispatch } from "@/lib/infra-grpc";
+import { dispatch } from "@/lib/infra-core";
 import {
   getFromSession,
   getSession,
@@ -10,7 +10,7 @@ import {
   updateBranchCodeAndName,
 } from "@/lib/infra-redis";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
-import { buildGrpcEnvelope } from "../_lib/envelope";
+import { buildCoreEnvelope } from "../_lib/envelope";
 import { apiError, apiFail, apiSuccess, getClientIp, parseJsonBody } from "../_lib/response";
 
 export const runtime = "nodejs";
@@ -47,7 +47,7 @@ async function resolveBranchName(
   branchCode: string,
   clientIp: string,
 ): Promise<string | null> {
-  const envelope = buildGrpcEnvelope(
+  const envelope = buildCoreEnvelope(
     session,
     {
       requestType: CbsRequestType.GET,

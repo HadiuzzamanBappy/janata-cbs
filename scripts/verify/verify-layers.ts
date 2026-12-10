@@ -7,7 +7,7 @@
  *    `<unit>/server.ts` for filesystem/backend-bound exports). Units: `lib/<x>`, `store`,
  *    `hooks`, `components/<x>` and `features/<x>` (or `features/<group>/<x>`).
  * 3. Client Boundary ("use client" files never import server-only drivers/modules)
- * 4. Server Sealing (every `lib/infra-grpc` & `lib/infra-redis` module starts with "server-only")
+ * 4. Server Sealing (every `lib/infra-core` & `lib/infra-redis` module starts with "server-only")
  * 5. Shared Boundary (`lib/cbs-*`, `core-utils`, `data-schemas`, `data-parsers` never import
  *    server-only modules, so no client import chain can reach them)
  *
@@ -43,11 +43,11 @@ const LAYERS: ReadonlyArray<readonly [prefix: string, rank: number, label: strin
 ];
 
 const SERVER_SPECIFIERS = [
-  /^@\/lib\/infra-(grpc|redis)/,
+  /^@\/lib\/infra-(core|redis)/,
   /^@\/lib\/core-config\/(server|env)/,
   /^ioredis$/,
 ];
-const SEALED_DIRS = ["lib/infra-grpc/", "lib/infra-redis/"] as const;
+const SEALED_DIRS = ["lib/infra-core/", "lib/infra-redis/"] as const;
 /**
  * Units that run in the browser and on the server alike. They never import server code, so a
  * client file can only reach server code by importing it directly (which rule 3 catches).

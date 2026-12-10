@@ -116,10 +116,10 @@ export const cbsWirePayloadSchema = z
 export type CbsWirePayload = z.infer<typeof cbsWirePayloadSchema>;
 
 /* -------------------------------------------------------------------------- */
-/* 5. Server Envelope Contract (BFF Proxy -> gRPC / Core Dispatcher)          */
+/* 5. Server Envelope Contract (BFF Proxy -> Core Dispatcher)                 */
 /* -------------------------------------------------------------------------- */
 
-const grpcEnvelopeSchema = z
+const coreEnvelopeSchema = z
   .object({
     idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
     channel: z.string().min(1),
@@ -136,7 +136,7 @@ const grpcEnvelopeSchema = z
     data: z.record(z.string(), z.unknown()).default({}),
   })
   .superRefine(enforceMutationIdempotency);
-export type GrpcEnvelope = z.infer<typeof grpcEnvelopeSchema>;
+export type CoreEnvelope = z.infer<typeof coreEnvelopeSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* 5b. REST Core Reply (Core -> BFF)                                          */

@@ -32,7 +32,7 @@ import {
   resolveRecordStatus,
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
-import type { ApiResponse, GrpcEnvelope } from "@/lib/data-schemas";
+import type { ApiResponse, CoreEnvelope } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -420,7 +420,7 @@ recordTest(
 
 async function verifyServerFourEyes() {
   const { verifyFourEyes } = await import("../../src/app/api/_lib/record-guards");
-  const authorize = (userId: string, overrides: Partial<GrpcEnvelope> = {}): GrpcEnvelope => ({
+  const authorize = (userId: string, overrides: Partial<CoreEnvelope> = {}): CoreEnvelope => ({
     servicePath: "default",
     requestType: "PUT",
     controlName: "ACCOUNT",

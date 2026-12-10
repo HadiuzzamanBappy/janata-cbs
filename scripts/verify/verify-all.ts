@@ -57,8 +57,8 @@ const SUITES = [
     command: "pnpm exec tsx scripts/verify/verify-core-utils.ts",
   },
   {
-    title: "11. Infra gRPC Protocol & Gateway (@/lib/infra-grpc)",
-    command: "pnpm exec tsx scripts/verify/verify-infra-grpc.ts",
+    title: "11. Infra Core REST Transport (@/lib/infra-core)",
+    command: "pnpm exec tsx scripts/verify/verify-infra-core.ts",
   },
   {
     title: "12. Infra Redis & Spec Caching Engine (@/lib/infra-redis)",

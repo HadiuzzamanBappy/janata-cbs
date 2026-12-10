@@ -7,20 +7,20 @@ import {
   type ApiStatus,
   apiStatusSchema,
   CBS_API_STATUS,
+  type CoreEnvelope,
   DEFAULT_SERVICE,
-  type GrpcEnvelope,
 } from "@/lib/data-schemas";
 import { isStaticMode, RestTransportError, restProcess, UPSTREAM_STATUS } from "./rest-client";
 
-const grpcLogger = logger.withContext("GRPC");
+const coreLogger = logger.withContext("CORE");
 
 if (!isStaticMode()) {
-  grpcLogger.info(
+  coreLogger.info(
     `Services: ${[...SERVICES.values()].map((s) => `${s.name} → ${s.address}`).join(", ")}`,
   );
 }
 
-function failResponse(envelope: GrpcEnvelope, statusCode: number, message: string): ApiResponse {
+function failResponse(envelope: CoreEnvelope, statusCode: number, message: string): ApiResponse {
   return {
     status: CBS_API_STATUS.FAIL,
     statusCode,
@@ -39,7 +39,7 @@ function failResponse(envelope: GrpcEnvelope, statusCode: number, message: strin
 function resolveCoreStatus(rawStatus: string): ApiStatus {
   const parsed = apiStatusSchema.safeParse(rawStatus);
   if (parsed.success) return parsed.data;
-  grpcLogger.error(`Core returned unrecognised status "${rawStatus}"`);
+  coreLogger.error(`Core returned unrecognised status "${rawStatus}"`);
   return CBS_API_STATUS.ERROR;
 }
 
@@ -49,14 +49,14 @@ function resolveCoreStatus(rawStatus: string): ApiStatus {
  * unregistered service fails with 503 and is never sent to the core. Offline (`DATA_SOURCE=static`)
  * the mock core answers for every service.
  */
-export async function dispatch(envelope: GrpcEnvelope, token: string): Promise<ApiResponse> {
+export async function dispatch(envelope: CoreEnvelope, token: string): Promise<ApiResponse> {
   const service = isStaticMode()
     ? resolveService(DEFAULT_SERVICE)
     : resolveService(envelope.servicePath);
   const request = `${envelope.requestType} ${envelope.recordFunction} ${envelope.controlName}`;
   if (!service) {
     const name = serviceNameOf(envelope.servicePath);
-    grpcLogger.error(`No route for service "${name}": set SERVICE_${name.toUpperCase()}_URL`, {
+    coreLogger.error(`No route for service "${name}": set SERVICE_${name.toUpperCase()}_URL`, {
       requestType: envelope.requestType,
       controlName: envelope.controlName,
     });
@@ -68,14 +68,14 @@ export async function dispatch(envelope: GrpcEnvelope, token: string): Promise<A
   }
 
   try {
-    grpcLogger.debug(`→ ${service.name} ${request}`, envelope);
+    coreLogger.debug(`→ ${service.name} ${request}`, envelope);
     const res = await restProcess(service.address, envelope, token);
     const status = resolveCoreStatus(res.status);
 
     // Surface backend-side failures with the exact request that triggered them,
     // since the host often returns ERROR with an empty message on unhandled exceptions.
     if (status !== CBS_API_STATUS.SUCCESS) {
-      grpcLogger.warn(`← ${res.status} ${res.statusCode} for ${request}`, {
+      coreLogger.warn(`← ${res.status} ${res.statusCode} for ${request}`, {
         request: envelope,
         response: res,
       });
@@ -84,13 +84,13 @@ export async function dispatch(envelope: GrpcEnvelope, token: string): Promise<A
     return { ...res, status };
   } catch (error: unknown) {
     if (error instanceof RestTransportError) {
-      grpcLogger.error(error.message, {
+      coreLogger.error(error.message, {
         requestType: envelope.requestType,
         controlName: envelope.controlName,
       });
       return failResponse(envelope, error.status, error.message);
     }
-    grpcLogger.error(`Calling service "${service.name}" failed for ${request}`, error);
+    coreLogger.error(`Calling service "${service.name}" failed for ${request}`, error);
     return failResponse(envelope, 500, `Service "${service.name}" could not be called`);
   }
 }

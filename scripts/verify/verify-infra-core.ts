@@ -1,8 +1,8 @@
 /**
- * Automated Verification Suite for the REST Transport & Dispatch (@/lib/infra-grpc)
+ * Automated Verification Suite for the REST Transport & Dispatch (@/lib/infra-core)
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
- * capability exposed by `@/lib/infra-grpc` with explicit Input and Output visualization:
+ * capability exposed by `@/lib/infra-core` with explicit Input and Output visualization:
  * 1. Runtime Mode Check (isStaticMode: validates dataSource configuration)
  * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data } per
  *    function, reply normalized and flat, unknown / bad / down services, bare 401 / 403)
@@ -10,7 +10,7 @@
  * 6. BFF reply status (failureHttpStatus) and JSON body parsing (parseJsonBody)
  *
  * Usage:
- *   pnpm tsx scripts/verify/verify-infra-grpc.ts
+ *   pnpm tsx scripts/verify/verify-infra-core.ts
  */
 
 import { randomUUID } from "node:crypto";
@@ -137,13 +137,13 @@ async function runSuite() {
   process.env.SERVICE_FINXDOWN_URL = "http://127.0.0.1:1/finxdown";
 
   const { resolveService, serverConfig } = await import("@/lib/core-config/server");
-  const { dispatch } = await import("@/lib/infra-grpc");
-  const { isStaticMode } = await import("@/lib/infra-grpc/rest-client");
+  const { dispatch } = await import("@/lib/infra-core");
+  const { isStaticMode } = await import("@/lib/infra-core/rest-client");
 
   console.log("\n================================================================================");
   console.log("             CBS REST TRANSPORT & DISPATCH VERIFICATION                         ");
   console.log("================================================================================");
-  console.log(" Architecture : Server-Side REST Transport & Dispatch (@/lib/infra-grpc)");
+  console.log(" Architecture : Server-Side REST Transport & Dispatch (@/lib/infra-core)");
   console.log(" Pattern      : Single Unique Test per Infra Capability with Visible IO");
   console.log("================================================================================");
 

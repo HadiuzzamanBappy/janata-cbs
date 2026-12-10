@@ -61,7 +61,7 @@ async function runSuite() {
   const { resolveTable } = await import("@mock/core/database-router");
   const { SC_USER } = await import("@mock/db");
   const { parseAuthWirePayload, parseFormConfig, parseMNU } = await import("@/lib/data-parsers");
-  const { dispatch } = await import("@/lib/infra-grpc");
+  const { dispatch } = await import("@/lib/infra-core");
   const { CbsCorePath } = await import("@/types");
 
   console.log("\n================================================================================");

@@ -23,7 +23,7 @@
     "verify:config": "tsx scripts/verify/verify-core-config.ts",
     "verify:logger": "tsx scripts/verify/verify-core-logger.ts",
     "verify:utils": "tsx scripts/verify/verify-core-utils.ts",
-    "verify:grpc": "tsx scripts/verify/verify-infra-grpc.ts",
+    "verify:core": "tsx scripts/verify/verify-infra-core.ts",
     "verify:redis": "tsx scripts/verify/verify-infra-redis.ts",
     "verify:mock": "tsx scripts/verify/verify-mock-core.ts",
     "verify:screen": "tsx scripts/verify/verify-cbs-screen.ts",

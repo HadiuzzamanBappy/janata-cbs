@@ -7,8 +7,8 @@ import {
 import { extractModelConfigRecord, extractRecordInputter } from "@/lib/data-parsers";
 import {
   type ApiResponse,
+  type CoreEnvelope,
   DEFAULT_SERVICE,
-  type GrpcEnvelope,
   isApiNotFound,
   isApiSuccess,
   type ModelConfigRecord,
@@ -24,7 +24,7 @@ export interface GuardRefusal {
 }
 
 /** Reads one stored record through the proxy's dispatch, decoded and never cached. */
-export type StoredRecordLoader = (envelope: GrpcEnvelope) => Promise<ApiResponse>;
+export type StoredRecordLoader = (envelope: CoreEnvelope) => Promise<ApiResponse>;
 
 /** Authorize, Delete and Reverse act on the stored record and carry no definition. */
 const NO_DEFINITION_FUNCTIONS: ReadonlySet<string> = new Set([
@@ -37,14 +37,14 @@ export function actsOnStoredRecord(recordFunction?: string | null): boolean {
   return NO_DEFINITION_FUNCTIONS.has((recordFunction ?? "").trim().toUpperCase());
 }
 
-const isModelConfig = (request: GrpcEnvelope): boolean =>
+const isModelConfig = (request: CoreEnvelope): boolean =>
   request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_CONFIG;
 
 /**
  * The same record, read with `GET` + a function (no key, no data): the copy the core returns
  * for that function (`S` the copy to view, `A` the copy to authorize, `R` the copy to reverse).
  */
-const readOf = (request: GrpcEnvelope, recordFunction: CbsOpenFunction): GrpcEnvelope => ({
+const readOf = (request: CoreEnvelope, recordFunction: CbsOpenFunction): CoreEnvelope => ({
   ...request,
   requestType: CbsRequestType.GET,
   recordFunction,
@@ -68,7 +68,7 @@ export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
  * record can't be read, or names no maker, nobody can authorize or reverse it.
  */
 export async function verifyFourEyes(
-  request: GrpcEnvelope,
+  request: CoreEnvelope,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
   const isReverse = isReverseRequest(request.requestType, request.recordFunction);
@@ -104,7 +104,7 @@ export async function verifyFourEyes(
  * refuses the save, because the rules couldn't be checked.
  */
 export async function verifySavedModel(
-  request: GrpcEnvelope,
+  request: CoreEnvelope,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
   const isModelSave =

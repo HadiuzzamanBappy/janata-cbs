@@ -4,10 +4,10 @@ import { mockCore } from "@mock/core";
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
 import { flattenCoreData } from "@/lib/data-parsers";
 import {
+  type CoreEnvelope,
   type CoreReply,
   coreReplySchema,
   DEFAULT_SERVICE,
-  type GrpcEnvelope,
   type LoginInput,
 } from "@/lib/data-schemas";
 import { CbsCorePath, CbsRecordFunction, isCbsMutationRequest } from "@/types";
@@ -151,7 +151,7 @@ export function restLogout(token: string): Promise<CoreReply> {
  *   sent (`{}` for a new record; the proxy keeps only `recCurrNumber` in it)
  * - `S`, `I`, `A`, `D`, `R` and `ID`: `{ recordId }` (`""` on a new ID with no candidate typed)
  */
-function coreDataOf({ recordFunction, recordId, data }: GrpcEnvelope): Record<string, unknown> {
+function coreDataOf({ recordFunction, recordId, data }: CoreEnvelope): Record<string, unknown> {
   switch (recordFunction) {
     case CbsRecordFunction.LIST:
       return { queryData: data.queryData };
@@ -173,7 +173,7 @@ function coreDataOf({ recordFunction, recordId, data }: GrpcEnvelope): Record<st
  * The REST request body, `{ context, data }`: the one place that knows its shape. `context` is
  * the same for every request; the idempotency key goes only on a write (`PUT`, `DEL`, `REV`).
  */
-function toCoreRequest(envelope: GrpcEnvelope) {
+function toCoreRequest(envelope: CoreEnvelope) {
   const idempotencyKey = isCbsMutationRequest(envelope.requestType)
     ? envelope.idempotencyKey
     : undefined;
@@ -213,7 +213,7 @@ export interface CoreTransactionReply {
  */
 export async function restProcess(
   baseUrl: string,
-  envelope: GrpcEnvelope,
+  envelope: CoreEnvelope,
   token: string,
 ): Promise<CoreTransactionReply> {
   const target = { name: targetName(serviceNameOf(envelope.servicePath)), url: baseUrl };

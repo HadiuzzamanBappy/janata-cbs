@@ -2,7 +2,7 @@
  * Live REST Core Verification Suite (read-only)
  *
  * Signs in at the live core (`CORE_URL`) and sends each request the way the browser and the proxy
- * build it: a payload factory from `@/lib/cbs-client`, the proxy's wire schema, `buildGrpcEnvelope`
+ * build it: a payload factory from `@/lib/cbs-client`, the proxy's wire schema, `buildCoreEnvelope`
  * (user and branch from the session) and `dispatch`. It writes nothing to the core: no `PUT`,
  * `DEL`, `REV`, and no `GET` + `I` (that opens a record for input and locks it).
  * 1. Login: the reply parses into the session user (`data.userId`) and a token
@@ -101,9 +101,9 @@ async function runSuite() {
   const { parseAuthWirePayload, parseBranchDirectory, parseMNU } = await import(
     "@/lib/data-parsers"
   );
-  const { dispatch } = await import("@/lib/infra-grpc");
-  const { restLogin, restLogout } = await import("@/lib/infra-grpc/rest-client");
-  const { buildGrpcEnvelope } = await import("../../src/app/api/_lib/envelope");
+  const { dispatch } = await import("@/lib/infra-core");
+  const { restLogin, restLogout } = await import("@/lib/infra-core/rest-client");
+  const { buildCoreEnvelope } = await import("../../src/app/api/_lib/envelope");
   const { resolveInquiryEnvelope } = await import("../../src/app/api/_lib/inquiry");
   type Payload = ReturnType<typeof cbs.branch.list>;
 
@@ -151,7 +151,7 @@ async function runSuite() {
       recordTest(title, payload, { wireRefused: wire.error.issues }, false);
       return undefined;
     }
-    const reply = await dispatch(buildGrpcEnvelope(session, wire.data, CLIENT_IP), token);
+    const reply = await dispatch(buildCoreEnvelope(session, wire.data, CLIENT_IP), token);
     const summary = check(reply.data);
     recordTest(
       title,
@@ -240,7 +240,7 @@ async function runSuite() {
     console.log(`\n── 6. Inquiry ${inquiryId} (GET + Q) ──`);
     const wire = cbsWirePayloadSchema.parse(cbs.inquiry.executeQuery(inquiryId));
     const resolved = await resolveInquiryEnvelope(
-      buildGrpcEnvelope(session, wire, CLIENT_IP),
+      buildCoreEnvelope(session, wire, CLIENT_IP),
       (envelope) => dispatch(envelope, token),
     );
     const reply = resolved.ok ? await dispatch(resolved.envelope, token) : undefined;
@@ -260,7 +260,7 @@ async function runSuite() {
   // ── 7. A token the core refuses ──
   console.log("\n── 7. Refused Token ──");
   const menuWire = cbsWirePayloadSchema.parse(cbs.menuTree.get());
-  const refused = await dispatch(buildGrpcEnvelope(session, menuWire, CLIENT_IP), "not-a-token");
+  const refused = await dispatch(buildCoreEnvelope(session, menuWire, CLIENT_IP), "not-a-token");
   recordTest(
     "7.1 A token the core refuses comes back as 401, so the proxy ends the session",
     "GET S MENU.TREE MENU.ONE with a made-up token",

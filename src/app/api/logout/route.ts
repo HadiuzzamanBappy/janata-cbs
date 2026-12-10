@@ -1,7 +1,7 @@
 import type { NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
 import type { ApiResponse } from "@/lib/data-schemas";
-import { logoutUser } from "@/lib/infra-grpc";
+import { logoutUser } from "@/lib/infra-core";
 import { apiError, apiSuccess } from "../_lib/response";
 
 export const runtime = "nodejs";

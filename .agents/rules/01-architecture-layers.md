@@ -17,7 +17,7 @@ L0    src/types/, src/lib/data-schemas/              enums, contracts, Zod schem
 ## Layer Import Invariants
 
 1. **L0 (`src/types/`, `src/lib/data-schemas/`)**: imports only `zod` and other L0 modules. No runtime logic beyond schemas, enums and small pure predicates.
-2. **L1 (`infra-*`, `core-config`, `core-logger`, `data-parsers`)**: imports L0–L1. `infra-grpc` and `infra-redis` are server-only (see the boundary rules below).
+2. **L1 (`infra-*`, `core-config`, `core-logger`, `data-parsers`)**: imports L0–L1. `infra-core` and `infra-redis` are server-only (see the boundary rules below).
 3. **L2 (`cbs-*`, `core-utils`)**: imports L0–L2. Pure logic, with no React components and no store. **`src/lib` never imports `@/store`, `@/hooks`, `@/components`, `@/features` or `@/app`.** Upward communication goes through the adapter bus (`registerCommandAdapter`, `notifyUser` in `@/lib/cbs-command`).
 4. **L3 (`src/store/`)**: imports L0–L3. Stores are created per provider (`useLazyStore` / `useScopedStore` in `scoped-store.ts`) and read only inside client components under `CbsAppStoreProvider`.
 5. **L3.5 (`src/hooks/`)**: imports L0–L3.5. React hooks that combine stores with `lib` logic, for example `useCbsAccess`.
@@ -35,9 +35,9 @@ Every unit is imported through its public barrel: `index.ts`, or `server.ts` for
 
 ## Server / client boundary
 
-- **Sealed server modules**: every file in `src/lib/infra-grpc/` and `src/lib/infra-redis/` starts with `import "server-only"` (also true of `src/proxy.ts` and `core-config/server.ts` / `env.ts`).
-- **Client files** (`"use client"`) never import `@/lib/infra-grpc`, `@/lib/infra-redis`, `@/lib/core-config/server`, `@grpc/*` or `ioredis`.
-- `src/lib/infra-grpc/generated/` (from `pnpm proto:gen`) and `src/components/ui/` (vendored shadcn) are excluded from the audit. Never hand-edit either.
+- **Sealed server modules**: every file in `src/lib/infra-core/` and `src/lib/infra-redis/` starts with `import "server-only"` (also true of `src/proxy.ts` and `core-config/server.ts` / `env.ts`).
+- **Client files** (`"use client"`) never import `@/lib/infra-core`, `@/lib/infra-redis`, `@/lib/core-config/server` or `ioredis`.
+- `src/components/ui/` (vendored shadcn) is excluded from the audit. Never hand-edit it.
 
 ## Enforcement
 

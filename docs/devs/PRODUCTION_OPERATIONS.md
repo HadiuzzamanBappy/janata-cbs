@@ -8,17 +8,17 @@ What to configure before go-live, and what to do after it: clearing the spec cac
 
 Set these in the server environment (never commit real values):
 
-| Variable                  | Production value                           | Why                                                                                                                                            |
-| ------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATA_SOURCE`             | `grpc`                                     | Live Java core over REST at `CORE_URL` (`grpc` and `rest` are the same until the REST migration removes `grpc`). `static` is the offline mock. |
-| `CACHE_ENABLED`           | `true`                                     | Sessions, login limits and the spec cache live in Redis, so they survive restarts and are shared between instances.                            |
-| `REDIS_URL`               | your Redis                                 | Required when the cache is on.                                                                                                                 |
-| `CACHE_INVALIDATE_TOKEN`  | long random value (`openssl rand -hex 32`) | Enables `DELETE /api/cache`. Empty = the endpoint is disabled.                                                                                 |
-| `USE_HTTPS`               | `true` if users reach the app over HTTPS   | Marks the session cookie `Secure`. Leave `false` only on plain-HTTP networks.                                                                  |
-| `LOGIN_LIMIT`             | for example `5`                            | Failed sign-on attempts allowed per sign-on name per 60 s.                                                                                     |
-| `NEXT_PUBLIC_LOGOUT_TIME` | minutes, for example `10`                  | Idle sign-out for a user whose login reply has no `timeOutMinutes` (the core's value wins); the server session lasts one minute longer.        |
-| `LOG_LEVEL`               | `info` or `warn`                           | Logs are JSON lines on stdout / stderr in production; PII is masked.                                                                           |
-| `SERVICE_<NAME>_URL`      | one per microservice (see §6)              | Routes requests whose `servicePath` is NAME. Without it, those requests fail with `503`.                                                       |
+| Variable                  | Production value                           | Why                                                                                                                                     |
+| ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_SOURCE`             | `rest`                                     | Live Java core over REST at `CORE_URL`. `static` is the offline mock. A leftover `grpc` fails start-up.                                 |
+| `CACHE_ENABLED`           | `true`                                     | Sessions, login limits and the spec cache live in Redis, so they survive restarts and are shared between instances.                     |
+| `REDIS_URL`               | your Redis                                 | Required when the cache is on.                                                                                                          |
+| `CACHE_INVALIDATE_TOKEN`  | long random value (`openssl rand -hex 32`) | Enables `DELETE /api/cache`. Empty = the endpoint is disabled.                                                                          |
+| `USE_HTTPS`               | `true` if users reach the app over HTTPS   | Marks the session cookie `Secure`. Leave `false` only on plain-HTTP networks.                                                           |
+| `LOGIN_LIMIT`             | for example `5`                            | Failed sign-on attempts allowed per sign-on name per 60 s.                                                                              |
+| `NEXT_PUBLIC_LOGOUT_TIME` | minutes, for example `10`                  | Idle sign-out for a user whose login reply has no `timeOutMinutes` (the core's value wins); the server session lasts one minute longer. |
+| `LOG_LEVEL`               | `info` or `warn`                           | Logs are JSON lines on stdout / stderr in production; PII is masked.                                                                    |
+| `SERVICE_<NAME>_URL`      | one per microservice (see §6)              | Routes requests whose `servicePath` is NAME. Without it, those requests fail with `503`.                                                |
 
 > [!IMPORTANT]
 > Run **one** instance if Redis is optional for you. With several instances behind a load balancer, Redis must be up: without it, sessions exist only in the instance that created them.
@@ -105,12 +105,12 @@ A request goes to the service named by its `servicePath` (from the model, form o
 SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL, without /transaction; trailing slashes stripped
 ```
 
-At start-up the log shows the routing table: `[GRPC] Services: default → http://172.18.18.66:8080/finx, finxurm → http://localhost:8282/finxurm`.
+At start-up the log shows the routing table: `[CORE] Services: default → http://172.18.18.66:8080/finx, finxurm → http://localhost:8282/finxurm`.
 
 | Symptom                                                                                       | Cause                                                                            |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | The app doesn't start: `SERVICE_X is not recognised; use SERVICE_<NAME>_URL`                  | A leftover or misspelled key, for example the retired `SERVICE_URM_BASE_URL`     |
-| The app doesn't start: `must be host:port (gRPC) or an http(s):// base URL (REST)`            | A bad address, such as a missing port or scheme                                  |
+| The app doesn't start: `SERVICE_X_URL must be an http(s):// base URL`                         | A bad address, such as a missing scheme or a leftover gRPC `host:port`           |
 | Screen error `Service "finxurm" is not available` (503) and a `No route for service` log line | No `SERVICE_FINXURM_URL` line                                                    |
 | `Service "finxurm" is unreachable` (503) or `timed out` (504)                                 | The jar is down, or slower than `CORE_TIMEOUT_MS`                                |
 | `returned HTTP … without a CBS response` (502)                                                | The jar answered, but not with the CBS envelope (`status`, `statusCode`, `data`) |

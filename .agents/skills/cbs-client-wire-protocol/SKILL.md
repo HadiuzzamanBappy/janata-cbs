@@ -1,12 +1,12 @@
 ---
 
 name: cbs-client-wire-protocol
-description: Use this skill when communicating between the frontend and backend, calling the /api/proxy endpoint, fetching dynamic GMC schemas, running inquiry queries, or executing record transactions.
+description: Use this skill when communicating between the frontend and backend, calling the /api/proxy endpoint, fetching dynamic model and form configs, running inquiry queries, or executing record transactions.
 ---
 
 # CBS Client Wire Protocol & Proxy Runbook
 
-The browser never talks to gRPC, Redis or a database. Every banking request is a `CbsWirePayload` built by a factory in `@/lib/cbs-client` and `POST`ed to `/api/proxy`. Reference docs: `src/lib/cbs-client/README.md` (client), `src/lib/infra-grpc/README.md` and `src/lib/infra-redis/README.md` (server).
+The browser never talks to the core, Redis or a database. Every banking request is a `CbsWirePayload` built by a factory in `@/lib/cbs-client` and `POST`ed to `/api/proxy`. Reference docs: `src/lib/cbs-client/README.md` (client), `src/lib/infra-core/README.md` and `src/lib/infra-redis/README.md` (server).
 
 ---
 
@@ -41,8 +41,8 @@ await sendMutation(cbs.model("CUSTOMER").save(changedFields, { recordId }), {
 });
 ```
 
-- **Every mutation** (`isCbsMutationRequest()`: `PUT`, `AUT`, `DEL`, `HLD`, `REV`, `SFC`, …) needs a UUIDv4 `idempotencyKey`. `sendMutation()` adds it, reuses it when an unchanged payload is retried after a network or 5xx failure, and rotates it after a definite result. Calling `cbs.send()` directly with a mutation **fails validation**.
-- Send only changed fields on an amend (`computeDelta()` from `@/lib/cbs-record`; see the form lifecycle skill).
+- **Every mutation** (`isCbsMutationRequest()`: `PUT`, `DEL`, `REV`) needs a UUIDv4 `idempotencyKey`. `sendMutation()` adds it, reuses it when an unchanged payload is retried after a network or 5xx failure, and rotates it after a definite result. Calling `cbs.send()` directly with a mutation **fails validation**.
+- A save sends the whole record (`PUT` + `N` new, `U` loaded) through `useRecordLifecycle` (`@/components/cbs-screen`); `computeDelta()` only drives the unsaved-changes check.
 - After a successful mutation, call `broadcastRecordMutation(control, recordId)` from `@/lib/cbs-screen` so other tabs and popups refresh.
 
 ## 3. Errors
@@ -53,8 +53,8 @@ await sendMutation(cbs.model("CUSTOMER").save(changedFields, { recordId }), {
 
 - The proxy's steps are in `AGENTS.md` §4. The parts that matter on the client: the schema is strict (unknown keys are rejected), user and branch always come from the session, the proxy checks rights and, before every authorize, Four-Eyes against the pending record, and failed responses are never cached.
 - A new route or Server Action validates its input with a `data-schemas` schema, checks the session itself, and replies with `apiSuccess` / `apiFail` / `apiError` (`src/app/api/_lib/response.ts`).
-- The wire contract (`proto/service.proto`, request types, control and field names) is a production compatibility boundary (`.agents/rules/00-core-pillars.md` §1). Regenerate stubs with `pnpm proto:gen`.
+- The wire contract (the REST `{ context, data }` body, request types, control and field names) is a production compatibility boundary (`.agents/rules/00-core-pillars.md` §1).
 
 ## 5. Verification
 
-`verify:client`, `verify:grpc`, `verify:parsers`, `verify:redis`, plus `verify:api` against a live core before shipping wire changes.
+`verify:client`, `verify:core`, `verify:parsers`, `verify:redis`, plus `verify:api` against a live core before shipping wire changes.

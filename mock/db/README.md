@@ -83,6 +83,6 @@ So offline, as against the core, a saved change is only an unauthorized copy unt
 
 ## 📁 Other files
 
-- `.rawResponse/`: real core responses kept as reference samples. `pnpm fixture:clean [path]` normalizes one into fixture form (default `grpc/GRL-Branch`).
+- `.rawResponse/`: real core requests and replies kept as reference samples (`rest/` is the current core; `grpc/` and `localApi/` are older captures).
 - `types.ts`: `CbsVersionedTable`, `CbsTableVersion` and the lookup types.
 - `index.ts`: `CBS_PHYSICAL_TABLES`, `getVersionedTable`.

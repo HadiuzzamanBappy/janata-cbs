@@ -14,24 +14,19 @@ Which modules are `server-only`, and the rule to validate everything from outsid
 
 ## 2. Entitlements (`RIDASHL`)
 
-Each user has a 7-character rights profile:
+Each record function is its own right, 1:1 (`CbsRecordFunction`):
 
-- **`R`**: Reverse authorized live record (`AU`), or reject a pending one (`UA`) in Authorize mode
-- **`I`**: Input new record or modify draft (Maker)
-- **`D`**: Delete a pending (`UA`) or live (`AU`) record, only from a screen opened in Delete (`D`) mode, or by its maker on their own pending record in Authorize mode
-- **`A`**: Authorize pending record into ledger (Checker)
-- **`S`**: See / View record details
-- **`H`**: Hold record
-- **`L`**: List / Query directory catalog
+- **`S`** See, **`I`** Input (open to edit, locked; the maker), **`L`** List, **`ID`** New ID, **`Q`** Query
+- **`N`** Insert only, **`U`** Update, **`M`** Upsert, **`H`** Hold
+- **`A`** Authorize (the checker), **`D`** Delete, **`R`** Reverse (a reject on a pending copy, a reversal on a live record)
 
-Always check capabilities via `useCbsAccess()` or `src/lib/cbs-access` before rendering action buttons.
+A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. The record status never enables a button: the core answers whether the action is allowed.
 
 ## 3. Four-Eyes (maker ≠ checker)
 
-- The record's inputter (maker) never authorizes it (checker ≠ maker).
-- The check is `evaluateCbsAccess()` in `@/lib/cbs-access`: the user ID is compared with the record's **inputter** (trimmed, case-insensitive), and on a match `isFourEyesViolation` is `true` and `canAuthorize` is `false`.
-- Keep the Authorize button visible but disabled, with the reason from `getDisableReason(CbsRecordFunction.AUTHORIZE)` in its tooltip: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_
-- **Where it is enforced**: only in the UI. `/api/proxy` rejects a missing **right** with 403 (`verifyUserRecordAccess`) but doesn't load the record, so it can't compare the user with the inputter. The offline mock doesn't check either. Never weaken the UI check on the assumption that the server will catch it.
+- The record's inputter (maker) never authorizes, rejects or reverses it.
+- In the UI, `evaluateCbsAccess()` compares the user ID with the record's **inputter** (`isRecordMaker`, trimmed, case-insensitive) and disables Authorize and Reverse for the maker, and for a record that names no maker. The reason (`FOUR_EYES_REASON` / `NO_MAKER_REASON`) is shown in the button's `<Tooltip>`.
+- **On the server**, `/api/proxy` reads the record before every authorize (`GET` + `A`) and reverse (`GET` + `R`) and refuses the maker with 403, a record it can't read, and one that names no maker with 409 (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
 
 ## 4. Command gateway & Window Security
 

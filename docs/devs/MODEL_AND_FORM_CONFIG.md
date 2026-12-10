@@ -20,9 +20,9 @@ Adding a screen is therefore a data change, not a code change: define the model,
 
 ```mermaid
 flowchart LR
-  MC["Model Config (MC)<br/>table and columns"] -->|"SMC · AMC"| Core["Java core<br/>MODEL.CONFIG · CONFIG.FORM"]
-  FC["Form Design (FC)<br/>layout of a model"] -->|"SFC · AUT"| Core
-  Core -->|"GFC: model + layout"| Run["Running form (OpsForm)<br/>compileFormSpec → FormRenderer"]
+  MC["Model Config (MC)<br/>table and columns"] -->|"PUT N / U · PUT A"| Core["Java core<br/>MODEL.CONFIG · CONFIG.FORM"]
+  FC["Form Design (FC)<br/>layout of a model"] -->|"PUT N / U · PUT A"| Core
+  Core -->|"GET S: model, then layout"| Run["Running form (OpsForm)<br/>compileFormSpec → FormRenderer"]
 ```
 
 ---
@@ -88,18 +88,18 @@ When a form runs, the model is the authority on facts and the layout on presenta
 
 Imports only point downward (`pnpm verify:layers` enforces it). The pieces of these two modules, by layer:
 
-| Layer                                     | Model Config                                                                                      | Form Config                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Screen (`src/features/system`)            | `model-config/` (`SysModelConfig`)                                                                | `form-config/` (`SysFormConfig`)                                           |
-| Running form                              | —                                                                                                 | `src/features/operations/forms/` (`OpsForm`)                               |
-| Engine (`src/components`)                 | `cbs-form-engine` draws the MC tabs and inspector                                                 | `cbs-form-engine` draws running forms and the FC tabs and inspectors       |
-| Compiler (`src/lib`)                      | —                                                                                                 | `cbs-form-spec` (`compileFormSpec`, rules, validation, lookups, paths)     |
-| Wire (`src/lib/cbs-client`)               | `cbs.modelConfig`, `cbsQueries.modelConfig`                                                       | `cbs.formConfig` (GFC / SFC), `cbsQueries.formConfig.schema`               |
-| Cleaning (`src/lib/data-parsers`)         | `model-config-parser.ts`                                                                          | `form-config-parser.ts`, `form-config-serializer.ts`                       |
-| Shapes and rules (`src/lib/data-schemas`) | `model-config-schema.ts`, `model-config-save-schema.ts`                                           | `form-config-schema.ts`, `form-engine-schema.ts`, `form-widget-schema.ts`  |
-| Rights (`src/lib/cbs-access`)             | `evaluateCbsAccess`, `recordFunctionOfMode`, `isRecordMaker` (shared by every screen)             |                                                                            |
-| Server (`src/app/api`)                    | `proxy/route.ts`, `_lib/record-guards.ts`, Redis cache in `src/lib/infra-redis/cache.ts` (shared) |                                                                            |
-| Offline core (`mock/`)                    | `mock/db/SC_MODEL_CONFIG.ts`                                                                      | `mock/db/SC_FORM_CONFIG.ts`, GFC in `mock/core/handlers/model-handlers.ts` |
+| Layer                                     | Model Config                                                                                      | Form Config                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Screen (`src/features/system`)            | `model-config/` (`SysModelConfig`)                                                                | `form-config/` (`SysFormConfig`)                                          |
+| Running form                              | —                                                                                                 | `src/features/operations/forms/` (`OpsForm`)                              |
+| Engine (`src/components`)                 | `cbs-form-engine` draws the MC tabs and inspector                                                 | `cbs-form-engine` draws running forms and the FC tabs and inspectors      |
+| Compiler (`src/lib`)                      | —                                                                                                 | `cbs-form-spec` (`compileFormSpec`, rules, validation, lookups, paths)    |
+| Wire (`src/lib/cbs-client`)               | `cbs.modelConfig`, `cbsQueries.modelConfig`                                                       | `cbs.formConfig`, `cbsQueries.formConfig.schema`                          |
+| Cleaning (`src/lib/data-parsers`)         | `model-config-parser.ts`                                                                          | `form-config-parser.ts`, `form-config-serializer.ts`                      |
+| Shapes and rules (`src/lib/data-schemas`) | `model-config-schema.ts`, `model-config-save-schema.ts`                                           | `form-config-schema.ts`, `form-engine-schema.ts`, `form-widget-schema.ts` |
+| Rights (`src/lib/cbs-access`)             | `evaluateCbsAccess`, `isRecordMaker` (shared by every screen)                                     |                                                                           |
+| Server (`src/app/api`)                    | `proxy/route.ts`, `_lib/record-guards.ts`, Redis cache in `src/lib/infra-redis/cache.ts` (shared) |                                                                           |
+| Offline core (`mock/`)                    | `mock/db/SC_MODEL_CONFIG.ts`                                                                      | `mock/db/SC_FORM_CONFIG.ts`                                               |
 
 Every designer screen has the same inner shape, worth recognising once:
 
@@ -120,8 +120,8 @@ components/*         the tabs and panes
 ### 4.1 Open and load
 
 1. The operator types `MC BRANCH`. `MC` is an alias of `MODEL.CONFIG` (`src/lib/cbs-command/registry/catalog.ts`); `resolveScreen()` finds it in `BESPOKE_SCREENS` (`src/features/workbench/registry.tsx`). The record ID reaches the screen from the workbench tab, not from the command.
-2. `useModelConfig().fetchRecord(id, mode)` reads with **GMC** on `MODEL.CONFIG` (`cbsQueries.modelConfig.record`), the only verb the core serves a model on. The record function is the mode's (`recordFunctionOfMode`): See reads the live copy, Authorize the pending copy it acts on.
-3. A model the core reports missing (`ModelConfigNotFoundError`) opens a new draft in Input mode, or "Model Not Found" in any other mode. Any other failure shows "Model Could Not Be Loaded" and keeps the screen as it was, so an outage never becomes a blank draft that could be saved over a real model.
+2. `useModelConfig().fetchRecord(id, openFunction)` reads with **`GET`** + the open function on `MODEL.CONFIG` (`cbsQueries.modelConfig.record`): `S` the live copy (VIEW), `I` the copy to edit, locked (EDIT), `A` / `D` / `R` the copy that action works on. `resolveLoadedState` decides what the screen shows (`src/lib/cbs-record`).
+3. A model the core reports missing (`ModelConfigNotFoundError`) opens a new draft in EDIT when opened with `I`, or goes back to IDLE ("Record Not Found") otherwise. Any other failure shows "Model Could Not Be Loaded" and keeps the screen as it was, so an outage never becomes a blank draft that could be saved over a real model.
 4. The loaded record (`rawRecord`) is kept as **the saved copy**: the saved-column rules compare against it.
 
 ### 4.2 Edit
@@ -138,17 +138,19 @@ components/*         the tabs and panes
 1. `modelConfigSaveSchema`: uppercase table name, `G`/`B`, a service name, auth level 0-9, a numeric sequence length, at least one column, and per column unique names, a positive length, a well-formed `MODELNAME` (String or Number only), at least one sub-column on `Array`, no nested `Array`.
 2. `savedModelIssues(next, saved)`: the append-only rules above.
 
-Save then cleans the record (`sanitizeModelConfigRecord`) and sends **SMC** through `sendMutation()` (which adds the idempotency key). On success the screen tells other windows (`broadcastRecordMutation`), clears the browser caches of this model and of every form schema, and returns to idle.
+Save then cleans the record (`sanitizeModelConfigRecord`) and commits it through `useRecordLifecycle` (`PUT` + `N` for a new model, `U` for a loaded one, the whole record, via `sendMutation()`, which adds the idempotency key). On success the screen tells other windows (`broadcastRecordMutation`), clears the browser caches of this model and of every form schema, and re-reads the model in VIEW.
 
 ### 4.4 Lifecycle actions
 
-| Action    | Request                       | Needs right | After success         |
-| --------- | ----------------------------- | ----------- | --------------------- |
-| Save      | `SMC` with `I`                | `I`         | idle                  |
-| Authorize | `AMC` with `A`                | `A`         | idle                  |
-| Hold      | `HLD` with `H`, **the draft** | `H`         | reloads the held copy |
-| Delete    | `PUT` with `D`                | `D`         | idle                  |
-| Reverse   | `REV` with `R`                | `R`         | reloads               |
+| Action    | Request                         | Needs right | After success                   |
+| --------- | ------------------------------- | ----------- | ------------------------------- |
+| Save      | `PUT` + `N` (new) or `U`, whole | `N` or `U`  | re-read with `S` (VIEW)         |
+| Authorize | `PUT` + `A`                     | `A`         | re-read with `S` (VIEW)         |
+| Hold      | `PUT` + `H`, **the draft**      | `H`         | re-read with `I` (EDIT goes on) |
+| Delete    | `DEL` + `D`                     | `D`         | re-read; IDLE when gone         |
+| Reverse   | `REV` + `R`                     | `R`         | re-read with `S` (VIEW)         |
+
+Every action is in `useRecordLifecycle` (`src/components/cbs-screen`), shared by every form and designer.
 
 ---
 
@@ -157,12 +159,12 @@ Save then cleans the record (`sanitizeModelConfigRecord`) and sends **SMC** thro
 ### 5.1 Open and load
 
 1. `FC CUSTOMER,GENERAL` opens `SysFormConfig` the same way.
-2. `useFormConfig().fetchRecord(id, mode)` sends **GFC** with the mode's record function. The core answers with **one** record: the model's columns plus a `FORMCONTROL` key holding the stored layout.
-3. `parseGfcResponse()` (`src/lib/data-parsers/form-config-parser.ts`) splits them:
-   - the model half is checked with `modelConfigRecordSchema` (falling back to a partial check, so the palette still loads);
-   - the layout half is read **leniently**: each part that fails `formConfigRecordSchema` is dropped and listed in `repairs`, then the layout is cleaned;
-   - `isNew` is true only when `FORMCONTROL` is empty, so a stored layout (even one holding only a description) is never replaced by a blank draft.
-4. A repaired layout opens with a "Stored Layout Repaired" warning; saving stores the clean version. A form with no layout opens a new draft in Input mode, or "Form Not Found" otherwise.
+2. `useFormConfig().fetchRecord(id, openFunction)` reads two records (`readFormRecords`, `hooks/fc-record-read.ts`): the model from `MODEL.CONFIG` (`GET` + `S`, cached), then the layout from `CONFIG.FORM` with `GET` + the open function. No layout record means a new form.
+3. `parseFormConfig(model, layout)` (`src/lib/data-parsers/form-config-parser.ts`) reads them:
+   - the model is checked with `modelConfigRecordSchema` (falling back to a partial check, so the palette still loads);
+   - the layout is read **leniently**: each part that fails `formConfigRecordSchema` is dropped and listed in `repairs`, then the layout is cleaned;
+   - `isNew` is true only when there is no layout record, so a stored layout (even one holding only a description) is never replaced by a blank draft.
+4. A repaired layout opens with a "Stored Layout Repaired" warning; saving stores the clean version. A form with no layout opens a new draft in EDIT when opened with `I`, or goes back to IDLE otherwise.
 
 ### 5.2 The designer
 
@@ -185,8 +187,8 @@ flowchart LR
 ### 5.3 Validate, save, hold
 
 - `validateFormConfig(formData, model)` (`hooks/fc-validation.ts`) runs `formConfigSaveSchema` (a title, sections with unique ids, tab titles, field labels, unique names, condition targets that exist, options for choice widgets, `min ≤ max`, valid regex, a readable lookup condition) and then the model check (every field, inner fields included, exists in the model; no multi-value field on a single-value column).
-- Save cleans the layout (`sanitizeFormConfigRecord` writes sparse JSON: unset defaults left out, `WIDTH` kept whenever set) and sends **SFC**. On success it clears the browser's form-schema cache and returns to idle.
-- Hold sends the cleaned draft **without** validation (`HLD` with `H`) and keeps the screen on the record, the sent draft becoming its baseline.
+- Save cleans the layout (`sanitizeFormConfigRecord` writes sparse JSON: unset defaults left out, `WIDTH` kept whenever set) and commits it (`PUT` + `N` or `U`). On success it clears the browser's form-schema cache and returns to idle.
+- Hold sends the cleaned draft **without** validation (`PUT` + `H`) and re-reads it with `I`, so the screen stays in EDIT on the held copy.
 
 ---
 
@@ -196,19 +198,19 @@ An operator types a form's command, say `CUSTOMER,GENERAL`. It isn't a bespoke s
 
 ```mermaid
 flowchart TD
-  Cmd["CUSTOMER,GENERAL"] --> Q["cbsQueries.formConfig.schema<br/>one GFC with S (cached 5 min)"]
-  Q --> Parse["parseGfcResponse<br/>no form or a repaired layout → error"]
+  Cmd["CUSTOMER,GENERAL"] --> Q["cbsQueries.formConfig.schema + modelConfig.record<br/>GET S on CONFIG.FORM and MODEL.CONFIG (cached 5 min)"]
+  Q --> Parse["buildOperationalForm → parseFormConfig<br/>no form or a repaired layout → error"]
   Parse --> Compile["compileFormSpec(model, layout)"]
   Compile --> Render["FormRenderer<br/>cards · tab groups · fields · widgets"]
   Render --> State["useFormState<br/>values + baseline"]
-  State --> Save["recordSaveData → PUT"]
+  State --> Save["useRecordLifecycle → PUT N / U"]
 ```
 
-1. **Load the spec.** `cbsQueries.formConfig.schema(command)` sends one GFC and fails with a clear message when there is no form ("Create it in Form Design (FC)") or when the layout needed repairing (open it in FC and save it first: a dropped field could take wrong input).
+1. **Load the spec.** `cbsQueries.formConfig.schema(command)` reads the layout (`GET` + `S` on `CONFIG.FORM`) and `cbsQueries.modelConfig.record` the model; `buildOperationalForm` joins them and fails with a clear message when there is no form ("Create it in Form Design (FC)") or when the layout needed repairing (open it in FC and save it first: a dropped field could take wrong input).
 2. **Compile.** `compileFormSpec` (`src/lib/cbs-form-spec/compile.ts`) keeps only the layout fields the model has (`mergeKnownFields`, one logged warning for the rest) and merges each with its column (`mergeFieldWithModelProp`) under the authority table in section 2. Without a layout it builds one card of every column (used by the MC preview).
-3. **Draw.** `FormRenderer` (`src/components/cbs-form-engine`) groups the sections into cards and tab groups, and on each change applies the field's `TRANSFORM` (trim waits for blur), then its `CASCADE`, then its `ON_CHANGE`. `field-factory` locks every field outside Input mode, applies a default once and a fixed value always. Lookups load once per model and become options in `resolveLookupOptions`; a lookup `condition` the engine can't read shows **no** options.
+3. **Draw.** `FormRenderer` (`src/components/cbs-form-engine`) groups the sections into cards and tab groups, and on each change applies the field's `TRANSFORM` (trim waits for blur), then its `CASCADE`, then its `ON_CHANGE`. `field-factory` locks every field outside EDIT, applies a default once and a fixed value always. Lookups load once per model and become options in `resolveLookupOptions`; a lookup `condition` the engine can't read shows **no** options.
 4. **Keep a baseline.** `useFormState` keeps the values and the **baseline**: the record as loaded, or empty for a new entry. Loading a record (`hydrate`) makes it the baseline; New, a successful save and Return (`clearForm`) go back to an empty one; Reset (`revertForm`) drops the edits.
-5. **Save.** `recordSaveData` (`src/lib/cbs-record`) decides what is sent: an amendment sends only what differs from the baseline, a new entry sends every field. Field keys are paths (an object group's inner field is `nominees.0.nomineeName`), and `setValue` always writes them nested with `setFieldValue`.
+5. **Save.** Commit sends the whole record (`PUT` + `N` for a new entry, `U` for a loaded one, `useRecordLifecycle`); the baseline only drives the unsaved-changes check. Field keys are paths (an object group's inner field is `nominees.0.nomineeName`), and `setValue` always writes them nested with `setFieldValue`.
 6. **Refresh.** When another window changes the open record, the form reloads it (`useRecordMutationSubscriber`).
 
 ---
@@ -217,18 +219,18 @@ flowchart TD
 
 Every request goes through `POST /api/proxy` (`src/app/api/proxy/route.ts`). For these two modules, in order:
 
-| Step | Check                                                                                                                                                             | Model Config                      | Form Config                      |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------- |
-| 1    | Session, password-change gate, branch                                                                                                                             | ✓                                 | ✓                                |
-| 2    | Request shape (`cbsWirePayloadSchema`); the request type must be a known `CbsRequestType`                                                                         | ✓                                 | ✓                                |
-| 3    | Rights (`verifyUserRecordAccess`); zero-auth (auth level 0) also needs `A`                                                                                        | ✓                                 | ✓                                |
-| 4    | Save rules on the data (`SAVE_DATA_SCHEMAS`)                                                                                                                      | `SMC` → `modelConfigSaveSchema`   | `SFC` → `formConfigSaveSchema`   |
-| 4b   | Hold: the lenient read schema (no save rules, unknown keys stripped)                                                                                              | `HLD` → `modelConfigRecordSchema` | `HLD` → `formConfigRecordSchema` |
-| 5    | Authorize, Delete, Reverse forward **no** data                                                                                                                    | ✓                                 | ✓                                |
-| 6    | A save never forwards the browser's audit fields; only `recCurrNumber`, in an `auditData` always sent (`{}` when new; `withoutClientAudit`)                       | ✓                                 | ✓                                |
-| 7    | **Four-Eyes** before every authorize: reads the pending record and refuses its maker (403), or any record it can't read or that names no maker (`verifyFourEyes`) | ✓                                 | ✓                                |
-| 8    | **Saved-model rules** against the live model (`verifySavedModel`, 409)                                                                                            | ✓                                 | —                                |
-| 9    | Cache: reads with `S` are cached in Redis; a change clears the record's keys (and a model change clears every form of that model)                                 | ✓                                 | ✓                                |
+| Step | Check                                                                                                                                                             | Model Config                                  | Form Config                                  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------- |
+| 1    | Session, password-change gate, branch                                                                                                                             | ✓                                             | ✓                                            |
+| 2    | Request shape (`cbsWirePayloadSchema`); the request type must be a known `CbsRequestType`                                                                         | ✓                                             | ✓                                            |
+| 3    | Rights (`verifyUserRecordAccess`); zero-auth (auth level 0) also needs `A`                                                                                        | ✓                                             | ✓                                            |
+| 4    | Save rules on the data (`SAVE_SCHEMAS` in the proxy route)                                                                                                        | `PUT` + `N`/`U`/`M` → `modelConfigSaveSchema` | `PUT` + `N`/`U`/`M` → `formConfigSaveSchema` |
+| 4b   | Hold: the lenient read schema (`HOLD_SCHEMAS`; no save rules, unknown keys stripped)                                                                              | `PUT` + `H` → `modelConfigRecordSchema`       | `PUT` + `H` → `formConfigRecordSchema`       |
+| 5    | Authorize, Delete, Reverse forward **no** data                                                                                                                    | ✓                                             | ✓                                            |
+| 6    | A save never forwards the browser's audit fields; only `recCurrNumber`, in an `auditData` always sent (`{}` when new; `withoutClientAudit`)                       | ✓                                             | ✓                                            |
+| 7    | **Four-Eyes** before every authorize: reads the pending record and refuses its maker (403), or any record it can't read or that names no maker (`verifyFourEyes`) | ✓                                             | ✓                                            |
+| 8    | **Saved-model rules** against the live model (`verifySavedModel`, 409)                                                                                            | ✓                                             | —                                            |
+| 9    | Cache: reads with `S` are cached in Redis; a change clears the record's keys (and a model change clears every form of that model)                                 | ✓                                             | ✓                                            |
 
 User and branch always come from the session, never from the browser. The UI runs the same rights and Four-Eyes checks (`evaluateCbsAccess`) so a button is disabled with its reason before the server ever has to refuse.
 
@@ -253,7 +255,7 @@ flowchart LR
 
 - The inputter never authorizes their own record (Four-Eyes, enforced in the UI and the proxy).
 - A comma screen (`MC,` / `FC,`, auth level 0) saves and authorizes in one step, and needs the `A` right.
-- Offline, the mock writes every change straight to `LIVE` with status `UA` and the session user as maker; it has no separate pending copy.
+- Offline, the mock keeps a live copy and at most one pending copy (`UA` or `HLD`) per record, as the core does; Authorize moves the pending copy live (`mock/core/README.md`).
 
 ---
 
@@ -265,7 +267,7 @@ Each rule has exactly one definition; search for the name and you find one defin
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Save rules, screen and proxy                         | `modelConfigSaveSchema`, `formConfigSaveSchema`                                       |
 | Saved-model (append-only) rules, screen and proxy    | `savedModelIssues`                                                                    |
-| Record function of a screen mode                     | `recordFunctionOfMode` (`cbs-access`)                                                 |
+| Screen state of an open function; state after a read | `modeOfOpenFunction`; `resolveLoadedState` (`cbs-record`)                             |
 | Four-Eyes, tooltip and proxy                         | `isRecordMaker`, `FOUR_EYES_REASON` (`cbs-access`)                                    |
 | Audit fields a save may carry                        | `withoutClientAudit` (`app/api/_lib/record-guards.ts`)                                |
 | Field ↔ model column, by name                        | `modelPropertyMatcher` (`cbs-form-spec/compile.ts`)                                   |
@@ -278,7 +280,7 @@ Each rule has exactly one definition; search for the name and you find one defin
 | Widget for a field; why one can't be picked          | `resolveWidgetType`; `widgetIneligibleReason`                                         |
 | Tab grouping; a lone tab becomes a card              | `buildRenderBlocks`; `dissolveLoneTabGroup`                                           |
 | Designer drag data                                   | `designerDragPayloadSchema` + `readDragPayload`                                       |
-| What a record save sends                             | `recordSaveData` (`cbs-record`)                                                       |
+| What a record save sends                             | `useRecordLifecycle` (`cbs-screen`): the whole record                                 |
 | Errors as a form's error map; the validation warning | `fieldErrorMap`, `tabFieldErrors` (`cbs-screen`); `toastValidationIssues`             |
 
 ---
@@ -296,7 +298,7 @@ Each rule has exactly one definition; search for the name and you find one defin
 | Add a widget                              | `form-widget-schema.ts` (type, compatibility, reason), a widget in `cbs-form-engine/components/widgets/`, `widget-renderer.tsx`, its label in `fc-widget-fields.ts` |
 | Change how a field merges with its column | `compile.ts`                                                                                                                                                        |
 | Add a rule operator or on-change action   | `field-rules.ts`, the schema enum, `fc-rule-fields.ts`                                                                                                              |
-| Change what a running form sends          | `recordSaveData`                                                                                                                                                    |
+| Change what a running form sends          | `useRecordLifecycle` (`cbs-screen`) and the payload factory (`cbs-client`)                                                                                          |
 | Fix how a form is drawn                   | the compiler or the engine, never one screen                                                                                                                        |
 | Add an offline model or form              | `mock/db/SC_MODEL_CONFIG.ts` / `mock/db/SC_FORM_CONFIG.ts`, then `pnpm verify:mock`                                                                                 |
 
@@ -310,7 +312,7 @@ Each rule has exactly one definition; search for the name and you find one defin
 4. **The baseline.** Any new way of changing which record `OpsForm` shows must reset the baseline (`hydrate` or `clearForm`), or a new record is saved as a diff against the old one.
 5. **Field keys are paths.** Write values with `setFieldValue`, never `{ ...prev, [key]: value }`.
 6. **One engine, five screens.** `cbs-form-engine` draws running forms and the inspectors of MC, FC, Inquiry Design and Menu Design; an engine change must keep all of them working.
-7. **Compatibility boundaries.** The `MC`/`FC` aliases, the `MODEL.CONFIG`/`CONFIG.FORM` control names, the request types (`GMC`, `SMC`, `AMC`, `GFC`, `SFC`, `HLD`, `PUT`, `REV`) and the field names on the wire need a migration and the owner's approval to change.
+7. **Compatibility boundaries.** The `MC`/`FC` aliases, the `MODEL.CONFIG`/`CONFIG.FORM` control names, the request pairs (`CBS_REQUEST_PAIRS`: `GET`, `PUT`, `DEL`, `REV` with their record functions) and the field names on the wire need a migration and the owner's approval to change.
 
 ---
 
@@ -330,8 +332,8 @@ All clean except `verify:schemas` case `10d`, kept failing by choice: it expects
 | ----------------------------- | ------------------------------------------------------------------------------------- |
 | `verify:schemas`              | save rules, saved-model rules, request-type allowlist, drag payload, lookup condition |
 | `verify:form-spec`            | compiler (fields the model lacks), widths, widgets, rules, validation, paths, lookups |
-| `verify:parsers`              | GFC parsing, model extraction, cleaning                                               |
-| `verify:client`               | GMC/SMC/AMC, GFC/SFC and Hold payloads, the form-schema query                         |
+| `verify:parsers`              | form parsing (model + layout), model extraction, cleaning                             |
+| `verify:client`               | open, save, hold and action payloads, the form-schema query                           |
 | `verify:record`               | what a record save sends                                                              |
 | `verify:access`               | rights, Hold right, Four-Eyes in the UI and the proxy, audit-field stripping          |
 | `verify:mock`, `verify:redis` | the offline core; spec cache and invalidation                                         |
@@ -350,7 +352,7 @@ All clean except `verify:schemas` case `10d`, kept failing by choice: it expects
 ## 13. Still open
 
 - [ ] **`pnpm verify:api` against a live core** (read-only; `TEST_USERNAME` / `TEST_PASSWORD`, `TEST_SCREEN` for a form) before shipping.
-- [ ] **`GET CONFIG.FORM` with function `A` on the live core.** The proxy's Four-Eyes check reads a pending form that way (the mock supports it). If the core serves forms only through GFC, every form authorize is refused, and the check must read the layout's own audit block from `FORMCONTROL` instead (GFC's top-level audit block is the model's).
+- [ ] **`GET CONFIG.FORM` with function `A` on the live core.** The proxy's Four-Eyes check reads a pending form that way (the mock supports it). If the core refuses it, every form authorize is refused too (the check fails closed).
 - [ ] **Core team: audit fields on save.** The core reads `auditData` on every save and fails (500, `jnAuditData` is null) without it, so the proxy always sends one: `{}` for a new record, `{ recCurrNumber }` for an amendment. Confirm the core accepts an empty block for a new record.
 - [ ] **`authNumber`** on CONFIG.FORM is edited but read by nothing in the frontend (authorization comes from the model's `AUTHLEVEL`); waiting on the core team.
 - [ ] **`10d`**: decide whether to fix the schema, the test, or keep it red.

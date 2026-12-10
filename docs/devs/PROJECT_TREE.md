@@ -1,9 +1,9 @@
 # Janata CBS Architecture & Project Tree Reference
 
-> **System Profile:** Enterprise Core Banking Solution (CBS) Frontend & BFF  
-> **Framework & Engine:** Next.js 16 (App Router) + React 19 + TypeScript (Strict) + Tailwind CSS v4 + Biome  
-> **Target Scale:** 150 to 1,000 Dynamic Model Fields, Multi-Tab MDI Shell, Multi-Window Detached Popups with BroadcastChannel Sync  
-> **Domain Invariants:** Pure TypeScript Subsystems, Unidirectional Layering, RIDASHL Security Matrix & Maker-Checker Four-Eyes Enforcement  
+> **System Profile:** Enterprise Core Banking Solution (CBS) Frontend & BFF
+> **Framework & Engine:** Next.js 16 (App Router) + React 19 + TypeScript (Strict) + Tailwind CSS v4 + Biome
+> **Target Scale:** 150 to 1,000 Dynamic Model Fields, Multi-Tab MDI Shell, Multi-Window Detached Popups with BroadcastChannel Sync
+> **Domain Invariants:** Pure TypeScript Subsystems, Unidirectional Layering, RIDASHL Security Matrix & Maker-Checker Four-Eyes Enforcement
 > **Purpose of this Document:** High-level architectural orientation for developers and AI agents. Focuses on **architectural anchors, subsystem boundaries, and entrypoints** rather than fragile micro-components.
 
 ---
@@ -18,7 +18,7 @@ app → features → components → hooks → store → lib/cbs-*, core-utils �
    - Higher layers consume lower layers (the ranks enforced by `pnpm verify:layers` are the `LAYERS` table in `scripts/verify/verify-layers.ts`). Lower layers (`src/lib`, `src/types`, `src/store`) **never** import from `@/components`, `@/features`, or `@/app`.
    - Upward notifications from headless subsystems to React/UI use decoupled event adapters (e.g., `registerCommandAdapter`).
 2. **Server/Client Boundary (`"server-only"`):**
-   - Direct Redis (`ioredis`), gRPC (`@grpc/grpc-js`), and environment secrets live exclusively in server route handlers (`src/app/api/` and `src/lib/infra-*`).
+   - Direct Redis (`ioredis`), the core transport (`@/lib/infra-core`), and environment secrets live exclusively in server route handlers (`src/app/api/` and `src/lib/infra-*`).
    - Browser client interacts exclusively via the typed BFF proxy (`/api/proxy` via `@/lib/cbs-client`).
 3. **Core Subsystem Anchors:**
    - **Form Engine (`src/components/cbs-form-engine`):** Renders compiled form specs; form values stay with the screen (`useCbsPersistence`). Supports arbitrary root layout ordering (independent fields, card containers, tab groups in any order).
@@ -56,12 +56,9 @@ janata-cbs/
 │       ├── .rawResponse/                      # Raw core JSON snapshots (formConfig, inquiryResult, menuTree, etc.)
 │       └── [TABLES].ts                        # Canonical tables (AC_ACCOUNT, CUST_CUSTOMER, SC_FORM_CONFIG, etc.)
 │
-├── proto/                                     # Protobuf Definitions for Core Banking gRPC Host
-│   └── service.proto                          # Wire protocol buffer schema for CBS core service
-│
 ├── scripts/                                   # Standalone Tooling & Verification Harnesses
 │   ├── cache/                                 # Redis cache maintenance scripts (clear, inspect)
-│   ├── tools/                                 # Generator utilities (proto-gen, fixture-normalize)
+│   ├── tools/                                 # Dev utilities (check-deprecated)
 │   └── verify/                                # 17 verification suites (16 offline via pnpm verify:all, plus verify:api)
 │       ├── verify-all.ts                      # Master runner executing the 16 offline suites
 │       └── verify-*.ts                        # Dedicated suites (access, client, command, form-spec, record, etc.)
@@ -76,13 +73,13 @@ janata-cbs/
     │   │   ├── dashboard/                     # Main shell: renders the open workbench tabs (panel mode)
     │   │   └── screen/[id]/                   # Detached popup window for one screen (window mode)
     │   └── api/                               # Server-Side Backend-For-Frontend (BFF) Routes
-    │       ├── proxy/route.ts                 # Canonical gRPC Gateway Proxy Route
+    │       ├── proxy/route.ts                 # Canonical Core Gateway Proxy Route
     │       ├── login/route.ts                 # Operator authentication & session cookie minting
     │       ├── logout/route.ts                # Session revocation & cookie cleanup
     │       ├── session/route.ts               # Active session & branch context resolver
     │       ├── change-password/route.ts       # Authenticated password update endpoint
     │       ├── cache/route.ts                 # Token-guarded cache invalidation (DELETE)
-    │       └── _lib/                          # Shared route helpers (buildGrpcEnvelope, response helpers)
+    │       └── _lib/                          # Shared route helpers (buildCoreEnvelope, response helpers)
     │
     ├── components/                            # Reusable UI Primitives & CBS Scaffolding
     │   ├── cbs-command/                       # Global Command Gateway Bar (Ctrl+K, grammar parser, navigation modal)
@@ -116,7 +113,7 @@ janata-cbs/
     │   ├── docs/                              # In-app Markdown/Mermaid docs viewer & PDF compiler
     │   ├── operations/                        # Generic screens (forms/ops-form.tsx, inquiries/ops-inquiry.tsx)
     │   ├── system/                            # Banking System Administration & Visual Designers
-    │   │   ├── form-config/                   # Visual Form Designer (GMC Screen Config Studio)
+    │   │   ├── form-config/                   # Visual Form Designer (CONFIG.FORM layouts)       
     │   │   │   ├── components/designer/       # DnD canvas, field palette, property inspector, 12-col grid
     │   │   │   ├── hooks/                     # use-form-config, use-fc-field-movement, use-fc-persistence
     │   │   │   └── sys-form-config.tsx        # Form Designer screen entrypoint
@@ -152,9 +149,9 @@ janata-cbs/
     │   ├── core-config/                       # Isomorphic Configuration & Environment Secrets
     │   ├── core-logger/                       # Banking-Grade Structured Logger & PII Redaction
     │   ├── core-utils/                        # cn, currency, date, export (CSV/HTML/XML), id, cbsStorage, string
-    │   ├── data-parsers/                      # Wire Decoders & Protobuf Unpackers
+    │   ├── data-parsers/                      # Core Reply Flattener & Wire Parsers
     │   ├── data-schemas/                      # Zod Runtime Schemas & Domain Invariant Contracts
-    │   ├── infra-grpc/                        # Server-Only HTTP/2 gRPC Transport ("server-only")
+    │   ├── infra-core/                        # Server-Only REST Core Transport ("server-only")
     │   └── infra-redis/                       # Server-Only Redis Session & Cache ("server-only")
     │
     ├── store/                                 # Global Client State Management (Zustand & Context)
@@ -167,7 +164,7 @@ janata-cbs/
     │
     └── types/                                 # Canonical Core Banking TypeScript Contracts
         ├── access.ts                          # RIDASHL record functions, labels, controlled functions
-        ├── protocol.ts                        # CBS wire envelope, payload structure & gRPC status codes
+        ├── protocol.ts                        # Request types, allowed pairs, core paths & control tables
         ├── screen.ts                          # Screen metadata, action codes, and navigation models
         └── status.ts                          # Transaction lifecycle statuses (Draft, Pending, Authorized)
 ```

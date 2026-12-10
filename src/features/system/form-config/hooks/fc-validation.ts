@@ -84,7 +84,7 @@ function mapZodIssuesToFcValidationErrors(
 
 /**
  * Validates a FORM.CONFIG draft against the save rules (`formConfigSaveSchema`, the same check
- * `/api/proxy` runs on SFC). With the target model, it also flags fields the model no longer has.
+ * `/api/proxy` runs on every save to CONFIG.FORM). With the target model, it also flags fields the model no longer has.
  */
 export function validateFormConfig(
   formData: FormConfigRecord,

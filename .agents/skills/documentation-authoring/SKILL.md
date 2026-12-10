@@ -26,7 +26,7 @@ This skill provides standards for writing technical architecture portals, end-us
 ## 2. User Manuals & Banking Portals (`docs/manual/`)
 
 - **Target Audience:** Bank tellers, branch officers, and managers (non-technical end users).
-- **Tone:** Business-focused and goal-oriented. Zero tech jargon (do NOT mention React, Next.js, gRPC, Redis, APIs, or schemas).
+- **Tone:** Business-focused and goal-oriented. Zero tech jargon (do NOT mention React, Next.js, REST, Redis, APIs, or schemas).
 - **Exact UI Match:** Mirror the exact screen names, button tooltips, field labels and statuses shown on screen. The record statuses are `New Draft`, `Pending Approval`, `Authorized`, `Held`, `Reversed` and `Deleted` (`CBS_RECORD_STATUS_DEFINITIONS` in `src/types/status.ts`).
 - **Required Sections for Manuals:**
   1. Overview & Purpose

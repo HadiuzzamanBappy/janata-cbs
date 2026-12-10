@@ -103,18 +103,18 @@ Every unit is imported through its `index.ts` (or `server.ts` for server-only co
 This is the most important level. Read the files in the order a request travels:
 
 1. `src/lib/cbs-client/` (`payloads/` → `transport/proxy-client.ts`): the browser builds a typed request and `POST`s it to `/api/proxy`. Failures toast exactly once, here.
-2. `src/app/api/proxy/route.ts`: session check (401 / 403) → Zod check of the body → server-side rights check (`verifyUserRecordAccess`, plus `verifyZeroAuthAccess` for level-0 mutations) → envelope built from the session → cache → dispatch → decode once.
+2. `src/app/api/proxy/route.ts`: session check (401 / 403) → Zod check of the body → server-side rights check (`verifyUserRecordAccess`, plus `verifyZeroAuthAccess` for level-0 mutations) → envelope built from the session → cache → dispatch → inquiry rows parsed.
 3. `src/lib/cbs-access/`: the RIDASHL and Four-Eyes rules. The UI uses all of them; the proxy checks rights on every request, and Four-Eyes on every authorize by reading the pending record first. Read the "What the server checks" section of its README.
 4. `src/lib/infra-redis/cache.ts`: read-through cache, and invalidation after a successful mutation.
-5. `src/lib/infra-grpc/dispatch.ts` → `client.ts`: gRPC to the core in live mode, the in-memory simulator in static mode.
-6. `proto/service.proto`: the contract with the Java core. Stubs are generated with `pnpm proto:gen` and never edited by hand.
+5. `src/lib/infra-core/dispatch.ts` → `rest-client.ts`: picks the core or a microservice, builds the REST `{ context, data }` body and flattens the reply. `sendToCore` is the one offline / live switch: the REST core in live mode, the in-memory simulator in static mode.
+6. `src/lib/infra-core/README.md` ("The REST request"): the contract with the Java core, the body each record function sends; `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`) lists the allowed pairs.
 7. `mock/core/` → `database-router.ts` → `mock/db/`: the offline stand-in for the core, with tables named after the real CBS tables.
 
-**Take away:** the browser is never trusted. Every value that matters (user, branch, rights) is checked again on the server, and every response is decoded once on the server.
+**Take away:** the browser is never trusted. Every value that matters (user, branch, rights) is checked again on the server, and every reply is flattened once on the server.
 
 **Exercise:** add a `logger.debug` call at each of the seven steps, open `ACCOUNT I 1001` and watch the request travel in the terminal. Remove the logs afterwards.
 
-**Background:** TanStack Query v5, gRPC/Protobuf basics, Redis basics.
+**Background:** TanStack Query v5, REST and `fetch` basics, Redis basics.
 
 ---
 

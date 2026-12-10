@@ -2,7 +2,7 @@
 
 The central configuration engine for the **Janata Core Banking Workbench**.
 
-It enforces a strict security boundary separating client-safe runtime constants from server-only secrets (such as Redis credentials, gRPC hosts, and internal microservice URLs) using Next.js `import "server-only"`.
+It enforces a strict security boundary separating client-safe runtime constants from server-only secrets (such as Redis credentials, the core URL, and internal microservice URLs) using Next.js `import "server-only"`.
 
 ---
 
@@ -12,7 +12,7 @@ It enforces a strict security boundary separating client-safe runtime constants 
 src/lib/core-config/
 ├── client.ts    # Client-safe constants, routes, formatters, and storage keys (clientConfig)
 ├── env.ts       # Validated server environment variables via Zod ('server-only')
-├── server.ts    # Composed server configuration, gRPC settings, and service registry (serverConfig)
+├── server.ts    # Composed server configuration, core settings, and service registry (serverConfig)
 ├── theme.ts     # Centralized banking theme & accent presets
 └── index.ts     # Default entrypoint: re-exports client.ts and theme.ts (never env.ts or server.ts)
 ```
@@ -45,9 +45,9 @@ Import from `@/lib/core-config/server`:
 import { resolveService, serverConfig } from "@/lib/core-config/server";
 
 // Access validated runtime secrets & infrastructure endpoints
-const grpcHost = serverConfig.grpc.host;
+const coreUrl = serverConfig.core.url;
 const redisUrl = serverConfig.redis.url;
-const urm = resolveService("finxurm"); // { name, address, protocol } or undefined
+const urm = resolveService("finxurm"); // { name, address } or undefined
 ```
 
 `serverConfig` spreads `clientConfig`, so server code needs only this one import.
@@ -64,7 +64,7 @@ To keep the security boundary intact when adding new configurations, follow thes
 
 1. Add the variable and validation rules to `envSchema` in `src/lib/data-schemas/env-schema.ts`.
 2. Map it to `process.env.YOUR_VAR` in `src/lib/core-config/env.ts`.
-3. Expose it under the relevant category (`grpc`, `redis`, `auth`) in `src/lib/core-config/server.ts`.
+3. Expose it under the relevant category (`core`, `redis`, `auth`) in `src/lib/core-config/server.ts`.
 
 ### Rule 2: Adding a Public Client Setting
 
@@ -86,7 +86,7 @@ No code change: add one env line, `SERVICE_<NAME>_URL`, where NAME is the jar na
 SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL; the BFF POSTs to base URL + /transaction
 ```
 
-`default` is reserved for the core (`CORE_URL`). Start-up fails on any other `SERVICE_*` key, on `SERVICE_DEFAULT_URL` and on a bad address. Trailing slashes are stripped.
+`default` is reserved for the core (`CORE_URL`). Start-up fails on any other `SERVICE_*` key, on `SERVICE_DEFAULT_URL` and on an address that isn't an http(s) base URL. Trailing slashes are stripped.
 
 ---
 

@@ -63,7 +63,7 @@ export function CbsFormHeader({
   const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
   const [hasSearched, setHasSearched] = React.useState(false);
 
-  // Dynamic SBI Record ID Lookup & GNI Sequencer
+  // Record ID lookup (GET + L) and new ID (GET + ID)
   const {
     items: lookupItems,
     loading: lookupLoading,

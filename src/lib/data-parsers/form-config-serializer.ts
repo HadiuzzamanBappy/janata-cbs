@@ -226,7 +226,7 @@ export function toStoredFormConfig(record: FormConfigRecord): Record<string, unk
   return { ...rest, frmElements: { ...layout, elements } };
 }
 
-/** What SFC and HLD send: the clean, sparse record in its stored shape. */
+/** What a save and a hold (PUT) send: the clean, sparse record in its stored shape. */
 export function serializeFormConfigRecord(record: FormConfigRecord): Record<string, unknown> {
   return toStoredFormConfig(sanitizeFormConfigRecord(record));
 }

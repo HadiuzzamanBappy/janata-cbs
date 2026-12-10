@@ -393,7 +393,7 @@ async function runSuite() {
     formSchemaResult.success === true,
   );
 
-  // 5b. Form save rules (SFC) and layout flags left unset on read
+  // 5b. Form save rules (PUT) and layout flags left unset on read
   const mainField = sampleForm.frmElements.elements[0].fields[0];
   const badFormIssues = formConfigSaveSchema
     .safeParse({

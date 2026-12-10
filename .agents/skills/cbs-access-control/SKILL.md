@@ -61,7 +61,7 @@ const access = useCbsAccess({
 
 - `isRecordMaker(userId, recordInputter)` compares the two trimmed and case-insensitive, and a match forces `canAuthorize = false`.
 - Keep the Authorize button **visible but disabled**, with `getDisableReason(CbsRecordFunction.AUTHORIZE)` as its tooltip. The text is `FOUR_EYES_REASON`: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_ Hide the button only when the user lacks `A`.
-- **Enforced in the UI and on the server.** Before every authorize (`isAuthorizeRequest`: `AUT`, or a mutation sent with `A`), `/api/proxy` reads the pending record (`GET` with `A`) and `verifyFourEyes` refuses with 403 when the session user is its maker. It fails closed: a record it can't read is refused (404/503), and so is one that names no maker (409). Never remove or weaken either check.
+- **Enforced in the UI and on the server.** Before every authorize (`isAuthorizeRequest`: `PUT` + `A`), `/api/proxy` reads the pending record (`GET` with `A`) and `verifyFourEyes` refuses with 403 when the session user is its maker. It fails closed: a record it can't read is refused (404/503), and so is one that names no maker (409). Never remove or weaken either check.
 
 ---
 

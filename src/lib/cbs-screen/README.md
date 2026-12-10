@@ -25,15 +25,14 @@ src/lib/cbs-screen/
 
 ### 1. Action Bar Capabilities (`action-bar.ts` & `more-actions.ts`)
 
-- **`resolveCbsActionBar`**: Pure resolver (callers pass `access` from `useCbsAccess()`) that computes `{ enabled, reason }` for all 11 action bar buttons (`CbsActionBarCapabilities`). Idle state: `amend`, `view`, `performAction`. Active state: `commit`, `validate`, `hold`, `delete`, `authorize`, `reverse`, `process`, `returnToSearch`.
+- **`resolveCbsActionBar`**: Pure resolver (callers pass `access` from `useCbsAccess()`) that returns the toolbar buttons of a form state, in `RECORD_ACTIONS` order (`@/lib/cbs-access`), each `{ action, enabled, reason }`. A button is enabled when the screen handles it, nothing is being sent, `IDLE` has a record ID, and its right and Four-Eyes allow it.
 - **`getDefaultMoreActions` / `resolveMoreActions`**: the "More operations" menu (Copy, Paste, Search from live / unauth / history, Show history record), extended per screen through `moreActions`.
-- Automatically factors in `submitting` state, active screen mode (`IDLE`, `I`, `S`, `A`), and user entitlements via `access.getDisableReason(func)`.
-- Eliminates hardcoded strings and legacy rights by binding strictly to `CbsRecordFunction` (`@/types`).
+- A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT, locked by the core), `A`, `D` or `R` (VIEW). The record status never enables a button: the core answers.
 
 ### 2. Pure Persistence Helpers (`persistence.ts`)
 
 - **`resolveInitialRecordId(options)`**: Resolves record ID with precedence: URL query param $\rightarrow$ tab store $\rightarrow$ caller prop fallback.
-- **`resolveInitialScreenMode(options)`**: Validates and resolves screen mode (`IDLE` or `CbsRecordFunction`) from URL and tab state against `CBS_SCREEN_MODES`.
+- **`resolveInitialScreenMode(options)`**: Resolves the form state (`IDLE`, `VIEW` or `EDIT`) from the URL and tab state against `CBS_SCREEN_MODES`; a record ID with no state opens in `VIEW`.
 - **`resolveInitialFormData(options)`**: Retrieves working session draft or applies caller baseline, safely validated against optional Zod schemas.
 
 ### 3. Workbench Bus & Cross-Window Coordination (`workbench-bus.ts`)
@@ -71,9 +70,9 @@ src/lib/cbs-screen/
          ▼                                     ▼
 ┌─────────────────────────────┐   ┌─────────────────────────────┐
 │     useCbsPersistence       │   │     resolveCbsActionBar     │
-│  • Pure baseline tracking   │   │  • RIDASHL capability map   │
-│  • Debounced tab store sync │   │  • Mode: IDLE, I, S, A      │
-│  • rebaseline() on save     │   │  • Four-Eyes status check   │
+│  • Pure baseline tracking   │   │  • RECORD_ACTIONS per state │
+│  • Debounced tab store sync │   │  • IDLE, VIEW, EDIT         │
+│  • hydrate() on each read   │   │  • Rights + Four-Eyes       │
 └──────────────┬──────────────┘   └──────────────┬──────────────┘
                │                                 │
                ▼                                 ▼
@@ -143,7 +142,7 @@ import { CbsScreenScaffold, useCbsPersistence } from "@/components/cbs-screen";
 import type { CbsScreenProps } from "@/lib/cbs-screen";
 
 export function ModelConfigScreen({ command, tabId }: CbsScreenProps) {
-  const { formData, setFormData, isDirty, rebaseline } = useCbsPersistence({
+  const { formData, setFormData, isDirty, hydrate } = useCbsPersistence({
     tabId,
     initialData: defaultModel,
   });
@@ -161,7 +160,7 @@ export function ModelConfigScreen({ command, tabId }: CbsScreenProps) {
 ## 🔒 Architectural State: Scalable or Sealed?
 
 - **Action Engine (`action-bar.ts`): SEALED**  
-  The button state matrix for CBS operations (`IDLE`, `I`, `S`, `A`) is fully deterministic and complete.
+  The buttons of each state (`IDLE`, `VIEW`, `EDIT`) come from `RECORD_ACTIONS`; a new button is one row there.
 - **Persistence Resolution (`persistence.ts`): SEALED**  
   Precedence rules for URL, tab store, and session drafts are canonical.
 - **Validation & Focus (`validation.ts`): SEALED**  
@@ -170,6 +169,14 @@ export function ModelConfigScreen({ command, tabId }: CbsScreenProps) {
   Cross-window event contracts, BroadcastChannel, and draft storage are standard across all tabs and popups.
 - **Scaffold Models (`types.ts`): SCALABLE**  
   If a screen requires custom tabs or supplementary action bar items, use `moreActions` or extend `CbsScreenScaffoldProps`.
+
+---
+
+## ➕ Extending
+
+**A new kind of screen** declares its own states, as forms (`IDLE` / `VIEW` / `EDIT`) and inquiries (`SELECTION` / `RESULTS`) do. It never borrows record function letters as states.
+
+**A new screen that edits records** opens them with `useRecordOpener` (one read, then `resolveLoadedState` from `@/lib/cbs-record` decides the origin and state) and acts on them with `useRecordLifecycle` (`@/components/cbs-screen`: Commit `PUT` + `N` / `U`, Hold, Authorize, Delete, Reverse, each followed by the re-read). It never writes its own insert-or-update choice or re-read.
 
 ---
 

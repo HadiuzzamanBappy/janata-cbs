@@ -11,7 +11,7 @@ New to the project? Start with the [Project Roadmap](PROJECT_ROADMAP.md).
 | It does                                                                                              | It doesn't                                                                     |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Render forms and inquiries from the core's configuration (Model Config, Form Config, Inquiry Config) | Hold any banking logic: ledgers, interest and settlement stay in the Java core |
-| Enforce RIDASHL rights and Four-Eyes in the UI **and again on the server**                           | Connect to a database, or let the browser reach gRPC or Redis                  |
+| Enforce RIDASHL rights and Four-Eyes in the UI **and again on the server**                           | Connect to a database, or let the browser reach the core or Redis              |
 | Keep a multi-tab workbench, with screens that can pop out into their own windows                     | Trust user or branch values sent by the browser                                |
 | Run fully offline against an in-memory simulator of the core                                         |                                                                                |
 
@@ -25,11 +25,11 @@ flowchart LR
   Client -->|"POST /api/proxy"| Proxy["Proxy route<br/>session · Zod · rights"]
   Proxy --> Cache["Redis<br/>read-through cache"]
   Proxy --> Dispatch["dispatch()"]
-  Dispatch -->|"DATA_SOURCE=grpc"| Core["Java core<br/>(gRPC)"]
+  Dispatch -->|"DATA_SOURCE=rest"| Core["Java core<br/>(REST)"]
   Dispatch -->|"DATA_SOURCE=static"| Mock["In-memory simulator<br/>(mock/)"]
 ```
 
-The proxy takes the user and branch from the server session, checks the request body and the user's rights, and decodes the core's response once before it reaches the browser. Level 5 of the [Project Roadmap](PROJECT_ROADMAP.md) walks through each step in the code.
+The proxy takes the user and branch from the server session, checks the request body and the user's rights, and flattens the core's reply once before it reaches the browser. Level 5 of the [Project Roadmap](PROJECT_ROADMAP.md) walks through each step in the code.
 
 ---
 
@@ -47,9 +47,8 @@ app → features → components → hooks → store → lib/cbs-*, core-utils �
 | `src/features`           | Screens: auth, workbench, operations (forms and inquiries), system designers, this portal              |
 | `src/components`         | Shared UI: the form and inquiry engines, the screen scaffold, the layout shell                         |
 | `src/store`, `src/hooks` | Zustand stores (session, workbench, alert, theme) and shared hooks                                     |
-| `src/lib`                | Headless libraries: banking rules (`cbs-*`) and infrastructure (`infra-grpc`, `infra-redis`)           |
+| `src/lib`                | Headless libraries: banking rules (`cbs-*`) and infrastructure (`infra-core`, `infra-redis`)           |
 | `mock/`                  | The offline core: request handlers and tables named after the real CBS tables                          |
-| `proto/`                 | The gRPC contract with the core                                                                        |
 
 The [Project Tree](PROJECT_TREE.md) has the full annotated tree. Most `src/lib` units and engines have their own `README.md` next to the code.
 

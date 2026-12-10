@@ -8,7 +8,7 @@ It is server-only (`import "server-only"`). The browser never imports it: client
 
 ## 🔎 Where it's called
 
-`sendToCore()` in `src/lib/infra-grpc/rest-client.ts` is the one offline / live switch. With `isStaticMode()` it calls `mockCore(path, body)` instead of `fetch`, and copies the reply as if it came over the wire. Everything around it runs as it does live: `toCoreRequest` builds the body, `coreReplySchema` checks the reply, `flattenCoreData` flattens it. Offline, `dispatch()` sends every service (any `servicePath`) to the mock.
+`sendToCore()` in `src/lib/infra-core/rest-client.ts` is the one offline / live switch. With `isStaticMode()` it calls `mockCore(path, body)` instead of `fetch`, and copies the reply as if it came over the wire. Everything around it runs as it does live: `toCoreRequest` builds the body, `coreReplySchema` checks the reply, `flattenCoreData` flattens it. Offline, `dispatch()` sends every service (any `servicePath`) to the mock.
 
 | Path           | Handler        | File               | Answers                                                                                                                      |
 | -------------- | -------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |

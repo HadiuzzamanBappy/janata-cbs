@@ -1,7 +1,7 @@
 ---
 
 name: cbs-form-and-record-lifecycle
-description: Use this skill when building or refactoring dynamic GMC forms, form fields, record state mutations, delta calculations, or form submit and commit flows.
+description: Use this skill when building or refactoring dynamic config-driven forms, form fields, record state mutations, delta calculations, or form submit and commit flows.
 ---
 
 # CBS Form & Record Lifecycle Runbook
@@ -25,30 +25,27 @@ Banking forms are never hand-coded. The core sends a **Model Config** (data sche
 ## 3. Saving
 
 ```typescript
-import { computeDelta } from "@/lib/cbs-record";
+import { useRecordLifecycle } from "@/components/cbs-screen";
 
-const { sendMutation } = useIdempotentSend();
+const { commit, hold } = useRecordLifecycle({
+  payloads: cbs.model(modelCode),
+  title,
+  origin /* … */,
+});
 
-const delta =
-  screenMode === CbsRecordFunction.INPUT && Object.keys(baseSnapshot).length > 0
-    ? computeDelta(baseSnapshot, values).modifiedFields // amend: changed fields only
-    : values; // new record: everything
-const commitData = Object.keys(delta).length > 0 ? delta : values;
-
-await executeTransaction(targetId, () =>
-  sendMutation(cbs.model(modelCode).save(commitData, { recordId: targetId })),
-); // on success: broadcastRecordMutation(modelCode, targetId), reset, back to IDLE
+await commit(recordId, values); // PUT + N (new) or U (loaded), the whole record; then re-read with S (VIEW)
+await hold(recordId, values); // PUT + H, the whole draft; then re-read with I (EDIT goes on)
 ```
 
 This is `useFormMutations` (`src/features/operations/forms/hooks/use-form-mutations.ts`). Reuse it rather than writing another save path.
 
 - Validate before saving with `validateValues(spec, values)` from `@/lib/cbs-form-spec`, and surface the errors in the validation checklist (`focusFormField` jumps to the field).
-- After a successful operational save, `useFormMutations` broadcasts the mutation, resets the form and returns to `IDLE`. Designer screens that stay on the record (for example `use-fc-actions.ts`) call `rebaseline()` instead, so the saved values become the new baseline.
-- Record IDs come from the operator or from the core (`getNewId()` / `GNI`), never from a timestamp.
+- After a successful action, `useRecordLifecycle` (`@/components/cbs-screen`, shared by `OpsForm` and every designer) runs the screen's `onSuccess` (broadcast) and re-reads the record: with `S` (VIEW) after a save or action, with `I` (EDIT goes on) after Hold. The re-read becomes the new baseline.
+- Record IDs come from the operator or from the core (`getNewId()`, `GET` + `ID`), never from a timestamp.
 
 ## 4. Lifecycle
 
-`PUT` → `UA` (pending) → `AUT` → `AU` (live); `HLD` → held; `DEL` removes an unauthorized record; `REV` reverses a live one. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
+`PUT` + `N` / `U` → `UA` (pending) → `PUT` + `A` → `AU` (live); `PUT` + `H` → `HLD` (held); `DEL` + `D` drops a pending copy or deletes a live record; `REV` + `R` rejects a pending copy or reverses a live one. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
 
 > [!WARNING]
 > Offline (`DATA_SOURCE=static`), the mock writes every mutation straight into `LIVE` and never fills history or the deleted bucket (`mock/db/README.md`). Don't treat offline behaviour as proof of the real lifecycle.

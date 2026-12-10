@@ -7,7 +7,7 @@ The gates, invariants and architecture map are in `AGENTS.md`. This file holds t
 Zero legacy applies **inside the code**: no shims, deprecated aliases, fallback wrappers, dual params or obsolete types. Update every call site in the same change. Three things outlive a deploy and must stay compatible or ship a one-time migration. **Flag any change to them to the owner before merging:**
 
 1. **Persisted browser data**: shapes written through `cbsStorage` and the persisted stores (`WorkbenchTab.formData` / `baseline`, session state, staged popup drafts).
-2. **Core wire contract**: `proto/service.proto`, request types, control names, record field names.
+2. **Core wire contract**: the REST `{ context, data }` body, request types, control names, record field names.
 3. **Operator-facing addresses**: command strings and aliases (`MD`, `ACCOUNT I 1001`), menu commands, `/screen/...` URLs.
 
 ## 2. Domain rules
@@ -25,7 +25,7 @@ Zero legacy applies **inside the code**: no shims, deprecated aliases, fallback 
 
 - **Keystroke Decoupling**: Keystrokes never re-render the workbench. Form values live in one place: `useCbsPersistence` holds `formData` for the screen, so a keystroke re-renders the form only, and it writes `formData` and `isDirty` to the tab debounced by 400 ms.
 - **Immutable State**: Never mutate record state or nested objects in-place. All updates must be immutable to preserve Zustand selector memoization and `diffRecord` delta tracking.
-- **Hydration Safety**: Browser storage (`cbsStorage`) and window APIs are accessed only after mount (client-only), ensuring zero Next.js SSR hydration mismatches. Infrastructure modules (`@grpc/*`, `ioredis`) remain sealed behind `"server-only"`.
+- **Hydration Safety**: Browser storage (`cbsStorage`) and window APIs are accessed only after mount (client-only), ensuring zero Next.js SSR hydration mismatches. Infrastructure modules (`@/lib/infra-core`, `ioredis`) remain sealed behind `"server-only"`.
 
 ## 4. Naming & UI
 
@@ -39,4 +39,4 @@ The rules are in `AGENTS.md` §1 (DRY, zero legacy, dead code, magic strings, ID
 1. **No duplicate logic**: never compute `isReadOnly` or maker ≠ checker inline (`@/lib/cbs-access`), never diff records by hand (`evaluateDirty` / `computeDelta`), never add raw `keydown` listeners (`useCbsHotkeys` / `useHotkeys`).
 2. **Zero legacy stops at §1**: the compatibility boundaries above are the only exception. There, old shapes stay readable or get a one-time migration.
 3. **Magic strings** include sets of modes: build them from `@/types` enums, not inline arrays.
-4. **IDs**: if `GNI` allocation fails with no candidate, return `""`. UI-only keys use `generateClientToken()` and are never sent as record IDs.
+4. **IDs**: if new ID allocation (`GET` + `ID`) fails with no candidate, return `""`. UI-only keys use `generateClientToken()` and are never sent as record IDs.

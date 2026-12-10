@@ -19,7 +19,7 @@ The Janata CBS Workbench is a presentation layer and Backend-For-Frontend (BFF) 
 
 | Day       | Focus Areas                                           | Phases      | Core Objective                                                                                                                          |
 | :-------- | :---------------------------------------------------- | :---------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| **Day 1** | **Foundations, Wire Protocols, BFF & Banking Rules**  | Phases 1–5  | Master layer boundaries, Zod contracts, server security, gRPC/Redis infra, and headless banking logic (RIDASHL & Four-Eyes).            |
+| **Day 1** | **Foundations, Wire Protocols, BFF & Banking Rules**  | Phases 1–5  | Master layer boundaries, Zod contracts, server security, REST core/Redis infra, and headless banking logic (RIDASHL & Four-Eyes).       |
 | **Day 2** | **State, UI Engines, Multi-Window Shell & Simulator** | Phases 6–12 | Master Zustand context stores, dynamic Form & Inquiry engines, detached popups, drag-and-drop designers, and offline mock verification. |
 
 ```mermaid
@@ -148,14 +148,13 @@ pnpm verify:schemas
 
 **Files to Inspect:**
 
-- `proto/service.proto`
-- `src/lib/infra-grpc/generated/`
-- `src/lib/data-parsers/` (`inquiry-parser.ts`, `form-config-parser.ts`, `model-config-parser.ts`, `menu-parser.ts`)
+- `src/lib/infra-core/rest-client.ts` (the REST `{ context, data }` body)
+- `src/lib/data-parsers/` (`core-record-parser.ts`, `inquiry-rows-parser.ts`, `form-config-parser.ts`, `model-config-parser.ts`, `menu-designer-parser.ts`)
 - `src/lib/cbs-client/` (`payloads/`, `transport/proxy-client.ts`, `client.ts`)
 
 #### 1. What This Subsystem Does
 
-- `proto/service.proto`: Defines the gRPC Protobuf contract with the Java core. Generated code in `src/lib/infra-grpc/generated/` must never be hand-edited (regenerate via `pnpm proto:gen`).
+- `rest-client.ts`: The one place that builds the REST request for the Java core (`toCoreRequest`) and flattens its reply (`flattenCoreData`).
 - `data-parsers`: Normalizes raw core banking responses into clean, typed UI models. Handles legacy field conventions (such as `1_1` sub-indexes) in one place.
 - `cbs-client`: Typed frontend request client. All UI components call `cbs.send(payload)` or `cbsAuth.*`. Direct `fetch()` calls in components or hooks are forbidden.
 
@@ -166,19 +165,19 @@ pnpm verify:schemas
 
 #### 3. Red Flags & Anti-Patterns to Audit
 
-| Anti-Pattern                                | Why It Is Dangerous                                                                | Correct Industry Pattern                                                        |
-| :------------------------------------------ | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
-| Hand-editing `generated/` Protobuf files    | Any regeneration with `pnpm proto:gen` will overwrite manual edits.                | Modify `proto/service.proto` and run `pnpm proto:gen`.                          |
-| Direct `fetch()` inside a component or hook | Bypasses CSRF protection, error normalization, idempotency, and session injection. | Use `cbs.send(...)` from `@/lib/cbs-client`.                                    |
-| Throwing raw unhandled exceptions in UI     | Leads to unhandled React error boundary crashes.                                   | Use structured result objects `{ success: boolean, data?: T, error?: string }`. |
-| Using `z.looseObject` on client input       | Accepts arbitrary or tampered fields (e.g. `selectFieldType`) from the browser.    | Keep boundary schema strict; transform/enrich payloads on the server proxy.     |
+| Anti-Pattern                                   | Why It Is Dangerous                                                                | Correct Industry Pattern                                                        |
+| :--------------------------------------------- | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
+| Building the core body outside `toCoreRequest` | Two places to keep in step with the core's contract; one drifts.                   | Change `toCoreRequest` in `src/lib/infra-core/rest-client.ts`.                  |
+| Direct `fetch()` inside a component or hook    | Bypasses CSRF protection, error normalization, idempotency, and session injection. | Use `cbs.send(...)` from `@/lib/cbs-client`.                                    |
+| Throwing raw unhandled exceptions in UI        | Leads to unhandled React error boundary crashes.                                   | Use structured result objects `{ success: boolean, data?: T, error?: string }`. |
+| Using `z.looseObject` on client input          | Accepts arbitrary or tampered fields (e.g. `selectFieldType`) from the browser.    | Keep boundary schema strict; transform/enrich payloads on the server proxy.     |
 
 > [!IMPORTANT]
 > **Active Audit Case Study: Inquiry Redundant Data & Page Sizing**  
 > In recent commit `ed2c15a1` (`chore(inquiry-extra):revised the inq payload added redundant data passing`), two architectural drifts occurred:
 >
 > 1. **Schema Boundary Weakening:** Changing `inquiryOperatorCriterionSchema` from `.strict()` to `.looseObject()` in `src/lib/data-schemas/inquiry-config-schema.ts` allows the browser to send arbitrary keys (failing `verify:schemas` test 10d). If backend microservices require the field name duplicated as a direct key (e.g. `{ selectFieldName: "ACCOUNT.NO", "ACCOUNT.NO": "1002345" }`), this transformation belongs in `src/app/api/_lib/inquiry.ts` before dispatching to the core, rather than relaxing trust at the API boundary.
-> 2. **Inquiry Page Cap vs. Client Pagination:** Changing `perPage: INQUIRY_MAX_ROWS` (5000) to `perPage: inquiryPageSize(info)` (30) in `src/app/api/_lib/inquiry.ts` causes `verify:grpc` test 5.1 to fail. Janata CBS uses client-side pagination in `useInquiryPagination`; clamping the envelope fetch to 30 rows at the BFF restricts the total record set retrieved for the browser table.
+> 2. **Inquiry Page Cap vs. Client Pagination:** Changing `perPage: INQUIRY_MAX_ROWS` (5000) to `perPage: inquiryPageSize(info)` (30) in `src/app/api/_lib/inquiry.ts` causes `verify:core` test 5.1 to fail. Janata CBS uses client-side pagination in `useInquiryPagination`; clamping the envelope fetch to 30 rows at the BFF restricts the total record set retrieved for the browser table.
 
 #### 4. Audit Exercise & Command
 
@@ -200,8 +199,8 @@ pnpm verify:client
 - `src/app/api/session/route.ts`
 - `src/app/api/change-password/route.ts`
 - `src/app/api/cache/route.ts`
-- `src/lib/infra-grpc/dispatch.ts`
-- `src/lib/infra-grpc/client.ts`
+- `src/lib/infra-core/dispatch.ts`
+- `src/lib/infra-core/client.ts`
 - `src/lib/infra-redis/cache.ts`
 - `src/lib/infra-redis/redis-client.ts`
 
@@ -215,9 +214,9 @@ The Backend-for-Frontend (BFF) layer is the security gatekeeper:
   2. Parses request body with `cbsWirePayloadSchema.safeParse()`.
   3. Verifies user record rights (`verifyUserRecordAccess`) and clearance levels.
   4. Injects authenticated `userId` and `branchCode` from the server session (ignores any client-submitted identity).
-  5. Checks Redis read-through cache for deterministic queries (`INQ`, `MODEL`, `CONFIG`).
-  6. Dispatches to Java core (gRPC) or mock simulator (`DATA_SOURCE=static`).
-  7. Decodes response once and invalidates related cache entries on mutations.
+  5. Checks Redis read-through cache for deterministic queries (`GET` + `S` on a spec table).
+  6. Dispatches to the Java core over REST or the mock simulator (`DATA_SOURCE=static`).
+  7. Parses inquiry rows once and invalidates related cache entries on mutations.
 
 #### 2. Next.js 16 App Router Invariants
 
@@ -229,12 +228,12 @@ The Backend-for-Frontend (BFF) layer is the security gatekeeper:
   const sessionToken = cookieStore.get("cbs_session")?.value;
   ```
 
-- **`"server-only"` Enforcement:** Files touching `@grpc/grpc-js` or `ioredis` import `"server-only"` at the top line to prevent bundling backend code into the client.
+- **`"server-only"` Enforcement:** Files touching the core transport or `ioredis` import `"server-only"` at the top line to prevent bundling backend code into the client.
 
 #### 3. Audit Exercise & Command
 
 ```bash
-pnpm verify:grpc
+pnpm verify:core
 pnpm verify:redis
 ```
 
@@ -508,7 +507,7 @@ Use this checklist to track your progress as you complete each phase:
 - [ ] **Day 1 / Phase 1:** Invariants, Ranks & Tooling verified (`pnpm verify:layers`)
 - [ ] **Day 1 / Phase 2:** Domain Schemas & Zod validation audited (`pnpm verify:schemas`)
 - [ ] **Day 1 / Phase 3:** Client Wire Protocol & Parsers audited (`pnpm verify:parsers`, `pnpm verify:client`)
-- [ ] **Day 1 / Phase 4:** Server Proxy, Auth & `"server-only"` boundary audited (`pnpm verify:grpc`, `pnpm verify:redis`)
+- [ ] **Day 1 / Phase 4:** Server Proxy, Auth & `"server-only"` boundary audited (`pnpm verify:core`, `pnpm verify:redis`)
 - [ ] **Day 1 / Phase 5:** Headless Banking Rules & Four-Eyes audited (`pnpm verify:access`, `pnpm verify:record`, `pnpm verify:command`, `pnpm verify:logger`, `pnpm verify:utils`)
 - [ ] **Day 2 / Phase 6:** Zustand 5 Context Stores & Performance audited
 - [ ] **Day 2 / Phase 7:** Dynamic Form Presentation Engine audited (`pnpm verify:form-spec`)

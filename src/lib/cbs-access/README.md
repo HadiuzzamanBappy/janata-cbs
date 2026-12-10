@@ -1,6 +1,6 @@
 # 🔐 CBS Access Control & Capabilities (`@/lib/cbs-access`)
 
-Layer L2: the pure rules that decide what a user may do with a record, from their **RIDASHL** rights, the record's status, the screen mode and the **Four-Eyes** (maker-checker) principle. It has no React and no store, so the same code runs in the UI, in `/api/proxy` and in `scripts/verify`.
+Layer L2: the pure rules that decide what a user may do with a record: their rights (one per record function, 1:1) and the **Four-Eyes** (maker-checker) principle. It has no React and no store, so the same code runs in the UI, in `/api/proxy` and in `scripts/verify`.
 
 The React wrapper is `useCbsAccess()` in `src/hooks/use-cbs-access.ts`. It fills the user from `useSessionStore` and memoizes the result.
 
@@ -8,49 +8,41 @@ The React wrapper is `useCbsAccess()` in `src/hooks/use-cbs-access.ts`. It fills
 
 ## 📦 Files
 
-| File               | Exports                                                                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `record-guard.ts`  | `evaluateCbsAccess(context)`: the single evaluator. `resolveRecordStatus(audit, mode)`: the effective status it reads. `isRecordEditable(mode)`: a designer field is editable only in Input (`I`) mode.                        |
-| `accessibility.ts` | `verifyUserRecordAccess(user, requestType, recordFunction)`: the server-side rights gate. `verifyZeroAuthAccess(user, requestType, authLevel)`: a level-0 mutation also needs `A`. `hasAccessibilityRight(granted, required)`. |
-| `types.ts`         | `CbsAccessContext` (input) and `CbsAccessResult` (output)                                                                                                                                                                      |
+| File                | Exports                                                                                                                                                                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `record-actions.ts` | `RECORD_ACTIONS`: every button of a form (its state, right, open function, Four-Eyes). `CBS_RECORD_ACTION`, `recordActionRow(action)`, `recordActionRight(row, origin)` (Commit needs `N` for a new record, `U` otherwise).                           |
+| `record-guard.ts`   | `evaluateCbsAccess(context)`: the single evaluator. `isRecordMaker`, `FOUR_EYES_REASON`, `NO_MAKER_REASON`. `resolveRecordStatus(audit, origin)`: the status to show. `isRecordEditable(mode)`: fields are editable only in `EDIT`.                   |
+| `accessibility.ts`  | `verifyUserRecordAccess(user, requestType, recordFunction)`: the server-side rights gate. `verifyZeroAuthAccess(user, requestType, authLevel)`: a level-0 mutation also needs `A`. `isAuthorizeRequest`, `isReverseRequest`, `hasAccessibilityRight`. |
+| `types.ts`          | `CbsAccessContext` (input) and `CbsAccessResult` (output)                                                                                                                                                                                             |
 
 ---
 
-## 🏛️ Rules evaluated by `evaluateCbsAccess()`
+## 🏛️ Rights, 1:1
 
-| Capability     | Needs right | And the record must be                                                                | Never in `IDLE` |
-| -------------- | ----------- | ------------------------------------------------------------------------------------- | --------------- |
-| `canSee`       | `S`         | —                                                                                     |                 |
-| `canInput`     | `I`         | —                                                                                     |                 |
-| `canDelete`    | `D`         | `D` mode on `UA` or `AU`, or Authorize mode on the maker's own `UA` (withdraw)        | ✓               |
-| `canHold`      | `H`         | anything except `AU`                                                                  | ✓               |
-| `canAuthorize` | `A`         | `UA`, **and** the user is not the record's inputter                                   | ✓               |
-| `canReverse`   | `R`         | `AU`, or `UA` in Authorize mode (the checker rejects the request with the same `REV`) | ✓               |
-| `canList`      | `L`         | —                                                                                     |                 |
+Each record function is its own right: `S` See, `I` Input (open to edit, the maker), `L` List, `ID` New ID, `Q` Query, `N` Insert only, `U` Update, `M` Upsert, `H` Hold, `A` Authorize (the checker), `D` Delete, `R` Reverse. A request needs exactly the right of the function it sends; there is no mapping and no fallback right.
 
-Flags:
+## 🧭 The buttons: `RECORD_ACTIONS`
 
-- **`isFourEyesViolation`**: the user ID equals the record's inputter (compared trimmed and case-insensitive). It forces `canAuthorize = false`.
-- **`isReadOnly`**: the form is locked in modes `S`, `H`, `A`, `D` and `R`, and whenever the user lacks `I`.
-- **`isViewOnly`**: modes `S` and `A` only. The action bar disables Commit, Validate and Hold there.
+A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT; the core locks the record), `A`, `D` or `R` (VIEW, the copy that action works on).
 
-`getDisableReason(fn)` returns the sentence to show when an action is disabled, or `null` if it's enabled. For Four-Eyes it returns:
+| State  | Button    | Sends                                    | Needs right | Four-Eyes |
+| ------ | --------- | ---------------------------------------- | ----------- | --------- |
+| `IDLE` | Amend     | `GET` + `I` → `EDIT`                     | `I`         |           |
+| `IDLE` | Load      | `GET` + `S` → `VIEW`                     | `S`         |           |
+| `IDLE` | Find      | `GET` + `L`; the pick opens with `I`     | `L`         |           |
+| `IDLE` | New ID    | `GET` + `ID` → `EDIT`, a new record      | `ID`        |           |
+| `VIEW` | Edit      | `GET` + `I` → `EDIT`                     | `I`         |           |
+| `VIEW` | Authorize | `PUT` + `A`                              | `A`         | ✓         |
+| `VIEW` | Reverse   | `REV` + `R` (a reject on a pending copy) | `R`         | ✓         |
+| `VIEW` | Delete    | `DEL` + `D`                              | `D`         |           |
+| `EDIT` | Commit    | `PUT` + `N` (new) or `U`, whole record   | `N` or `U`  |           |
+| `EDIT` | Hold      | `PUT` + `H`, the whole draft             | `H`         |           |
+| `EDIT` | Validate  | nothing (local check)                    | —           |           |
+| both   | Return    | nothing (back to `IDLE`)                 | —           |           |
 
-> _"Four-Eyes Compliance: The Maker/Inputter cannot authorize or reverse their own transaction."_
+`evaluateCbsAccess()` enables a button by its right, then Four-Eyes: Authorize and Reverse are disabled for the record's maker (`FOUR_EYES_REASON`) and for a record that names no maker (`NO_MAKER_REASON`), as the proxy refuses both. **The record status never enables or disables a button**: the core answers whether the action is allowed on that record, and the screen shows its answer. `getDisableReason(action)` returns the sentence for the button's tooltip, or `null` when it is enabled. `isReadOnly` is true unless the form is in `EDIT`.
 
-### The record's status: `resolveRecordStatus(audit, mode?)`
-
-The core mostly sends `recStatus: ""`, so the status these rules read is worked out once, by `resolveRecordStatus`, and the screen scaffold, the audit panel and every Authorize/Reverse choice use it. First match wins:
-
-| The audit                                 | Status                                    |
-| ----------------------------------------- | ----------------------------------------- |
-| has a `recStatus`                         | that status                               |
-| is missing or empty, in Input (`I`) mode  | `NEW` (an entry never saved)              |
-| has an empty status, in Authorize (`A`)   | `UA` (the core answered the pending read) |
-| has an empty status and a `recAuthorizer` | `AU`                                      |
-| anything else                             | `""` (unknown: the strictest rules apply) |
-
-Inquiry result rows are live data, so their row actions resolve without a mode. The proxy and the core remain the authority: a wrong action is refused there whatever the screen shows.
+`resolveRecordStatus(audit, origin)` gives the status to **show** (badge, audit panel): the status the core sent, `NEW` for a record never saved, otherwise `""`.
 
 ---
 
@@ -65,47 +57,51 @@ It then calls `verifyZeroAuthAccess(currUser, body.requestType, body.authLevel)`
 
 **Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `PUT` + `A`) and every reverse (`isReverseRequest`: `REV` + `R`; a reject of a pending record or a reversal of a live one), the proxy reads the record first, once, with the action's own function (`GET` + `A` before an authorize, `GET` + `R` before a reverse; the core returns the copy the action works on) and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a record it can't read is refused, and one that names no maker gets **409**. Whether the action is allowed on that copy is the core's answer. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
 
-> [!IMPORTANT]
-> Record-status rules (Delete in `D` mode on `UA` or `AU` (or by the maker on their own `UA` in Authorize mode), Reverse on `AU` or, as a reject, on `UA` in Authorize mode) are still enforced only in the UI by `evaluateCbsAccess()`. On the server they depend on the Java core.
-
 ---
 
 ## 🚀 Usage
 
-In components, through the hook (this is what `src/lib/cbs-screen/action-bar.ts` and the screen header consume):
+In components, through the hook (the screen header's toolbar consumes it):
 
 ```tsx
 import { useCbsAccess } from "@/hooks";
-import { CbsRecordFunction } from "@/types";
+import { CBS_RECORD_ACTION } from "@/lib/cbs-access";
 
-const access = useCbsAccess({ recordStatus, recordInputter, mode });
+const access = useCbsAccess({ recordInputter, recordOrigin, mode });
 
-// ActionBtn (src/components/cbs-screen/header/action-btn.tsx) shows `reason` in a Tooltip when disabled
-<ActionBtn
-  enabled={access.canAuthorize}
-  reason={access.getDisableReason(CbsRecordFunction.AUTHORIZE) ?? undefined}
-  defaultTooltip="Authorize Record (✓✓)"
-  onClick={onAuthorize}
->
-  <CheckCheck className="size-3.5" />
-</ActionBtn>;
+const enabled = access.can(CBS_RECORD_ACTION.AUTHORIZE);
+const reason = access.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE); // shown in a <Tooltip> when disabled
 ```
 
 Without React (route handlers, verification scripts):
 
 ```typescript
-import { evaluateCbsAccess } from "@/lib/cbs-access";
-import { CbsRecordFunction, CbsRecordStatus } from "@/types";
+import { CBS_RECORD_ACTION, evaluateCbsAccess } from "@/lib/cbs-access";
+import { CBS_VIEW_MODE, CbsRecordFunction } from "@/types";
 
 const access = evaluateCbsAccess({
   userId: "CHECKER01",
   recordInputter: "MAKER01",
-  recordStatus: CbsRecordStatus.UA,
-  mode: CbsRecordFunction.AUTHORIZE,
+  mode: CBS_VIEW_MODE,
   grantedRights: Object.values(CbsRecordFunction),
 });
-// access.canAuthorize === true, access.isFourEyesViolation === false
+// access.can(CBS_RECORD_ACTION.AUTHORIZE) === true, access.isFourEyesViolation === false
 ```
+
+---
+
+## ➕ Extending
+
+**A new record function:**
+
+1. Add it to `CbsRecordFunction` (`src/types/access.ts`).
+2. Add it to its request type in `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`); the wire schema and `verifyUserRecordAccess` read that table.
+3. Add a factory method in `src/lib/cbs-client/payloads/base-model.ts` and its `data` in `toCoreRequest` (`src/lib/infra-core/rest-client.ts`).
+4. If a button sends it, add a row to `RECORD_ACTIONS`.
+
+Its right exists by itself, 1:1: nothing else to map.
+
+**A new button:** one row in `RECORD_ACTIONS`: the state that shows it, the right it needs, the function it opens the record with (if it opens one) and whether Four-Eyes applies. No enabled-when rule on the record status: the core answers.
 
 ---
 

@@ -41,8 +41,8 @@ In an enterprise banking system, data corruption and security breaches originate
   > **Met.** Before every authorize, `/api/proxy` reads the pending record and refuses with 403 when the session user is its maker (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). It fails closed: a record it can't read, or one that names no maker, is refused too.
 ### 1.3 Strict Server-Side Boundary (`"server-only"`)
 
-- [ ] **Driver Isolation**: Packages dealing with transport and databases (`@grpc/grpc-js`, `ioredis`, internal network endpoints, secrets) must remain strictly server-side and import `"server-only"`.
-- [ ] **Client Immunity**: The browser bundle must never import or pack backend proto stubs or Redis connection instances.
+- [ ] **Driver Isolation**: Packages dealing with transport and databases (`@/lib/infra-core`, `ioredis`, internal network endpoints, secrets) must remain strictly server-side and import `"server-only"`.
+- [ ] **Client Immunity**: The browser bundle must never import or pack the core transport or Redis connection instances.
 
 ### 1.4 Cross-Window & Multi-Tab Isolation
 
@@ -131,7 +131,7 @@ Complex, heavily nested code obscures bugs. Prefer simple, declarative, readable
 
 ### 5.2 Single-Pass Processing (No Redundant Passes)
 
-- [ ] **Protobuf Decode**: Decode response envelopes **once** in the BFF proxy (`decodeResponse`). Client parsers consume already-decoded objects.
+- [ ] **Reply Flattening**: Flatten core replies **once** on the server (`flattenCoreData` in `rest-client.ts`). Client parsers consume flat records.
 - [ ] **Inquiry Parsing**: Parse inquiry table records **once** in the BFF proxy. The client receives clean domain rows.
 - [ ] **Notification Deduplication**: Network/mutation errors must toast **once** at the transport layer (`proxy-client.ts`). Avoid catching and re-toasting the same error in UI hooks.
 

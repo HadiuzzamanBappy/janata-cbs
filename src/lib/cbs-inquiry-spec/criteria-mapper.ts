@@ -29,7 +29,7 @@ export function buildDefaultCriteria(fields: readonly INQSelectField[] = []): Fi
 }
 
 /**
- * The operator's filter values as the browser sends them (`data.queryString` of INQ): one entry per
+ * The operator's filter values as the browser sends them (`data.queryString` of GET + Q): one entry per
  * configured filter that has a value, in config order, with a locked operand kept as configured.
  * Keys that aren't a configured filter are never sent. Branch and fixed selection are not here:
  * `/api/proxy` adds them from the saved inquiry (`composeInquiryQuery`).

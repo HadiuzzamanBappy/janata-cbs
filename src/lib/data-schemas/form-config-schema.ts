@@ -1,6 +1,6 @@
 /**
  * @fileoverview Data schemas for CBS Form Configuration (SC_FORM_CONFIG).
- * Defines the master form configuration entity, routine hooks, and GFC wire contracts.
+ * Defines the master form configuration entity, routine hooks, and its wire contracts.
  * Layout nodes (containers, sections) are canonically defined in form-engine-schema.
  *
  * @module lib/data-schemas/form-config-schema
@@ -64,7 +64,7 @@ export type FormConfigRecord = z.infer<typeof formConfigRecordSchema>;
 export type StoredFormConfigRecord = z.input<typeof formConfigRecordSchema>;
 
 /* ========================================================================== */
-/* 3. SAVE RULES (SFC): what may be written to CONFIG.FORM                    */
+/* 3. SAVE RULES (PUT): what may be written to CONFIG.FORM                    */
 /* ========================================================================== */
 
 const ROUTINE_GROUPS = [
@@ -94,9 +94,9 @@ function isValidRegex(pattern: string): boolean {
 }
 
 /**
- * The record schema plus the designer's save rules. Reads (GFC) stay on `formConfigRecordSchema`,
+ * The record schema plus the designer's save rules. Reads (GET) stay on `formConfigRecordSchema`,
  * so a stored layout that predates a rule still loads. Used by the FORM.CONFIG designer before
- * saving and by `/api/proxy` on every SFC.
+ * saving and by `/api/proxy` on every save (PUT) to CONFIG.FORM.
  */
 export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ctx) => {
   const issue = (path: (string | number)[], message: string) =>

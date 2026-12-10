@@ -15,7 +15,7 @@ The suite list and what each one covers live in `AGENTS.md` §2. This runbook co
 | any import or a new file               | `verify:layers`                                                                 |
 | `lib/cbs-access`, action bars          | `verify:access`, `verify:screen`                                                |
 | commands, aliases, the registry        | `verify:command`                                                                |
-| `lib/cbs-client`, the proxy, `infra-*` | `verify:client`, `verify:grpc`, `verify:redis`, `verify:parsers` + `verify:api` |
+| `lib/cbs-client`, the proxy, `infra-*` | `verify:client`, `verify:core`, `verify:redis`, `verify:parsers` + `verify:api` |
 | forms, specs, deltas                   | `verify:form-spec`, `verify:record`                                             |
 | inquiries                              | `verify:inquiry`                                                                |
 | `mock/`                                | `verify:mock`                                                                   |

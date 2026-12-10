@@ -197,7 +197,7 @@ const inquiryOperatorCriterionSchema = z
 export type InquiryOperatorCriterion = z.infer<typeof inquiryOperatorCriterionSchema>;
 
 /**
- * `data` of an INQ request. The browser sends the inquiry ID (`recordId`) and the operator's
+ * `data` of an inquiry search (GET + Q). The browser sends the inquiry ID (`recordId`) and the operator's
  * filters only: `/api/proxy` resolves the controller, service, fixed selection, branch and row
  * cap from the saved inquiry, so none of them can be chosen by the browser.
  */

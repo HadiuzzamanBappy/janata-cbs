@@ -1,5 +1,6 @@
 import "server-only";
 
+import { mockCore } from "@mock/core";
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
 import { flattenCoreData } from "@/lib/data-parsers";
 import {
@@ -10,6 +11,7 @@ import {
   type LoginInput,
 } from "@/lib/data-schemas";
 import { CbsCorePath, CbsRecordFunction, isCbsMutationRequest } from "@/types";
+import { isStaticMode } from "./client";
 
 /** A REST microservice that couldn't be reached or didn't answer with a CBS envelope. */
 export class RestTransportError extends Error {
@@ -85,11 +87,18 @@ const targetName = (service: string): string =>
 
 const CORE: CoreTarget = { name: targetName(DEFAULT_SERVICE), url: serverConfig.core.url };
 
+/** The offline core's answer, as if it came over the wire (a copy, so no caller shares its tables). */
+function postToMock(path: CbsCorePath, body: unknown): PostedJson {
+  const reply = structuredClone(mockCore(path, structuredClone(body)));
+  return { httpStatus: reply.statusCode, json: reply };
+}
+
 /**
  * `POST {base URL}{path}` with the bearer token and the `CORE_TIMEOUT_MS` deadline: the one
- * function every call to the core or a microservice goes through. The reply must be the core's
- * envelope, else a 502. A bare HTTP 401 or 403 keeps its status: on a 401 `/api/proxy` ends the
- * session, so the operator signs in again instead of keeping a token the core refuses.
+ * function every call to the core or a microservice goes through, and the one offline / live
+ * switch (`DATA_SOURCE=static` answers from `mockCore`). The reply must be the core's envelope,
+ * else a 502. A bare HTTP 401 or 403 keeps its status: on a 401 `/api/proxy` ends the session, so
+ * the operator signs in again instead of keeping a token the core refuses.
  */
 async function sendToCore(
   path: CbsCorePath,
@@ -98,7 +107,9 @@ async function sendToCore(
   target: CoreTarget = CORE,
 ): Promise<CoreReply> {
   const { timeoutMs } = serverConfig.core;
-  const posted = await postJson(target.name, `${target.url}${path}`, body, token, timeoutMs);
+  const posted = isStaticMode()
+    ? postToMock(path, body)
+    : await postJson(target.name, `${target.url}${path}`, body, token, timeoutMs);
   const reply = coreReplySchema.safeParse(posted.json);
   const { httpStatus } = posted;
   if (

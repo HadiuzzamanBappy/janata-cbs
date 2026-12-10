@@ -1,6 +1,5 @@
 import "server-only";
 
-import { mockDispatch } from "@mock/core";
 import { resolveService, SERVICES, serviceNameOf } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
 import {
@@ -8,6 +7,7 @@ import {
   type ApiStatus,
   apiStatusSchema,
   CBS_API_STATUS,
+  DEFAULT_SERVICE,
   type GrpcEnvelope,
 } from "@/lib/data-schemas";
 import { isStaticMode } from "./client";
@@ -46,16 +46,14 @@ function resolveCoreStatus(rawStatus: string): ApiStatus {
 
 /**
  * Dispatches a CBS envelope to the service named by `servicePath` (empty = the core) as a REST
- * `{ context, data }` request to its base URL + `/transaction`, or to mockDispatch when
- * DATA_SOURCE is "static". The reply comes back flat. An unregistered service fails with 503
- * and is never sent to the core.
+ * `{ context, data }` request to its base URL + `/transaction`. The reply comes back flat. An
+ * unregistered service fails with 503 and is never sent to the core. Offline (`DATA_SOURCE=static`)
+ * the mock core answers for every service.
  */
 export async function dispatch(envelope: GrpcEnvelope, token: string): Promise<ApiResponse> {
-  if (isStaticMode()) {
-    return mockDispatch(envelope);
-  }
-
-  const service = resolveService(envelope.servicePath);
+  const service = isStaticMode()
+    ? resolveService(DEFAULT_SERVICE)
+    : resolveService(envelope.servicePath);
   const request = `${envelope.requestType} ${envelope.recordFunction} ${envelope.controlName}`;
   if (!service) {
     const name = serviceNameOf(envelope.servicePath);

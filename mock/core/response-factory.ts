@@ -1,64 +1,36 @@
-import { type ApiResponse, CBS_API_STATUS } from "@/lib/data-schemas";
-import type { GrpcResponse } from "@/lib/infra-grpc/generated/service";
+import { CBS_API_STATUS, type CoreReply } from "@/lib/data-schemas";
 
-/**
- * Creates standard 200 SUCCESS response payload.
- */
-export function successResult<T = unknown>(data: T, message = "Success"): ApiResponse<T> {
+/** Statuses the mock answers with, as the core sends them. */
+export const MOCK_STATUS = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+} as const;
+
+/** A `SUCCESS` reply in the core's REST envelope; a write echoes its idempotency key. */
+export function coreSuccess(data: unknown, message: string, idempotencyKey?: string): CoreReply {
   return {
     status: CBS_API_STATUS.SUCCESS,
     statusCode: 200,
+    idempotencyKey: idempotencyKey ?? null,
     message,
-    errors: [],
     data,
+    errors: [],
     timestamp: new Date().toISOString(),
   };
 }
 
-/**
- * Creates standard 404 RECORD_NOT_FOUND response payload.
- */
-export function notFoundResult(message = "Record not found"): ApiResponse<null> {
+/** A refused request (`FAIL`), or `RECORD_NOT_FOUND` for a 404, as the core sends them. */
+export function coreFail(statusCode: number, message: string): CoreReply {
   return {
-    status: CBS_API_STATUS.RECORD_NOT_FOUND,
-    statusCode: 404,
-    message,
-    errors: [message],
-    data: null,
-    timestamp: new Date().toISOString(),
-  };
-}
-
-/**
- * Creates standard HTTP error response payload.
- */
-export function errorResult(statusCode: number, message: string): ApiResponse<null> {
-  return {
-    status: CBS_API_STATUS.ERROR,
+    status:
+      statusCode === MOCK_STATUS.NOT_FOUND ? CBS_API_STATUS.RECORD_NOT_FOUND : CBS_API_STATUS.FAIL,
     statusCode,
+    idempotencyKey: null,
     message,
-    errors: [message],
     data: null,
+    errors: [message],
     timestamp: new Date().toISOString(),
-  };
-}
-
-/**
- * Translates ApiResponse to canonical GrpcResponse.
- */
-export function toGrpcResponse(result: ApiResponse, idempotencyKey = ""): GrpcResponse {
-  return {
-    status: String(result.status),
-    statusCode: result.statusCode,
-    idempotencyKey: idempotencyKey || result.idempotencyKey || "",
-    message: result.message || "",
-    errors:
-      result.errors && result.errors.length > 0
-        ? [...result.errors]
-        : result.statusCode >= 400 && result.message
-          ? [result.message]
-          : [],
-    timestamp: result.timestamp,
-    data: (result.data as GrpcResponse["data"]) ?? undefined,
   };
 }

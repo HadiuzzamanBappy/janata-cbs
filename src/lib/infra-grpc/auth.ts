@@ -28,7 +28,7 @@ export interface LoginResult {
 
 /**
  * Universal authentication service for CBS core login and session creation. `restLogin` signs in
- * at the live core (`CORE_URL`) whatever `DATA_SOURCE` says.
+ * at the core (`CORE_URL`), or at the mock core with `DATA_SOURCE=static`.
  */
 export async function loginUser(input: LoginInput): Promise<LoginResult> {
   let res: CoreReply;

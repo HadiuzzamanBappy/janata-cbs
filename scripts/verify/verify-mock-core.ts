@@ -1,19 +1,17 @@
 /**
- * Automated Verification Suite for CBS Mock Core Engine & Database
+ * Automated Verification Suite for the Offline REST Core (@mock/core & @mock/db)
  *
- * Clean, single-test per core concept with explicit Input and Output visualization:
- * 1. Gateway Runtime Mode Switch (isStaticMode)
- * 2. Database Router Table Resolution (resolveTable)
- * 3. Operator Authentication & Session Minting (loginProcess)
- * 4. Metamodel Form Schema Introspection (GMC on MODEL.CONFIG, GFC)
- * 5. Navigation Menu Tree Hierarchy (GUM)
- * 6. Versioned Presentation Configuration (FORM.CONFIG)
- * 7. Tabular Inquiry Rows (INQ)
- * 8. Sequence ID Allocation (GNI)
- * 9. Key ID List & Wildcard Search (SBI)
- * 10. Single Record Read in View Mode (S / SEE)
- * 11. Maker-Checker Lifecycle Status Mutation (PUT -> UA; PUT + 'D' -> DEL)
- * 12. Full Unary gRPC Wire Envelope Dispatch (mockProcess)
+ * The mock answers the same paths and REST bodies as the core at CORE_URL; `sendToCore` calls it
+ * when DATA_SOURCE=static. Each case shows its Input and Output:
+ * 1. Table resolution (resolveTable: control, physical name, $UNA suffix)
+ * 2. Login and logout (/auth/login against SC_USER, the REST login reply; /auth/logout)
+ * 3. Reads (GET + S / A): one record as { recordId, record, auditData }; config records read
+ * 4. Lists (GET + L): IDS and RECORDS, paged, filtered by idQuery
+ * 5. New ID (GET + ID): next free ID, a typed candidate accepted or refused, user-defined IDs
+ * 6. Inquiry search (GET + Q): queryData with lowercase operators, $UNA reads unauthorized copies
+ * 7. Lifecycle: PUT N / U / H / A, DEL D, REV R, stamped from the request context
+ * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table
+ * 9. End to end through dispatch (static): flat replies the screens read, any servicePath
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-mock-core.ts
@@ -37,419 +35,330 @@ try {
 
 export {};
 
+interface TestCase {
+  title: string;
+  input: unknown;
+  output: unknown;
+  passed: boolean;
+}
+
+const testCases: TestCase[] = [];
+
+function recordTest(title: string, input: unknown, output: unknown, condition: boolean) {
+  testCases.push({ title, input, output, passed: condition });
+  const statusTag = condition ? "\x1b[32m✔ [PASS]\x1b[0m" : "\x1b[31m✖ [FAIL]\x1b[0m";
+  console.log(`\n${statusTag} ${title}`);
+  console.log(`       Input  : ${typeof input === "string" ? input : JSON.stringify(input)}`);
+  console.log(`       Output : ${typeof output === "string" ? output : JSON.stringify(output)}`);
+}
+
 async function runSuite() {
-  const { getMockProxyResponse, handleLogin, mockProcess } = await import("@mock/core");
+  // The env is read once, at start-up: offline mode before core-config loads
+  process.env.DATA_SOURCE = "static";
+  process.env.CACHE_ENABLED = "false";
+
+  const { mockCore } = await import("@mock/core");
   const { resolveTable } = await import("@mock/core/database-router");
-  const { CbsControlTable } = await import("@/types");
-
-  interface TestCase {
-    title: string;
-    input: unknown;
-    output: unknown;
-    passed: boolean;
-    error?: string;
-  }
-
-  const testCases: TestCase[] = [];
+  const { SC_USER } = await import("@mock/db");
+  const { parseAuthWirePayload, parseFormConfig, parseMNU } = await import("@/lib/data-parsers");
+  const { dispatch } = await import("@/lib/infra-grpc");
+  const { CbsCorePath } = await import("@/types");
 
   console.log("\n================================================================================");
-  console.log("             CBS MOCK CORE ENGINE & FIXTURE DATABASE VERIFICATION               ");
-  console.log("================================================================================");
-  console.log(" Target Environment : Pure In-Memory Mock Core Simulator (@mock/core & @mock/db)");
-  console.log(" Pattern            : Single Unique Test per Mock Core Function (0 Infra Coupling)");
+  console.log("             CBS OFFLINE REST CORE VERIFICATION (@mock/core & @mock/db)          ");
   console.log("================================================================================");
 
-  function recordTest(
-    title: string,
-    input: unknown,
-    output: unknown,
-    condition: boolean,
-    error?: string,
-  ) {
-    testCases.push({ title, input, output, passed: condition, error });
-    const statusTag = condition ? "\x1b[32m✔ [PASS]\x1b[0m" : "\x1b[31m✖ [FAIL]\x1b[0m";
-    console.log(`\n${statusTag} ${title}`);
-    console.log(`       Input  : ${typeof input === "string" ? input : JSON.stringify(input)}`);
-    console.log(`       Output : ${typeof output === "string" ? output : JSON.stringify(output)}`);
-    if (!condition && error) {
-      console.error(`       Error  : ${error}`);
-    }
-  }
-
-  try {
-    // 1. Database Router Table Resolution
-    const inputTable = "ACCOUNT";
-    const resolvedTable = resolveTable(inputTable);
-    const tableOut = {
-      physicalName: resolvedTable?.physicalName,
-      prefix: resolvedTable?.prefix,
-      totalRecords: resolvedTable?.getList().length,
-    };
-    recordTest(
-      "1. Database Router Table Resolution",
-      { controlName: inputTable },
-      tableOut,
-      resolvedTable?.physicalName === "AC_ACCOUNT",
-    );
-
-    // 2. Operator Authentication & Session Minting (Strict username + password)
-    const loginInput = { clientId: "WEB-CLIENT", username: "ZZ028459", password: "password123" };
-    const authRes = await handleLogin(loginInput);
-    const authData = authRes.data as Record<string, unknown> | undefined;
-
-    // Negative tests: wrong password and missing password must fail with 401
-    const wrongPassRes = await handleLogin({
-      clientId: "WEB-CLIENT",
-      username: "ZZ028459",
-      password: "wrong_password",
+  type Reply = ReturnType<typeof mockCore>;
+  const tx = (
+    requestType: string,
+    recordFunction: string,
+    controlName: string,
+    data: Record<string, unknown> = {},
+    context: Record<string, unknown> = {},
+  ): Reply =>
+    mockCore(CbsCorePath.TRANSACTION, {
+      context: {
+        controlName,
+        servicePath: "default",
+        requestType,
+        recordFunction,
+        userId: "MAKER01",
+        branchCode: "JB0001",
+        authLevel: 1,
+        channel: "web-client",
+        ...context,
+      },
+      data,
     });
-    const noPassRes = await handleLogin({
-      clientId: "WEB-CLIENT",
-      username: "ZZ028459",
-      password: "",
-    });
+  const dataOf = (reply: Reply) => (reply.data ?? {}) as Record<string, unknown>;
+  const auditOf = (reply: Reply) => (dataOf(reply).auditData ?? {}) as Record<string, unknown>;
 
-    const authOut = {
-      status: authRes.status,
-      statusCode: authRes.statusCode,
-      fullName: authData?.fullName,
-      accessibility: authData?.accessibility,
-      branchCode: authData?.branchCode,
-      hasToken: Boolean(authData?.token),
-      rejectsWrongPass: wrongPassRes.statusCode === 401,
-      rejectsEmptyPass: noPassRes.statusCode === 401,
-    };
-    recordTest(
-      "2. Operator Authentication & Session Minting",
-      { username: loginInput.username, password: "***" },
-      authOut,
-      authRes.statusCode === 200 &&
-        Array.isArray(authData?.accessibility) &&
-        authData.accessibility.includes("R") &&
-        wrongPassRes.statusCode === 401 &&
-        noPassRes.statusCode === 401,
-    );
+  // ── 1. Table resolution ──
+  const byControl = resolveTable("ACCOUNT");
+  const byPhysical = resolveTable("AC_ACCOUNT");
+  const byUna = resolveTable("ACCOUNT$UNA");
+  recordTest(
+    "1. resolveTable: a control name, its physical name and a $UNA suffix find the same table; an unknown one finds none",
+    ["ACCOUNT", "AC_ACCOUNT", "ACCOUNT$UNA", "NOPE"],
+    { control: byControl?.name, sameTable: byControl?.LIVE === byPhysical?.LIVE, una: byUna?.name },
+    Boolean(byControl?.LIVE.AC1001) &&
+      byControl?.LIVE === byPhysical?.LIVE &&
+      byUna?.LIVE === byControl?.LIVE &&
+      resolveTable("NOPE") === null,
+  );
 
-    // 3. Password Change (CPW): verifies the current password, then the new one is the login secret
-    const cpw = (currPass: string, newPass: string) =>
-      getMockProxyResponse({
-        requestType: "CPW",
-        userId: "ST0284590",
-        data: { currPass, newPass },
-      } as Parameters<typeof getMockProxyResponse>[0]);
-    const wrongCurrent = cpw("not-the-password", "Changed@123");
-    const changed = cpw("password123", "Changed@123");
-    const loginNew = await handleLogin({ username: "ST028459", password: "Changed@123" });
-    const loginOld = await handleLogin({ username: "ST028459", password: "password123" });
-    cpw("Changed@123", "password123"); // restore the fixture for later suites
-    recordTest(
-      "3. Password Change (CPW): wrong current password is rejected; the new password replaces the old",
-      { user: "ST0284590", newPass: "***" },
-      {
-        wrongCurrent: wrongCurrent.statusCode,
-        changed: changed.status,
-        loginNew: loginNew.statusCode,
-        loginOld: loginOld.statusCode,
-      },
-      wrongCurrent.status !== "SUCCESS" &&
-        changed.status === "SUCCESS" &&
-        loginNew.statusCode === 200 &&
-        loginOld.statusCode === 401,
-    );
+  // ── 2. Login and logout ──
+  const [signOnName, user] = Object.entries(SC_USER)[0] ?? [];
+  const login = mockCore(CbsCorePath.LOGIN, {
+    username: signOnName?.toLowerCase(),
+    password: user?.password,
+  });
+  const parsedLogin = login.status === "SUCCESS" ? parseAuthWirePayload(login.data) : undefined;
+  const wrong = mockCore(CbsCorePath.LOGIN, { username: signOnName, password: "wrong" });
+  const logout = mockCore(CbsCorePath.LOGOUT, {});
+  recordTest(
+    "2. Login answers the core's REST login reply (data.userId, not the sign-on name, is the session user); a wrong password is FAIL 401; logout succeeds",
+    { username: signOnName, wrong: "password" },
+    {
+      userId: parsedLogin?.currUser.userId,
+      token: Boolean(parsedLogin?.token),
+      wrong: [wrong.status, wrong.statusCode],
+      logout: [logout.status, logout.data],
+    },
+    parsedLogin?.currUser.userId === user?.userId &&
+      parsedLogin?.currUser.userId !== signOnName &&
+      Boolean(parsedLogin?.token) &&
+      wrong.status === "FAIL" &&
+      wrong.statusCode === 401 &&
+      logout.status === "SUCCESS" &&
+      (logout.data as { loggedOut?: boolean }).loggedOut === true,
+  );
 
-    // 4. Metamodel Form Schema Introspection
-    // 4a. Model record: GMC on MODEL.CONFIG keyed by the model name
-    const modelGetInput = { requestType: "GMC", controlName: "MODEL.CONFIG", recordId: "ACCOUNT" };
-    const modelGetRes = getMockProxyResponse("GMC", "MODEL.CONFIG", "ACCOUNT");
-    const modelGetData = modelGetRes.data as Record<string, unknown> | undefined;
-    const modelGetProps = (modelGetData?.PROPERTIES ?? modelGetData?.properties) as
-      | unknown[]
-      | undefined;
-    recordTest(
-      "4a. Model Record Read (GMC -> MODEL.CONFIG)",
-      modelGetInput,
-      {
-        tableName: modelGetData?.TABLENAME ?? modelGetData?.tableName,
-        propertiesCount: modelGetProps?.length,
-      },
-      modelGetRes.status === "SUCCESS" && Boolean(modelGetProps?.length),
-    );
+  // ── 3. Reads ──
+  const account = tx("GET", "S", "ACCOUNT", { recordId: "ac1001" });
+  const configs = {
+    menu: tx("GET", "S", "MENU.TREE", { recordId: "MENU.ONE" }).status,
+    model: tx("GET", "S", "MODEL.CONFIG", { recordId: "ACCOUNT" }).status,
+    form: tx("GET", "S", "CONFIG.FORM", { recordId: "ACCOUNT" }).status,
+    inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
+  };
+  const missing = tx("GET", "S", "ACCOUNT", { recordId: "AC9999" });
+  recordTest(
+    "3. GET + S answers one record as { recordId, record, auditData } (the ID upper-cased); the menu, model, form and inquiry configs read; a missing record is RECORD_NOT_FOUND 404",
+    "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.CONFIG · CONFIG.FORM · INQUIRY · AC9999",
+    { keys: Object.keys(dataOf(account)), configs, missing: [missing.status, missing.statusCode] },
+    dataOf(account).recordId === "AC1001" &&
+      typeof dataOf(account).record === "object" &&
+      !("auditData" in (dataOf(account).record as object)) &&
+      auditOf(account).recStatus === "AU" &&
+      Object.values(configs).every((status) => status === "SUCCESS") &&
+      missing.status === "RECORD_NOT_FOUND" &&
+      missing.statusCode === 404,
+  );
 
-    // 4b. Form Configuration (when form layout version passed via GFC)
-    const gfcFormInput = { requestType: "GFC", controlName: "USER,1.0.0" };
-    const gfcFormRes = getMockProxyResponse("GFC", "USER,1.0.0");
-    const gfcFormData = gfcFormRes.data as Record<string, unknown> | undefined;
-    const formControl = gfcFormData?.FORMCONTROL as Record<string, unknown> | undefined;
-    recordTest(
-      "4b. Form Configuration Wire Presentation (GFC -> FORM.CONFIG)",
-      gfcFormInput,
-      {
-        title: formControl?.title || gfcFormData?.title,
-        hasFrmElements: Boolean(formControl?.frmElements || gfcFormData?.frmElements),
-        sectionsCount: (
-          ((formControl?.frmElements || gfcFormData?.frmElements) as Record<string, unknown>)
-            ?.sections as unknown[]
-        )?.length,
-      },
-      gfcFormRes.status === "SUCCESS" &&
-        Boolean(formControl?.frmElements || gfcFormData?.frmElements),
-    );
+  // ── 4. Lists ──
+  const allIds = (
+    tx("GET", "L", "ACCOUNT", { queryData: { listMode: "IDS" } }).data as { recordIds: string[] }
+  ).recordIds;
+  const page2 = tx("GET", "L", "ACCOUNT", {
+    queryData: { listMode: "IDS", perPage: 1, curPage: 2 },
+  });
+  const records = tx("GET", "L", "ACCOUNT", {
+    queryData: { listMode: "RECORDS", perPage: 2, curPage: 1 },
+  });
+  const filtered = tx("GET", "L", "ACCOUNT", {
+    queryData: { listMode: "IDS", idQuery: "...1001..." },
+  });
+  const firstRecord = (dataOf(records).records as Array<Record<string, unknown>>)[0] ?? {};
+  recordTest(
+    "4. GET + L answers { recordIds } or { records } one page at a time; idQuery filters IDs (wildcard dots ignored)",
+    "IDS all · IDS perPage 1 page 2 · RECORDS perPage 2 · IDS idQuery ...1001...",
+    {
+      allIds,
+      page2: page2.data,
+      records: (dataOf(records).records as unknown[]).length,
+      filtered: filtered.data,
+    },
+    allIds.length > 2 &&
+      JSON.stringify(page2.data) === JSON.stringify({ recordIds: [allIds[1]] }) &&
+      (dataOf(records).records as unknown[]).length === 2 &&
+      typeof firstRecord.recordId === "string" &&
+      typeof firstRecord.record === "object" &&
+      JSON.stringify(filtered.data) === JSON.stringify({ recordIds: ["AC1001"] }),
+  );
 
-    // 5. Navigation Menu Tree Hierarchy (GUM Request Type)
-    const menuTreeInput = { requestType: "GUM", controlName: "MENU.TREE" };
-    const menuTreeRes = getMockProxyResponse("GUM", "MENU.TREE");
-    const menuTreeData = menuTreeRes.data as { menuTree?: unknown[] } | undefined;
-    const menuOut = {
-      status: menuTreeRes.status,
-      rootNodesCount: menuTreeData?.menuTree?.length,
-      sampleRootNode: (menuTreeData?.menuTree?.[0] as { label?: string; name?: string })?.label,
-    };
-    recordTest(
-      "5. Navigation Menu Tree Hierarchy (GUM)",
-      menuTreeInput,
-      menuOut,
-      menuTreeRes.status === "SUCCESS" && Boolean(menuTreeData?.menuTree?.length),
-    );
+  // ── 5. New ID ──
+  const generated = tx("GET", "ID", "ACCOUNT", { recordId: "" });
+  const candidate = tx("GET", "ID", "ACCOUNT", { recordId: "AC7777" });
+  const taken = tx("GET", "ID", "ACCOUNT", { recordId: "AC1001" });
+  const userDefined = tx("GET", "ID", "MENU", { recordId: "" });
+  const newId = String(dataOf(generated).recordId ?? "");
+  recordTest(
+    "5. GET + ID answers the next free ID; a free candidate is accepted, a taken one is 409; a table with user-defined IDs needs one (400)",
+    "ACCOUNT '' · AC7777 · AC1001 · MENU ''",
+    {
+      generated: newId,
+      candidate: candidate.data,
+      taken: taken.statusCode,
+      userDefined: userDefined.statusCode,
+    },
+    newId.startsWith("AC") &&
+      !allIds.includes(newId) &&
+      dataOf(candidate).recordId === "AC7777" &&
+      taken.statusCode === 409 &&
+      userDefined.statusCode === 400,
+  );
 
-    // 6. Versioned Presentation Configuration (CONFIG.FORM S Mode)
-    const formInput = { requestType: "S", controlName: "CONFIG.FORM", recordId: "USER,1.0.0" };
-    const formRes = getMockProxyResponse("S", "CONFIG.FORM", "USER,1.0.0");
-    const formData = formRes.data as Record<string, unknown> | undefined;
-    const formOut = {
-      recordId: formData?.recordId,
-      title: formData?.title,
-      targetModel: formData?.targetModel,
-      sectionsCount: ((formData?.presentation as Record<string, unknown>)?.sections as unknown[])
-        ?.length,
-    };
-    recordTest(
-      "6. Versioned Presentation Configuration (CONFIG.FORM in S mode)",
-      formInput,
-      formOut,
-      formRes.status === "SUCCESS" && formOut.targetModel === "USER",
-    );
+  // ── 6. Inquiry search ──
+  const query = (controlName: string, queryData: unknown[], extra: Record<string, unknown> = {}) =>
+    tx("GET", "Q", controlName, { inqType: "DFT", queryData, ...extra });
+  const branchRows = query("ACCOUNT", [
+    { queryField: "branchCode", queryOperator: "eq", queryValue: "jb1001" },
+  ]);
+  const branchIds = (dataOf(branchRows).records as Array<{ recordId: string }>).map(
+    (r) => r.recordId,
+  );
+  const pendingRows = query("ACCOUNT$UNA", []);
+  const pagedRows = query("ACCOUNT", [], { perPage: 1, curPage: 1 });
+  recordTest(
+    "6. GET + Q filters the controller's table by queryData (lowercase operators, values ignore case); $UNA reads unauthorized copies; perPage / curPage page it",
+    "ACCOUNT branchCode eq jb1001 · ACCOUNT$UNA · perPage 1",
+    {
+      branchIds,
+      pending: (dataOf(pendingRows).records as unknown[]).length,
+      paged: (dataOf(pagedRows).records as unknown[]).length,
+    },
+    branchIds.length > 0 &&
+      branchIds.every((id) => resolveTable("ACCOUNT")?.LIVE[id]?.branchCode === "JB1001") &&
+      (dataOf(pendingRows).records as unknown[]).length ===
+        Object.keys(resolveTable("ACCOUNT")?.INAU ?? {}).length &&
+      (dataOf(pagedRows).records as unknown[]).length === 1,
+  );
 
-    // 7a. Tabular Inquiry Rows (INQ): the proxy sends the resolved controller, paging and full filter
-    const inqRes = getMockProxyResponse("INQ", "USER");
-    const inqPayload =
-      (inqRes.data as { records?: Array<Record<string, unknown>>; total?: number } | undefined) ??
-      {};
-    const inqData = inqPayload.records ?? [];
-    const branch = String(inqData[0]?.branchCode ?? "");
-    const runFiltered = (queryString: unknown[]) =>
-      ((
-        getMockProxyResponse("INQ", "USER", "", { queryString }).data as
-          | { records?: Array<Record<string, unknown>> }
-          | undefined
-      )?.records ?? []) as Array<Record<string, unknown>>;
-    const page2 =
-      (getMockProxyResponse("INQ", "USER", "", { queryString: [], curPage: 2, perPage: 1 }).data as
-        | { records?: Array<Record<string, unknown>>; total?: number }
-        | undefined) ?? {};
-    const pinned = runFiltered([
-      {
-        selectFieldName: "branchCode",
-        selectFieldType: "text",
-        selectFieldOperator: "EQ",
-        selectFieldValue: branch,
-      },
-    ]) as Array<Record<string, unknown>>;
-    const nowhere = runFiltered([
-      {
-        selectFieldName: "branchCode",
-        selectFieldType: "text",
-        selectFieldOperator: "EQ",
-        selectFieldValue: "NO.BRANCH",
-      },
-    ]);
-    const unknownTable = getMockProxyResponse("INQ", "GET.EMP.INFO");
-    recordTest(
-      "7a. Tabular Inquiry Rows (INQ): rows of the controller table, filtered by queryString (branch pin applied); an inquiry ID is not a table",
-      { controlName: "USER", filters: [`branchCode EQ ${branch}`, "branchCode EQ NO.BRANCH"] },
-      {
-        all: inqData.length,
-        pinned: pinned.length,
-        nowhere: nowhere.length,
-        inquiryIdAsTable: unknownTable.status,
-      },
-      inqRes.status === "SUCCESS" &&
-        inqData.length > 0 &&
-        inqPayload.total === inqData.length &&
-        (page2.records?.length ?? 0) <= 1 &&
-        page2.total === inqData.length &&
-        pinned.length > 0 &&
-        pinned.every((r) => r.branchCode === branch) &&
-        nowhere.length === 0 &&
-        unknownTable.status === "RECORD_NOT_FOUND",
-    );
+  // ── 7. Lifecycle ──
+  const id = "AC8888";
+  const key = "00000000-0000-4000-8000-000000000001";
+  const steps = {
+    insert: tx(
+      "PUT",
+      "N",
+      "ACCOUNT",
+      { recordId: id, record: { accountTitle: "MOCK", recInputter: "FORGED" }, auditData: {} },
+      { idempotencyKey: key },
+    ),
+    readSee: tx("GET", "S", "ACCOUNT", { recordId: id }),
+    insertAgain: tx("PUT", "N", "ACCOUNT", { recordId: id, record: {} }),
+    updateMissing: tx("PUT", "U", "ACCOUNT", { recordId: "AC8889", record: {} }),
+    hold: tx("PUT", "H", "ACCOUNT", { recordId: id, record: { accountTitle: "HELD" } }),
+    authorizeHeld: tx("PUT", "A", "ACCOUNT", { recordId: id }, { userId: "CHECKER01" }),
+    update: tx("PUT", "U", "ACCOUNT", { recordId: id, record: { accountTitle: "FINAL" } }),
+    readAuthorize: tx("GET", "A", "ACCOUNT", { recordId: id }),
+    authorize: tx("PUT", "A", "ACCOUNT", { recordId: id }, { userId: "CHECKER01" }),
+    reject: tx("PUT", "U", "ACCOUNT", { recordId: id, record: { accountTitle: "AGAIN" } }),
+  };
+  const rejected = tx("REV", "R", "ACCOUNT", { recordId: id });
+  const afterReject = tx("GET", "S", "ACCOUNT", { recordId: id });
+  const deleted = tx("DEL", "D", "ACCOUNT", { recordId: id });
+  const afterDelete = tx("GET", "S", "ACCOUNT", { recordId: id });
+  const table = resolveTable("ACCOUNT");
+  recordTest(
+    "7. Lifecycle: N writes a UA copy stamped from the context (maker, branch; never the data) and echoes the key; N again 409, U of nothing 404; H holds; a held copy can't be authorized (409); U then A goes live with the checker; R rejects the pending copy; D deletes the live record",
+    "PUT N · GET S · N · U missing · H · A held · U · GET A · A · U · REV R · DEL D",
+    Object.fromEntries(
+      Object.entries({ ...steps, rejected, afterReject, deleted, afterDelete }).map(([step, r]) => [
+        step,
+        [r.statusCode, auditOf(r).recStatus ?? null],
+      ]),
+    ),
+    steps.insert.statusCode === 200 &&
+      steps.insert.idempotencyKey === key &&
+      auditOf(steps.insert).recStatus === "UA" &&
+      auditOf(steps.insert).recInputter === "MAKER01" &&
+      auditOf(steps.insert).recBranchCode === "JB0001" &&
+      steps.readSee.statusCode === 200 &&
+      steps.insertAgain.statusCode === 409 &&
+      steps.updateMissing.statusCode === 404 &&
+      auditOf(steps.hold).recStatus === "HLD" &&
+      steps.authorizeHeld.statusCode === 409 &&
+      auditOf(steps.update).recStatus === "UA" &&
+      (dataOf(steps.readAuthorize).record as Record<string, unknown>).accountTitle === "FINAL" &&
+      auditOf(steps.authorize).recStatus === "AU" &&
+      auditOf(steps.authorize).recAuthorizer === "CHECKER01" &&
+      auditOf(steps.reject).recStatus === "UA" &&
+      rejected.statusCode === 200 &&
+      auditOf(afterReject).recStatus === "AU" &&
+      deleted.statusCode === 200 &&
+      afterDelete.statusCode === 404 &&
+      auditOf({ ...deleted, data: table?.DEL[id] ?? {} }).recStatus === "DEL",
+  );
 
-    // 7b. Inquiry Definition Retrieval (S INQUIRY GET.ACCOUNT)
-    const inqConfigInput = {
-      requestType: "S",
-      controlName: CbsControlTable.INQUIRY_CONFIG,
-      recordId: "GET.ACCOUNT",
-    };
-    const inqConfigRes = getMockProxyResponse("S", CbsControlTable.INQUIRY_CONFIG, "GET.ACCOUNT");
-    const inqConfigData = inqConfigRes.data as Record<string, unknown> | undefined;
-    const inqConfigOut = {
-      status: inqConfigRes.status,
-      description: (inqConfigData?.INQInfo as Record<string, unknown>)?.description,
-      columnsCount: (inqConfigData?.INQDef as unknown[])?.length,
-      filtersCount: (inqConfigData?.INQSelectField as unknown[])?.length,
-    };
-    recordTest(
-      "7b. Inquiry Definition Configuration (S INQUIRY GET.ACCOUNT)",
-      inqConfigInput,
-      inqConfigOut,
-      inqConfigRes.status === "SUCCESS" &&
-        Number(inqConfigOut.columnsCount) > 0 &&
-        Number(inqConfigOut.filtersCount) > 0,
-    );
+  // ── 8. Refusals ──
+  const badPair = tx("PUT", "D", "ACCOUNT", { recordId: "AC1001" });
+  const noTable = tx("GET", "S", "NOPE", { recordId: "X" });
+  recordTest(
+    "8. A pair outside CBS_REQUEST_PAIRS is FAIL 400; an unknown table is RECORD_NOT_FOUND 404",
+    ["PUT D ACCOUNT", "GET S NOPE"],
+    {
+      badPair: [badPair.status, badPair.statusCode],
+      noTable: [noTable.status, noTable.statusCode],
+    },
+    badPair.status === "FAIL" && badPair.statusCode === 400 && noTable.statusCode === 404,
+  );
 
-    // 8. Sequence ID Allocation (GNI)
-    const gniInput = { requestType: "GNI", controlName: "ACCOUNT" };
-    const gniRes = getMockProxyResponse("GNI", "ACCOUNT");
-    const gniData = gniRes.data as Record<string, unknown> | undefined;
-    recordTest(
-      "8. Sequence ID Allocation (GNI)",
-      gniInput,
-      gniData,
-      gniRes.status === "SUCCESS" && String(gniData?.recordId).startsWith("AC"),
-    );
+  // ── 9. End to end through dispatch (DATA_SOURCE=static) ──
+  const envelope = (controlName: string, recordId: string, servicePath = "default") => ({
+    servicePath,
+    requestType: "GET",
+    controlName,
+    recordFunction: "S",
+    recordId,
+    branchCode: "JB0001",
+    authLevel: 1,
+    userId: "MAKER01",
+    channel: "web-client",
+    data: {},
+  });
+  const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), "mock-token");
+  const model = await dispatch(envelope("MODEL.CONFIG", "ACCOUNT"), "mock-token");
+  const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), "mock-token");
+  const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), "mock-token");
+  const parsedMenu = parseMNU(menu.data);
+  const parsedForm = parseFormConfig(model.data, form.data);
+  recordTest(
+    "9. Through dispatch the replies come back flat: the menu and the ACCOUNT form parse; a microservice's request is answered offline too",
+    "dispatch GET S MENU.TREE · MODEL.CONFIG + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
+    {
+      menuGroups: parsedMenu.success ? parsedMenu.data.length : parsedMenu.error,
+      form: parsedForm.success ? { isNew: parsedForm.data.isNew } : parsedForm.error,
+      viaService: [
+        viaService.status,
+        (viaService.data as Record<string, unknown> | null)?.recordId,
+      ],
+    },
+    parsedMenu.success &&
+      parsedMenu.data.length > 0 &&
+      parsedForm.success &&
+      !parsedForm.data.isNew &&
+      viaService.status === "SUCCESS" &&
+      (viaService.data as Record<string, unknown>).recordId === "AC1001" &&
+      "accountTitle" in (viaService.data as object),
+  );
 
-    // 9. Key ID List & Wildcard Search (SBI - returns list of keys/IDs only)
-    const sbiInput = { requestType: "SBI", controlName: "MODEL.CONFIG", recordId: "...AC..." };
-    const sbiRes = getMockProxyResponse("SBI", "MODEL.CONFIG", "...AC...");
-    const sbiKeys = sbiRes.data as string[] | undefined;
-    recordTest(
-      "9. Key ID List & Wildcard Search (SBI - returns keys only)",
-      sbiInput,
-      { matchesFound: sbiKeys?.length, keys: sbiKeys },
-      sbiRes.status === "SUCCESS" && Array.isArray(sbiKeys) && sbiKeys.includes("ACCOUNT"),
-    );
-
-    // 10. Single Record Read in View Mode (S / SEE)
-    const seeInput = { requestType: "S", controlName: "ACCOUNT", recordId: "AC1001" };
-    const seeRes = getMockProxyResponse("S", "ACCOUNT", "AC1001");
-    const seeData = seeRes.data as Record<string, unknown> | undefined;
-    const seeOut = {
-      recordId: seeData?.recordId,
-      accountType: seeData?.accountType,
-      currency: seeData?.currency,
-      status: seeRes.status,
-    };
-    recordTest(
-      "10. Single Record Read in View Mode (S / SEE)",
-      seeInput,
-      seeOut,
-      seeRes.status === "SUCCESS" && seeOut.recordId === "AC1001",
-    );
-
-    // 10b. Single Record Read in Authorize Mode (GET / A from INAU)
-    const seeAuthInput = {
-      requestType: "GET",
-      controlName: "USERS",
-      recordFunction: "A",
-      recordId: "AH0055210",
-    };
-    const seeAuthRes = getMockProxyResponse(seeAuthInput);
-    const seeAuthData = seeAuthRes.data as Record<string, unknown> | undefined;
-    recordTest(
-      "10b. Single Record Read in Authorize Mode (GET / A from INAU)",
-      seeAuthInput,
-      {
-        recordId: seeAuthData?.recordId,
-        userName: seeAuthData?.userName,
-        status: seeAuthRes.status,
-      },
-      seeAuthRes.status === "SUCCESS" &&
-        seeAuthData?.recordId === "AH0055210" &&
-        seeAuthData?.userName === "KAMAL HOSSAIN",
-    );
-
-    // 11. Maker-Checker Lifecycle Status Mutation (PUT -> UA)
-    const putInput = {
-      requestType: "PUT",
-      controlName: "ACCOUNT",
-      recordId: "AC9999",
-      data: { balance: 50000 },
-    };
-    const putRes = getMockProxyResponse("PUT", "ACCOUNT", "AC9999", { balance: 50000 });
-    const putData = putRes.data as Record<string, unknown> | undefined;
-    const putOut = {
-      recordId: putData?.recordId,
-      RECORD_STATUS: putData?.RECORD_STATUS,
-      balance: putData?.balance,
-    };
-    recordTest(
-      "11. Maker-Checker Lifecycle Status Mutation (PUT -> UA)",
-      putInput,
-      putOut,
-      putRes.status === "SUCCESS" && putOut.RECORD_STATUS === "UA",
-    );
-
-    // 11b. The screens delete with PUT + function 'D' (cbs.model().delete): that is a delete, not a save
-    const delRes = getMockProxyResponse({
-      requestType: "PUT",
-      controlName: "ACCOUNT",
-      recordFunction: "D",
-      recordId: "AC9999",
-    });
-    const delStatus = (delRes.data as Record<string, unknown> | undefined)?.RECORD_STATUS;
-    recordTest(
-      "11b. Delete sent as PUT + 'D' writes DEL (not a UA re-save)",
-      { requestType: "PUT", recordFunction: "D", recordId: "AC9999" },
-      { status: delRes.status, RECORD_STATUS: delStatus },
-      delRes.status === "SUCCESS" && delStatus === "DEL",
-    );
-
-    // 12. Full Unary gRPC Wire Envelope Dispatch (mockProcess)
-    const rpcInput = {
-      clientId: "WEB-CLIENT",
-      requestType: "SBI",
-      controlName: "BRANCH",
-      recordFunction: "L",
-      recordId: "",
-      branchCode: "JB9999",
-      userId: "ZZ028459",
-    };
-    const rpcRes = await mockProcess({
-      ...rpcInput,
-      idempotencyKey: "550e8400-e29b-41d4-a716-446655440000",
-      authLevel: 1,
-      data: {},
-    });
-    const rpcOut = {
-      status: rpcRes.status,
-      statusCode: rpcRes.statusCode,
-      message: rpcRes.message,
-      timestamp: rpcRes.timestamp,
-    };
-    recordTest(
-      "12. Full Unary gRPC Wire Envelope Dispatch (mockProcess)",
-      rpcInput,
-      rpcOut,
-      rpcRes.status === "SUCCESS" && rpcRes.statusCode === 200,
-    );
-  } finally {
-    // Teardown
-  }
-
-  // Consolidated Summary
-  const passedTests = testCases.filter((t) => t.passed).length;
-  const failedTests = testCases.filter((t) => !t.passed).length;
-
+  // ── Summary ──
+  const failed = testCases.filter((t) => !t.passed).length;
   console.log("\n================================================================================");
-  if (failedTests === 0) {
-    console.log(`>>> SUCCESS: ALL ${passedTests} MOCK CORE CAPABILITIES VALIDATED 100% CLEAN! <<<`);
-  } else {
-    console.error(`>>> FAILURE: ${failedTests} TESTS FAILED! <<<`);
+  if (failed > 0) {
+    console.error(`>>> FAILURE: ${failed} OF ${testCases.length} MOCK CORE TESTS FAILED! <<<`);
+    console.log(
+      "================================================================================\n",
+    );
     process.exit(1);
   }
+  console.log(`>>> SUCCESS: ALL ${testCases.length} MOCK CORE TESTS PASSED 100% CLEAN! <<<`);
   console.log("================================================================================\n");
 }
 
 runSuite().catch((err: unknown) => {
-  console.error("Runner failed:", err);
+  console.error("Fatal Test Suite Crash:", err);
   process.exit(1);
 });

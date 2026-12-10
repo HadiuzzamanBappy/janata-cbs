@@ -1,103 +1,52 @@
 import "server-only";
 
-import { SC_BRANCH, SC_USER, type UserRecord } from "@mock/db";
+import { SC_BRANCH, SC_USER } from "@mock/db";
 import { todayIso } from "@/lib/core-utils";
-import type { ApiResponse, CbsWirePayload } from "@/lib/data-schemas";
-import type { GrpcResponse, LoginRequest } from "@/lib/infra-grpc/generated/service";
-import { errorResult, successResult } from "../response-factory";
+import type { CoreReply } from "@/lib/data-schemas";
+import { coreFail, coreSuccess, MOCK_STATUS } from "../response-factory";
+
+/** `userStatus` of an active user in SC_USER. */
+const ACTIVE_USER = 1;
+
+/** Idle timeout every mock user gets, in minutes (the core sends it per user). */
+const MOCK_TIMEOUT_MINUTES = 15;
 
 /**
- * Builds the dynamic runtime authentication response expected by auth-parser and session layer.
- * Strictly reads from SC_USER (UserRecord) where accessibility is an array of capability codes.
+ * `POST /auth/login` against SC_USER: `{ username, password }`, the sign-on name as the table key.
+ * Answers the core's REST login reply (`rest/login.json`): `data.userId` is the user ID the session
+ * uses, `user.signOnName` the name typed, `jwtToken` the bearer token.
  */
-export function buildMockUserAuthResponse(user: UserRecord): GrpcResponse {
+export function handleLogin(body: unknown): CoreReply {
+  const { username, password } = (body ?? {}) as { username?: unknown; password?: unknown };
+  const signOnName = typeof username === "string" ? username.trim().toUpperCase() : "";
+  const user = signOnName ? SC_USER[signOnName] : undefined;
+  if (!user?.password || user.password !== password) {
+    return coreFail(MOCK_STATUS.UNAUTHORIZED, "Invalid credentials");
+  }
+
   const branch = SC_BRANCH[user.branchCode];
-  const branchName = branch?.branchTitle?.trim() || user.branchName || "CENTRAL OFFICE, HO, DHAKA";
-  const txnDate = branch?.currTxnDate || todayIso();
-
-  return {
-    status: "SUCCESS",
-    statusCode: 200,
-    idempotencyKey: "",
-    message: "User authenticated successfully",
-    errors: [],
-    timestamp: new Date().toISOString(),
-    data: {
+  return coreSuccess(
+    {
       userId: user.userId,
-      fullName: user.fullName,
-      accessibility: user.accessibility,
-      userRole: user.userRole,
-      commandLine: user.commandLine,
-      initLogin: Boolean(user.initLogin),
-      branchName,
-      branchCode: user.branchCode,
-      txnDate,
-      userStatus: user.userStatus,
+      user: {
+        userName: user.fullName,
+        signOnName,
+        branchCode: user.branchCode,
+        txnDate: branch?.currTxnDate || todayIso(),
+        timeOutMinutes: MOCK_TIMEOUT_MINUTES,
+        roleId: user.userRole[0] ?? null,
+        initLogin: Boolean(user.initLogin),
+        commandLine: user.commandLine,
+      },
+      userActivity: { isActive: user.userStatus === ACTIVE_USER },
       authenticated: true,
-      token: `mock_jwt_token_${user.userId}_${Date.now()}`,
+      jwtToken: `mock-token-${user.userId}`,
     },
-  };
+    "User authenticated successfully",
+  );
 }
 
-export function getMockUserResponse(username?: string, password?: string): GrpcResponse | null {
-  if (!username || !password) return null;
-  const cleanUser = username.trim().toUpperCase();
-
-  // Find user strictly by key or userId in SC_USER
-  const user =
-    SC_USER[cleanUser] || Object.values(SC_USER).find((u) => u.userId.toUpperCase() === cleanUser);
-  if (!user) return null;
-
-  // Strict password verification
-  if (!user.password || user.password !== password) {
-    return null;
-  }
-
-  return buildMockUserAuthResponse(user);
-}
-
-/**
- * Handles Core gRPC login requests from local SC_USER fixtures.
- * Strictly verifies that both username and password are provided and match.
- */
-export async function handleLogin(
-  req: LoginRequest | { signon?: string; username?: string; password?: string },
-): Promise<GrpcResponse> {
-  const username = ("username" in req && req.username) || ("signon" in req && req.signon) || "";
-  const password = "password" in req && typeof req.password === "string" ? req.password : "";
-
-  const authResponse = getMockUserResponse(username, password);
-  if (!authResponse) {
-    return {
-      status: "FAIL",
-      statusCode: 401,
-      idempotencyKey: "",
-      message: "Invalid credentials",
-      errors: ["Invalid credentials"],
-      timestamp: new Date().toISOString(),
-      data: undefined,
-    };
-  }
-
-  return authResponse;
-}
-
-/**
- * Handles CPW (Change Password) against SC_USER: the current password must match, then the new
- * password becomes the login secret and the first-login requirement is cleared.
- */
-export function handleChangePassword(payload: CbsWirePayload & { userId?: string }): ApiResponse {
-  const userId = (payload.userId || "").trim().toUpperCase();
-  const user = Object.values(SC_USER).find((u) => u.userId.toUpperCase() === userId);
-  if (!user) return errorResult(401, "Unknown user for password change");
-
-  const { currPass, newPass } = (payload.data ?? {}) as { currPass?: string; newPass?: string };
-  if (!currPass || user.password !== currPass) {
-    return errorResult(422, "Current password is incorrect");
-  }
-  if (!newPass) return errorResult(400, "New password is required");
-
-  user.password = newPass;
-  user.initLogin = false;
-  return successResult(null, "Password changed successfully");
+/** `POST /auth/logout`: always succeeds, as the core's `rest/logout.json`. */
+export function handleLogout(): CoreReply {
+  return coreSuccess({ loggedOut: true }, "Logout successful.");
 }

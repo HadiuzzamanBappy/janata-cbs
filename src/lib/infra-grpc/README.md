@@ -12,9 +12,9 @@ It enforces a strict security boundary (`import "server-only"`), sends every req
 src/lib/infra-grpc/
 ├── auth.ts         # loginUser / logoutUser: core login / logout, then createSession / destroySession in @/lib/infra-redis
 ├── client.ts       # isStaticMode, and the gRPC status mapping kept until Phase 8
-├── dispatch.ts     # Routes by servicePath to the core or a microservice, REST only, or to the mock in static mode
-├── rest-client.ts  # sendToCore (every call), restLogin, restLogout, toCoreRequest (the REST body) and restProcess (one transaction)
-├── generated/      # Protobuf stubs (ts-proto), still used by the mock until Phase 8
+├── dispatch.ts     # Routes by servicePath to the core or a microservice (static: every service to the core)
+├── rest-client.ts  # sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body), restProcess
+├── generated/      # Protobuf stubs (ts-proto), unused; deleted in Phase 8
 └── index.ts        # Server-only barrel export
 ```
 
@@ -28,11 +28,10 @@ Client Request via /api/proxy (HTTP JSON)
                  ▼
      [ 1. dispatch() ] (dispatch.ts)
                  │
-                 ├─► DATA_SOURCE === "static" ──► mockDispatch() (@mock/core)
-                 │
                  ▼
      [ 2. resolveService(servicePath) ]
      The core (CORE_URL) or a SERVICE_<NAME>_URL base URL; unknown → 503
+     (DATA_SOURCE=static: every service goes to the mock core)
                  │
                  ▼
      [ 3. restProcess() → toCoreRequest() ] (rest-client.ts)
@@ -96,7 +95,7 @@ const response = await dispatch(envelope, session.token);
 - `default` is the core, at `CORE_URL`.
 - Any other name comes from `SERVICE_<NAME>_URL`, the service's http(s) base URL. Every service gets the same REST body at base URL + `/transaction`, with `Authorization: Bearer <core token>`.
 - An unregistered name fails with `503` (`Service "x" is not available`) and is never sent to the core. Transport failures map to `503` (unreachable), `504` (timeout) and `502` (reply without a CBS envelope); any other fault while calling is a `500`.
-- Static mode (`DATA_SOURCE=static`) sends screens to the mock and ignores `servicePath`. The routing table is logged once at start-up (`Services: default → http://…/finx, finxurm → http://…/finxurm`).
+- Static mode (`DATA_SOURCE=static`) sends every service to the core, which `sendToCore` answers from the mock, so `servicePath` is ignored. The routing table is logged once at start-up (`Services: default → http://…/finx, finxurm → http://…/finxurm`).
 
 ### 3. Authentication & Session Management (`loginUser`, `logoutUser`)
 
@@ -107,7 +106,7 @@ const result = await loginUser({ username: "teller01", password: "secret" });
 await logoutUser();
 ```
 
-`loginUser` calls `restLogin` (`rest-client.ts`), which goes through `sendToCore`: one JSON POST to `CORE_URL` + path with the `CORE_TIMEOUT_MS` deadline. The reply must be the core's envelope. `parseAuthWirePayload` turns it into the session user. Failures: unreachable `503`, timeout `504`, no CBS reply or a missing required field `502`, an unauthenticated or inactive user `403`, a core failure keeps the core's status and message. Login always goes to the live core, whatever `DATA_SOURCE` says.
+`loginUser` calls `restLogin` (`rest-client.ts`), which goes through `sendToCore`: one JSON POST to `CORE_URL` + path with the `CORE_TIMEOUT_MS` deadline. The reply must be the core's envelope. `parseAuthWirePayload` turns it into the session user. Failures: unreachable `503`, timeout `504`, no CBS reply or a missing required field `502`, an unauthenticated or inactive user `403`, a core failure keeps the core's status and message. With `DATA_SOURCE=static`, `sendToCore` answers from `mockCore` (`@mock/core`) instead of `fetch`, for login, logout and every transaction alike.
 
 `logoutUser` calls `restLogout` (`POST {CORE_URL}/auth/logout`, empty body, the session's bearer token), then always destroys the local session: if the core is down or refuses, it logs a warning and the operator is still signed out here.
 

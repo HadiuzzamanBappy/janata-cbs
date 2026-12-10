@@ -1,105 +1,101 @@
 import "server-only";
 
-import type { ApiResponse, CbsWirePayload } from "@/lib/data-schemas";
-import { CbsRecordFunction } from "@/types";
-import { resolveTable } from "../database-router";
-import { notFoundResult, successResult } from "../response-factory";
+import type { CoreReply } from "@/lib/data-schemas";
+import { CbsListMode, CbsRecordFunction } from "@/types";
+import { type ResolvedTable, resolveTable, toCoreRecord } from "../database-router";
+import { coreFail, coreSuccess, MOCK_STATUS } from "../response-factory";
+import { type MockTransaction, recordIdOf } from "../transaction";
+
+/** The table a request names, or the 404 the core answers for an unknown control. */
+export function tableOf(controlName: string): ResolvedTable | CoreReply {
+  return resolveTable(controlName) ?? coreFail(MOCK_STATUS.NOT_FOUND, `No table ${controlName}`);
+}
+
+export const isReply = (value: ResolvedTable | CoreReply): value is CoreReply =>
+  "statusCode" in value;
 
 /**
- * Handles GRL (Generic Record List), GCQ (Custom Queries), GMV (Materialized View), and GGL.
+ * `GET` + `S`, `I`, `A`, `D` or `R`: one record in the copy for that function. `S` reads the live
+ * copy (a record never authorized has only its unauthorized copy); the others read the
+ * unauthorized copy first, as the core returns the copy to edit, authorize, delete or reject.
  */
-export function handleRecordList(payload: CbsWirePayload): ApiResponse {
-  const cmd = (payload.controlName || "").trim().toUpperCase();
-  const table = resolveTable(cmd);
-  if (!table) {
-    return notFoundResult(`Table ${cmd} not found in database`);
+export function handleRead(request: MockTransaction): CoreReply {
+  const table = tableOf(request.context.controlName);
+  if (isReply(table)) return table;
+  const recordId = recordIdOf(request);
+  if (!recordId) return coreFail(MOCK_STATUS.BAD_REQUEST, "recordId is required");
+
+  const live = table.LIVE[recordId];
+  const pending = table.INAU[recordId];
+  const stored =
+    request.context.recordFunction === CbsRecordFunction.SEE
+      ? (live ?? pending)
+      : (pending ?? live);
+  if (!stored) {
+    return coreFail(MOCK_STATUS.NOT_FOUND, `Record ${recordId} not found in ${table.name}`);
   }
-  return successResult(table.getList(), `${cmd} record collection loaded`);
+  return coreSuccess(toCoreRecord(recordId, stored), "Transaction completed successfully.");
+}
+
+/** Every record of the table: the live copies, then records that exist only unauthorized. */
+function allRecords(table: ResolvedTable) {
+  const live = table.entries("LIVE");
+  const liveIds = new Set(live.map(([id]) => id));
+  return [...live, ...table.entries("INAU").filter(([id]) => !liveIds.has(id))];
+}
+
+const positive = (value: unknown, fallback: number) =>
+  Number.isInteger(value) && (value as number) > 0 ? (value as number) : fallback;
+
+/** One page of `items`: `curPage` from 1, `perPage` all when absent. */
+export function pageOf<T>(items: T[], query: Record<string, unknown>): T[] {
+  const perPage = positive(query.perPage, items.length || 1);
+  const start = (positive(query.curPage, 1) - 1) * perPage;
+  return items.slice(start, start + perPage);
 }
 
 /**
- * Handles SBI (Search by recordId / wildcard) and RIL (Record ID List).
+ * `GET` + `L`: one page of whole records (`RECORDS`) or of IDs (`IDS`), filtered by `idQuery`
+ * (contained in the ID; Temenos wildcard dots ignored).
  */
-export function handleSearchById(payload: CbsWirePayload): ApiResponse {
-  const cmd = (payload.controlName || "").trim().toUpperCase();
-  const table = resolveTable(cmd);
-  if (!table) {
-    return notFoundResult(`Table ${cmd} not found in database`);
-  }
-  const searchPattern = payload.recordId || "";
-  return successResult(table.getIdList(searchPattern), `${cmd} ID list loaded`);
+export function handleList(request: MockTransaction): CoreReply {
+  const table = tableOf(request.context.controlName);
+  if (isReply(table)) return table;
+  const query = (request.data.queryData ?? {}) as Record<string, unknown>;
+  const pattern = String(query.idQuery ?? "")
+    .replace(/\.+/g, "")
+    .trim()
+    .toUpperCase();
+  const matched = allRecords(table).filter(([id]) => !pattern || id.includes(pattern));
+  const page = pageOf(matched, query);
+  const data =
+    query.listMode === CbsListMode.IDS
+      ? { recordIds: page.map(([id]) => id) }
+      : { records: page.map(([id, stored]) => toCoreRecord(id, stored)) };
+  return coreSuccess(data, "Transaction completed successfully.");
 }
 
 /**
- * Handles S / SEE / GET / GRV (Read / View Single Record in View Mode).
+ * `GET` + `ID`: a new record ID. A typed candidate is accepted when no record has it and refused
+ * (409) when one does; a table with user-defined IDs needs one (400). Otherwise the next free ID
+ * with the model's prefix.
  */
-export function handleSeeRecord(payload: CbsWirePayload): ApiResponse {
-  const recId = (payload.recordId || "").trim();
-  if (!recId) {
-    return notFoundResult("Missing recordId for SEE / View request");
+export function handleNewId(request: MockTransaction): CoreReply {
+  const table = tableOf(request.context.controlName);
+  if (isReply(table)) return table;
+  const exists = (id: string) => Boolean(table.LIVE[id] || table.INAU[id]);
+  const candidate = recordIdOf(request);
+  if (candidate) {
+    return exists(candidate)
+      ? coreFail(MOCK_STATUS.CONFLICT, `Record ${candidate} already exists in ${table.name}`)
+      : coreSuccess({ recordId: candidate }, "Transaction completed successfully.");
+  }
+  if (table.model?.USERDEFINEID) {
+    return coreFail(MOCK_STATUS.BAD_REQUEST, `${table.name} needs a record ID typed by the user`);
   }
 
-  const cmd = (payload.controlName || "").trim().toUpperCase();
-  const table = resolveTable(cmd);
-  if (!table) {
-    return notFoundResult(`Table ${cmd} not found in database`);
-  }
-
-  const upperId = recId.toUpperCase();
-  const hasVersion = upperId.includes(",");
-  const compositeKey = hasVersion
-    ? `${upperId.split(",")[0].trim()},${upperId.split(",")[1].trim()}`
-    : "";
-
-  const isAuthOrPending =
-    payload.recordFunction === CbsRecordFunction.AUTHORIZE || payload.recordFunction === "A";
-
-  const inauBucket = table.table?.INAU as Record<string, Record<string, unknown>> | undefined;
-  const liveBucket = table.LIVE;
-
-  const resolveFromBucket = (bucket?: Record<string, Record<string, unknown>>) => {
-    if (!bucket) return undefined;
-    return (
-      bucket[recId] ||
-      bucket[upperId] ||
-      (compositeKey ? bucket[compositeKey] : undefined) ||
-      (table.prefix ? bucket[`${table.prefix}${upperId}`] : undefined)
-    );
-  };
-
-  // When authorising (A) or reading pending draft, check INAU first; otherwise check LIVE first with INAU fallback
-  const primaryBucket = isAuthOrPending && inauBucket ? inauBucket : liveBucket;
-  const secondaryBucket = isAuthOrPending ? liveBucket : inauBucket;
-
-  const rawRecord = resolveFromBucket(primaryBucket) || resolveFromBucket(secondaryBucket);
-
-  if (!rawRecord) {
-    return notFoundResult(`Record #${recId} not found in database table ${cmd}`);
-  }
-
-  const resolvedId = (rawRecord.recordId || rawRecord.id || recId) as string;
-  const hasComma = recId.includes(",");
-  const targetModel =
-    rawRecord.targetModel ||
-    rawRecord.controllerName ||
-    (hasComma ? recId.split(",")[0].trim() : undefined);
-  const version = rawRecord.version || (hasComma ? recId.split(",")[1]?.trim() : undefined);
-
-  const audit = rawRecord.auditData as Record<string, unknown> | undefined;
-  const recordStatus =
-    rawRecord.RECORD_STATUS ||
-    rawRecord.status ||
-    (audit?.recStatus === "AU" ? "AU" : audit?.recStatus) ||
-    (isAuthOrPending ? "UA" : "AU");
-
-  const recordWithId = {
-    recordId: resolvedId,
-    id: resolvedId,
-    RECORD_STATUS: recordStatus,
-    ...(targetModel ? { targetModel } : {}),
-    ...(version ? { version } : {}),
-    ...rawRecord,
-  };
-
-  return successResult(recordWithId, `${cmd} record loaded`);
+  const prefix = table.model?.IDDEF?.IDPREFIX || table.model?.PREFIX || table.name.slice(0, 2);
+  let next = 1001;
+  while (exists(`${prefix}${next}`)) next += 1;
+  return coreSuccess({ recordId: `${prefix}${next}` }, "Transaction completed successfully.");
 }

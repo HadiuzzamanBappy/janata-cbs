@@ -57,19 +57,18 @@ A `$` suffix on the name is ignored. `@mock/core` reads tables through `resolveT
 
 ---
 
-## ⚙️ What a mutation does
+## ⚙️ What a write does
 
-`handleMutation()` in `mock/core/handlers/mutation-handlers.ts` keeps the lifecycle deliberately simple:
+`handleWrite()` in `mock/core/handlers/mutation-handlers.ts` keeps one live copy (`LIVE`) and at most one unauthorized copy (`INAU`) per record:
 
-| Request type                                                            | Status written                 |
-| ----------------------------------------------------------------------- | ------------------------------ |
-| `PUT`, `SFC`, `SMR`                                                     | `UA`                           |
-| `AUT`, `ATT`, `CTT`, `AFT`                                              | `AU` (and `recCurrNumber` + 1) |
-| `HLD`                                                                   | `HLD`                          |
-| `DEL`, `DTR`, any verb with function `D` (the screens send `PUT` + `D`) | `DEL`                          |
-| `REV`, `TRV`                                                            | `REV`                          |
+| Request                  | Written                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `PUT` + `N` / `U` / `M`  | The whole record as the `UA` copy in `INAU` (`recCurrNumber` = live + 1); with `authLevel` 0, live as `AU` |
+| `PUT` + `H`              | The whole draft as the `HLD` copy in `INAU`                                                                |
+| `PUT` + `A`              | The `UA` copy moves to `LIVE` as `AU`, with the authorizer                                                 |
+| `DEL` + `D`, `REV` + `R` | The `INAU` copy is dropped; without one, the live record moves to `DEL` as `DEL` / `REV`                   |
 
-The updated record is always written to `LIVE` under its ID. On `AU`, any `INAU` copy is removed. `HIS` and `DEL` are never written. So offline, a saved draft shows up in normal reads straight away. History screens show only the seeded history. Four-Eyes is checked by the proxy before a request reaches the mock.
+So offline, as against the core, a saved change is only an unauthorized copy until a checker authorizes it: `GET` + `S` keeps showing the live copy, `GET` + `I` / `A` the pending one. `HIS` is never written: history screens show only the seeded history. Four-Eyes is checked by the proxy before a request reaches the mock.
 
 ---
 

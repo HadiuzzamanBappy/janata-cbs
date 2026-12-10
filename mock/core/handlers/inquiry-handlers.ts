@@ -1,12 +1,21 @@
 import "server-only";
 
-import type { ApiResponse, CbsWirePayload, InquiryCriteriaParam } from "@/lib/data-schemas";
-import { resolveTable } from "../database-router";
-import { notFoundResult, successResult } from "../response-factory";
+import type { CoreReply } from "@/lib/data-schemas";
+import { toCoreRecord } from "../database-router";
+import { coreSuccess } from "../response-factory";
+import type { MockTransaction } from "../transaction";
+import { isReply, pageOf, tableOf } from "./query-handlers";
 
 type Row = Record<string, unknown>;
 
-/** A row's value for a filter field: exact key, then case-insensitive, then a dotted path. */
+/** One condition of the search the proxy built (`resolveInquiryEnvelope`). */
+interface QueryCondition {
+  queryField: string;
+  queryOperator: string;
+  queryValue: string;
+}
+
+/** A row's value for a field: exact key, then case-insensitive, then a dotted path. */
 function fieldValue(row: Row, name: string): unknown {
   if (name in row) return row[name];
   const key = Object.keys(row).find((k) => k.toLowerCase() === name.toLowerCase());
@@ -23,68 +32,62 @@ function compare(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-/** The core's operands, applied the way an operator reads them (text compares ignore case). */
-function matches(row: Row, criterion: InquiryCriteriaParam): boolean {
-  const raw = fieldValue(row, criterion.selectFieldName);
+/** The core's operands (lowercase on the wire), applied as an operator reads them. */
+function matches(row: Row, { queryField, queryOperator, queryValue }: QueryCondition): boolean {
+  const raw = fieldValue(row, queryField);
   const cell = raw === undefined || raw === null ? "" : String(raw).toLowerCase();
-  const value = criterion.selectFieldValue.toLowerCase();
-  switch (criterion.selectFieldOperator) {
-    case "EQ":
+  const value = queryValue.toLowerCase();
+  switch (queryOperator.toLowerCase()) {
+    case "eq":
       return cell === value;
-    case "NE":
+    case "ne":
       return cell !== value;
-    case "GT":
+    case "gt":
       return compare(cell, value) > 0;
-    case "GE":
+    case "ge":
       return compare(cell, value) >= 0;
-    case "LT":
+    case "lt":
       return compare(cell, value) < 0;
-    case "LE":
+    case "le":
       return compare(cell, value) <= 0;
-    case "RG": {
+    case "rg": {
       const [from = "", to = ""] = value.split(",").map((v) => v.trim());
       return compare(cell, from) >= 0 && compare(cell, to) <= 0;
     }
-    case "CT":
+    case "ct":
       return cell.includes(value);
-    case "SW":
+    case "sw":
       return cell.startsWith(value);
-    case "EW":
+    case "ew":
       return cell.endsWith(value);
-    case "LK": {
+    case "lk": {
       const pattern = value.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
       return new RegExp(`^${pattern}$`).test(cell);
     }
+    default:
+      return false;
   }
 }
 
 /**
- * Handles INQ (Dynamic Inquiry Execution). `/api/proxy` has already resolved the saved inquiry, so
- * `controlName` is the target table (`MODEL$UNA` reads its unauthorized copies) and
- * `data.queryString` is the full filter (branch, fixed selection, operator filters), applied here
- * like the core does. An unknown table is 404 RECORD_NOT_FOUND.
+ * `GET` + `Q`: the search `/api/proxy` built from the saved inquiry. `controlName` is the
+ * controller's table (`MODEL$UNA` reads its unauthorized copies) and `data.queryData` the full
+ * filter (branch pin, fixed selection, operator filters). One page of `{ records }`.
  */
-export function handleInquiry(payload: CbsWirePayload): ApiResponse {
-  const target = (payload.controlName || "").trim().toUpperCase();
-  const isUna = target.includes("$UNA") || target.includes("$NAU");
-  const targetModel = target.split("$")[0];
+export function handleQuery(request: MockTransaction): CoreReply {
+  const { controlName } = request.context;
+  const table = tableOf(controlName);
+  if (isReply(table)) return table;
 
-  const table = resolveTable(targetModel);
-  if (!table) return notFoundResult(`Target database table "${targetModel}" not found`);
-
-  const queryString = payload.data?.queryString;
-  const criteria = Array.isArray(queryString) ? (queryString as InquiryCriteriaParam[]) : [];
-  const matched = (table.getList(isUna ? "INAU" : "LIVE") as Row[]).filter((row) =>
-    criteria.every((c) => matches(row, c)),
-  );
-  const rawCurPage = Number(payload.data?.curPage);
-  const rawPerPage = Number(payload.data?.perPage);
-  const curPage = Number.isInteger(rawCurPage) && rawCurPage > 0 ? rawCurPage : 1;
-  const perPage = Number.isInteger(rawPerPage) && rawPerPage > 0 ? rawPerPage : matched.length;
-  const start = (curPage - 1) * perPage;
-  const records = perPage > 0 ? matched.slice(start, start + perPage) : matched;
-  return successResult(
-    { records, total: matched.length },
-    `Inquiry executed successfully against ${targetModel}`,
+  const conditions = Array.isArray(request.data.queryData)
+    ? (request.data.queryData as QueryCondition[])
+    : [];
+  const unauthorized = controlName.includes("$UNA") || controlName.includes("$NAU");
+  const matched = table
+    .entries(unauthorized ? "INAU" : "LIVE")
+    .filter(([id, stored]) => conditions.every((c) => matches({ recordId: id, ...stored }, c)));
+  return coreSuccess(
+    { records: pageOf(matched, request.data).map(([id, stored]) => toCoreRecord(id, stored)) },
+    "Transaction completed successfully.",
   );
 }

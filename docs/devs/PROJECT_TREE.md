@@ -46,11 +46,12 @@ janata-cbs/
 │   └── manual/                                # Core banking business & operator manuals
 │
 ├── mock/                                      # Offline Core Banking Simulator & Database Fixtures
-│   ├── core/                                  # In-Memory Banking Protocol Simulator (@mock/core)
-│   │   ├── handlers/                          # Protocol verb handlers (query, mutation, inquiry, menu, model)
-│   │   ├── index.ts                           # Public entry: mockDispatch / mockProcess / handleLogin (used when DATA_SOURCE=static)
+│   ├── core/                                  # In-memory REST core (@mock/core)
+│   │   ├── handlers/                          # Handlers by request pair (auth, query, inquiry, mutation)
+│   │   ├── index.ts                           # mockCore(path, body): answers sendToCore when DATA_SOURCE=static
+│   │   ├── transaction.ts                     # Reads the { context, data } of a /transaction request
 │   │   ├── database-router.ts                 # Dynamic table router resolving canonical DB tables
-│   │   └── response-factory.ts                # Canonical CBS wire envelope factories
+│   │   └── response-factory.ts                # The core's REST reply envelope (coreSuccess, coreFail)
 │   └── db/                                    # Simulated Core Banking In-Memory Tables (@mock/db)
 │       ├── .rawResponse/                      # Raw core JSON snapshots (formConfig, inquiryResult, menuTree, etc.)
 │       └── [TABLES].ts                        # Canonical tables (AC_ACCOUNT, CUST_CUSTOMER, SC_FORM_CONFIG, etc.)

@@ -71,7 +71,8 @@ function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem
 }
 
 /**
- * Navigation tree parser used by the menu service and sidebar.
+ * Navigation tree parser used by the menu service and sidebar. Reads the `menuTree` of the flat
+ * MENU.TREE record (`GET` + `S`, `MENU.ONE`).
  */
 export function parseMNU(
   rawPayload: unknown,
@@ -80,7 +81,8 @@ export function parseMNU(
 
   try {
     const payload: unknown = rawPayload;
-    const list = unwrapRecordsPayload(payload);
+    const tree = (payload as { menuTree?: unknown }).menuTree;
+    const list = Array.isArray(tree) ? tree : unwrapRecordsPayload(payload);
     const nodes = (
       Array.isArray(list) && list.length > 0
         ? list

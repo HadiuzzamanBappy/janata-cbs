@@ -167,10 +167,15 @@ async function runSuite() {
 
   // ── 2. Main menu ──
   console.log("\n── 2. Main Menu (GET + S on MENU.TREE) ──");
-  await send("2.1 The main menu MENU.ONE parses into menu nodes", cbs.menuTree.get(), (data) => {
-    const menu = parseMNU(data);
-    return menu.success && menu.data.length > 0 ? { groups: menu.data.length } : null;
-  });
+  await send(
+    "2.1 The main menu MENU.ONE parses into its menuTree nodes",
+    cbs.menuTree.get(),
+    (data) => {
+      const menu = parseMNU(data);
+      const real = menu.success && menu.data.some((n) => n.children.length > 0 || n.command);
+      return real ? { groups: menu.data.length, first: menu.data[0]?.label } : null;
+    },
+  );
 
   // ── 3. Lists ──
   console.log("\n── 3. Lists (GET + L) ──");

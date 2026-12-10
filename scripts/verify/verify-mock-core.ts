@@ -325,10 +325,12 @@ async function runSuite() {
   const parsedMenu = parseMNU(menu.data);
   const parsedForm = parseFormConfig(model.data, form.data);
   recordTest(
-    "9. Through dispatch the replies come back flat: the menu and the ACCOUNT form parse; a microservice's request is answered offline too",
+    "9. Through dispatch the replies come back flat: the menu tree (its `menuTree` nodes, not the record) and the ACCOUNT form parse; a microservice's request is answered offline too",
     "dispatch GET S MENU.TREE · MODEL.CONFIG + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
     {
-      menuGroups: parsedMenu.success ? parsedMenu.data.length : parsedMenu.error,
+      menu: parsedMenu.success
+        ? parsedMenu.data.map((node) => [node.label, node.children.length])
+        : parsedMenu.error,
       form: parsedForm.success ? { isNew: parsedForm.data.isNew } : parsedForm.error,
       viaService: [
         viaService.status,
@@ -336,7 +338,8 @@ async function runSuite() {
       ],
     },
     parsedMenu.success &&
-      parsedMenu.data.length > 0 &&
+      parsedMenu.data[0]?.label === "Operational" &&
+      parsedMenu.data[0].children.length > 0 &&
       parsedForm.success &&
       !parsedForm.data.isNew &&
       viaService.status === "SUCCESS" &&

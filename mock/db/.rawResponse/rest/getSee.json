@@ -1,19 +1,19 @@
 [
   {
     "context": {
-      "controlName": "USERS",
-      "servicePath": "URM",
+      "controlName": "MENU.TREE",
+      "servicePath": "default",
       "requestType": "GET",
       "recordFunction": "S",
       "userId": "MA0329900",
-      "branchCode": "001",
+      "branchCode": "JB9999",
       "authLevel": 1,
-      "clientId": "URM-CLIENT",
-      "dateTime": "2026-11-12T13:25:00+06:00",
+      "channel": "web-client",
+      "dateTime": "2026-12-10T06:52:40.053082181Z",
       "ip": "192.168.169.61"
     },
     "data": {
-      "recordId": "MA0329900"
+      "recordId": "MENU.ONE"
     }
   },
   {
@@ -22,83 +22,330 @@
     "idempotencyKey": null,
     "message": "Transaction completed successfully.",
     "data": {
-      "recordId": "MA0329900",
+      "recordId": "MENU.ONE",
       "record": {
-        "userName": "MD. MARUF HOSSAIN",
-        "signOnName": "MA032990",
-        "classification": null,
-        "language": null,
-        "companyCode": ["JB9999"],
-        "departmentCode": null,
-        "passwordValidity": "2026-11-14",
-        "startDateProfile": "2026-10-14",
-        "endDateProfile": "2029-10-14",
-        "startTime": "00:00:00",
-        "endTime": "23:59:00",
-        "timeOutMinutes": 5.0,
-        "attempts": 3.0,
-        "initApplication": null,
-        "customer": null,
-        "account": null,
-        "companyRestr": null,
-        "application": null,
-        "version": null,
-        "function": null,
-        "fieldNo": null,
-        "dataComparison": null,
-        "dataFrom": null,
-        "dataTo": null,
-        "signOnOffLog": null,
-        "securityMgmtL": null,
-        "applicationLog": null,
-        "functionIdLog": null,
-        "inputDayMonth": null,
-        "attemptsSince": null,
-        "dateLastSignOn": null,
-        "timeLastSignOn": null,
-        "password": null,
-        "passwChangeDate": null,
-        "passwEndDate": null,
-        "deactivationDate": null,
-        "reactivationDate": null,
-        "clearScreen": null,
-        "overrideClass": null,
-        "dealerDesk": null,
-        "printerForRpts": null,
-        "printerForPFunc": null,
-        "userAddr": null,
-        "rptToReceive": null,
-        "rptCopies": null,
-        "lastSpoolDate": null,
-        "lastSpoolTime": null,
-        "amountFormat": null,
-        "maxSessions": null,
-        "attributes": null,
-        "dispoOfficer": null,
-        "signOnItem": null,
-        "signOffItem": null,
-        "processDept": null,
-        "oc1": null,
-        "othBookAccess": null,
-        "othBookBlock": null,
-        "dispoRights": null,
-        "allowedDays": null,
-        "dayStTime": null,
-        "dayEndTime": null,
-        "ldapId": null,
-        "ldapDn": null,
-        "leadPref": null,
-        "dateFormat": null,
-        "offlineSmsProfile": null,
-        "signOnRtn": null,
-        "empBankId": "032990",
-        "mobileNumber": "01868089868",
-        "email": "",
-        "tDate": null,
-        "tTime": null
+        "treeDescription": "Main menu",
+        "isActive": true,
+        "menuTree": [
+          {
+            "id": "n_1786858616121_0",
+            "menuId": 1.0,
+            "label": "Operational",
+            "command": "",
+            "isVisible": true,
+            "children": [
+              {
+                "id": "n_1786858624172_1",
+                "menuId": 13.0,
+                "label": "User Management",
+                "command": "",
+                "isVisible": true,
+                "children": [
+                  {
+                    "id": "n_1786858673775_5",
+                    "menuId": 14.0,
+                    "label": "User Request",
+                    "command": "",
+                    "isVisible": true,
+                    "children": [
+                      {
+                        "id": "n_1787137168951_1",
+                        "menuId": 29.0,
+                        "label": "User Request",
+                        "command": "INQ S GET.EMP.INFO",
+                        "isVisible": true,
+                        "children": []
+                      },
+                      {
+                        "id": "n_1791696187922_3",
+                        "menuId": 23.0,
+                        "label": "Unauthorize User List",
+                        "command": "INQ S USER.MGT.NAU.LIST",
+                        "isVisible": true,
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "id": "n_1792040223231_1",
+                    "menuId": 44.0,
+                    "label": "User Creation",
+                    "command": null,
+                    "isVisible": true,
+                    "children": [
+                      {
+                        "id": "n_1791792195423_1",
+                        "menuId": 43.0,
+                        "label": "Create User",
+                        "command": "INQ S GET.USER.MGT.AUTH",
+                        "isVisible": true,
+                        "children": []
+                      },
+                      {
+                        "id": "n_1792040842726_1",
+                        "menuId": 45.0,
+                        "label": "Authorise/Delete User Unauth List",
+                        "command": "INQ S GET.USER.UNAU.LIST",
+                        "isVisible": true,
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "id": "n_1793699467842_1",
+                    "menuId": 49.0,
+                    "label": "User Password Reset",
+                    "command": null,
+                    "isVisible": true,
+                    "children": [
+                      {
+                        "id": "n_1793857791123_1",
+                        "menuId": 48.0,
+                        "label": "Password Reset",
+                        "command": "PASSWORD.RESET,NEW N",
+                        "isVisible": true,
+                        "children": []
+                      },
+                      {
+                        "id": "n_1793701257061_1",
+                        "menuId": 50.0,
+                        "label": "Authorise/Delete Password Reset Unauth List",
+                        "command": "INQ S GET.USR.PASS.RST.UN.LIST",
+                        "isVisible": true,
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "id": "n_1793874723146_1",
+                    "menuId": 52.0,
+                    "label": "User Amendment Request",
+                    "command": null,
+                    "isVisible": true,
+                    "children": [
+                      {
+                        "id": "n_1793874735321_2",
+                        "menuId": 51.0,
+                        "label": "User Inactive Request",
+                        "command": "INQ S INQ.USER.MGT.AUTH.LIST",
+                        "isVisible": true,
+                        "children": []
+                      },
+                      {
+                        "id": "n_1793878782542_1",
+                        "menuId": 23.0,
+                        "label": "Unauthorize User List",
+                        "command": "INQ S USER.MGT.NAU.LIST",
+                        "isVisible": true,
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "id": "n_1792041063461_1",
+                    "menuId": 47.0,
+                    "label": "Report",
+                    "command": "",
+                    "isVisible": true,
+                    "children": [
+                      {
+                        "id": "n_1792041107109_2",
+                        "menuId": 46.0,
+                        "label": "List of User",
+                        "command": "INQ S GET.USER.LIST",
+                        "isVisible": true,
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "n_1786858625499_2",
+                "menuId": 3.0,
+                "label": "Customer Manage",
+                "command": "",
+                "isVisible": true,
+                "children": [
+                  {
+                    "id": "n_1786859112388_8",
+                    "menuId": 24.0,
+                    "label": "Open / Edit General Customer ",
+                    "command": "CUSTOMER,GENERAL",
+                    "isVisible": true,
+                    "children": []
+                  },
+                  {
+                    "id": "n_1791358772946_1",
+                    "menuId": 6.0,
+                    "label": "Open / Edit Corporate Customer",
+                    "command": "CUSTOMER,CORPORATE",
+                    "isVisible": true,
+                    "children": []
+                  },
+                  {
+                    "id": "n_1791707614652_1",
+                    "menuId": 41.0,
+                    "label": "Create / Edit Govt.  Customer",
+                    "command": "CUSTOMER,GOVERNMENT",
+                    "isVisible": true,
+                    "children": []
+                  },
+                  {
+                    "id": "n_1791713757585_1",
+                    "menuId": 42.0,
+                    "label": "Open / Edit Staff Customer",
+                    "command": "CUSTOMER,STAFF",
+                    "isVisible": true,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "n_1786858625931_3",
+                "menuId": 4.0,
+                "label": "Account Manage",
+                "command": "",
+                "isVisible": true,
+                "children": [
+                  {
+                    "id": "n_1786859119420_9",
+                    "menuId": 7.0,
+                    "label": "Create Accouont",
+                    "command": "ACCOUNT",
+                    "isVisible": true,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "n_1786858648899_4",
+                "menuId": 5.0,
+                "label": "Funds Manage",
+                "command": "",
+                "isVisible": true,
+                "children": [
+                  {
+                    "id": "n_1786859124995_10",
+                    "menuId": 8.0,
+                    "label": "Funds Transfer",
+                    "command": "FUNDS.TRANSFER",
+                    "isVisible": true,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "n_1786862427083_1",
+                "menuId": 10.0,
+                "label": "Daily Inquiry",
+                "command": "",
+                "isVisible": true,
+                "children": [
+                  {
+                    "id": "n_1786862443210_2",
+                    "menuId": 17.0,
+                    "label": "Today Txn Report",
+                    "command": "INQ S GET.TO.TXN",
+                    "isVisible": true,
+                    "children": []
+                  },
+                  {
+                    "id": "n_1786862453089_3",
+                    "menuId": 19.0,
+                    "label": "Today Txn Entry",
+                    "command": "INQ S GET.TODAY.ENTRY",
+                    "isVisible": true,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "n_1791699482794_1",
+            "menuId": 31.0,
+            "label": "Development Utility",
+            "command": null,
+            "isVisible": true,
+            "children": [
+              {
+                "id": "n_1791699737289_3",
+                "menuId": 32.0,
+                "label": "Model Builder",
+                "command": "SC.MODEL.BUILDER",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699755769_4",
+                "menuId": 33.0,
+                "label": "Form Builder",
+                "command": "SC.FORM.BUILDER",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699756201_5",
+                "menuId": 34.0,
+                "label": "Inquiry Designer",
+                "command": "SC.INQUIRY",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699756418_6",
+                "menuId": 35.0,
+                "label": "Menu Designer",
+                "command": "SC.MENU.DESIGN",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699756626_7",
+                "menuId": 36.0,
+                "label": "Report Line Setup",
+                "command": "SC.REPORT.LINE",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699756817_8",
+                "menuId": 37.0,
+                "label": "User Group Setup",
+                "command": "SC.USER.GROUP",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699815073_9",
+                "menuId": 38.0,
+                "label": "User Reset",
+                "command": "SC.USER.PASS.RESET",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791699828305_10",
+                "menuId": 39.0,
+                "label": "Report Builder",
+                "command": "SC.REPORT.BUILDER",
+                "isVisible": true,
+                "children": []
+              },
+              {
+                "id": "n_1791785678213_1",
+                "menuId": 40.0,
+                "label": "Account Group Id",
+                "command": "AC.GROUP.ID",
+                "isVisible": true,
+                "children": []
+              }
+            ]
+          }
+        ]
       }
     },
-    "errors": null,
-    "timestamp": "Thu, 12 Nov 2026 15:13:00 GMT+06:00"
+    "timestamp": "2026-12-10T09:20:54.619558445Z"
   }
 ]

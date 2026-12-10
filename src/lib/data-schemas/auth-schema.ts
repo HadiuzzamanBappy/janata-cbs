@@ -48,14 +48,15 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 /**
  * `data` of the REST core's login reply: only the fields the session uses. Plain `z.object`, so
- * every other field the core sends is dropped. The deployed core doesn't send `userId` yet, so
- * the session uses `signOnName` as the user ID for now.
+ * every other field the core sends is dropped. `userId` is the token's subject: it goes in the
+ * context of every request and is the ID the core stamps as maker, so Four-Eyes compares like with
+ * like. `user.signOnName` is only the login name; the core refuses a request that carries it.
  */
 const requiredLoginText = (message: string) => z.string({ error: message }).trim().min(1, message);
 
 export const coreLoginDataSchema = z.object({
+  userId: requiredLoginText("The core's login reply has no userId"),
   user: z.object({
-    signOnName: requiredLoginText("The core's login reply has no signOnName"),
     userName: z.string().nullish(),
     branchCode: requiredLoginText("The core's login reply has no branchCode"),
     roleId: z.string().nullish(),

@@ -23,7 +23,13 @@ export class RestTransportError extends Error {
 }
 
 /** HTTP status for a service the BFF couldn't get a CBS answer from. */
-export const UPSTREAM_STATUS = { BAD_GATEWAY: 502, UNAVAILABLE: 503, TIMEOUT: 504 } as const;
+export const UPSTREAM_STATUS = {
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  BAD_GATEWAY: 502,
+  UNAVAILABLE: 503,
+  TIMEOUT: 504,
+} as const;
 
 /** What a JSON POST answered: the HTTP status and the parsed body (`null` when it isn't JSON). */
 interface PostedJson {
@@ -82,7 +88,8 @@ const CORE: CoreTarget = { name: targetName(DEFAULT_SERVICE), url: serverConfig.
 /**
  * `POST {base URL}{path}` with the bearer token and the `CORE_TIMEOUT_MS` deadline: the one
  * function every call to the core or a microservice goes through. The reply must be the core's
- * envelope, else a 502.
+ * envelope, else a 502. A bare HTTP 401 or 403 keeps its status: on a 401 `/api/proxy` ends the
+ * session, so the operator signs in again instead of keeping a token the core refuses.
  */
 async function sendToCore(
   path: CbsCorePath,
@@ -93,6 +100,17 @@ async function sendToCore(
   const { timeoutMs } = serverConfig.core;
   const posted = await postJson(target.name, `${target.url}${path}`, body, token, timeoutMs);
   const reply = coreReplySchema.safeParse(posted.json);
+  const { httpStatus } = posted;
+  if (
+    !reply.success &&
+    (httpStatus === UPSTREAM_STATUS.UNAUTHORIZED || httpStatus === UPSTREAM_STATUS.FORBIDDEN)
+  ) {
+    const why = httpStatus === UPSTREAM_STATUS.UNAUTHORIZED ? "not signed in" : "not allowed";
+    throw new RestTransportError(
+      `${target.name} refused the request as ${why} (HTTP ${httpStatus})`,
+      httpStatus,
+    );
+  }
   if (!reply.success) {
     throw new RestTransportError(
       `${target.name} returned HTTP ${posted.httpStatus} without a CBS response`,

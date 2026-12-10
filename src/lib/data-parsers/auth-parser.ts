@@ -32,7 +32,7 @@ export function parseAuthWirePayload(data: unknown): ParsedUserAuthResult {
 
   const { user } = login;
   const currUser = currentUserSchema.parse({
-    userId: user.signOnName,
+    userId: login.userId,
     fullName: user.userName?.trim() ?? "",
     branchCode: user.branchCode,
     txnDate: user.txnDate?.trim() ?? "",

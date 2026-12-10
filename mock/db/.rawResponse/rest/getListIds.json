@@ -1,7 +1,7 @@
 [
   {
     "context": {
-      "controlName": "MODEL.CONFIG",
+      "controlName": "USERS",
       "servicePath": "default",
       "requestType": "GET",
       "recordFunction": "L",
@@ -28,19 +28,15 @@
     "message": "Transaction completed successfully.",
     "data": {
       "recordIds": [
-        "00097863",
-        "00097864",
-        "00097865",
-        "00097916",
-        "00097956",
-        "00097958",
-        "00097963",
-        "00097970",
-        "00097974",
-        "00097975"
+        "AH0028140",
+        "MA0329900",
+        "MA032991",
+        "NU0173590",
+        "ZZ0284570",
+        "ZZ0284580",
+        "ZZ0284590"
       ]
     },
-    "errors": null,
-    "timestamp": "Thu, 12 Nov 2026 15:20:24 GMT+06:00"
+    "timestamp": "2026-12-10T09:50:09.124602065Z"
   }
 ]

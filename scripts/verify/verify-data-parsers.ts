@@ -129,6 +129,7 @@ async function runSuite() {
   // 3. Authentication Wire Payload Parser (the `data` of the REST core's login reply)
   // ----------------------------------------------------------------------------
   const authPayload = {
+    userId: "MA0329900",
     user: {
       userName: "MD. MARUF HOSSAIN",
       signOnName: "MA032990",
@@ -161,12 +162,12 @@ async function runSuite() {
     unauthenticated: outcomeOf({ ...authPayload, authenticated: false }),
     noToken: outcomeOf({ ...authPayload, jwtToken: "" }),
     noBranch: outcomeOf({ ...authPayload, user: { ...authPayload.user, branchCode: "" } }),
-    noSignOn: outcomeOf({ ...authPayload, user: { ...authPayload.user, signOnName: "" } }),
+    noUserId: outcomeOf({ ...authPayload, userId: "" }),
   };
 
   recordTest(
-    "3. Auth Wire Parsing: the core's login reply becomes the session user (signOnName as userId, defaults, refusals)",
-    { signOnName: authPayload.user.signOnName },
+    "3. Auth Wire Parsing: the core's login reply becomes the session user (data.userId as userId, not signOnName; defaults, refusals)",
+    { userId: authPayload.userId, signOnName: authPayload.user.signOnName },
     {
       userId: authUser.userId,
       branchCode: authUser.branchCode,
@@ -179,7 +180,7 @@ async function runSuite() {
       sentFlags: { commandLine: sentFlags.commandLine, initLogin: sentFlags.initLogin },
       ...authOutcomes,
     },
-    authUser.userId === "MA032990" &&
+    authUser.userId === "MA0329900" &&
       authUser.fullName === "MD. MARUF HOSSAIN" &&
       authUser.branchCode === "JB9999" &&
       authUser.txnDate === "2026-01-07" &&
@@ -197,7 +198,7 @@ async function runSuite() {
       authOutcomes.unauthenticated === "refused" &&
       authOutcomes.noToken === "invalid" &&
       authOutcomes.noBranch === "invalid" &&
-      authOutcomes.noSignOn === "invalid",
+      authOutcomes.noUserId === "invalid",
   );
 
   // ----------------------------------------------------------------------------

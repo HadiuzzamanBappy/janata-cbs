@@ -25,22 +25,29 @@ Each record function is its own right: `S` See, `I` Input (open to edit, the mak
 
 A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT; the core locks the record), `A`, `D` or `R` (VIEW, the copy that action works on).
 
-| State  | Button    | Sends                                    | Needs right | Four-Eyes |
-| ------ | --------- | ---------------------------------------- | ----------- | --------- |
-| `IDLE` | Amend     | `GET` + `I` → `EDIT`                     | `I`         |           |
-| `IDLE` | Load      | `GET` + `S` → `VIEW`                     | `S`         |           |
-| `IDLE` | Find      | `GET` + `L`; the pick opens with `I`     | `L`         |           |
-| `IDLE` | New ID    | `GET` + `ID` → `EDIT`, a new record      | `ID`        |           |
-| `VIEW` | Edit      | `GET` + `I` → `EDIT`                     | `I`         |           |
-| `VIEW` | Authorize | `PUT` + `A`                              | `A`         | ✓         |
-| `VIEW` | Reverse   | `REV` + `R` (a reject on a pending copy) | `R`         | ✓         |
-| `VIEW` | Delete    | `DEL` + `D`                              | `D`         |           |
-| `EDIT` | Commit    | `PUT` + `N` (new) or `U`, whole record   | `N` or `U`  |           |
-| `EDIT` | Hold      | `PUT` + `H`, the whole draft             | `H`         |           |
-| `EDIT` | Validate  | nothing (local check)                    | —           |           |
-| both   | Return    | nothing (back to `IDLE`)                 | —           |           |
+| State  | Button    | Sends                                    | Needs right | Acts on (opened with: status)              | Four-Eyes |
+| ------ | --------- | ---------------------------------------- | ----------- | ------------------------------------------ | --------- |
+| `IDLE` | Amend     | `GET` + `I` → `EDIT`                     | `I`         |                                            |           |
+| `IDLE` | Load      | `GET` + `S` → `VIEW`                     | `S`         |                                            |           |
+| `IDLE` | Manage    | `GET` + `A` → `VIEW` (the pending copy)  | `A`         |                                            |           |
+| `IDLE` | Find      | `GET` + `L`; the pick opens with `I`     | `L`         |                                            |           |
+| `IDLE` | New ID    | `GET` + `ID` → `EDIT`, a new record      | `ID`        |                                            |           |
+| `EDIT` | Commit    | `PUT` + `N` (new) or `U`, whole record   | `N` or `U`  | any                                        |           |
+| `EDIT` | Validate  | nothing (local check)                    | —           | any                                        |           |
+| `EDIT` | Hold      | `PUT` + `H`, the whole draft             | `H`         | any but `AU`                               |           |
+| `VIEW` | Delete    | `DEL` + `D`                              | `D`         | `D`: `UA` or `AU`; `A`: `UA`, by its maker |           |
+| `VIEW` | Authorize | `PUT` + `A`                              | `A`         | `A`: `UA`                                  | ✓         |
+| `VIEW` | Reverse   | `REV` + `R` (a reject on a pending copy) | `R`         | `R`: `AU`; `A`: `UA` (reject)              | ✓         |
+| both   | Return    | nothing (back to `IDLE`)                 | —           | any                                        |           |
 
-`evaluateCbsAccess()` enables a button by its right, then Four-Eyes: Authorize and Reverse are disabled for the record's maker (`FOUR_EYES_REASON`) and for a record that names no maker (`NO_MAKER_REASON`), as the proxy refuses both. **The record status never enables or disables a button**: the core answers whether the action is allowed on that record, and the screen shows its answer. `getDisableReason(action)` returns the sentence for the button's tooltip, or `null` when it is enabled. `isReadOnly` is true unless the form is in `EDIT`.
+`IDLE` shows its own buttons. While a record is open (`VIEW` or `EDIT`) **every `VIEW` and `EDIT` button shows** (`shownStates`), and each is enabled only where its row allows it. `evaluateCbsAccess()` checks, in this order:
+
+1. **Right**: the button's record function (`Missing 'X' capability`).
+2. **Open record**: a row with cases (Delete, Authorize, Reverse) needs a record opened with one of its functions, with one of its statuses. When the core sends no status (`recordStatus` empty), the open function alone decides, because the core returns the copy that function works on (`A` the pending one, `R` the live one). A row's blocked statuses disable it (Hold on `AU`).
+3. **State**: Commit, Validate and Hold need `EDIT`; Delete, Authorize and Reverse need `VIEW`. Edit is an `IDLE` button only: to edit a record shown in `VIEW`, return and open it with Edit (`I`).
+4. **Four-Eyes**: Authorize and Reverse are disabled for the record's maker (`FOUR_EYES_REASON`) and for a record that names no maker (`NO_MAKER_REASON`), as the proxy refuses both.
+
+The core still answers whether the action is allowed on that record, and the screen shows its answer. `getDisableReason(action)` returns the sentence for the button's tooltip, or `null` when it is enabled. `isReadOnly` is true unless the form is in `EDIT`.
 
 `resolveRecordStatus(audit, origin)` gives the status to **show** (badge, audit panel): the status the core sent, `NEW` for a record never saved, otherwise `""`.
 
@@ -67,7 +74,7 @@ In components, through the hook (the screen header's toolbar consumes it):
 import { useCbsAccess } from "@/hooks";
 import { CBS_RECORD_ACTION } from "@/lib/cbs-access";
 
-const access = useCbsAccess({ recordInputter, recordOrigin, mode });
+const access = useCbsAccess({ recordInputter, recordOrigin, recordStatus, openFunction, mode });
 
 const enabled = access.can(CBS_RECORD_ACTION.AUTHORIZE);
 const reason = access.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE); // shown in a <Tooltip> when disabled

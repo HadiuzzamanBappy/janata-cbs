@@ -2,7 +2,12 @@
 // CBS Screen Action Bar: which buttons a state shows, and whether each is enabled
 // ============================================================================
 
-import { type CbsAccessResult, type CbsRecordAction, RECORD_ACTIONS } from "@/lib/cbs-access";
+import {
+  type CbsAccessResult,
+  type CbsRecordAction,
+  RECORD_ACTIONS,
+  shownStates,
+} from "@/lib/cbs-access";
 import { CBS_IDLE_MODE, type CbsScreenMode } from "@/types";
 
 export interface CbsActionBarItem {
@@ -24,8 +29,9 @@ export interface CbsActionBarOptions {
 
 /**
  * The toolbar buttons of a form state, in `RECORD_ACTIONS` order (the record lookup draws
- * `FIND` and `NEW_ID`). A button is enabled when the screen handles it, nothing is being sent,
- * IDLE has a record ID, and its right and Four-Eyes allow it (`access.getDisableReason`).
+ * `FIND` and `NEW_ID`): IDLE's own, or every VIEW and EDIT button while a record is open. A
+ * button is enabled when the screen handles it, nothing is being sent, IDLE has a record ID, and
+ * `access.getDisableReason` allows it (right, state, open record, Four-Eyes).
  */
 export function resolveCbsActionBar({
   mode,
@@ -35,7 +41,15 @@ export function resolveCbsActionBar({
   handlers,
 }: CbsActionBarOptions): CbsActionBarItem[] {
   const needsId = mode === CBS_IDLE_MODE && !searchVal.trim();
-  return RECORD_ACTIONS.filter((row) => row.state === mode && !row.inLookup).map(({ action }) => {
+  const states = shownStates(mode);
+  const actions = [
+    ...new Set(
+      RECORD_ACTIONS.filter((row) => states.includes(row.state) && !row.inLookup).map(
+        (row) => row.action,
+      ),
+    ),
+  ];
+  return actions.map((action) => {
     const reason = needsId ? "Enter or select a Record ID" : access.getDisableReason(action);
     return {
       action,

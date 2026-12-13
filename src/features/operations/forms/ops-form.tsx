@@ -119,6 +119,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       commandCode={command.trim().toUpperCase()}
       mode={screenMode}
       recordOrigin={recordOrigin}
+      openFunction={openFunction}
       recordId={searchRecordId}
       isDirty={isDirty}
       auditContext={loadedAudit}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Check, Pause, Pencil, Search, X } from "lucide-react";
+import { ArrowUp, Check, Pause, Pencil, Search, Wrench, X } from "lucide-react";
 import type * as React from "react";
 import { CBS_RECORD_ACTION, type CbsAccessResult, type CbsRecordAction } from "@/lib/cbs-access";
 import { resolveCbsActionBar } from "@/lib/cbs-screen";
@@ -43,7 +43,11 @@ const LOOKS: Partial<Record<CbsRecordAction, ButtonLook>> = {
     tooltip: "View Details",
     letter: CbsRecordFunction.SEE,
   },
-  [CBS_RECORD_ACTION.EDIT]: { icon: <Pencil className="size-3" />, tooltip: "Edit Record" },
+  [CBS_RECORD_ACTION.MANAGE]: {
+    icon: <Wrench className="size-3" />,
+    tooltip: "Manage Record: authorize, reject or withdraw",
+    letter: CbsRecordFunction.AUTHORIZE,
+  },
   [CBS_RECORD_ACTION.AUTHORIZE]: { icon: glyph("✓✓"), tooltip: "Authorize Record (✓✓)" },
   [CBS_RECORD_ACTION.REVERSE]: {
     icon: glyph("✕✓", "text-3xs"),

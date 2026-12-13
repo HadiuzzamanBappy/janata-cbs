@@ -200,6 +200,7 @@ export function useInquiryConfig(tabId?: string) {
     setRecordId,
     mode,
     recordOrigin,
+    openFunction,
     formData,
     setFormData,
     baseline,

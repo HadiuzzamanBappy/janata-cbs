@@ -5,8 +5,9 @@
  * and record lifecycle action gating:
  *
  * 1. One right per record function (no mapping; 'I' opens a record for input)
- * 2. RECORD_ACTIONS row by row: each button enabled by its right only (Commit: N new, U loaded)
- * 3. Four-Eyes: the maker and a record with no maker can't authorize or reverse; the maker deletes
+ * 2. RECORD_ACTIONS row by row: each button enabled by its right on the record it acts on (Commit: N new, U loaded)
+ * 3. Four-Eyes: the maker and a record with no maker can't authorize or reverse; the maker withdraws
+ *    their pending record; the open record (function, status) and the state enable each button
  * 4. The record status the panel shows (resolveRecordStatus)
  * 5. Only EDIT unlocks fields (isRecordEditable, isReadOnly)
  * 6. hasAccessibilityRight Predicate Helper
@@ -40,9 +41,11 @@ import {
   CBS_REQUEST_PAIRS,
   CBS_SCREEN_MODES,
   CBS_VIEW_MODE,
+  type CbsOpenFunction,
   CbsRecordFunction,
   type CbsRecordOrigin,
   CbsRecordStatus,
+  type CbsScreenMode,
 } from "@/types";
 import type { StoredRecordLoader } from "../../src/app/api/_lib/record-guards";
 
@@ -102,21 +105,22 @@ recordTest(
     allRights.includes(CbsRecordFunction.INSERT),
 );
 
-// --- 2. RECORD_ACTIONS, row by row: each button is enabled by its right only ---
+// --- 2. RECORD_ACTIONS, row by row: each button is enabled by its right on the record it acts on ---
 console.log("\n── 2. RECORD_ACTIONS Row by Row ──");
 const otherUser = { userId: "CHECKER", recordInputter: "MAKER" };
 const rowCases = RECORD_ACTIONS.map((row) => {
   const right = recordActionRight(row, CBS_RECORD_ORIGIN.LOADED);
-  const withRight = evaluateCbsAccess({
+  /** The first open record the row acts on, in its own state */
+  const onItsRecord = {
     ...otherUser,
     recordOrigin: CBS_RECORD_ORIGIN.LOADED,
     mode: row.state,
-    grantedRights: right ? [right] : [],
-  });
+    openFunction: row.cases?.[0]?.openedWith,
+    recordStatus: row.cases?.[0]?.statuses[0],
+  };
+  const withRight = evaluateCbsAccess({ ...onItsRecord, grantedRights: right ? [right] : [] });
   const without = evaluateCbsAccess({
-    ...otherUser,
-    recordOrigin: CBS_RECORD_ORIGIN.LOADED,
-    mode: row.state,
+    ...onItsRecord,
     grantedRights: allRights.filter((code) => code !== right),
   });
   return {
@@ -128,7 +132,7 @@ const rowCases = RECORD_ACTIONS.map((row) => {
   };
 });
 recordTest(
-  "2.1 A row with a right is enabled with that right alone and disabled without it (the reason names the right); a local row (Validate, Return) is always enabled",
+  "2.1 A row with a right is enabled on the record it acts on with that right alone and disabled without it (the reason names the right); a local row (Validate, Return) is always enabled",
   RECORD_ACTIONS.map((row) => `${row.state} ${row.action}`),
   rowCases,
   rowCases.every((c) =>
@@ -139,7 +143,6 @@ recordTest(
 );
 
 const idleEdit = recordActionRow(CBS_RECORD_ACTION.AMEND);
-const viewEdit = recordActionRow(CBS_RECORD_ACTION.EDIT);
 const idleLoad = recordActionRow(CBS_RECORD_ACTION.LOAD);
 const viewReturn = RECORD_ACTIONS.find(
   (row) => row.state === CBS_VIEW_MODE && row.action === CBS_RECORD_ACTION.RETURN,
@@ -149,26 +152,25 @@ const openers = Object.fromEntries(
   RECORD_ACTIONS.filter((row) => row.openFunction).map((row) => [row.action, row.openFunction]),
 );
 recordTest(
-  "2.2 Edit in IDLE and in VIEW needs 'I' and opens with GET + I; Load needs 'S' and opens with GET + S; Find opens the picked ID with GET + I; no other row opens a record; VIEW offers Return",
+  "2.2 Edit is an IDLE button only: it needs 'I' and opens with GET + I; Load needs 'S' and opens with GET + S; Manage needs 'A' and opens with GET + A; Find opens the picked ID with GET + I; no other row opens a record; VIEW offers Return",
   "RECORD_ACTIONS",
   {
     idleEditRight: idleEdit?.right,
-    viewEditRight: viewEdit?.right,
+    editRows: RECORD_ACTIONS.filter((row) => row.action === CBS_RECORD_ACTION.AMEND).length,
     loadRight: idleLoad?.right,
     openers,
     viewReturn: Boolean(viewReturn),
   },
   idleEdit?.state === CBS_IDLE_MODE &&
     idleEdit.right === CbsRecordFunction.INSERT &&
-    viewEdit?.state === CBS_VIEW_MODE &&
-    viewEdit.right === CbsRecordFunction.INSERT &&
+    RECORD_ACTIONS.filter((row) => row.action === CBS_RECORD_ACTION.AMEND).length === 1 &&
     idleLoad?.right === CbsRecordFunction.SEE &&
     JSON.stringify(openers) ===
       JSON.stringify({
         [CBS_RECORD_ACTION.AMEND]: CbsRecordFunction.INSERT,
         [CBS_RECORD_ACTION.LOAD]: CbsRecordFunction.SEE,
+        [CBS_RECORD_ACTION.MANAGE]: CbsRecordFunction.AUTHORIZE,
         [CBS_RECORD_ACTION.FIND]: CbsRecordFunction.INSERT,
-        [CBS_RECORD_ACTION.EDIT]: CbsRecordFunction.INSERT,
       }) &&
     find?.openFunction === CbsRecordFunction.INSERT &&
     Boolean(viewReturn),
@@ -217,11 +219,14 @@ recordTest(
 
 // --- 3. Four-Eyes: the maker never authorizes or reverses; a record with no maker can't be ---
 console.log("\n── 3. Four-Eyes Maker-Checker ──");
+/** A pending record opened with 'A', as a user with every right */
 const viewAs = (userId: string, recordInputter?: string) =>
   evaluateCbsAccess({
     userId,
     recordInputter,
     recordOrigin: CBS_RECORD_ORIGIN.LOADED,
+    recordStatus: CbsRecordStatus.UA,
+    openFunction: CbsRecordFunction.AUTHORIZE,
     mode: CBS_VIEW_MODE,
     grantedRights: allRights,
   });
@@ -229,7 +234,7 @@ const maker = viewAs(" teller01 ", "TELLER01");
 const checker = viewAs("TELLER02", "TELLER01");
 const noMaker = viewAs("TELLER02", "");
 recordTest(
-  "3.1 The maker (case and spaces ignored) gets Authorize and Reverse disabled with the Four-Eyes reason, and keeps Delete",
+  "3.1 On a pending record opened with 'A', the maker (case and spaces ignored) gets Authorize and Reverse disabled with the Four-Eyes reason, and keeps Delete (withdrawing it)",
   '{ userId: " teller01 ", recordInputter: "TELLER01" }',
   {
     isFourEyesViolation: maker.isFourEyesViolation,
@@ -243,18 +248,20 @@ recordTest(
     maker.can(CBS_RECORD_ACTION.DELETE),
 );
 recordTest(
-  "3.2 A record that names no maker gets Authorize and Reverse disabled with the reason; another user may act on a record with a maker",
+  "3.2 A record that names no maker gets Authorize and Reverse disabled with the reason; another user may authorize or reject a record with a maker, but not delete it",
   "recordInputter: '' vs 'TELLER01' (as TELLER02)",
   {
     noMakerAuthorize: noMaker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
     noMakerReverse: noMaker.getDisableReason(CBS_RECORD_ACTION.REVERSE),
     checkerAuthorize: checker.can(CBS_RECORD_ACTION.AUTHORIZE),
     checkerReverse: checker.can(CBS_RECORD_ACTION.REVERSE),
+    checkerDelete: checker.getDisableReason(CBS_RECORD_ACTION.DELETE),
   },
   noMaker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) === NO_MAKER_REASON &&
     noMaker.getDisableReason(CBS_RECORD_ACTION.REVERSE) === NO_MAKER_REASON &&
     checker.can(CBS_RECORD_ACTION.AUTHORIZE) &&
-    checker.can(CBS_RECORD_ACTION.REVERSE),
+    checker.can(CBS_RECORD_ACTION.REVERSE) &&
+    !checker.can(CBS_RECORD_ACTION.DELETE),
 );
 recordTest(
   "3.3 A missing right is named before Four-Eyes: the maker without 'A' is told about the right",
@@ -275,6 +282,98 @@ recordTest(
       grantedRights: [CbsRecordFunction.SEE],
     }).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) ?? ""
   ).includes("Missing 'A'"),
+);
+
+/** A checker's VIEW of a record opened with `openFunction`, with the status the core sent (or none) */
+const opened = (
+  openFunction: CbsOpenFunction,
+  recordStatus?: string,
+  mode: CbsScreenMode = CBS_VIEW_MODE,
+) =>
+  evaluateCbsAccess({
+    userId: "CHECKER",
+    recordInputter: "MAKER",
+    recordOrigin: CBS_RECORD_ORIGIN.LOADED,
+    recordStatus,
+    openFunction,
+    mode,
+    grantedRights: allRights,
+  });
+const { AUTHORIZE: A, REVERSE: R, DELETE: D, SEE: S, INSERT: I } = CbsRecordFunction;
+const { UA, AU, HLD } = CbsRecordStatus;
+const authorizeCases = {
+  aPending: opened(A, UA).can(CBS_RECORD_ACTION.AUTHORIZE),
+  aNoStatus: opened(A).can(CBS_RECORD_ACTION.AUTHORIZE),
+  aLive: opened(A, AU).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  seePending: opened(S, UA).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+};
+recordTest(
+  "3.4 Authorize only on a record opened with 'A' that is pending 'UA' (or whose status the core didn't send); a sent status that doesn't match is named",
+  "opened with A / S, status UA / none / AU",
+  authorizeCases,
+  authorizeCases.aPending &&
+    authorizeCases.aNoStatus &&
+    (authorizeCases.aLive ?? "").includes("Record status is 'AU'") &&
+    (authorizeCases.seePending ?? "").includes("opened with 'A'"),
+);
+const reverseCases = {
+  rLive: opened(R, AU).can(CBS_RECORD_ACTION.REVERSE),
+  rNoStatus: opened(R).can(CBS_RECORD_ACTION.REVERSE),
+  rejectPending: opened(A, UA).can(CBS_RECORD_ACTION.REVERSE),
+  rPending: opened(R, UA).can(CBS_RECORD_ACTION.REVERSE),
+  seeLive: opened(S, AU).can(CBS_RECORD_ACTION.REVERSE),
+};
+recordTest(
+  "3.5 Reverse on a live 'AU' record opened with 'R', or rejects a pending 'UA' one opened with 'A'; not otherwise",
+  "opened with R / A / S",
+  reverseCases,
+  reverseCases.rLive &&
+    reverseCases.rNoStatus &&
+    reverseCases.rejectPending &&
+    !reverseCases.rPending &&
+    !reverseCases.seeLive,
+);
+const deleteCases = {
+  dPending: opened(D, UA).can(CBS_RECORD_ACTION.DELETE),
+  dLive: opened(D, AU).can(CBS_RECORD_ACTION.DELETE),
+  dHeld: opened(D, HLD).can(CBS_RECORD_ACTION.DELETE),
+  seeLive: opened(S, AU).can(CBS_RECORD_ACTION.DELETE),
+  makerOnA: maker.can(CBS_RECORD_ACTION.DELETE),
+  checkerOnA: checker.can(CBS_RECORD_ACTION.DELETE),
+};
+recordTest(
+  "3.6 Delete on a 'UA' or 'AU' record opened with 'D', or by the maker on their pending record opened with 'A'; not on a record opened with 'S'",
+  "opened with D / S / A",
+  deleteCases,
+  deleteCases.dPending &&
+    deleteCases.dLive &&
+    !deleteCases.dHeld &&
+    !deleteCases.seeLive &&
+    deleteCases.makerOnA &&
+    !deleteCases.checkerOnA,
+);
+const stateCases = {
+  holdPending: opened(I, UA, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
+  holdNoStatus: opened(I, undefined, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
+  holdLive: opened(I, AU, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.HOLD),
+  commitInView: opened(S, AU).getDisableReason(CBS_RECORD_ACTION.COMMIT),
+  deleteInEdit: opened(D, UA, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.DELETE),
+  authorizeInEdit: opened(A, UA, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.AUTHORIZE),
+  returnInBoth:
+    opened(S).can(CBS_RECORD_ACTION.RETURN) &&
+    opened(I, UA, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.RETURN),
+};
+recordTest(
+  "3.7 Hold is disabled on an authorized 'AU' record; Commit, Validate and Hold need EDIT, Delete and Authorize need VIEW; Return works in both",
+  "EDIT and VIEW, status UA / none / AU",
+  stateCases,
+  stateCases.holdPending &&
+    stateCases.holdNoStatus &&
+    (stateCases.holdLive ?? "").includes("'AU'") &&
+    (stateCases.commitInView ?? "").includes("editing") &&
+    (stateCases.deleteInEdit ?? "").includes("editing") &&
+    !stateCases.authorizeInEdit &&
+    stateCases.returnInBoth,
 );
 
 // --- 4. The record status the panel shows (resolveRecordStatus) ---

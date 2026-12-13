@@ -215,6 +215,7 @@ export function useMenuDesigner(tabId?: string) {
     setRecordId,
     mode,
     recordOrigin,
+    openFunction,
     formData,
     setFormData,
     baseline,

@@ -19,6 +19,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
     setRecordId,
     mode,
     recordOrigin,
+    openFunction,
     formData,
     setFormData,
     baseline,
@@ -110,6 +111,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       recordId={recordId || formData.recordId}
       mode={mode}
       recordOrigin={recordOrigin}
+      openFunction={openFunction}
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(id) => setRecordId(id.toUpperCase())}

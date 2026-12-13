@@ -64,6 +64,8 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   mode?: CbsScreenMode;
   /** Where the open record came from: Commit needs `N` for a new record, `U` for a loaded one */
   recordOrigin?: CbsRecordOrigin | null;
+  /** The function the open record was read with: Authorize, Reverse and Delete act on it */
+  openFunction?: CbsOpenFunction | null;
   isDirty?: boolean;
   auditContext?: AuditData;
   onRecordIdChange?: (id: string) => void;

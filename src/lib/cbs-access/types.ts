@@ -1,4 +1,5 @@
 import type {
+  CbsOpenFunction,
   CbsRecordFunction,
   CbsRecordOrigin,
   CbsScreenMode,
@@ -6,7 +7,7 @@ import type {
 } from "@/types";
 import type { CbsRecordAction } from "./record-actions";
 
-/** What decides whether a form's buttons are enabled: the user, the record's maker and origin. */
+/** What decides whether a form's buttons are enabled: the user, and the open record's maker, origin, status and open function. */
 export interface CbsAccessContext {
   /** User security profile or session context */
   readonly user?: CbsUserSecurityContext | null;
@@ -20,15 +21,19 @@ export interface CbsAccessContext {
   readonly recordOrigin?: CbsRecordOrigin | null;
   /** Current form state */
   readonly mode?: CbsScreenMode;
+  /** The record's status as the core sent it (`auditData.recStatus`); empty when it sent none */
+  readonly recordStatus?: string;
+  /** The function the open record was read with (`GET` + it); null with no record */
+  readonly openFunction?: CbsOpenFunction | null;
 }
 
 /** The evaluated rights and Four-Eyes result for the current user and record. */
 export interface CbsAccessResult {
   /** True when the user holds the right of a record function */
   readonly hasFunctionRight: (code: CbsRecordFunction) => boolean;
-  /** True when a button of `RECORD_ACTIONS` is enabled by its right and Four-Eyes */
+  /** True when a button of `RECORD_ACTIONS` is enabled: its right, state, open record and Four-Eyes */
   readonly can: (action: CbsRecordAction) => boolean;
-  /** Why a button is disabled (the missing right, or Four-Eyes), or null when it is enabled */
+  /** Why a button is disabled (right, state, open function or status, Four-Eyes), or null when enabled */
   readonly getDisableReason: (action: CbsRecordAction) => string | null;
   /** True unless the form is in `EDIT` */
   readonly isReadOnly: boolean;

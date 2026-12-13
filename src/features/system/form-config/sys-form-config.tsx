@@ -29,6 +29,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
     setRecordId,
     mode,
     recordOrigin,
+    openFunction,
     formData,
     baseline,
     setFormData,
@@ -182,6 +183,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       recordId={recordId}
       mode={mode}
       recordOrigin={recordOrigin}
+      openFunction={openFunction}
       isDirty={isDirty}
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}

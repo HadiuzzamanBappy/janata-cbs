@@ -208,6 +208,7 @@ export function useModelConfig(tabId?: string) {
     setRecordId,
     mode,
     recordOrigin,
+    openFunction,
     formData,
     setFormData,
     baseline,

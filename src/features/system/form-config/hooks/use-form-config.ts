@@ -233,6 +233,7 @@ export function useFormConfig(tabId?: string) {
     setRecordId,
     mode,
     recordOrigin,
+    openFunction,
     formData,
     setFormData,
     baseline,

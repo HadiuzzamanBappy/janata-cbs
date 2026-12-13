@@ -9,7 +9,7 @@
  * 4. More Actions Resolution & Preset Inheritance (resolveMoreActions & getDefaultMoreActions)
  * 5. Zod Issue to Tab Validation Mapping (mapZodIssuesToTabs: tab routing & message extraction)
  * 6. Workbench Popup Tab ID Generation (makePopupTabId: formatting & normalization)
- * 9. Action bar per state: its buttons, each enabled only by its right (resolveCbsActionBar)
+ * 9. Action bar: IDLE its buttons, an open record every VIEW and EDIT one, each enabled by its row (resolveCbsActionBar)
  * 10. Record origin and open function in a docked tab (dockTabPayloadSchema)
  *
  * Usage:
@@ -40,8 +40,10 @@ import {
   CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
   CBS_VIEW_MODE,
+  type CbsOpenFunction,
   CbsRecordFunction,
   type CbsRecordOrigin,
+  CbsRecordStatus,
   type CbsScreenMode,
 } from "@/types";
 
@@ -303,7 +305,7 @@ async function runSuite() {
     leftover.size === 1 && leftover.has(session.workbenchTabs),
   );
 
-  // ── 9. Action bar: each state shows its buttons, each enabled only by its right ──
+  // ── 9. Action bar: IDLE shows its buttons, an open record every VIEW and EDIT one, each enabled by its row ──
   console.log("\n── 9. Action Bar per State (resolveCbsActionBar) ──");
   const allRights = Object.values(CbsRecordFunction);
   const handleAll = Object.fromEntries(
@@ -314,6 +316,7 @@ async function runSuite() {
     grantedRights: readonly CbsRecordFunction[],
     recordOrigin: CbsRecordOrigin | null = CBS_RECORD_ORIGIN.LOADED,
     searchVal = "REC001",
+    open: { openFunction?: CbsOpenFunction; recordStatus?: string } = {},
   ) =>
     resolveCbsActionBar({
       mode,
@@ -324,6 +327,7 @@ async function runSuite() {
         recordOrigin,
         mode,
         grantedRights,
+        ...open,
       }),
       handlers: handleAll,
     });
@@ -334,26 +338,28 @@ async function runSuite() {
     EDIT: actionsOf(barFor(CBS_EDIT_MODE, allRights)),
   };
   recordTest(
-    "9.1 Each state shows its buttons (the lookup draws Find and New ID); VIEW and EDIT offer Return",
+    "9.1 IDLE shows Edit, View and Manage (the lookup draws Find and New ID), never with the open-record buttons; VIEW and EDIT both show every open-record button once, Return last",
     "every state, every right",
     shown,
-    JSON.stringify(shown) ===
-      JSON.stringify({
-        IDLE: [CBS_RECORD_ACTION.AMEND, CBS_RECORD_ACTION.LOAD],
-        VIEW: [
-          CBS_RECORD_ACTION.EDIT,
-          CBS_RECORD_ACTION.AUTHORIZE,
-          CBS_RECORD_ACTION.REVERSE,
-          CBS_RECORD_ACTION.DELETE,
-          CBS_RECORD_ACTION.RETURN,
-        ],
-        EDIT: [
-          CBS_RECORD_ACTION.COMMIT,
-          CBS_RECORD_ACTION.VALIDATE,
-          CBS_RECORD_ACTION.HOLD,
-          CBS_RECORD_ACTION.RETURN,
-        ],
-      }),
+    (() => {
+      const open = [
+        CBS_RECORD_ACTION.COMMIT,
+        CBS_RECORD_ACTION.VALIDATE,
+        CBS_RECORD_ACTION.HOLD,
+        CBS_RECORD_ACTION.DELETE,
+        CBS_RECORD_ACTION.AUTHORIZE,
+        CBS_RECORD_ACTION.REVERSE,
+        CBS_RECORD_ACTION.RETURN,
+      ];
+      return (
+        JSON.stringify(shown) ===
+        JSON.stringify({
+          IDLE: [CBS_RECORD_ACTION.AMEND, CBS_RECORD_ACTION.LOAD, CBS_RECORD_ACTION.MANAGE],
+          VIEW: open,
+          EDIT: open,
+        })
+      );
+    })(),
   );
 
   const enabledOf = (items: ReturnType<typeof barFor>) =>
@@ -409,6 +415,36 @@ async function runSuite() {
     { sending: enabledOf(sending), unhandled: enabledOf(unhandled) },
     enabledOf(sending).length === 0 &&
       JSON.stringify(enabledOf(unhandled)) === JSON.stringify([CBS_RECORD_ACTION.RETURN]),
+  );
+
+  const pendingView = barFor(CBS_VIEW_MODE, allRights, CBS_RECORD_ORIGIN.LOADED, "REC001", {
+    openFunction: CbsRecordFunction.AUTHORIZE,
+    recordStatus: CbsRecordStatus.UA,
+  });
+  const liveEdit = barFor(CBS_EDIT_MODE, allRights, CBS_RECORD_ORIGIN.LOADED, "REC001", {
+    openFunction: CbsRecordFunction.INSERT,
+    recordStatus: CbsRecordStatus.AU,
+  });
+  const disabledWhy = (items: ReturnType<typeof barFor>) =>
+    items.every((item) => item.enabled || Boolean(item.reason));
+  recordTest(
+    "9.5 A checker's VIEW of a pending record opened with 'A' enables Authorize, Reverse (reject) and Return; an EDIT of a live record opened with 'I' enables Commit, Validate and Return (not Hold); every disabled button says why",
+    "VIEW: GET + A, UA; EDIT: GET + I, AU; every right",
+    { pendingView: enabledOf(pendingView), liveEdit: enabledOf(liveEdit) },
+    JSON.stringify(enabledOf(pendingView)) ===
+      JSON.stringify([
+        CBS_RECORD_ACTION.AUTHORIZE,
+        CBS_RECORD_ACTION.REVERSE,
+        CBS_RECORD_ACTION.RETURN,
+      ]) &&
+      JSON.stringify(enabledOf(liveEdit)) ===
+        JSON.stringify([
+          CBS_RECORD_ACTION.COMMIT,
+          CBS_RECORD_ACTION.VALIDATE,
+          CBS_RECORD_ACTION.RETURN,
+        ]) &&
+      disabledWhy(pendingView) &&
+      disabledWhy(liveEdit),
   );
 
   // ── 10. A tab docked back from a popup carries its record origin ──

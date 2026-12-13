@@ -25,9 +25,9 @@ src/lib/cbs-screen/
 
 ### 1. Action Bar Capabilities (`action-bar.ts` & `more-actions.ts`)
 
-- **`resolveCbsActionBar`**: Pure resolver (callers pass `access` from `useCbsAccess()`) that returns the toolbar buttons of a form state, in `RECORD_ACTIONS` order (`@/lib/cbs-access`), each `{ action, enabled, reason }`. A button is enabled when the screen handles it, nothing is being sent, `IDLE` has a record ID, and its right and Four-Eyes allow it.
+- **`resolveCbsActionBar`**: Pure resolver (callers pass `access` from `useCbsAccess()`) that returns the toolbar buttons of a form state, in `RECORD_ACTIONS` order (`@/lib/cbs-access`), each `{ action, enabled, reason }`. `IDLE` shows its own buttons; an open record (`VIEW` or `EDIT`) shows every `VIEW` and `EDIT` button once. A button is enabled when the screen handles it, nothing is being sent, `IDLE` has a record ID, and `access.getDisableReason` allows it (right, open function and status, state, Four-Eyes).
 - **`getDefaultMoreActions` / `resolveMoreActions`**: the "More operations" menu (Copy, Paste, Search from live / unauth / history, Show history record), extended per screen through `moreActions`.
-- A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT, locked by the core), `A`, `D` or `R` (VIEW). The record status never enables a button: the core answers.
+- A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT, locked by the core), `A`, `D` or `R` (VIEW). The scaffold passes the open function and the record's status to `useCbsAccess`, so Authorize, Reverse and Delete enable only on the record they act on (`src/lib/cbs-access/README.md`); the core still answers.
 
 ### 2. Pure Persistence Helpers (`persistence.ts`)
 

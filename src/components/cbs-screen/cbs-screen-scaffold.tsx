@@ -16,7 +16,8 @@ import { CbsIdleState } from "./states/cbs-idle-state";
  * Universal Screen Scaffold for all Core Banking Workbench screens.
  *
  * Responsibilities:
- * 1. Enables each button of `RECORD_ACTIONS` by its right and Four-Eyes via `useCbsAccess`, and
+ * 1. Enables each button of `RECORD_ACTIONS` via `useCbsAccess` (right, open function and status,
+ *    state, Four-Eyes), and
  *    opens a record through `onOpen` with the function the button's row names.
  * 2. Wires minimal banking terminal hotkeys (F2, Esc, F5, F6, F7, F8, F10) via `useCbsHotkeys`,
  *    each only when its toolbar button is enabled.
@@ -33,6 +34,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
   recordId = "",
   mode = CBS_IDLE_MODE,
   recordOrigin = null,
+  openFunction = null,
 
   // 2. State & Audit Context
   isDirty = false,
@@ -79,9 +81,15 @@ export function CbsScreenScaffold<TTab extends string = string>({
   className = "",
 }: CbsScreenScaffoldProps<TTab>) {
   // ===========================================================================
-  // 1. ACCESS GATE (each button's right, and Four-Eyes for Authorize and Reverse)
+  // 1. ACCESS GATE (each button's right, state, open record, and Four-Eyes)
   // ===========================================================================
-  const access = useCbsAccess({ recordInputter: auditContext?.recInputter, recordOrigin, mode });
+  const access = useCbsAccess({
+    recordInputter: auditContext?.recInputter,
+    recordOrigin,
+    recordStatus: auditContext?.recStatus,
+    openFunction,
+    mode,
+  });
 
   // ===========================================================================
   // 2. DIRTY NAVIGATION GUARDS (Intercepts navigation on unsaved changes)
@@ -92,9 +100,9 @@ export function CbsScreenScaffold<TTab extends string = string>({
   const handleGuardedCreateNew = (newId?: string) => guarded.guard(() => onCreateNew?.(newId));
   /** A button that opens a record: `onOpen` with the function its `RECORD_ACTIONS` row names. */
   const openWith = (action: CbsRecordAction) => {
-    const openFunction = recordActionRow(action)?.openFunction;
-    if (!onOpen || !openFunction) return undefined;
-    return (id: string) => onOpen(id, openFunction);
+    const opensWith = recordActionRow(action)?.openFunction;
+    if (!onOpen || !opensWith) return undefined;
+    return (id: string) => onOpen(id, opensWith);
   };
   const openPicked = openWith(CBS_RECORD_ACTION.FIND);
   const handleGuardedRecordSearch = (searchedId: string) => {
@@ -102,7 +110,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
       openPicked?.(searchedId.toUpperCase());
     });
   };
-  /** View, Amend and Edit open the record whose ID the screen shows. */
+  /** Edit (Amend), View and Manage open the record whose ID the screen shows. */
   const openShown = (action: CbsRecordAction) => {
     const open = openWith(action);
     return open && recordId.trim() ? () => open(recordId.trim()) : undefined;
@@ -117,7 +125,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
   const actionHandlers: Partial<Record<CbsRecordAction, () => void>> = {
     [CBS_RECORD_ACTION.LOAD]: openShown(CBS_RECORD_ACTION.LOAD),
     [CBS_RECORD_ACTION.AMEND]: openShown(CBS_RECORD_ACTION.AMEND),
-    [CBS_RECORD_ACTION.EDIT]: openShown(CBS_RECORD_ACTION.EDIT),
+    [CBS_RECORD_ACTION.MANAGE]: openShown(CBS_RECORD_ACTION.MANAGE),
     [CBS_RECORD_ACTION.AUTHORIZE]: onAuthorize,
     [CBS_RECORD_ACTION.REVERSE]: confirmFirst(CBS_RECORD_ACTION.REVERSE, onReverse),
     [CBS_RECORD_ACTION.DELETE]: confirmFirst(CBS_RECORD_ACTION.DELETE, onDelete),

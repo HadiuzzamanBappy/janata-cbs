@@ -58,7 +58,7 @@ You can also type a screen code with an action and a record number. For example,
 ### 4.3 Work with a record
 
 1. Type the record number in the **Record ID...** box, or select **Create New Record** (**F2**) to start a new one.
-2. Choose **Edit Record** to change it, or **View Details** to read it only.
+2. Choose **Edit Record** to change it, **View Details** to read it only, or **Manage Record** to authorize, reject or withdraw a pending record.
 3. Fill in the fields, then use the buttons at the top of the screen. The buttons are icons; hold the mouse over one to see its name.
 
 | Button                     | Key | What it does                                                                     |

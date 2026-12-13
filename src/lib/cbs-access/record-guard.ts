@@ -1,5 +1,11 @@
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, CbsRecordStatus, type CbsScreenMode } from "@/types";
-import { type CbsRecordAction, recordActionRight, recordActionRow } from "./record-actions";
+import {
+  type CbsRecordAction,
+  type RecordActionCase,
+  type RecordActionRow,
+  recordActionRight,
+  recordActionRow,
+} from "./record-actions";
 import type { CbsAccessContext, CbsAccessResult } from "./types";
 
 /** A record's fields are editable only in `EDIT`; `IDLE` and `VIEW` are read-only. */
@@ -42,13 +48,65 @@ export function resolveRecordStatus(
   return origin === CBS_RECORD_ORIGIN.NEW ? CbsRecordStatus.NEW : "";
 }
 
+/** `'A' ('UA'), or 'R' ('AU')`: the open records a row's cases name, for its disable reason. */
+function describeCases(cases: readonly RecordActionCase[]): string {
+  return cases
+    .map(({ openedWith, statuses, makerOnly }) => {
+      const list = statuses.map((status) => `'${status}'`).join(" or ");
+      return `'${openedWith}' (${list}${makerOnly ? ", by its maker" : ""})`;
+    })
+    .join(", or ");
+}
+
 /**
- * Whether each button of `RECORD_ACTIONS` is enabled for this user and record: its right, then
- * Four-Eyes for Authorize and Reverse. The record status plays no part; the core decides whether
- * the action is allowed on the record and the screen shows its answer.
+ * Why a row's open-record rules refuse this record, or null: the record must match one of its
+ * cases (opened with that function, with one of its statuses; a status the core didn't send counts
+ * by the open function alone) and must not have a blocked status.
+ */
+function openRecordReason(
+  row: RecordActionRow,
+  context: { openFunction?: string | null; status: string; isMaker: boolean },
+): string | null {
+  const { openFunction, status, isMaker } = context;
+  if (row.cases) {
+    const matches = row.cases.some(
+      (c) =>
+        c.openedWith === openFunction &&
+        (!status || (c.statuses as readonly string[]).includes(status)) &&
+        (!c.makerOnly || isMaker),
+    );
+    if (!matches) {
+      const ownCases = row.cases.filter((c) => c.openedWith === openFunction);
+      const wrongStatus =
+        status &&
+        ownCases.length > 0 &&
+        !ownCases.some((c) => (c.statuses as readonly string[]).includes(status));
+      const prefix = wrongStatus ? `Record status is '${status}'. ` : "";
+      return `${prefix}Only on a record opened with ${describeCases(row.cases)}.`;
+    }
+  }
+  if (status && (row.blockedStatuses as readonly string[] | undefined)?.includes(status)) {
+    return `Not on a record with status '${status}'.`;
+  }
+  return null;
+}
+
+/** Why a row can't run in this state: Commit, Validate and Hold need EDIT; Delete, Authorize and Reverse VIEW. */
+function stateReason(row: RecordActionRow, mode?: CbsScreenMode): string | null {
+  if (!mode || row.state === mode) return null;
+  return row.state === CBS_EDIT_MODE
+    ? "Only while editing: return, then open the record with Edit ('I')."
+    : "Not while the record is open for editing.";
+}
+
+/**
+ * Whether each button of `RECORD_ACTIONS` is enabled for this user and record, in this order: its
+ * right, the open record its row acts on (open function and status), its state, then Four-Eyes
+ * for Authorize and Reverse. The core still answers whether the action is allowed.
  */
 export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResult {
-  const { user, recordInputter, recordOrigin, mode } = context;
+  const { user, recordInputter, recordOrigin, mode, openFunction } = context;
+  const status = (context.recordStatus ?? "").trim().toUpperCase();
   const userId = context.userId ?? user?.userId;
   const grantedRights = (context.grantedRights ??
     user?.accessibility ??
@@ -59,12 +117,16 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
   const namesNoMaker = !(recordInputter ?? "").trim();
 
   const getDisableReason = (action: CbsRecordAction): string | null => {
-    const row = recordActionRow(action);
+    const row = recordActionRow(action, mode);
     if (!row) return null;
     const right = recordActionRight(row, recordOrigin);
     if (right && !hasFunctionRight(right)) {
       return `Access Denied: Missing '${right}' capability in user profile.`;
     }
+    const refused =
+      openRecordReason(row, { openFunction, status, isMaker: isFourEyesViolation }) ??
+      stateReason(row, mode);
+    if (refused) return refused;
     if (row.fourEyes) {
       if (namesNoMaker) return NO_MAKER_REASON;
       if (isFourEyesViolation) return FOUR_EYES_REASON;

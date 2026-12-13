@@ -1,9 +1,4 @@
-import {
-  type INQCmd,
-  INQUIRY_ID_TOKENS,
-  type InquiryRow,
-  isInquiryCommand,
-} from "@/lib/data-schemas";
+import { type INQCmd, INQUIRY_ID_TOKENS, type InquiryRow, isRowCommand } from "@/lib/data-schemas";
 import { CBS_FUNCTION_CODES, type CbsCommandLetter, CbsRecordFunction } from "@/types";
 
 /** `SCREEN FUNCTION` lead the template and are never row fields. */
@@ -52,7 +47,7 @@ function resolveToken(token: string, row: InquiryRow): string {
  */
 export function resolveCommandTemplate(template: string, row: InquiryRow): string {
   const clean = template.trim();
-  if (!isInquiryCommand(clean)) return "";
+  if (!isRowCommand(clean)) return "";
   const resolved: string[] = [];
   for (const [idx, token] of clean.split(/\s+/).entries()) {
     const value = idx < COMMAND_HEAD_TOKENS ? token : resolveToken(token, row);
@@ -73,7 +68,7 @@ export function rowCommandOf(
   cmdFieldName: string,
 ): string {
   const raw = cmdFromInternal && cmdFieldName ? row[cmdFieldName] : undefined;
-  return typeof raw === "string" && isInquiryCommand(raw) ? raw.trim().replace(/\s+/g, " ") : "";
+  return typeof raw === "string" && isRowCommand(raw) ? raw.trim().replace(/\s+/g, " ") : "";
 }
 
 /**

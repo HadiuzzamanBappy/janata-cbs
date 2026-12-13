@@ -91,8 +91,8 @@ export type INQCmd = z.infer<typeof inqCmdSchema>;
 /** `<SCREEN[,VERSION]> <RIDASHL function> [row field...]`, e.g. `USERS,NEWUSER I empBankId`. */
 const COMMAND_PATTERN = /^\S+\s+[RIDASHL](\s+\S+)*$/;
 
-/** Whether a command (a template or a row-supplied command) has the `SCREEN FUNCTION [...]` shape. */
-export function isInquiryCommand(command: string): boolean {
+/** Whether a row button command (a template or one the row supplies) has the `SCREEN FUNCTION [...]` shape. */
+export function isRowCommand(command: string): boolean {
   return COMMAND_PATTERN.test(command.trim());
 }
 

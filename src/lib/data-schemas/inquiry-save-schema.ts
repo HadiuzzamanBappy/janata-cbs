@@ -5,8 +5,8 @@ import {
   INQUIRY_ID_TOKENS,
   type InquiryCriteriaParam,
   inquiryConfigRecordSchema,
-  isInquiryCommand,
   isOperandAllowed,
+  isRowCommand,
   isSelectionOperand,
 } from "./inquiry-config-schema";
 
@@ -223,7 +223,7 @@ export const inquiryConfigSaveSchema = inquiryConfigRecordSchema
         if (!info.cmdFromInternal) issue([...path, "cmdFor"], "Command target is required");
         return;
       }
-      if (!isInquiryCommand(command)) {
+      if (!isRowCommand(command)) {
         issue(
           [...path, "cmdFor"],
           `Command "${command}" must be "SCREEN FUNCTION [field]" with a function from RIDASHL`,

@@ -9,7 +9,7 @@
  * 2. Main menu (GET + S on MENU.TREE MENU.ONE) parses into menu nodes
  * 3. Lists (GET + L): USERS IDs and records, BRANCH records into the branch directory
  * 4. New ID (GET + ID on ACCOUNT) returns a record ID
- * 5. Optional: model and form of TEST_SCREEN (GET + S on MODEL.CONFIG and CONFIG.FORM) compile
+ * 5. Optional: model and form of TEST_SCREEN (GET + S on MODEL.DEFINITION and CONFIG.FORM) compile
  * 6. Optional: inquiry TEST_INQUIRY (GET + Q built from the saved inquiry, as the proxy does)
  * 7. A token the core refuses comes back as 401 (the proxy then ends the session)
  * 8. Logout at the core
@@ -205,9 +205,11 @@ async function runSuite() {
   // ── 5. Model and form of one screen (optional) ──
   const screen = process.env.TEST_SCREEN?.trim().toUpperCase();
   if (screen) {
-    console.log(`\n── 5. Model and Form of ${screen} (GET + S on MODEL.CONFIG and CONFIG.FORM) ──`);
+    console.log(
+      `\n── 5. Model and Form of ${screen} (GET + S on MODEL.DEFINITION and CONFIG.FORM) ──`,
+    );
     const model = await send(
-      `5.1 MODEL.CONFIG ${screen} is read`,
+      `5.1 MODEL.DEFINITION ${screen} is read`,
       cbs.modelConfig.get(screen),
       (d) => (d ? { read: true } : null),
     );

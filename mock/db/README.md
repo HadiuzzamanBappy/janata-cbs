@@ -35,7 +35,7 @@ Records are keyed by their bare ID (`AC1001`), never with an `_INAU` or `$NAU` s
 | `SC_LOOKUP`         | `LOOKUP`                      | `TITLE.MR`, `TITLE.MRS`                                       |
 | `SC_MENU`           | `MENU`                        | `1`, `2`                                                      |
 | `SC_MENU_TREE`      | `MENU.TREE`                   | `MENU.ONE`                                                    |
-| `SC_MODEL_CONFIG`   | `MODEL.CONFIG`                | `ACCOUNT`, `CONFIG.FORM`, … (one per model)                   |
+| `SC_MODEL_CONFIG`   | `MODEL.DEFINITION`            | `ACCOUNT`, `CONFIG.FORM`, … (one per model)                   |
 | `SC_USER`           | `USER`                        | `ZZ028459`, `CK028459` (sign-on fixtures with RIDASHL rights) |
 | `UM_USERS`          | `USERS`                       | `ZZ0284590`                                                   |
 | `UM_USER_MGT`       | `USER.MGT`                    | `UM00001`                                                     |

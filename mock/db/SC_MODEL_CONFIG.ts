@@ -2773,7 +2773,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
       recBranchCode: "JB9999",
     },
   },
-  "MODEL.CONFIG": {
+  "MODEL.DEFINITION": {
     _DEVBY: "System",
     _DEVDATE: "2026-10-17",
     DESCRIPTION: "Data Model & Entity Schema Designer",

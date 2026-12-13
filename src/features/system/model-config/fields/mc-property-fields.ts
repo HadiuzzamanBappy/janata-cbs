@@ -15,6 +15,7 @@ import {
   PROPERTY_TYPES,
   SUB_PROPERTY_TYPES,
 } from "@/lib/data-schemas";
+import { CbsControlTable } from "@/types";
 
 const FIXED_LENGTH_TYPES = Object.keys(FIXED_PROPERTY_LENGTHS);
 
@@ -158,7 +159,7 @@ export function getPropertyInspectorSections(isSubProperty: boolean = false): Fo
           TRANSFORM: "uppercase",
           PARAMETER: {
             type: "M",
-            modelName: "MODEL.CONFIG",
+            modelName: CbsControlTable.MODEL_CONFIG,
             data: [],
           },
           // Designer-UI limit only: a model reference makes sense on a String or Number column

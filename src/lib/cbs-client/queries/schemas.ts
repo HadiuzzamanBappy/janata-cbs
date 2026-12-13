@@ -14,7 +14,7 @@ import {
   type MenuItem,
   type ModelConfigRecord,
 } from "@/lib/data-schemas";
-import { type CbsOpenFunction, CbsRecordFunction } from "@/types";
+import { CbsControlTable, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { inquiryConfigPayloads } from "../payloads/inquiry";
 import { menuTreePayloads } from "../payloads/menu-tree";
 import { formConfigPayloads, modelConfigPayloads } from "../payloads/system-directories";
@@ -106,7 +106,7 @@ export const schemaQueries = {
     }),
 
   /**
-   * A MODEL.CONFIG record, fetched and cached once for forms and designers: `GET` + `S`, or
+   * A MODEL.DEFINITION record, fetched and cached once for forms and designers: `GET` + `S`, or
    * the function Model Config opens it with (the core returns the copy for it). Each function is
    * its own cache entry under `modelConfigRecordKey`.
    */
@@ -123,7 +123,8 @@ export const schemaQueries = {
         );
         const record = isApiSuccess(res) ? extractModelConfigRecord(res.data) : null;
         if (!record) {
-          const message = res.message || `Failed to load MODEL.CONFIG for "${cleanId}"`;
+          const message =
+            res.message || `Failed to load ${CbsControlTable.MODEL_CONFIG} for "${cleanId}"`;
           const notFound = isApiSuccess(res) || isApiNotFound(res);
           throw notFound ? new ModelConfigNotFoundError(message) : new Error(message);
         }

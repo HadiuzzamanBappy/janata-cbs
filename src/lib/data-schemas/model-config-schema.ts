@@ -6,7 +6,7 @@ import { auditDataSchema } from "./common-schema";
 /* ========================================================================== */
 
 /**
- * Canonical MODEL.CONFIG column types.
+ * Canonical MODEL.DEFINITION column types.
  * - **Comparisons** (`===`, `!==`, `case`) use this constant, never a string literal.
  * - **Declared values** (field-spec JSON such as `fields/*.ts`, objects built in code, mock rows)
  *   use the plain literal, e.g. `TYPE: "Array"`. The compiler still checks it against
@@ -98,7 +98,7 @@ export function resolvePhysicalStructure(
 }
 
 /* ========================================================================== */
-/* 2. BASE PHYSICAL FIELD SCHEMA (MODEL.CONFIG Pure Column DDL)               */
+/* 2. BASE PHYSICAL FIELD SCHEMA (MODEL.DEFINITION Pure Column DDL)           */
 /* ========================================================================== */
 
 export const baseFieldSchema = z.looseObject({
@@ -159,7 +159,7 @@ export function createModelProperty(
 }
 
 /* ========================================================================== */
-/* 4. TABLE RECORD: MODEL CONFIG RECORD (MODEL.CONFIG)                        */
+/* 4. TABLE RECORD: MODEL CONFIG RECORD (MODEL.DEFINITION)                    */
 /* ========================================================================== */
 
 const idDefSchema = z.object({

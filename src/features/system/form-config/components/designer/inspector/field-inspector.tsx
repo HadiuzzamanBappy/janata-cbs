@@ -155,8 +155,7 @@ export function FieldInspector({
           return {
             ...f,
             DISABLED: true,
-            ENRICHTEXT:
-              "Column is mandatory in database schema (MODEL.CONFIG) and cannot be made optional on forms.",
+            ENRICHTEXT: "Column is mandatory in its model and cannot be made optional on forms.",
           };
         }
         return f;

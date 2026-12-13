@@ -39,7 +39,7 @@ import {
   popupSearchParamsSchema,
   savedModelIssues,
 } from "@/lib/data-schemas";
-import { CBS_REQUEST_PAIRS, isCbsMutationRequest } from "@/types";
+import { CBS_REQUEST_PAIRS, CbsControlTable, isCbsMutationRequest } from "@/types";
 
 interface TestCase {
   title: string;
@@ -298,14 +298,14 @@ async function runSuite() {
     "PROPERTIES",
   ];
   const { verifySavedModel } = await import("../../src/app/api/_lib/record-guards");
-  // The guard's reads, to check it loads the live model as GET / S on MODEL.CONFIG
+  // The guard's reads, to check it loads the live model as GET / S on the model table
   const guardReads: string[] = [];
   const modelSave = (data: unknown, live: ApiResponse, recordFunction = "U") =>
     verifySavedModel(
       {
         servicePath: "default",
         requestType: "PUT",
-        controlName: "MODEL.CONFIG",
+        controlName: CbsControlTable.MODEL_CONFIG,
         branchCode: "001",
         recordFunction,
         recordId: "BRANCH",
@@ -355,7 +355,7 @@ async function runSuite() {
       proxyCases.coreDown === 503 &&
       proxyCases.newRecord === 409 &&
       proxyCases.hold === "not checked" &&
-      guardReads.every((read) => read === "GET/S/MODEL.CONFIG"),
+      guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_CONFIG}`),
   );
 
   // 5. Versioned Form Presentation Specification Contract

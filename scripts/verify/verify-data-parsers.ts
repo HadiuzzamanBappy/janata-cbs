@@ -199,7 +199,7 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 4. Form Parser: the model (MODEL.CONFIG) and the layout (CONFIG.FORM), read separately
+  // 4. Form Parser: the model (MODEL.DEFINITION) and the layout (CONFIG.FORM), read separately
   // ----------------------------------------------------------------------------
   const gfcRaw = {
     TABLENAME: "TEST_TABLE",

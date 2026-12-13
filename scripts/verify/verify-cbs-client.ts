@@ -213,7 +213,7 @@ async function runSuite() {
     inquiryGet: cbs.inquiryConfig.get("TODAY.TXN.ENTRY"),
   };
   recordTest(
-    "3.1 MODEL.CONFIG, CONFIG.FORM and INQUIRY are plain model factories: GET S reads, PUT U saves, PUT H holds the draft",
+    "3.1 MODEL.DEFINITION, CONFIG.FORM and INQUIRY are plain model factories: GET S reads, PUT U saves, PUT H holds the draft",
     Object.keys(configs),
     Object.fromEntries(
       Object.entries(configs).map(([name, p]) => [name, [p.controlName, pairOf(p), p.recordId]]),

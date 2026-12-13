@@ -13,7 +13,7 @@ import {
 } from "./model-config-schema";
 
 /* ========================================================================== */
-/* SAVE RULES (PUT): what may be written to MODEL.CONFIG                      */
+/* SAVE RULES (PUT): what may be written to MODEL.DEFINITION                  */
 /* ========================================================================== */
 
 const TABLE_NAME_PATTERN = /^[A-Z][A-Z0-9_.]*$/;
@@ -93,7 +93,7 @@ function checkProperties(
 /**
  * The record schema plus the rules a save must meet. Reads (GET) and browser drafts stay on
  * `modelConfigRecordSchema`, so a stored model that predates a rule still loads.
- * Used by the MODEL.CONFIG screen before saving and by `/api/proxy` on every save (PUT) to MODEL.CONFIG.
+ * Used by the MODEL.CONFIG screen before saving and by `/api/proxy` on every save (PUT) to MODEL.DEFINITION.
  */
 export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, ctx) => {
   if (!TABLE_NAME_PATTERN.test(data.TABLENAME)) {

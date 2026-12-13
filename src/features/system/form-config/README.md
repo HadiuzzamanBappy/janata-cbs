@@ -1,6 +1,6 @@
 # SC.FORM.CONFIG — Visual Form Designer
 
-The bespoke `SC.FORM.CONFIG` screen (alias `FC`) is where layouts are authored for the core's form configuration (control `CONFIG.FORM`). A layout arranges the fields that a **Model Config** record defines (`MODEL.CONFIG`) into sections, tab groups and widgets. `@/lib/cbs-form-spec` compiles the two together, and `@/components/cbs-form-engine` renders the result on every operational screen.
+The bespoke `SC.FORM.CONFIG` screen (alias `FC`) is where layouts are authored for the core's form configuration (control `CONFIG.FORM`). A layout arranges the fields that a **Model Config** record defines (`MODEL.DEFINITION`) into sections, tab groups and widgets. `@/lib/cbs-form-spec` compiles the two together, and `@/components/cbs-form-engine` renders the result on every operational screen.
 
 ---
 

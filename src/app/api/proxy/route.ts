@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       };
 
       // Rules checked against the stored record, read fresh: Four-Eyes on every authorize and reverse, and
-      // the saved table and columns on a MODEL.CONFIG save
+      // the saved table and columns on a MODEL.DEFINITION save
       const refusal =
         (await verifyFourEyes(requested, dispatchFresh)) ??
         (await verifySavedModel(requested, dispatchFresh));

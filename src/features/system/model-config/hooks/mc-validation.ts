@@ -70,9 +70,9 @@ function mapIssuesToValidationErrors(
 }
 
 /**
- * Validates a MODEL.CONFIG draft against the save rules (`modelConfigSaveSchema`) and, for a
+ * Validates a MODEL.DEFINITION draft against the save rules (`modelConfigSaveSchema`) and, for a
  * model already stored, the saved-model rules (`savedModelIssues`) against the record the screen
- * loaded. `/api/proxy` runs both on every save (PUT) to MODEL.CONFIG.
+ * loaded. `/api/proxy` runs both on every save (PUT) to MODEL.DEFINITION.
  */
 export function validateModelConfig(
   formData: ModelConfigRecord,

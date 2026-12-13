@@ -2,7 +2,7 @@
 
 > A modern, high-density, enterprise-grade Next.js core banking workbench serving as the dynamic frontend for the Java Core Banking system.
 
-This project is built around a clean, **Domain-Driven Architecture (DDD)**. It features dynamic schema-driven form rendering (`MODEL.CONFIG` + `CONFIG.FORM`), inquiries, full keyboard-first navigation, strict banking access control (`RIDASHL` & Four-Eyes verification), resilient Redis/offline caching, and a secure server-only REST proxy gateway.
+This project is built around a clean, **Domain-Driven Architecture (DDD)**. It features dynamic schema-driven form rendering (`MODEL.DEFINITION` + `CONFIG.FORM`), inquiries, full keyboard-first navigation, strict banking access control (`RIDASHL` & Four-Eyes verification), resilient Redis/offline caching, and a secure server-only REST proxy gateway.
 
 ---
 

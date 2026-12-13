@@ -8,7 +8,7 @@ import { sanitizeFormConfigRecord } from "./form-config-serializer";
 import { extractModelConfigRecord, sanitizeModelConfigRecord } from "./model-config-parser";
 
 /* -------------------------------------------------------------------------- */
-/* Form Config Parser: a MODEL.CONFIG record and its CONFIG.FORM layout        */
+/* Form Config Parser: a MODEL.DEFINITION record and its CONFIG.FORM layout    */
 /* -------------------------------------------------------------------------- */
 
 export interface ParsedFormConfig {
@@ -67,7 +67,7 @@ function readStoredLayout(
 
 /**
  * Reads a form from its two records, each validated with its own schema: the model
- * (`MODEL.CONFIG`, read leniently so a model missing a header still feeds the palette) and its
+ * (`MODEL.DEFINITION`, read leniently so a model missing a header still feeds the palette) and its
  * layout (`CONFIG.FORM`, `null` when the core has none, which makes the form new). A stored
  * layout that fails the read schema is repaired part by part and the repairs are named.
  */
@@ -77,7 +77,7 @@ export function parseFormConfig(
 ): { success: true; data: ParsedFormConfig } | { success: false; error: string } {
   const target = extractModelConfigRecord(modelRecord);
   if (!target) {
-    return { success: false, error: "MODEL.CONFIG record is empty or invalid" };
+    return { success: false, error: "The model record is empty or invalid" };
   }
 
   // A model missing a required header (DESCRIPTION, SERVICEPATH...) must still feed the
@@ -87,7 +87,7 @@ export function parseFormConfig(
     ? modelParsed
     : modelConfigRecordSchema.partial().safeParse(target);
   if (!modelResult.success) {
-    return { success: false, error: "MODEL.CONFIG record is invalid" };
+    return { success: false, error: "The model record is invalid" };
   }
 
   // Any stored layout counts, even one holding only a description or routines: treating it as new

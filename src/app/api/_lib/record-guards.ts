@@ -98,7 +98,7 @@ export async function verifyFourEyes(
 }
 
 /**
- * A save (`PUT` + `N` / `U` / `M`) to MODEL.CONFIG must keep the saved model's table and columns
+ * A save (`PUT` + `N` / `U` / `M`) to MODEL.DEFINITION must keep the saved model's table and columns
  * (`savedModelIssues`), read with `GET` + `S`. A hold is not checked: it parks work in progress.
  * A model the core doesn't have yet is new and has nothing to keep; any other read failure
  * refuses the save, because the rules couldn't be checked.

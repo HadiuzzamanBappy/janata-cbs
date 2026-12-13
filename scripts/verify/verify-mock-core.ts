@@ -62,7 +62,7 @@ async function runSuite() {
   const { SC_USER } = await import("@mock/db");
   const { parseAuthWirePayload, parseFormConfig, parseMNU } = await import("@/lib/data-parsers");
   const { dispatch } = await import("@/lib/infra-core");
-  const { CbsCorePath } = await import("@/types");
+  const { CbsControlTable, CbsCorePath } = await import("@/types");
 
   console.log("\n================================================================================");
   console.log("             CBS OFFLINE REST CORE VERIFICATION (@mock/core & @mock/db)          ");
@@ -138,14 +138,14 @@ async function runSuite() {
   const account = tx("GET", "S", "ACCOUNT", { recordId: "ac1001" });
   const configs = {
     menu: tx("GET", "S", "MENU.TREE", { recordId: "MENU.ONE" }).status,
-    model: tx("GET", "S", "MODEL.CONFIG", { recordId: "ACCOUNT" }).status,
+    model: tx("GET", "S", CbsControlTable.MODEL_CONFIG, { recordId: "ACCOUNT" }).status,
     form: tx("GET", "S", "CONFIG.FORM", { recordId: "ACCOUNT" }).status,
     inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
   };
   const missing = tx("GET", "S", "ACCOUNT", { recordId: "AC9999" });
   recordTest(
     "3. GET + S answers one record as { recordId, record, auditData } (the ID upper-cased); the menu, model, form and inquiry configs read; a missing record is RECORD_NOT_FOUND 404",
-    "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.CONFIG · CONFIG.FORM · INQUIRY · AC9999",
+    "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · AC9999",
     { keys: Object.keys(dataOf(account)), configs, missing: [missing.status, missing.statusCode] },
     dataOf(account).recordId === "AC1001" &&
       typeof dataOf(account).record === "object" &&
@@ -319,14 +319,14 @@ async function runSuite() {
     data: {},
   });
   const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), "mock-token");
-  const model = await dispatch(envelope("MODEL.CONFIG", "ACCOUNT"), "mock-token");
+  const model = await dispatch(envelope(CbsControlTable.MODEL_CONFIG, "ACCOUNT"), "mock-token");
   const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), "mock-token");
   const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), "mock-token");
   const parsedMenu = parseMNU(menu.data);
   const parsedForm = parseFormConfig(model.data, form.data);
   recordTest(
     "9. Through dispatch the replies come back flat: the menu tree (its `menuTree` nodes, not the record) and the ACCOUNT form parse; a microservice's request is answered offline too",
-    "dispatch GET S MENU.TREE · MODEL.CONFIG + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
+    "dispatch GET S MENU.TREE · MODEL.DEFINITION + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
     {
       menu: parsedMenu.success
         ? parsedMenu.data.map((node) => [node.label, node.children.length])

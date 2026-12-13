@@ -16,7 +16,7 @@ const messageOf = (err: unknown): string | null =>
   err instanceof Error ? err.message : err ? String(err) : null;
 
 /**
- * An operational form: its layout (CONFIG.FORM) and its model (MODEL.CONFIG, the part of the form
+ * An operational form: its layout (CONFIG.FORM) and its model (MODEL.DEFINITION, the part of the form
  * ID before the comma) read separately and cached once each, then built together.
  */
 export function useFormSchema(command: string): UseFormSchemaResult {

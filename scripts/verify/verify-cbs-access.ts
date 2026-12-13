@@ -41,6 +41,7 @@ import {
   CBS_REQUEST_PAIRS,
   CBS_SCREEN_MODES,
   CBS_VIEW_MODE,
+  CbsControlTable,
   type CbsOpenFunction,
   CbsRecordFunction,
   type CbsRecordOrigin,
@@ -554,7 +555,10 @@ async function verifyServerFourEyes() {
       (await verifyFourEyes(authorize("TELLER01", { recordFunction: "U" }), madeByTeller))
         ?.status ?? "allowed",
     modelMaker: (
-      await verifyFourEyes(authorize("TELLER01", { controlName: "MODEL.CONFIG" }), madeByTeller)
+      await verifyFourEyes(
+        authorize("TELLER01", { controlName: CbsControlTable.MODEL_CONFIG }),
+        madeByTeller,
+      )
     )?.status,
     // The status the core sends changes nothing: only the maker is refused
     checkerAnyStatus: await Promise.all(
@@ -586,7 +590,7 @@ async function verifyServerFourEyes() {
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",
-          "GET A MODEL.CONFIG",
+          `GET A ${CbsControlTable.MODEL_CONFIG}`,
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",

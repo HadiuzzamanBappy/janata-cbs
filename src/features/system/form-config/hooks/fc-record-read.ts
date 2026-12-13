@@ -8,14 +8,14 @@ import type { QueryClient } from "@tanstack/react-query";
 import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
 import { type ParsedFormConfig, parseFormConfig } from "@/lib/data-parsers";
 import { isApiNotFound, isApiSuccess, type ModelConfigRecord } from "@/lib/data-schemas";
-import type { CbsOpenFunction } from "@/types";
+import { CbsControlTable, type CbsOpenFunction } from "@/types";
 
 export type FormRecordsRead =
   | { readonly ok: true; readonly parsed: ParsedFormConfig; readonly layout: unknown }
   | { readonly ok: false; readonly message?: string };
 
 /**
- * The model (MODEL.CONFIG, `GET` + `S`, read fresh; no model, no form) and the layout
+ * The model (MODEL.DEFINITION, `GET` + `S`, read fresh; no model, no form) and the layout
  * (CONFIG.FORM, `GET` + the function it is opened with; none makes the form new). A failure
  * keeps its message (none: already reported).
  */
@@ -32,7 +32,10 @@ export async function readFormRecords(
     model = await queryClient.query({ ...modelQuery, staleTime: 0 });
   } catch (err) {
     if (err instanceof ModelConfigNotFoundError) {
-      return { ok: false, message: `No model ${modelId} in MODEL.CONFIG. Create the model first.` };
+      return {
+        ok: false,
+        message: `No model ${modelId} in ${CbsControlTable.MODEL_CONFIG}. Create the model first.`,
+      };
     }
     return { ok: false, message: err instanceof Error ? err.message : `Failed to load ${modelId}` };
   }

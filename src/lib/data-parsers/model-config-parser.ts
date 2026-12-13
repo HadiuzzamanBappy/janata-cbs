@@ -47,7 +47,7 @@ export function extractModelConfigRecord(rawPayload: unknown): Record<string, un
 /* -------------------------------------------------------------------------- */
 
 /**
- * Sanitizes a ModelProperty for MODEL.CONFIG: enforces physical invariants and purges UI noise.
+ * Sanitizes a ModelProperty for MODEL.DEFINITION: enforces physical invariants and purges UI noise.
  * `PROP` is a generic column on every property: Array keeps its sanitized sub-properties,
  * every other type writes `[]`.
  */

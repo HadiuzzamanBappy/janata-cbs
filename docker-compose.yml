@@ -1,0 +1,47 @@
+name: janata-cbs
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cbs:web
+    container_name: cbs-web
+    restart: unless-stopped
+    ports:
+      - "8181:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - cbs-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: cbs-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - cbs-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - cbs-net
+
+volumes:
+  cbs-redis-data:
+
+networks:
+  cbs-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.250.250.0/24

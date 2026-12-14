@@ -148,9 +148,7 @@ const singleFieldConditionSchema = z
 type SingleFieldCondition = z.infer<typeof singleFieldConditionSchema>;
 
 export type FieldVisibilityCondition =
-  | SingleFieldCondition
-  | { and: FieldVisibilityCondition[] }
-  | { or: FieldVisibilityCondition[] };
+  SingleFieldCondition | { and: FieldVisibilityCondition[] } | { or: FieldVisibilityCondition[] };
 
 const fieldVisibilityConditionSchema: z.ZodType<FieldVisibilityCondition> = z.lazy(() =>
   z.union([

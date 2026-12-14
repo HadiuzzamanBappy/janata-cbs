@@ -3,12 +3,7 @@ import { sanitizeInquiryConfigRecord } from "@/lib/data-parsers";
 import { type InquiryConfigRecord, inquiryConfigSaveSchema } from "@/lib/data-schemas";
 
 export type InquiryConfigTabKey =
-  | "general"
-  | "filters"
-  | "columns"
-  | "actions"
-  | "preview"
-  | "json";
+  "general" | "filters" | "columns" | "actions" | "preview" | "json";
 
 export interface InquiryValidationErrorItem extends CbsScreenValidationError<InquiryConfigTabKey> {
   readonly id: string;

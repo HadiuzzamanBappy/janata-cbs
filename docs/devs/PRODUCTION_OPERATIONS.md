@@ -126,3 +126,38 @@ Login always goes to the core. Spec reads (forms, models, inquiries) from a micr
 - By hand: sign on, open a form and an inquiry, pop a screen out and dock it back, and sign on as a record's inputter to confirm Authorize is disabled with the Four-Eyes tooltip.
 
 Core menu items this app can't open yet are listed in the `cbs-command-and-navigation` skill.
+
+---
+
+## 8. Deploying with Docker Compose
+
+The repository includes `Dockerfile`, `.dockerignore`, and `docker-compose.yml` (using `output: "standalone"` in `next.config.ts`). Compose runs two isolated containers on a private `cbs-net` bridge network:
+
+- `web` (`cbs-web`, image `janatacbs:web`) — Next.js production server on host port `8181` (container port `3000`), reading runtime configuration from `.env` and connecting to `redis://redis:6379`.
+- `redis` (`cbs-redis`) — `redis:7-alpine` with persistent volume `cbs-redis-data` and **no host port `6379` published**, keeping it isolated from any existing Redis on the host.
+
+> [!NOTE]
+> The `Dockerfile` build stage sets `DATA_SOURCE=static` and `CACHE_ENABLED=false` only for `pnpm build` so `src/lib/core-config/env.ts` does not require a live `CORE_URL` at image build time. At runtime, `web` uses your `.env` values.
+
+### First-time setup on the server
+
+```bash
+git clone <repo-url> janata-cbs
+cd janata-cbs
+cp .env.example .env   # set DATA_SOURCE=rest, CORE_URL, CACHE_ENABLED=true, CACHE_INVALIDATE_TOKEN, etc.
+docker compose up -d --build
+```
+
+> [!IMPORTANT]
+> Inside Docker, `localhost` refers to the container itself, not the host machine. In `.env`, use real host IPs (or `host.docker.internal` if a service runs on the same Docker host) for `CORE_URL` and `SERVICE_<NAME>_URL`.
+
+### Everyday Docker commands
+
+| Task                               | Command                                    |
+| ---------------------------------- | ------------------------------------------ |
+| Check container status             | `docker compose ps`                        |
+| Stream app logs                    | `docker compose logs -f web`               |
+| Stream Redis logs                  | `docker compose logs -f redis`             |
+| Update after `git pull`            | `git pull && docker compose up -d --build` |
+| Stop and remove containers         | `docker compose down`                      |
+| Run `redis-cli` inside `cbs-redis` | `docker compose exec redis redis-cli ping` |

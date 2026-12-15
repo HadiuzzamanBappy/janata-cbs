@@ -305,7 +305,7 @@ async function runSuite() {
       {
         servicePath: "default",
         requestType: "PUT",
-        controlName: CbsControlTable.MODEL_CONFIG,
+        controlName: CbsControlTable.MODEL_DEFINITION,
         branchCode: "001",
         recordFunction,
         recordId: "BRANCH",
@@ -355,7 +355,7 @@ async function runSuite() {
       proxyCases.coreDown === 503 &&
       proxyCases.newRecord === 409 &&
       proxyCases.hold === "not checked" &&
-      guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_CONFIG}`),
+      guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_DEFINITION}`),
   );
 
   // 5. Versioned Form Presentation Specification Contract

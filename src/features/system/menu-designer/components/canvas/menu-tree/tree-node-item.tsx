@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/core-utils";
 import type { MenuCatalogActionItem, MenuItem } from "@/lib/data-schemas";
+import { readCatalogDrag } from "../../../utils/catalog-drag";
 import { TreeNodeActions } from "./tree-node-actions";
 
 interface TreeNodeItemProps {
@@ -136,25 +137,19 @@ export function TreeNodeItem({
     const currentPos = dropPosition;
     setDropPosition(null);
 
-    try {
-      const dataStr = e.dataTransfer.getData("application/json");
-      if (dataStr) {
-        const item = JSON.parse(dataStr) as MenuCatalogActionItem;
-        const selfIndex = typeof siblingIndex === "number" ? siblingIndex : 0;
+    const item = readCatalogDrag(e);
+    if (!item) return;
+    const selfIndex = typeof siblingIndex === "number" ? siblingIndex : 0;
 
-        if (currentPos === "inside" && isFolderNode) {
-          // Drop inside folder at the end
-          onDropCatalogItem?.(item, node.id);
-        } else if (currentPos === "before") {
-          // Drop directly above this node
-          onDropCatalogItem?.(item, parentId, selfIndex);
-        } else {
-          // Drop directly below this node ("after" or default)
-          onDropCatalogItem?.(item, parentId, selfIndex + 1);
-        }
-      }
-    } catch {
-      // ignore invalid drag payloads
+    if (currentPos === "inside" && isFolderNode) {
+      // Drop inside folder at the end
+      onDropCatalogItem?.(item, node.id);
+    } else if (currentPos === "before") {
+      // Drop directly above this node
+      onDropCatalogItem?.(item, parentId, selfIndex);
+    } else {
+      // Drop directly below this node ("after" or default)
+      onDropCatalogItem?.(item, parentId, selfIndex + 1);
     }
   };
 

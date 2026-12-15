@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { CbsInquiryStep } from "@/types";
-import { auditDataSchema } from "./common-schema";
+import { CBS_COMMAND_LETTERS, CBS_INQUIRY_STEP } from "@/types";
+import { auditDataSchema, DEFAULT_SERVICE } from "./common-schema";
 
 /* ========================================================================== */
 /* 1. SELECTION CRITERIA OPERANDS & FIELD TYPES                               */
@@ -88,8 +88,11 @@ const inqCmdSchema = z.object({
 
 export type INQCmd = z.infer<typeof inqCmdSchema>;
 
-/** `<SCREEN[,VERSION]> <RIDASHL function> [row field...]`, e.g. `USERS,NEWUSER I empBankId`. */
-const COMMAND_PATTERN = /^\S+\s+[RIDASHL](\s+\S+)*$/;
+/**
+ * `<SCREEN[,VERSION]> <command letter> [row field...]`, e.g. `USERS,NEWUSER I empBankId`. The
+ * letters are `CBS_COMMAND_LETTERS`, the ones a typed command accepts.
+ */
+const COMMAND_PATTERN = new RegExp(`^\\S+\\s+[${CBS_COMMAND_LETTERS.join("")}](\\s+\\S+)*$`);
 
 /** Whether a row button command (a template or one the row supplies) has the `SCREEN FUNCTION [...]` shape. */
 export function isRowCommand(command: string): boolean {
@@ -114,7 +117,7 @@ const inqInfoSchema = z.object({
   inqType: z.string().default("DFT"),
   rptControllerName: z.string().default(""),
   fixedSelection: z.string().default(""),
-  inqServicePath: z.string().default("default"),
+  inqServicePath: z.string().default(DEFAULT_SERVICE),
   cmdFromInternal: z.boolean().default(false),
   cmdFieldName: z.string().default(""),
 });
@@ -219,24 +222,24 @@ export type FilterCriterion = z.infer<typeof filterCriterionSchema>;
 export const filterCriteriaMapSchema = z.record(z.string(), filterCriterionSchema);
 export type FilterCriteriaMap = z.infer<typeof filterCriteriaMapSchema>;
 
-/** Inquiry state persisted on a workbench tab and carried across popups / dock-backs. */
-export interface InquiryTabState {
-  step?: CbsInquiryStep;
-  criteria?: FilterCriteriaMap;
-  currentPage?: number;
-}
+/**
+ * Inquiry state persisted on a workbench tab and carried across popups and dock-backs. The
+ * popup → shell dock message validates it with this schema before it reaches the store.
+ */
+export const inquiryTabStateSchema = z.object({
+  step: z.enum(CBS_INQUIRY_STEP).optional(),
+  criteria: filterCriteriaMapSchema.optional(),
+  currentPage: z.number().int().positive().optional(),
+});
+export type InquiryTabState = z.infer<typeof inquiryTabStateSchema>;
 
 /* ========================================================================== */
 /* 8. RESULT SET (proxy -> browser)                                           */
 /* ========================================================================== */
 
 /** A result row. `recordId` is the core's key, or "" when the row has none (no key is invented). */
-export type InquiryRow = {
-  recordId: string;
-  [key: string]: unknown;
-};
-
 const inquiryRowSchema = z.looseObject({ recordId: z.string() });
+export type InquiryRow = z.infer<typeof inquiryRowSchema>;
 
 /**
  * Inquiry search result as `/api/proxy` returns it: rows parsed once on the server (one page), and
@@ -246,8 +249,4 @@ export const inquiryResultSchema = z.object({
   rows: z.array(inquiryRowSchema),
   hasMore: z.boolean(),
 });
-
-export interface InquiryResult {
-  readonly rows: InquiryRow[];
-  readonly hasMore: boolean;
-}
+export type InquiryResult = z.infer<typeof inquiryResultSchema>;

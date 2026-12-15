@@ -1,10 +1,8 @@
 import { type INQCmd, INQUIRY_ID_TOKENS, type InquiryRow, isRowCommand } from "@/lib/data-schemas";
-import { CBS_FUNCTION_CODES, type CbsCommandLetter, CbsRecordFunction } from "@/types";
+import { type CbsCommandLetter, CbsRecordFunction, isCbsCommandLetter } from "@/types";
 
 /** `SCREEN FUNCTION` lead the template and are never row fields. */
 const COMMAND_HEAD_TOKENS = 2;
-
-const COMMAND_LETTERS: ReadonlySet<string> = new Set(CBS_FUNCTION_CODES);
 
 /** A row action, resolved for one row. `command` is "" when the action can't run for that row. */
 export interface InquiryRowAction {
@@ -17,7 +15,7 @@ export interface InquiryRowAction {
 /** The function letter of a command or template (`ACCOUNT A @ID` → `A`), or null. */
 function commandFunctionOf(command: string): CbsCommandLetter | null {
   const code = command.trim().split(/\s+/)[1]?.toUpperCase() ?? "";
-  return COMMAND_LETTERS.has(code) ? (code as CbsCommandLetter) : null;
+  return isCbsCommandLetter(code) ? code : null;
 }
 
 /** A row value usable as one command token: text or a finite number, without whitespace. */

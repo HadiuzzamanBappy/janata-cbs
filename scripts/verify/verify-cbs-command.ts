@@ -123,7 +123,7 @@ async function runSuite() {
     },
     formAst.application === "ACCOUNT" &&
       formAst.version === "VIP" &&
-      formAst.functionCode === CbsRecordFunction.INSERT &&
+      formAst.functionCode === CbsRecordFunction.INPUT &&
       formAst.screenMode === CBS_EDIT_MODE &&
       formAst.recordId === "10001" &&
       formAst.isValid,
@@ -476,7 +476,7 @@ async function runSuite() {
       dispatchedTabs.length === 1 &&
         dispatchedTabs[0]?.screenId === "ACCOUNT" &&
         dispatchedTabs[0]?.screenMode === CBS_EDIT_MODE &&
-        dispatchedTabs[0]?.openFunction === CbsRecordFunction.INSERT &&
+        dispatchedTabs[0]?.openFunction === CbsRecordFunction.INPUT &&
         openedUrl.includes("/screen/ACCOUNT") &&
         openedUrl.includes("fn=A") &&
         openedUrl.includes("mode=VIEW") &&

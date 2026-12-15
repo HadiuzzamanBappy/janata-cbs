@@ -110,7 +110,7 @@ export function useRecordLifecycle<TData>({
         ),
       /** Hold: `PUT` + `H`, the whole draft; re-read with `I`, so the form stays in EDIT */
       hold: (recordId: string, values: TData) =>
-        run(recordId, payloads.hold(recordId, values), "Held", CbsRecordFunction.INSERT),
+        run(recordId, payloads.hold(recordId, values), "Held", CbsRecordFunction.INPUT),
       authorize: (recordId: string) =>
         run(recordId, payloads.authorize(recordId), "Authorized", CbsRecordFunction.SEE),
       /** Reverse: the core treats it as a reject on a pending copy, a reversal on a live record */

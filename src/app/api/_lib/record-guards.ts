@@ -38,7 +38,7 @@ export function actsOnStoredRecord(recordFunction?: string | null): boolean {
 }
 
 const isModelConfig = (request: CoreEnvelope): boolean =>
-  request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_CONFIG;
+  request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_DEFINITION;
 
 /**
  * The same record, read with `GET` + a function (no key, no data): the copy the core returns
@@ -115,7 +115,7 @@ export async function verifySavedModel(
 
   // Always the saved model on the core (`GET` + `S`), whatever service the save names
   const res = await load({
-    ...readOf({ ...request, controlName: CbsControlTable.MODEL_CONFIG }, CbsRecordFunction.SEE),
+    ...readOf({ ...request, controlName: CbsControlTable.MODEL_DEFINITION }, CbsRecordFunction.SEE),
     servicePath: DEFAULT_SERVICE,
   });
   if (!isApiSuccess(res)) {

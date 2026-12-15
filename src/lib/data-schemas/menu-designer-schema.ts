@@ -5,7 +5,7 @@ import { auditDataSchema } from "./common-schema";
 /* Canonical Enums                                                            */
 /* -------------------------------------------------------------------------- */
 
-const menuTypeSchema = z.enum(["GROUP", "INQUIRY", "FORM", "REPORT"]);
+export const menuTypeSchema = z.enum(["GROUP", "INQUIRY", "FORM", "REPORT"]);
 export type MenuType = z.infer<typeof menuTypeSchema>;
 
 const menuActionSchema = z.enum(["SCREEN", "POPUP"]);
@@ -66,14 +66,19 @@ export function isMenuFolderNode(
 /* 2. Menu Catalog Action Item (Left Palette Drawer in Menu Designer)         */
 /* ========================================================================== */
 
-export interface MenuCatalogActionItem {
-  id: string;
-  code?: string;
-  label: string;
-  command: string;
-  menuType?: MenuType;
-  menuAction?: MenuAction;
-}
+/**
+ * A `MENU` catalog entry the designer can place in the tree. It is also the designer's drag
+ * payload, read back from `dataTransfer` (which any window can fill), so every drop is parsed
+ * with this schema before it touches the tree.
+ */
+export const menuCatalogActionItemSchema = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  command: z.string(),
+  menuType: menuTypeSchema.optional(),
+  menuAction: menuActionSchema.optional(),
+});
+export type MenuCatalogActionItem = z.infer<typeof menuCatalogActionItemSchema>;
 
 /* ========================================================================== */
 /* 3. Menu Tree Document Record (Table: SC_MENU_TREE)                         */
@@ -89,15 +94,3 @@ export const menuTreeRecordSchema = z.object({
 });
 
 export type MenuTreeRecord = z.infer<typeof menuTreeRecordSchema>;
-
-/* ========================================================================== */
-/* 4. UI Screen Validation Helper                                             */
-/* ========================================================================== */
-
-export interface MenuDesignerValidationError {
-  id: string;
-  tab: "general" | "canvas";
-  nodeId?: string;
-  fieldKey: string;
-  message: string;
-}

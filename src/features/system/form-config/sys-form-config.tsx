@@ -188,11 +188,11 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       auditContext={formData.auditData}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
       onOpen={fetchRecord}
-      onCreateNew={(newId?: string) => newId && fetchRecord(newId, CbsRecordFunction.INSERT)}
+      onCreateNew={(newId?: string) => newId && fetchRecord(newId, CbsRecordFunction.INPUT)}
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => fetchRecord(recordId, CbsRecordFunction.INSERT)
+          ? () => fetchRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
       onValidate={handleValidate}

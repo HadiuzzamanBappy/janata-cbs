@@ -140,7 +140,7 @@ export function useFormActions({
       if (!schema || !targetId) return;
       emptyWithId(targetId);
       setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
-      setOpenFunction(CbsRecordFunction.INSERT);
+      setOpenFunction(CbsRecordFunction.INPUT);
       setScreenMode(CBS_EDIT_MODE);
       toast.add({
         title: "New Record Entry",

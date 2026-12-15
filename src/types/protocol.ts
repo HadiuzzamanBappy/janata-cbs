@@ -44,7 +44,7 @@ export const CBS_REQUEST_PAIRS = {
   [CbsRequestType.GET]: [
     // Opening a record (`CBS_OPEN_FUNCTIONS`): the core returns the copy for that function
     CbsRecordFunction.SEE,
-    CbsRecordFunction.INSERT,
+    CbsRecordFunction.INPUT,
     CbsRecordFunction.AUTHORIZE,
     CbsRecordFunction.DELETE,
     CbsRecordFunction.REVERSE,
@@ -101,7 +101,7 @@ export const CbsControlTable = {
   CONTROL: "CONTROL",
   MENU: "MENU",
   MENU_TREE: "MENU.TREE",
-  MODEL_CONFIG: "MODEL.DEFINITION",
+  MODEL_DEFINITION: "MODEL.DEFINITION",
   FORM_CONFIG: "CONFIG.FORM",
   INQUIRY_CONFIG: "INQUIRY",
 } as const;

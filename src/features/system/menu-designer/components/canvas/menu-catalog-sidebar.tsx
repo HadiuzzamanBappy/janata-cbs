@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/core-utils";
 import type { MenuCatalogActionItem } from "@/lib/data-schemas";
+import { writeCatalogDrag } from "../../utils/catalog-drag";
 
 function getMenuTypeIcon(menuType?: string) {
   switch (menuType) {
@@ -46,8 +47,7 @@ function DraggableCatalogCard({ item, isAdded, disabled, onAddItem }: DraggableC
       e.preventDefault();
       return;
     }
-    e.dataTransfer.setData("application/json", JSON.stringify(item));
-    e.dataTransfer.effectAllowed = "copy";
+    writeCatalogDrag(e, item);
   };
 
   return (

@@ -9,12 +9,15 @@ import { parseMenuTreeRecord } from "@/lib/data-parsers";
 import {
   isApiNotFound,
   isApiSuccess,
-  type MenuDesignerValidationError,
   type MenuItem,
   menuTreeRecordSchema,
 } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
-import { mapMdZodIssues, validateMenuTreeDomain } from "./md-validation";
+import {
+  type MenuDesignerValidationError,
+  mapMdZodIssues,
+  validateMenuTreeDomain,
+} from "./md-validation";
 import { useMdActions } from "./use-md-actions";
 import { useMdCatalog } from "./use-md-catalog";
 import { INITIAL_MENU_TREE, useMdPersistence } from "./use-md-persistence";
@@ -204,7 +207,7 @@ export function useMenuDesigner(tabId?: string) {
       if (!nextId) return;
       startNewTree(nextId);
       setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
-      setOpenFunction(CbsRecordFunction.INSERT);
+      setOpenFunction(CbsRecordFunction.INPUT);
       setMode(CBS_EDIT_MODE);
     },
     [startNewTree, setRecordOrigin, setOpenFunction, setMode],

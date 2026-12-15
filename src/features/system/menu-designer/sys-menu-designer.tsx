@@ -120,7 +120,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => fetchTreeRecord(recordId, CbsRecordFunction.INSERT)
+          ? () => fetchTreeRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
       onValidate={handleValidate}

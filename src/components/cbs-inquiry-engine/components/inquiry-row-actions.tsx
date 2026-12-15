@@ -16,7 +16,7 @@ import {
 /** The icon follows the letter in the template (`A` shows the authorize icon); it decides nothing. */
 const FUNCTION_ICONS: Partial<Record<CbsCommandLetter, typeof Eye>> = {
   [CbsRecordFunction.SEE]: Eye,
-  [CbsRecordFunction.INSERT]: Pencil,
+  [CbsRecordFunction.INPUT]: Pencil,
   [CbsRecordFunction.AUTHORIZE]: ShieldCheck,
 };
 

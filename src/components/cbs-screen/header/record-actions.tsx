@@ -36,7 +36,7 @@ const LOOKS: Partial<Record<CbsRecordAction, ButtonLook>> = {
   [CBS_RECORD_ACTION.AMEND]: {
     icon: <Pencil className="size-3" />,
     tooltip: "Edit Record",
-    letter: CbsRecordFunction.INSERT,
+    letter: CbsRecordFunction.INPUT,
   },
   [CBS_RECORD_ACTION.LOAD]: {
     icon: <Search className="size-3" />,

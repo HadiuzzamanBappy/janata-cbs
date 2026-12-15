@@ -200,7 +200,7 @@ async function runSuite() {
   const loadedCases = [
     {
       title: "7.1 A found record opened with I (the core locks it) is loaded in EDIT",
-      input: { found: true, openFunction: CbsRecordFunction.INSERT },
+      input: { found: true, openFunction: CbsRecordFunction.INPUT },
       expected: { origin: CBS_RECORD_ORIGIN.LOADED, mode: CBS_EDIT_MODE },
     },
     ...[
@@ -215,7 +215,7 @@ async function runSuite() {
     })),
     {
       title: "7.3 A missing record opened with I starts a new record in EDIT",
-      input: { found: false, openFunction: CbsRecordFunction.INSERT },
+      input: { found: false, openFunction: CbsRecordFunction.INPUT },
       expected: { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE },
     },
     {
@@ -239,7 +239,7 @@ async function runSuite() {
     "reopenFunction(A, EDIT) · (undefined, EDIT) · (null, VIEW)",
     reopened,
     reopened.saved === CbsRecordFunction.AUTHORIZE &&
-      reopened.oldEditTab === CbsRecordFunction.INSERT &&
+      reopened.oldEditTab === CbsRecordFunction.INPUT &&
       reopened.oldViewTab === CbsRecordFunction.SEE,
   );
 

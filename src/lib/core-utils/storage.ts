@@ -5,6 +5,7 @@
  */
 import type { z } from "zod";
 import { logger } from "@/lib/core-logger";
+import { parseJsonWith } from "./json";
 
 export type CbsStorageArea = "local" | "session";
 
@@ -69,11 +70,9 @@ export const cbsStorage = {
   readJson<T>(area: CbsStorageArea, key: string, schema?: z.ZodType<T>): T | null {
     const raw = cbsStorage.get(area, key);
     if (raw === null) return null;
+    if (schema) return parseJsonWith(raw, schema);
     try {
-      const value: unknown = JSON.parse(raw);
-      if (!schema) return value as T;
-      const parsed = schema.safeParse(value);
-      return parsed.success ? parsed.data : null;
+      return JSON.parse(raw) as T;
     } catch {
       return null;
     }

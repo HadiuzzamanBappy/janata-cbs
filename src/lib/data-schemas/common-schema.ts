@@ -68,6 +68,12 @@ const enforceMutationIdempotency = (
   }
 };
 
+/** Highest authorization level a record can need (`0` = no authorization). */
+export const MAX_AUTH_LEVEL = 9;
+
+/** A request's `authLevel` and a model's `AUTHLEVEL`: a whole number from 0 to `MAX_AUTH_LEVEL`. */
+export const authLevelSchema = z.number().int().min(0).max(MAX_AUTH_LEVEL);
+
 /** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */
 export const DEFAULT_SERVICE = "default";
 
@@ -98,7 +104,7 @@ export const cbsWirePayloadSchema = z
     controlName: z.string().optional(),
     recordFunction: z.string().trim().toUpperCase().optional(),
     recordId: z.string().optional(),
-    authLevel: z.number().int().min(0).max(9).optional(),
+    authLevel: authLevelSchema.optional(),
     servicePath: z
       .string()
       .trim()
@@ -119,23 +125,25 @@ export type CbsWirePayload = z.infer<typeof cbsWirePayloadSchema>;
 /* 5. Server Envelope Contract (BFF Proxy -> Core Dispatcher)                 */
 /* -------------------------------------------------------------------------- */
 
-const coreEnvelopeSchema = z
-  .object({
-    idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
-    channel: z.string().min(1),
-    requestType: z.string().min(1),
-    controlName: z.string().default(""),
-    recordFunction: z.string().default(""),
-    recordId: z.string().default(""),
-    branchCode: z.string().min(1),
-    authLevel: z.number().int().min(0).max(9),
-    userId: z.string().min(1),
-    clientIp: z.string().optional(),
-    dateTime: z.string().optional(),
-    servicePath: z.string().default(DEFAULT_SERVICE),
-    data: z.record(z.string(), z.unknown()).default({}),
-  })
-  .superRefine(enforceMutationIdempotency);
+/**
+ * The envelope `/api/proxy` builds (`buildCoreEnvelope`) from a payload that already passed
+ * `cbsWirePayloadSchema`, so it is never parsed: the schema only gives the type.
+ */
+const coreEnvelopeSchema = z.object({
+  idempotencyKey: z.string().optional(),
+  channel: z.string(),
+  requestType: z.string(),
+  controlName: z.string().default(""),
+  recordFunction: z.string().default(""),
+  recordId: z.string().default(""),
+  branchCode: z.string(),
+  authLevel: z.number(),
+  userId: z.string(),
+  clientIp: z.string().optional(),
+  dateTime: z.string().optional(),
+  servicePath: z.string().default(DEFAULT_SERVICE),
+  data: z.record(z.string(), z.unknown()).default({}),
+});
 export type CoreEnvelope = z.infer<typeof coreEnvelopeSchema>;
 
 /* -------------------------------------------------------------------------- */

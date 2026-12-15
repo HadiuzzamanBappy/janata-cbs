@@ -14,6 +14,7 @@ src/lib/core-utils/
 ├── export.ts       # CSV (with Excel UTF-8 BOM), HTML report, and XML table exporters
 ├── id.ts           # generateIdempotencyKey (UUIDv4 for mutations) and generateClientToken (short UI-only IDs)
 ├── index.ts        # Central public export barrel
+├── json.ts         # parseJsonWith (JSON text + Zod schema, null when invalid) and readJsonDrag / writeJsonDrag (validated native drag data)
 ├── storage.ts      # cbsStorage: the only Web Storage gateway (SSR-safe, JSON + Zod validated)
 └── string.ts       # toTitleCase (keeps banking acronyms) and formatNameToLabel ("nomineeNid" → "Nominee NID")
 ```

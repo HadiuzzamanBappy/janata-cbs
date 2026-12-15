@@ -1,11 +1,12 @@
 import {
+  CBS_COMMAND_LETTERS,
   CBS_EDIT_MODE,
-  CBS_FUNCTION_CODES,
   CBS_IDLE_MODE,
   CBS_VIEW_MODE,
   type CbsCommandLetter,
   CbsRecordFunction,
   type CbsScreenMode,
+  isCbsCommandLetter,
   openFunctionOfLetter,
 } from "@/types";
 import { resolveCommandAlias, resolveCommandTitle } from "../registry/alias";
@@ -73,15 +74,15 @@ export class FormCommandHandler implements CommandHandler {
 
     if (remainingTokens.length > 0) {
       const token1 = remainingTokens[0].toUpperCase();
-      if (CBS_FUNCTION_CODES.includes(token1 as CbsCommandLetter)) {
-        functionCode = token1 as CbsCommandLetter;
+      if (isCbsCommandLetter(token1)) {
+        functionCode = token1;
         recordId = remainingTokens.slice(1).join(" ").trim() || undefined;
       } else if (token1.length === 1 && /^[A-Z]$/.test(token1)) {
         // Single letter argument that is NOT a valid CBS function code (e.g. 'X', 'Z')
         return {
           raw: trimmed,
           isValid: false,
-          error: `Unrecognized function code "${token1}". Valid CBS function codes are: ${CBS_FUNCTION_CODES.join(", ")}.`,
+          error: `Unrecognized function code "${token1}". Valid CBS function codes are: ${CBS_COMMAND_LETTERS.join(", ")}.`,
           type: "FORM",
           application: resolvedApp,
           title: appTitle,
@@ -99,7 +100,7 @@ export class FormCommandHandler implements CommandHandler {
     // comma, or a letter only) the form opens in IDLE on the record lookup.
     const screenMode: CbsScreenMode = !recordId
       ? CBS_IDLE_MODE
-      : openFunctionOfLetter(functionCode) === CbsRecordFunction.INSERT
+      : openFunctionOfLetter(functionCode) === CbsRecordFunction.INPUT
         ? CBS_EDIT_MODE
         : CBS_VIEW_MODE;
     const displayTitle = recordId ? `${appTitle} #${recordId}` : appTitle;

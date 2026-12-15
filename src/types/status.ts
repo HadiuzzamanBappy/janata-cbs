@@ -20,11 +20,11 @@ export const CbsRecordStatus = {
   DEL: "DEL",
 } as const;
 
-export type CbsRecordLifecycleStatus = (typeof CbsRecordStatus)[keyof typeof CbsRecordStatus];
+export type CbsRecordStatus = (typeof CbsRecordStatus)[keyof typeof CbsRecordStatus];
 export const CBS_RECORD_STATUSES = Object.values(CbsRecordStatus);
 
 interface CbsRecordStatusDefinition {
-  readonly code: CbsRecordLifecycleStatus;
+  readonly code: CbsRecordStatus;
   readonly description: string;
   readonly label: string;
   readonly variant: "default" | "secondary" | "destructive" | "outline" | "success" | "warning";
@@ -67,4 +67,4 @@ export const CBS_RECORD_STATUS_DEFINITIONS = {
     label: "Deleted",
     variant: "destructive",
   },
-} as const satisfies Record<CbsRecordLifecycleStatus, CbsRecordStatusDefinition>;
+} as const satisfies Record<CbsRecordStatus, CbsRecordStatusDefinition>;

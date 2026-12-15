@@ -13,7 +13,7 @@
 export const CbsRecordFunction = {
   SEE: "S",
   /** Open for input: `GET` + `I`; the core locks the record and returns the copy to edit */
-  INSERT: "I",
+  INPUT: "I",
   DELETE: "D",
   AUTHORIZE: "A",
   REVERSE: "R",
@@ -34,7 +34,7 @@ export type CbsRecordFunction = (typeof CbsRecordFunction)[keyof typeof CbsRecor
  */
 export const CBS_OPEN_FUNCTIONS = [
   CbsRecordFunction.SEE,
-  CbsRecordFunction.INSERT,
+  CbsRecordFunction.INPUT,
   CbsRecordFunction.AUTHORIZE,
   CbsRecordFunction.DELETE,
   CbsRecordFunction.REVERSE,
@@ -46,16 +46,21 @@ export type CbsOpenFunction = (typeof CBS_OPEN_FUNCTIONS)[number];
  * record with that function; `H` and `L` open it for viewing (`openFunctionOfLetter`). `ID`,
  * `Q`, `N`, `U` and `M` are sent by the app only, never typed.
  */
-export const CBS_FUNCTION_CODES = [
+export const CBS_COMMAND_LETTERS = [
   CbsRecordFunction.SEE,
-  CbsRecordFunction.INSERT,
+  CbsRecordFunction.INPUT,
   CbsRecordFunction.DELETE,
   CbsRecordFunction.AUTHORIZE,
   CbsRecordFunction.REVERSE,
   CbsRecordFunction.HOLD,
   CbsRecordFunction.LIST,
 ] as const;
-export type CbsCommandLetter = (typeof CBS_FUNCTION_CODES)[number];
+export type CbsCommandLetter = (typeof CBS_COMMAND_LETTERS)[number];
+
+/** Whether a token (already upper-cased) is one of the letters a typed command accepts. */
+export function isCbsCommandLetter(token: string): token is CbsCommandLetter {
+  return (CBS_COMMAND_LETTERS as readonly string[]).includes(token);
+}
 
 /** The function a typed letter opens the record with: its own when it is one, otherwise `S`. */
 export function openFunctionOfLetter(letter?: string | null): CbsOpenFunction {
@@ -80,8 +85,8 @@ export const CBS_FUNCTION_DEFINITIONS = {
     label: "See / View",
     description: "Open for viewing",
   },
-  [CbsRecordFunction.INSERT]: {
-    code: CbsRecordFunction.INSERT,
+  [CbsRecordFunction.INPUT]: {
+    code: CbsRecordFunction.INPUT,
     label: "Input",
     description: "Open for editing",
   },
@@ -121,5 +126,4 @@ export interface CbsUserSecurityContext {
   readonly commandLine?: boolean;
   readonly accessibility?: readonly string[];
   readonly userRole?: readonly string[];
-  readonly userGroup?: readonly string[];
 }

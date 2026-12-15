@@ -52,7 +52,7 @@ export function useMcActions({
   const onSuccess = React.useCallback(
     (id: string) => {
       const syncId = id.trim().toUpperCase();
-      broadcastRecordMutation(CbsControlTable.MODEL_CONFIG, syncId);
+      broadcastRecordMutation(CbsControlTable.MODEL_DEFINITION, syncId);
       void queryClient.invalidateQueries({ queryKey: cbsQueries.modelConfig.recordKey(syncId) });
       void queryClient.invalidateQueries({ queryKey: cbsQueries.formConfig.schemaRootKey });
     },

@@ -162,7 +162,7 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => loadRecord(recordId, CbsRecordFunction.INSERT)
+          ? () => loadRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
       onValidate={handleValidate}

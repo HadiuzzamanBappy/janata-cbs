@@ -9,5 +9,5 @@ import { createModelPayloads } from "./base-model";
 export const branchPayloads = createModelPayloads(CbsControlTable.BRANCH);
 export const controlPayloads = createModelPayloads(CbsControlTable.CONTROL);
 export const menuPayloads = createModelPayloads(CbsControlTable.MENU);
-export const modelConfigPayloads = createModelPayloads(CbsControlTable.MODEL_CONFIG);
+export const modelConfigPayloads = createModelPayloads(CbsControlTable.MODEL_DEFINITION);
 export const formConfigPayloads = createModelPayloads(CbsControlTable.FORM_CONFIG);

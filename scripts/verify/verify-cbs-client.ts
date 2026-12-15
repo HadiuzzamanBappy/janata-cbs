@@ -117,8 +117,8 @@ async function runSuite() {
     Object.values(opened).every(inPairs) &&
       JSON.stringify(openedPairs) ===
         JSON.stringify({ S: "GET S", I: "GET I", A: "GET A", D: "GET D", R: "GET R" }) &&
-      cbs.menuTree.get("TREE.OPS", { recordFunction: CbsRecordFunction.INSERT }).recordFunction ===
-        CbsRecordFunction.INSERT,
+      cbs.menuTree.get("TREE.OPS", { recordFunction: CbsRecordFunction.INPUT }).recordFunction ===
+        CbsRecordFunction.INPUT,
   );
 
   recordTest(
@@ -218,7 +218,7 @@ async function runSuite() {
     Object.fromEntries(
       Object.entries(configs).map(([name, p]) => [name, [p.controlName, pairOf(p), p.recordId]]),
     ),
-    configs.modelGet.controlName === CbsControlTable.MODEL_CONFIG &&
+    configs.modelGet.controlName === CbsControlTable.MODEL_DEFINITION &&
       pairOf(configs.modelGet) === "GET S" &&
       configs.modelGet.recordId === "BRANCH" &&
       pairOf(configs.modelHold) === "PUT H" &&

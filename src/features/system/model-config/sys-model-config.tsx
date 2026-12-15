@@ -126,7 +126,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
   return (
     <CbsScreenScaffold<ModelConfigTabKey>
       title="Model Config"
-      commandCode={CbsControlTable.MODEL_CONFIG}
+      commandCode={CbsControlTable.MODEL_DEFINITION}
       recordId={recordId}
       mode={mode}
       recordOrigin={recordOrigin}
@@ -139,7 +139,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => fetchRecord(recordId, CbsRecordFunction.INSERT)
+          ? () => fetchRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
       onValidate={handleValidate}
@@ -151,7 +151,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       submitting={submitting || loading}
       availableItems={[]}
       moreActions={createCopyPasteActions({
-        code: CbsControlTable.MODEL_CONFIG,
+        code: CbsControlTable.MODEL_DEFINITION,
         getValues: () => formData as unknown as Record<string, unknown>,
         canPaste: () => {
           if (!isRecordEditable(mode)) return "Switch to Edit to paste record data.";

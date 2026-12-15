@@ -11,7 +11,7 @@ import {
 
 /** The state a record opened with a function shows: EDIT for `I`, VIEW for the others. */
 export function modeOfOpenFunction(openFunction: CbsOpenFunction): CbsScreenMode {
-  return openFunction === CbsRecordFunction.INSERT ? CBS_EDIT_MODE : CBS_VIEW_MODE;
+  return openFunction === CbsRecordFunction.INPUT ? CBS_EDIT_MODE : CBS_VIEW_MODE;
 }
 
 /**
@@ -22,7 +22,7 @@ export function reopenFunction(
   saved: CbsOpenFunction | null | undefined,
   mode: CbsScreenMode,
 ): CbsOpenFunction {
-  return saved ?? (mode === CBS_EDIT_MODE ? CbsRecordFunction.INSERT : CbsRecordFunction.SEE);
+  return saved ?? (mode === CBS_EDIT_MODE ? CbsRecordFunction.INPUT : CbsRecordFunction.SEE);
 }
 
 export interface LoadedStateInput {
@@ -47,7 +47,7 @@ export interface LoadedState {
  */
 export function resolveLoadedState({ found, openFunction }: LoadedStateInput): LoadedState {
   if (found) return { origin: CBS_RECORD_ORIGIN.LOADED, mode: modeOfOpenFunction(openFunction) };
-  if (openFunction === CbsRecordFunction.INSERT) {
+  if (openFunction === CbsRecordFunction.INPUT) {
     return { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE };
   }
   return { origin: null, mode: CBS_IDLE_MODE };

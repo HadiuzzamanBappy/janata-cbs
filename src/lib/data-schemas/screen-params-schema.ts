@@ -6,7 +6,7 @@ import {
   CBS_SCREEN_COMPONENTS,
   CBS_SCREEN_MODES,
 } from "@/types";
-import { filterCriteriaMapSchema } from "./inquiry-config-schema";
+import { inquiryTabStateSchema } from "./inquiry-config-schema";
 
 /** An optional URL value: anything invalid (tampered or stale) becomes `undefined`, alone. */
 const urlValue = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
@@ -44,13 +44,7 @@ export const dockTabPayloadSchema = z.object({
   formData: z.record(z.string(), z.unknown()).optional(),
   baseline: z.record(z.string(), z.unknown()).optional(),
   isDirty: z.boolean().optional(),
-  inquiryState: z
-    .object({
-      step: z.enum(CBS_INQUIRY_STEP).optional(),
-      criteria: filterCriteriaMapSchema.optional(),
-      currentPage: z.number().int().positive().optional(),
-    })
-    .optional(),
+  inquiryState: inquiryTabStateSchema.optional(),
 });
 
 /** Dynamic route segment of `/screen/[id]`: the URL-encoded screen command. */

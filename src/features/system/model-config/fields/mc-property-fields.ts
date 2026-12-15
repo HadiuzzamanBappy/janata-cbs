@@ -159,7 +159,7 @@ export function getPropertyInspectorSections(isSubProperty: boolean = false): Fo
           TRANSFORM: "uppercase",
           PARAMETER: {
             type: "M",
-            modelName: CbsControlTable.MODEL_CONFIG,
+            modelName: CbsControlTable.MODEL_DEFINITION,
             data: [],
           },
           // Designer-UI limit only: a model reference makes sense on a String or Number column

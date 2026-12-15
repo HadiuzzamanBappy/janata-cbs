@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cbsCommand } from "@/lib/cbs-command";
 import type { ControlCommand } from "@/lib/data-schemas";
-import { CBS_FUNCTION_CODES, type CbsCommandLetter } from "@/types";
+import { isCbsCommandLetter } from "@/types";
 import type { CommandGuideInfo } from "../types";
 
 interface UseCommandGuideOptions {
@@ -43,9 +43,7 @@ export function useCommandGuide({
     // or an explicit RIDASH function token after the app name
     const looksLikeCbsApp = firstToken.includes(".") || firstToken.includes(",");
     const secondTokenUpper = tokens[1]?.toUpperCase();
-    const hasValidFnToken = Boolean(
-      secondTokenUpper && CBS_FUNCTION_CODES.includes(secondTokenUpper as CbsCommandLetter),
-    );
+    const hasValidFnToken = Boolean(secondTokenUpper && isCbsCommandLetter(secondTokenUpper));
 
     if (!matched && !looksLikeCbsApp && !hasValidFnToken) {
       return null;

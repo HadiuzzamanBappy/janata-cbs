@@ -34,7 +34,7 @@ export async function readFormRecords(
     if (err instanceof ModelConfigNotFoundError) {
       return {
         ok: false,
-        message: `No model ${modelId} in ${CbsControlTable.MODEL_CONFIG}. Create the model first.`,
+        message: `No model ${modelId} in ${CbsControlTable.MODEL_DEFINITION}. Create the model first.`,
       };
     }
     return { ok: false, message: err instanceof Error ? err.message : `Failed to load ${modelId}` };

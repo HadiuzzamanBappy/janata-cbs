@@ -138,7 +138,7 @@ export function useInquiryConfig(tabId?: string) {
       if (!cleanId) return;
       initDraft(cleanId);
       setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
-      setOpenFunction(CbsRecordFunction.INSERT);
+      setOpenFunction(CbsRecordFunction.INPUT);
       setMode(CBS_EDIT_MODE);
       toast.add({
         title: "New Inquiry Draft",

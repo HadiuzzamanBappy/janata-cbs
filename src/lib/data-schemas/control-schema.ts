@@ -24,10 +24,10 @@ const controlTypeSchema = z.enum(["FORM", "INQUIRY", "REPORT", "SETTINGS"]);
 export type ControlType = z.infer<typeof controlTypeSchema>;
 
 /**
- * Universal runtime command & control schema.
- * Sanitizes both static UI catalog items and commands retrieved from SC_CONTROL / SC_MENU.
- * Provides `controlAction` (matching menuAction / settings) and `controlType` (matching menuType)
- * for dynamic icon display and launch routing.
+ * A command the operator can run: a static catalog entry (`MASTER_COMMAND_DEFINITIONS`) or one
+ * built from a menu item. Both are built in code, never parsed, so the schema only gives the type.
+ * `controlAction` and `controlType` mirror the menu item's `menuAction` and `menuType`, and pick the
+ * icon and how the command opens.
  */
 const controlCommandSchema = z.object({
   command: z.string().trim().min(1, "Command identifier is required"),

@@ -4,6 +4,7 @@ import {
   type MenuTreeRecord,
   type MenuType,
   menuTreeRecordSchema,
+  menuTypeSchema,
 } from "@/lib/data-schemas";
 import { unwrapRecordsPayload } from "./core-record-parser";
 
@@ -27,8 +28,6 @@ interface RawMenuNode {
   [key: string]: unknown;
 }
 
-const VALID_MENU_TYPES: readonly MenuType[] = ["GROUP", "INQUIRY", "FORM", "REPORT"] as const;
-
 function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem {
   const id = String(raw.id ?? raw.menuId ?? `${parentKey}-${idx}`);
   const rawChildren = raw.children ?? raw.items;
@@ -37,9 +36,6 @@ function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem
       ? rawChildren.map((c, i) => normalizeNode(c, i, id))
       : [];
 
-  const rawMenuType = (raw.menuType ? String(raw.menuType).toUpperCase() : undefined) as
-    | MenuType
-    | undefined;
   const trimmedCmd = raw.command ? String(raw.command).trim().toUpperCase() : "";
   const inferredType: MenuType | undefined = trimmedCmd.startsWith("INQ")
     ? "INQUIRY"
@@ -50,7 +46,7 @@ function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem
         : undefined;
 
   const menuType =
-    rawMenuType && VALID_MENU_TYPES.includes(rawMenuType) ? rawMenuType : inferredType;
+    menuTypeSchema.safeParse(String(raw.menuType ?? "").toUpperCase()).data ?? inferredType;
   const menuAction = String(raw.menuAction ?? "").toUpperCase() === "POPUP" ? "POPUP" : "SCREEN";
   const label = String(raw.label ?? raw.title ?? id).trim();
   const command = trimmedCmd || undefined;

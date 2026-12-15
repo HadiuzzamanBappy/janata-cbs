@@ -1,8 +1,10 @@
 "use client";
 
 import type { z } from "zod";
-import { mapZodIssuesToTabs } from "@/lib/cbs-screen";
-import type { MenuDesignerValidationError, MenuItem } from "@/lib/data-schemas";
+import { type CbsScreenValidationError, mapZodIssuesToTabs } from "@/lib/cbs-screen";
+import type { MenuItem } from "@/lib/data-schemas";
+
+export type MenuDesignerValidationError = CbsScreenValidationError<"general" | "canvas">;
 
 export const MAX_MENU_TREE_DEPTH = 4;
 

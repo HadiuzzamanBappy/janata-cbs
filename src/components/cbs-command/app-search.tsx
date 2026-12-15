@@ -5,7 +5,7 @@ import { Command, CommandDialog } from "@/components/ui/command";
 import { useCbsAccess } from "@/hooks";
 import { cbsCommand } from "@/lib/cbs-command";
 import { useSessionStore } from "@/store";
-import { CBS_FUNCTION_CODES, CBS_FUNCTION_DEFINITIONS, openFunctionOfLetter } from "@/types";
+import { CBS_COMMAND_LETTERS, CBS_FUNCTION_DEFINITIONS, openFunctionOfLetter } from "@/types";
 import { CommandGuidance } from "./components/command-guidance";
 import { SearchFooterHelp } from "./components/search-footer-help";
 import { SearchInputBar } from "./components/search-input-bar";
@@ -95,7 +95,7 @@ export function AppSearch({ open, onOpenChange }: GlobalSearchProps) {
   // Each letter opens the record with its function (`openFunctionOfLetter`) and needs that right
   const RIDASH_OPTIONS: RidashOption[] = React.useMemo(
     () =>
-      CBS_FUNCTION_CODES.filter((code) => access.hasFunctionRight(openFunctionOfLetter(code))).map(
+      CBS_COMMAND_LETTERS.filter((code) => access.hasFunctionRight(openFunctionOfLetter(code))).map(
         (code) => {
           const def = CBS_FUNCTION_DEFINITIONS[code];
           return { code, label: `${def.label} (${def.description})`, right: true };

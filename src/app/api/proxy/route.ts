@@ -54,7 +54,7 @@ const formConfigHold = formConfigRecordSchema.transform(toStoredFormConfig);
  * rules: a save (`PUT` + `N` / `U` / `M`) gets the save schema of its control.
  */
 const SAVE_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
-  [CbsControlTable.MODEL_CONFIG]: modelConfigSaveSchema,
+  [CbsControlTable.MODEL_DEFINITION]: modelConfigSaveSchema,
   [CbsControlTable.FORM_CONFIG]: formConfigSave,
   [CbsControlTable.INQUIRY_CONFIG]: inquiryConfigSaveSchema,
 };
@@ -64,7 +64,7 @@ const SAVE_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
  * but the draft must be readable and unknown keys are stripped.
  */
 const HOLD_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
-  [CbsControlTable.MODEL_CONFIG]: modelConfigRecordSchema,
+  [CbsControlTable.MODEL_DEFINITION]: modelConfigRecordSchema,
   [CbsControlTable.FORM_CONFIG]: formConfigHold,
   [CbsControlTable.INQUIRY_CONFIG]: inquiryConfigRecordSchema,
 };

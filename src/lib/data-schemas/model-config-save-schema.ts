@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { SERVICE_NAME_PATTERN } from "./common-schema";
+import { authLevelSchema, MAX_AUTH_LEVEL, SERVICE_NAME_PATTERN } from "./common-schema";
 import {
   CBS_PROPERTY_TYPE,
   FIXED_PROPERTY_LENGTHS,
@@ -118,11 +118,11 @@ export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, 
       path: ["SERVICEPATH"],
     });
   }
-  // The wire `authLevel` is 0-9, so a higher level could never be authorized
-  if (!Number.isInteger(data.AUTHLEVEL) || data.AUTHLEVEL < 0 || data.AUTHLEVEL > 9) {
+  // Same range as the wire `authLevel`: a higher level could never be authorized
+  if (!authLevelSchema.safeParse(data.AUTHLEVEL).success) {
     ctx.addIssue({
       code: "custom",
-      message: "Authorization Level must be a whole number from 0 to 9 (0 = no authorization).",
+      message: `Authorization Level must be a whole number from 0 to ${MAX_AUTH_LEVEL} (0 = no authorization).`,
       path: ["AUTHLEVEL"],
     });
   }

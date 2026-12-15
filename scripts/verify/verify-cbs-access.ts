@@ -103,7 +103,7 @@ recordTest(
   allRights,
   rightCases,
   Object.values(rightCases).every((c) => c.alone && !c.others) &&
-    allRights.includes(CbsRecordFunction.INSERT),
+    allRights.includes(CbsRecordFunction.INPUT),
 );
 
 // --- 2. RECORD_ACTIONS, row by row: each button is enabled by its right on the record it acts on ---
@@ -163,17 +163,17 @@ recordTest(
     viewReturn: Boolean(viewReturn),
   },
   idleEdit?.state === CBS_IDLE_MODE &&
-    idleEdit.right === CbsRecordFunction.INSERT &&
+    idleEdit.right === CbsRecordFunction.INPUT &&
     RECORD_ACTIONS.filter((row) => row.action === CBS_RECORD_ACTION.AMEND).length === 1 &&
     idleLoad?.right === CbsRecordFunction.SEE &&
     JSON.stringify(openers) ===
       JSON.stringify({
-        [CBS_RECORD_ACTION.AMEND]: CbsRecordFunction.INSERT,
+        [CBS_RECORD_ACTION.AMEND]: CbsRecordFunction.INPUT,
         [CBS_RECORD_ACTION.LOAD]: CbsRecordFunction.SEE,
         [CBS_RECORD_ACTION.MANAGE]: CbsRecordFunction.AUTHORIZE,
-        [CBS_RECORD_ACTION.FIND]: CbsRecordFunction.INSERT,
+        [CBS_RECORD_ACTION.FIND]: CbsRecordFunction.INPUT,
       }) &&
-    find?.openFunction === CbsRecordFunction.INSERT &&
+    find?.openFunction === CbsRecordFunction.INPUT &&
     Boolean(viewReturn),
 );
 
@@ -300,7 +300,7 @@ const opened = (
     mode,
     grantedRights: allRights,
   });
-const { AUTHORIZE: A, REVERSE: R, DELETE: D, SEE: S, INSERT: I } = CbsRecordFunction;
+const { AUTHORIZE: A, REVERSE: R, DELETE: D, SEE: S, INPUT: I } = CbsRecordFunction;
 const { UA, AU, HLD } = CbsRecordStatus;
 const authorizeCases = {
   aPending: opened(A, UA).can(CBS_RECORD_ACTION.AUTHORIZE),
@@ -556,7 +556,7 @@ async function verifyServerFourEyes() {
         ?.status ?? "allowed",
     modelMaker: (
       await verifyFourEyes(
-        authorize("TELLER01", { controlName: CbsControlTable.MODEL_CONFIG }),
+        authorize("TELLER01", { controlName: CbsControlTable.MODEL_DEFINITION }),
         madeByTeller,
       )
     )?.status,
@@ -590,7 +590,7 @@ async function verifyServerFourEyes() {
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",
-          `GET A ${CbsControlTable.MODEL_CONFIG}`,
+          `GET A ${CbsControlTable.MODEL_DEFINITION}`,
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",

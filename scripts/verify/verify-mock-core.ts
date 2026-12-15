@@ -138,7 +138,7 @@ async function runSuite() {
   const account = tx("GET", "S", "ACCOUNT", { recordId: "ac1001" });
   const configs = {
     menu: tx("GET", "S", "MENU.TREE", { recordId: "MENU.ONE" }).status,
-    model: tx("GET", "S", CbsControlTable.MODEL_CONFIG, { recordId: "ACCOUNT" }).status,
+    model: tx("GET", "S", CbsControlTable.MODEL_DEFINITION, { recordId: "ACCOUNT" }).status,
     form: tx("GET", "S", "CONFIG.FORM", { recordId: "ACCOUNT" }).status,
     inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
   };
@@ -319,7 +319,7 @@ async function runSuite() {
     data: {},
   });
   const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), "mock-token");
-  const model = await dispatch(envelope(CbsControlTable.MODEL_CONFIG, "ACCOUNT"), "mock-token");
+  const model = await dispatch(envelope(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), "mock-token");
   const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), "mock-token");
   const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), "mock-token");
   const parsedMenu = parseMNU(menu.data);

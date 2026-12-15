@@ -10,6 +10,7 @@
  * 5. Ephemeral UI Client Token (generateClientToken: format and prefix check)
  * 6. Document Export Utilities (CSV, HTML, XML byte encoding and safety)
  * 7. Web Storage Gateway (cbsStorage: SSR-safe, JSON + schema validated, failure tolerant)
+ * 8. JSON + Schema Parsing and Validated Drag Data (parseJsonWith, readJsonDrag, writeJsonDrag)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-core-utils.ts
@@ -31,10 +32,13 @@ import {
   isIsoDateTime,
   isoDateTimeToLocalInput,
   normalizeAuditTimes,
+  parseJsonWith,
+  readJsonDrag,
   todayIso,
   toIsoDate,
   toIsoDateTime,
   toTitleCase,
+  writeJsonDrag,
 } from "@/lib/core-utils";
 
 interface TestCase {
@@ -333,6 +337,47 @@ async function runSuite() {
   } finally {
     delete g.window;
   }
+
+  // ----------------------------------------------------------------------------
+  // 8. JSON + Schema Parsing and Validated Drag Data
+  // ----------------------------------------------------------------------------
+  const itemSchema = z.object({ id: z.string().min(1), label: z.string() });
+  const parsedOk = parseJsonWith('{"id":"7","label":"Accounts"}', itemSchema);
+  const parsedNotJson = parseJsonWith("{not json", itemSchema);
+  const parsedWrongShape = parseJsonWith('{"id":"","label":3}', itemSchema);
+  recordTest(
+    "8.1 parseJsonWith returns the validated value, and null for non-JSON or a wrong shape",
+    { valid: '{"id":"7",...}', notJson: "{not json", wrongShape: '{"id":"","label":3}' },
+    { parsedOk, parsedNotJson, parsedWrongShape },
+    parsedOk?.id === "7" &&
+      parsedOk.label === "Accounts" &&
+      parsedNotJson === null &&
+      parsedWrongShape === null,
+  );
+
+  const dragStore = new Map<string, string>();
+  const dataTransfer = {
+    setData: (mime: string, value: string) => dragStore.set(mime, value),
+    getData: (mime: string) => dragStore.get(mime) ?? "",
+  } as unknown as DataTransfer;
+  const APP_MIME = "application/x-cbs-test";
+  writeJsonDrag(dataTransfer, APP_MIME, { id: "7", label: "Accounts" });
+  const dragRoundTrip = readJsonDrag(dataTransfer, APP_MIME, itemSchema);
+  const foreignMime = readJsonDrag(dataTransfer, "application/json", itemSchema);
+  dragStore.set(APP_MIME, JSON.stringify({ id: "7", label: "Accounts", extra: "<script>" }));
+  const strippedExtra = readJsonDrag(dataTransfer, APP_MIME, itemSchema);
+  dragStore.set(APP_MIME, JSON.stringify({ label: "no id" }));
+  const tampered = readJsonDrag(dataTransfer, APP_MIME, itemSchema);
+  recordTest(
+    "8.2 readJsonDrag accepts only the app's MIME type and a payload that passes the schema",
+    { written: { id: "7", label: "Accounts" }, mime: APP_MIME },
+    { dragRoundTrip, foreignMime, strippedExtra, tampered },
+    dragRoundTrip?.id === "7" &&
+      foreignMime === null &&
+      strippedExtra !== null &&
+      !("extra" in strippedExtra) &&
+      tampered === null,
+  );
 
   // Consolidated Summary
   const passedTests = testCases.filter((t) => t.passed).length;

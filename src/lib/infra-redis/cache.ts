@@ -40,7 +40,7 @@ const SPEC_POLICIES: Readonly<Record<string, SpecCachePolicy>> = {
     ttlSeconds: specTtlSeconds,
     requiresRecordId: true,
   },
-  [CbsControlTable.MODEL_CONFIG]: {
+  [CbsControlTable.MODEL_DEFINITION]: {
     resolveKey: (id) => cacheKeys.modelSpec(id),
     ttlSeconds: specTtlSeconds,
     requiresRecordId: true,
@@ -63,7 +63,7 @@ const SPEC_POLICIES: Readonly<Record<string, SpecCachePolicy>> = {
 };
 
 const INVALIDATABLE_CONTROLS: ReadonlySet<string> = new Set<string>([
-  CbsControlTable.MODEL_CONFIG,
+  CbsControlTable.MODEL_DEFINITION,
   CbsControlTable.FORM_CONFIG,
   CbsControlTable.INQUIRY_CONFIG,
   CbsControlTable.MENU_TREE,

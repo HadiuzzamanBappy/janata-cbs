@@ -6,7 +6,7 @@
  * @module features/system/model-config/fields/mc-general-fields
  */
 
-import type { FormSection } from "@/lib/data-schemas";
+import { type FormSection, MAX_AUTH_LEVEL } from "@/lib/data-schemas";
 
 /**
  * Standard Form Sections definition for MODEL.CONFIG General tab.
@@ -120,8 +120,7 @@ export const MODEL_CONFIG_SECTIONS: FormSection[] = [
         LENGTH: 1,
         REQUIRED: true,
         WIDTH: "xs",
-        ENRICHTEXT:
-          "Number of Maker-Checker authorization levels a record needs (0 to 9; 0 = no authorization).",
+        ENRICHTEXT: `Number of Maker-Checker authorization levels a record needs (0 to ${MAX_AUTH_LEVEL}; 0 = no authorization).`,
       },
       {
         SN: "8",

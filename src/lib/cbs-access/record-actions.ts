@@ -5,7 +5,6 @@ import {
   CBS_VIEW_MODE,
   type CbsOpenFunction,
   CbsRecordFunction,
-  type CbsRecordLifecycleStatus,
   type CbsRecordOrigin,
   CbsRecordStatus,
   type CbsScreenMode,
@@ -50,7 +49,7 @@ export type CbsRecordAction = (typeof CBS_RECORD_ACTION)[keyof typeof CBS_RECORD
  */
 export interface RecordActionCase {
   readonly openedWith: CbsOpenFunction;
-  readonly statuses: readonly CbsRecordLifecycleStatus[];
+  readonly statuses: readonly CbsRecordStatus[];
   /** Only the record's maker: withdrawing their own pending record */
   readonly makerOnly?: true;
 }
@@ -72,7 +71,7 @@ export interface RecordActionRow {
   /** The open records it acts on; without cases, any record in its state */
   readonly cases?: readonly RecordActionCase[];
   /** Statuses it is disabled on */
-  readonly blockedStatuses?: readonly CbsRecordLifecycleStatus[];
+  readonly blockedStatuses?: readonly CbsRecordStatus[];
 }
 
 /**
@@ -85,8 +84,8 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
   {
     state: CBS_IDLE_MODE,
     action: CBS_RECORD_ACTION.AMEND,
-    right: CbsRecordFunction.INSERT,
-    openFunction: CbsRecordFunction.INSERT,
+    right: CbsRecordFunction.INPUT,
+    openFunction: CbsRecordFunction.INPUT,
   },
   {
     state: CBS_IDLE_MODE,
@@ -104,7 +103,7 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     state: CBS_IDLE_MODE,
     action: CBS_RECORD_ACTION.FIND,
     right: CbsRecordFunction.LIST,
-    openFunction: CbsRecordFunction.INSERT,
+    openFunction: CbsRecordFunction.INPUT,
     inLookup: true,
   },
   {

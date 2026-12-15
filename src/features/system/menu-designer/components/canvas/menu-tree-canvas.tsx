@@ -4,6 +4,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { Network } from "lucide-react";
 import * as React from "react";
 import type { MenuCatalogActionItem, MenuItem } from "@/lib/data-schemas";
+import { readCatalogDrag } from "../../utils/catalog-drag";
 import { CanvasSidebarPreview } from "./menu-tree/canvas-sidebar-preview";
 import { CanvasToolbar } from "./menu-tree/canvas-toolbar";
 import { TreeNodeItem } from "./menu-tree/tree-node-item";
@@ -99,15 +100,8 @@ export function MenuTreeCanvas({
     e.preventDefault();
     setIsDragOver(false);
     if (isReadOnly) return;
-    try {
-      const data = e.dataTransfer.getData("application/json");
-      if (data) {
-        const item = JSON.parse(data) as MenuCatalogActionItem;
-        onDropCatalogItem(item, null);
-      }
-    } catch {
-      // ignore invalid drag payloads
-    }
+    const item = readCatalogDrag(e);
+    if (item) onDropCatalogItem(item, null);
   };
 
   const renderRecursive = (

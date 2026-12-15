@@ -5,7 +5,7 @@
  * 1. Cache Key Namespacing & Circuit Breaker (cacheKey, tripCircuit, circuitOpen, resetCircuit)
  * 2. Declarative Spec Cache Policies (resolveCacheDescriptor for Form, Model, Inquiry, Menu)
  * 3. Non-Cacheable Rejection Guard (mutations, GET + Q / L / ID, holds; pending UA / HLD copies)
- * 4. Spec Auto-Invalidation on Mutation (FORM_CONFIG, MODEL_CONFIG, MENU_TREE)
+ * 4. Spec Auto-Invalidation on Mutation (FORM_CONFIG, MODEL_DEFINITION, MENU_TREE)
  * 5. Read-Sequence Protection (GET + ID does NOT trigger cache eviction)
  * 6. Single-Flight Concurrency Deduplication (Collapses duplicate in-flight promises)
  * 7. Rate Limiter (in-memory fallback during outages, reset on success) & availability vs absence
@@ -155,13 +155,13 @@ async function runSuite() {
 
   const modelDesc = resolveCacheDescriptor({
     requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.MODEL_CONFIG,
+    controlName: CbsControlTable.MODEL_DEFINITION,
     recordFunction: CbsRecordFunction.SEE,
     recordId: "CUSTOMER",
   });
   recordTest(
     "5. Model Config Spec maps to modelSpec key",
-    { control: CbsControlTable.MODEL_CONFIG, id: "CUSTOMER" },
+    { control: CbsControlTable.MODEL_DEFINITION, id: "CUSTOMER" },
     modelDesc,
     modelDesc?.key === serverConfig.redis.cacheKeys.modelSpec("CUSTOMER"),
   );

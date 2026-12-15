@@ -422,7 +422,7 @@ async function runSuite() {
     recordStatus: CbsRecordStatus.UA,
   });
   const liveEdit = barFor(CBS_EDIT_MODE, allRights, CBS_RECORD_ORIGIN.LOADED, "REC001", {
-    openFunction: CbsRecordFunction.INSERT,
+    openFunction: CbsRecordFunction.INPUT,
     recordStatus: CbsRecordStatus.AU,
   });
   const disabledWhy = (items: ReturnType<typeof barFor>) =>

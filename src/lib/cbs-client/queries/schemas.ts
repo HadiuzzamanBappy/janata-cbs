@@ -124,7 +124,7 @@ export const schemaQueries = {
         const record = isApiSuccess(res) ? extractModelConfigRecord(res.data) : null;
         if (!record) {
           const message =
-            res.message || `Failed to load ${CbsControlTable.MODEL_CONFIG} for "${cleanId}"`;
+            res.message || `Failed to load ${CbsControlTable.MODEL_DEFINITION} for "${cleanId}"`;
           const notFound = isApiSuccess(res) || isApiNotFound(res);
           throw notFound ? new ModelConfigNotFoundError(message) : new Error(message);
         }

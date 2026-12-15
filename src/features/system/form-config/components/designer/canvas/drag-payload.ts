@@ -7,6 +7,7 @@
  */
 
 import type * as React from "react";
+import { readJsonDrag, writeJsonDrag } from "@/lib/core-utils";
 import { type DesignerDragPayload, designerDragPayloadSchema } from "@/lib/data-schemas";
 
 const DESIGNER_DRAG_MIME = "application/x-cbs-form-designer";
@@ -23,17 +24,10 @@ export type PaletteDropTarget =
   | { kind: "new-tab"; groupId: string; title: string };
 
 export function writeDragPayload(e: React.DragEvent, payload: DesignerDragPayload): void {
-  e.dataTransfer.setData(DESIGNER_DRAG_MIME, JSON.stringify(payload));
+  writeJsonDrag(e.dataTransfer, DESIGNER_DRAG_MIME, payload);
 }
 
 /** The drop's designer payload, or null when it is not one (foreign, malformed or tampered). */
 export function readDragPayload(e: React.DragEvent): DesignerDragPayload | null {
-  const raw = e.dataTransfer.getData(DESIGNER_DRAG_MIME);
-  if (!raw) return null;
-  try {
-    const parsed = designerDragPayloadSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  return readJsonDrag(e.dataTransfer, DESIGNER_DRAG_MIME, designerDragPayloadSchema);
 }

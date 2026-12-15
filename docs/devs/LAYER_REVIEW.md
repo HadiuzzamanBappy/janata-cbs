@@ -122,7 +122,7 @@ A name declared in two files is either one rule written twice (merge it into the
 **Scales**
 
 - [ ] A new record function is one entry in `CbsRecordFunction` and one in `CBS_REQUEST_PAIRS`; the proxy's pair check, the rights check and `verify:client` all read that table.
-- [ ] Read schemas are lenient and save schemas strict: a stored record that predates a rule must still open, so it can be fixed.
+- [ ] Read schemas are lenient and save schemas strict: a draft in progress can be held and reopened before it is valid.
 
 **Maintainable**
 
@@ -423,22 +423,22 @@ Findings that belong to a higher layer are not fixed early: they go in the defer
 
 ### Next step
 
-**The owner audits L0** with the checklist in the L0 record. When L0 is marked done, L1 starts with deferred item D1.
+**The owner audits L0** with the checklists in both L0 records (the first pass `f6524afc` and the second pass below). When L0 is marked done, L1 starts with deferred item D1.
 
 ### Status
 
-| Stop | Layer                                                       | Status                     | Commit     |
-| ---- | ----------------------------------------------------------- | -------------------------- | ---------- |
-| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Fixed, waiting owner audit | `f6524afc` |
-| 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Not started                |            |
-| 3    | L2: `core-utils`, `cbs-*`                                   | Not started                |            |
-| 4    | L3 / L3.5: `store`, `hooks`                                 | Not started                |            |
-| 5    | L4: `components`                                            | Not started                |            |
-| 6    | L5: `features`                                              | Not started                |            |
-| 7    | L6: `app`, `proxy.ts`                                       | Not started                |            |
-| 8    | `mock/`                                                     | Not started                |            |
+| Stop | Layer                                                       | Status                     | Commit                                          |
+| ---- | ----------------------------------------------------------- | -------------------------- | ----------------------------------------------- |
+| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Fixed, waiting owner audit | `f6524afc`, `190d43d4`, second pass uncommitted |
+| 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Not started                |                                                 |
+| 3    | L2: `core-utils`, `cbs-*`                                   | Not started                |                                                 |
+| 4    | L3 / L3.5: `store`, `hooks`                                 | Not started                |                                                 |
+| 5    | L4: `components`                                            | Not started                |                                                 |
+| 6    | L5: `features`                                              | Not started                |                                                 |
+| 7    | L6: `app`, `proxy.ts`                                       | Not started                |                                                 |
+| 8    | `mock/`                                                     | Not started                |                                                 |
 
-Gate baseline after the last commit: `lint`, `typecheck`, `verify:all` (16/16) and `knip` clean; `pnpm deprecated` reports 3 uses of `priority` (deferred item D6).
+Gate baseline after the L0 second pass: `lint`, `typecheck`, `verify:all` (16/16) and `knip` clean; `pnpm deprecated` reports 3 uses of `priority` (deferred item D6); `pnpm format:check` fails on its own script (`--write=false` is not a Biome flag), `pnpm lint` covers formatting meanwhile.
 
 ### L0 record (`f6524afc`)
 
@@ -466,16 +466,74 @@ Gate baseline after the last commit: `lint`, `typecheck`, `verify:all` (16/16) a
 - [ ] Open a model in Model Config: the Authorization Level help text reads "0 to 9".
 - [ ] Mark L0 done in the status table.
 
+### L0 second pass (uncommitted)
+
+A file-by-file pass over `src/types`, `src/lib/data-schemas` and the env setup (`core-config`, `.env.example`, `docker-compose.yml`). `190d43d4` holds the types, `common-schema` and env part; the rest is in the working tree. The system is treated as fresh: no reader keeps an old stored shape alive.
+
+**What changed**
+
+- **Security**:
+  - `/api/proxy` checks every MENU.TREE save with `menuTreeSaveSchema` (`menu-designer-save-schema.ts`: depth, no empty folder, no command placed twice) and every hold with the read schema, like the other three config tables. The designer validates with the same schema; `validateMenuTreeDomain` is gone.
+  - A form's `authNumber` saves only as a whole number from 1 to `MAX_AUTH_LEVEL`.
+  - An inquiry search filter is a strict three-key object: the `{ [name]: value }` mirror key is gone from the browser and refused by the proxy.
+  - A form drag can't claim a `field` container.
+  - Env booleans are strict, and `REDIS_URL` must be `redis://` or `rediss://` when the cache is on.
+  - `NEXT_PUBLIC_*` keys are parsed once (`publicEnvSchema`, `core-config/client.ts`) and passed to the Docker build as build args.
+- **One home per rule**:
+  - The password rules: `PASSWORD_RULES`, shared by the schema and the change-password form, where any non-alphanumeric character counts as special.
+  - The widget rules: `widgetIneligibleReason`.
+  - One definition of a menu folder: `isMenuFolderNode`.
+  - One inquiry criterion type: `InquiryOperatorCriterion`, which replaces `InquiryCriteriaParam`.
+  - Control actions and types are built from the menu enums.
+- **No legacy**:
+  - A form field `WIDTH` is a known token or unset; it is not coerced to `md`.
+  - A text date offset is refused.
+  - The physical-column unknown-type fallback is gone.
+  - Removed fields: `MenuItem.title`, `MenuTreeRecord.id`, the routine `id`, the bare `ID` row-command token (`@ID` and `recordId` stay), and the `RETRY` status.
+  - Every "predates a rule" comment now gives the real reason (a held draft).
+- **Lean**: dead config keys, exports and banners are removed, as are `.default().optional()` pairs that did nothing (`.prefault({})` fills nested defaults). `FormElementsContainer` and `MenuItem` are derived from their schemas.
+- **Tests**:
+  - `verify:schemas` 5c: a text date offset is refused.
+  - `verify:schemas` 9: an unknown width is refused and a null one is unset.
+  - `verify:schemas` 10d: no extra filter key.
+  - `verify:inquiry` 2.1: no mirror key.
+  - Five test records gained the form defaults. `verify:core-config` 2b reads `publicEnvSchema`.
+
+**Owner decisions**
+
+- Fresh system: no fallback or comment for old stored data. Leniency stays only for held drafts and what the core sends today.
+- A form's authorization level is 1 to 9; a model's `AUTHLEVEL` stays 0 to 9.
+- Row-command key words: `@ID` and `recordId`.
+- `USE_HTTPS` stays `false` for now.
+- Still open:
+  - A 32-character minimum for `CACHE_INVALIDATE_TOKEN`.
+  - Maximum lengths for the login username and password, which must match the core.
+  - Whether the core accepts any special character in a password.
+
+**Owner audit checklist**
+
+- [ ] Read the diff: `git diff 190d43d4 -- src/types src/lib/data-schemas scripts/verify src/app/api/proxy/route.ts src/lib/cbs-inquiry-spec/criteria-mapper.ts src/lib/data-parsers/menu-designer-parser.ts src/features/system/menu-designer`.
+- [ ] Rerun the L0 commands (section 4) and the gates (section 2).
+- [ ] Menu designer: Validate flags an empty folder, a command placed twice and a fifth level. The mock `MENU.ONE` places `INQ USER.MGT.NAU.LIST` twice: remove one copy, then save.
+- [ ] Form designer: an Authorization Level of 0 or 10 can't be saved; clearing it saves 1.
+- [ ] Run an inquiry with filters: results come back and the request body carries no mirror key.
+- [ ] Commit the pass, then mark L0 done in the status table.
+
 ### Deferred findings
 
 Found while reviewing a lower layer; fixed when their layer is reviewed.
 
-| ID  | Layer       | Where                                                                                                                                        | Finding                                                                                                                        | Fix                                                                                    |
-| --- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| D1  | L1 (and up) | `model-config-parser.ts`, `model-config-schema.ts`, `cbs-auth-level.tsx`, `form-handler.ts`, `use-mc-persistence.ts`, `api/_lib/envelope.ts` | The default auth level `1` is written in six places; the parser repeats the read schema's "empty means 1"                      | One `DEFAULT_AUTH_LEVEL` beside `MAX_AUTH_LEVEL`; the parser relies on the read schema |
-| D2  | L2          | `src/lib/cbs-screen/more-actions.ts`                                                                                                         | Reads and writes `sessionStorage` directly and casts `JSON.parse`, bypassing `cbsStorage`                                      | Use `cbsStorage` with a key from `clientConfig`                                        |
-| D3  | L5          | `md-validation.ts`, `menu-tree-ops.ts`, `use-canvas-dnd.ts`                                                                                  | The "is a folder" rule is re-derived instead of calling `isMenuFolderNode`; `use-canvas-dnd.ts` ignores `GROUP`, so it differs | Call `isMenuFolderNode` (owner to confirm the `GROUP` behaviour change)                |
-| D4  | L5          | `menu-tree-ops.ts`                                                                                                                           | Dead `as MenuType` / `as MenuAction` casts                                                                                     | Remove                                                                                 |
-| D5  | L5          | `action-inspector.tsx`                                                                                                                       | `PRESET_MODES` hand-lists the command letters                                                                                  | Derive from `CBS_COMMAND_LETTERS`                                                      |
-| D6  | L4, L6      | `sidebar-header.tsx`, `dashboard/page.tsx`                                                                                                   | 3 uses of the deprecated `priority` (`pnpm deprecated`)                                                                        | Replace with the current API                                                           |
-| D7  | security    | `DEFAULT_ACCESSIBILITY` (`src/types/access.ts`)                                                                                              | Every user gets every right until the core sends rights                                                                        | Blocked on the core; replace the one line when the login reply carries rights          |
+| ID  | Layer       | Where                                                                                                                                        | Finding                                                                                                                                                                                       | Fix                                                                                                       |
+| --- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| D1  | L1 (and up) | `model-config-parser.ts`, `model-config-schema.ts`, `cbs-auth-level.tsx`, `form-handler.ts`, `use-mc-persistence.ts`, `api/_lib/envelope.ts` | The default auth level `1` is written in six places; the parser repeats the read schema's "empty means 1"                                                                                     | One `DEFAULT_AUTH_LEVEL` beside `MAX_AUTH_LEVEL`; the parser relies on the read schema                    |
+| D2  | L2          | `src/lib/cbs-screen/more-actions.ts`                                                                                                         | Reads and writes `sessionStorage` directly and casts `JSON.parse`, bypassing `cbsStorage`                                                                                                     | Use `cbsStorage` with a key from `clientConfig`                                                           |
+| D3  | L5          | `menu-tree-ops.ts`, `use-canvas-dnd.ts`                                                                                                      | The "is a folder" rule is re-derived instead of calling `isMenuFolderNode`; `use-canvas-dnd.ts` ignores `GROUP`, so it differs                                                                | Call `isMenuFolderNode` (owner to confirm the `GROUP` behaviour change)                                   |
+| D4  | L5          | `menu-tree-ops.ts`                                                                                                                           | Dead `as MenuType` / `as MenuAction` casts                                                                                                                                                    | Remove                                                                                                    |
+| D5  | L5          | `action-inspector.tsx`                                                                                                                       | `PRESET_MODES` hand-lists the command letters                                                                                                                                                 | Derive from `CBS_COMMAND_LETTERS`                                                                         |
+| D6  | L4, L6      | `sidebar-header.tsx`, `dashboard/page.tsx`                                                                                                   | 3 uses of the deprecated `priority` (`pnpm deprecated`)                                                                                                                                       | Replace with the current API                                                                              |
+| D7  | security    | `DEFAULT_ACCESSIBILITY` (`src/types/access.ts`)                                                                                              | Every user gets every right until the core sends rights                                                                                                                                       | Blocked on the core; replace the one line when the login reply carries rights                             |
+| D8  | L2          | `src/lib/cbs-client/queries/lookups.ts`                                                                                                      | The core's `CONTROL` records become commands with `as` casts: an unknown `controlAction` / `controlType` passes unchecked and opens as a tab with no icon                                     | Parse each record with the control schema; an unknown value falls back to `SCREEN` / `FORM` and is logged |
+| D9  | L1          | `src/lib/data-parsers/model-config-parser.ts` (`extractModelConfigRecord`), used by `api/_lib/record-guards.ts`                              | Returns the saved model from the core unparsed (a cast); the proxy's saved-model check compares against it                                                                                    | Parse with `modelConfigRecordSchema`; refuse the save (503) when the stored model doesn't parse           |
+| D10 | L2          | `src/lib/cbs-form-spec/field-normalizer.ts` (`deriveSemanticWidth`), `src/lib/cbs-form-spec/field-rules.ts` (`condition.operator \|\| "eq"`) | Both repeat work the form schema now does: the width is lowercased and trimmed again (the schema only lets a valid token through), and the operator falls back to `eq` (the schema's default) | Use `width` as given when set; use `condition.operator` directly                                          |
+| D11 | L1          | `src/lib/data-parsers/menu-designer-parser.ts` (`normalizeNode`, `sanitizeMenuTreeNode`)                                                     | Old alternative keys are still read (`children ?? items`, `id ?? menuId`), and the serializer has its own idea of a folder (`children.length > 0`), a third beside `isMenuFolderNode`         | Read only `children` and `id`; use `isMenuFolderNode`                                                     |
+| D12 | L1, L6      | `src/lib/data-parsers/form-config-serializer.ts` (`frmRoutine` guards), `src/app/api/_lib/inquiry.ts` (`curPage ?? 1`)                       | Fallbacks the L0 schemas now make dead: `frmRoutine` and its lists are always filled, `curPage` defaults to 1                                                                                 | Drop the `?.` / `\|\| []` guards and the `?? 1`                                                           |

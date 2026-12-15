@@ -260,6 +260,9 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   const dirtyForm: FormConfigRecord = {
     title: "  Account Form  ",
+    description: "",
+    authNumber: 1,
+    frmRoutine: { rtnValidate: [], rtnBeforeAuth: [], rtnAfterAuth: [] },
     frmElements: {
       sections: [
         {

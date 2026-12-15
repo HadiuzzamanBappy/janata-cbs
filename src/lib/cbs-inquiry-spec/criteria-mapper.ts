@@ -3,7 +3,6 @@ import {
   type INQSelectField,
   INQUIRY_BRANCH_FIELD,
   type InquiryConfigRecord,
-  type InquiryCriteriaParam,
   type InquiryOperatorCriterion,
   type InquiryQueryCriterion,
   isOperandAllowed,
@@ -48,7 +47,6 @@ export function serializeCriteriaToWire(
       selectFieldName: name,
       selectFieldOperator: effectiveOperand(field, crit.operand),
       selectFieldValue: value,
-      [name]: value,
     });
   }
   return result;
@@ -61,7 +59,7 @@ type ComposedInquiryQuery =
 const refuse = (error: string): ComposedInquiryQuery => ({ ok: false, error });
 
 /** One condition in the core's shape: field, lowercase operator, value. */
-const toQueryCriterion = (c: InquiryCriteriaParam): InquiryQueryCriterion => ({
+const toQueryCriterion = (c: InquiryOperatorCriterion): InquiryQueryCriterion => ({
   queryField: c.selectFieldName,
   queryOperator: c.selectFieldOperator.toLowerCase(),
   queryValue: c.selectFieldValue,
@@ -97,7 +95,7 @@ export function composeInquiryQuery(
 
   const fields = new Map(config.INQSelectField.map((f) => [keyOf(f.selectFieldName), f]));
   const sent = new Set<string>();
-  const operatorCriteria: InquiryCriteriaParam[] = [];
+  const operatorCriteria: InquiryOperatorCriterion[] = [];
   for (const crit of criteria) {
     const key = keyOf(crit.selectFieldName);
     const field = fields.get(key);
@@ -121,7 +119,6 @@ export function composeInquiryQuery(
     sent.add(key);
     operatorCriteria.push({
       selectFieldName: field.selectFieldName.trim(),
-      selectFieldType: field.selectFieldType,
       selectFieldOperator: crit.selectFieldOperator,
       selectFieldValue: crit.selectFieldValue.trim(),
     });
@@ -136,11 +133,10 @@ export function composeInquiryQuery(
     );
   }
 
-  const branchCriteria: InquiryCriteriaParam[] = info.showBranchWise
+  const branchCriteria: InquiryOperatorCriterion[] = info.showBranchWise
     ? [
         {
           selectFieldName: INQUIRY_BRANCH_FIELD,
-          selectFieldType: "text",
           selectFieldOperator: "EQ",
           selectFieldValue: branch,
         },

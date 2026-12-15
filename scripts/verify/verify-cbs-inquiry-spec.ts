@@ -42,7 +42,7 @@ import {
   type INQSelectField,
   INQUIRY_OPERANDS,
   type InquiryConfigRecord,
-  type InquiryCriteriaParam,
+  type InquiryOperatorCriterion,
   type InquiryQueryCriterion,
   type InquiryRow,
   inquiryConfigRecordSchema,
@@ -76,7 +76,7 @@ function recordTest(
   }
 }
 
-const wire = (params: readonly InquiryCriteriaParam[]) =>
+const wire = (params: readonly InquiryOperatorCriterion[]) =>
   params
     .map((c) => `${c.selectFieldName} ${c.selectFieldOperator} ${c.selectFieldValue}`)
     .join("; ");
@@ -130,7 +130,7 @@ async function runSuite() {
   {
     const singleStmt = parseFixedSelection("STATUS EQ AU").criteria;
     recordTest(
-      "1.1 Single fixed selection parsed into canonical InquiryCriteriaParam",
+      "1.1 Single fixed selection parsed into one InquiryOperatorCriterion",
       "STATUS EQ AU",
       singleStmt,
       singleStmt.length === 1 && wire(singleStmt) === "STATUS EQ AU",
@@ -232,13 +232,11 @@ async function runSuite() {
             selectFieldName: "ACCOUNT.NO",
             selectFieldOperator: "LK",
             selectFieldValue: "1002345",
-            "ACCOUNT.NO": "1002345",
           },
           {
             selectFieldName: "STATUS",
             selectFieldOperator: "EQ",
             selectFieldValue: "AU",
-            STATUS: "AU",
           },
         ]),
     );

@@ -1,10 +1,10 @@
+/**
+ * Inquiries: the saved INQUIRY record (filters, columns, row buttons), the search the browser sends,
+ * the filter state carried between windows, and the result rows.
+ */
 import { z } from "zod";
 import { CBS_COMMAND_LETTERS, CBS_INQUIRY_STEP } from "@/types";
 import { auditDataSchema, DEFAULT_SERVICE } from "./common-schema";
-
-/* ========================================================================== */
-/* 1. SELECTION CRITERIA OPERANDS & FIELD TYPES                               */
-/* ========================================================================== */
 
 export const INQUIRY_OPERANDS = [
   "EQ",
@@ -45,10 +45,6 @@ export function isOperandAllowed(type: InquiryFieldType, operand: SelectionOpera
 /** Filter and column names the core accepts: letters, digits, `_` and `.` (e.g. `auditData.recStatus`). */
 export const INQUIRY_FIELD_NAME_PATTERN = /^[A-Za-z0-9_.]+$/;
 
-/* ========================================================================== */
-/* 2. SELECTION / FILTER FIELDS (INQSelectField)                              */
-/* ========================================================================== */
-
 const inqSelectFieldSchema = z.object({
   selectFieldName: z.string().default(""),
   selectFieldDisplay: z.string().default(""),
@@ -61,10 +57,6 @@ const inqSelectFieldSchema = z.object({
 
 export type INQSelectField = z.infer<typeof inqSelectFieldSchema>;
 
-/* ========================================================================== */
-/* 3. COLUMN DEFINITION (INQDef)                                              */
-/* ========================================================================== */
-
 const inqDefSchema = z.object({
   fieldName: z.string().default(""),
   fieldDisplay: z.string().default(""),
@@ -76,10 +68,6 @@ const inqDefSchema = z.object({
 });
 
 export type INQDef = z.infer<typeof inqDefSchema>;
-
-/* ========================================================================== */
-/* 4. COMMAND ACTIONS (INQCmds)                                               */
-/* ========================================================================== */
 
 const inqCmdSchema = z.object({
   cmdFor: z.string().default(""),
@@ -99,12 +87,8 @@ export function isRowCommand(command: string): boolean {
   return COMMAND_PATTERN.test(command.trim());
 }
 
-/** Command tokens that always resolve to the row's primary key. */
-export const INQUIRY_ID_TOKENS: readonly string[] = ["@ID", "RECORDID", "ID"];
-
-/* ========================================================================== */
-/* 5. GENERAL INQUIRY INFO (INQInfo)                                          */
-/* ========================================================================== */
+/** Command tokens (any case) that resolve to the row's key: `@ID`, or `recordId`, the key's own name. */
+export const INQUIRY_ID_TOKENS: readonly string[] = ["@ID", "RECORDID"];
 
 const inqInfoSchema = z.object({
   controllerName: z.string().default(""),
@@ -124,12 +108,8 @@ const inqInfoSchema = z.object({
 
 export type INQInfo = z.infer<typeof inqInfoSchema>;
 
-/* ========================================================================== */
-/* 6. CANONICAL INQUIRY RECORD SCHEMA (INQUIRY / INQUIRY.CONFIG)              */
-/* ========================================================================== */
-
 export const inquiryConfigRecordSchema = z.object({
-  INQInfo: inqInfoSchema.default(() => inqInfoSchema.parse({})),
+  INQInfo: inqInfoSchema.prefault({}),
   INQSelectField: z.array(inqSelectFieldSchema).default([]),
   INQDef: z.array(inqDefSchema).default([]),
   INQCmds: z.array(inqCmdSchema).default([]),
@@ -137,10 +117,6 @@ export const inquiryConfigRecordSchema = z.object({
 });
 
 export type InquiryConfigRecord = z.infer<typeof inquiryConfigRecordSchema>;
-
-/* ========================================================================== */
-/* 7. RUNTIME QUERY PROTOCOL (browser -> /api/proxy -> core)                  */
-/* ========================================================================== */
 
 /** Filter field of branch-wise inquiries. `/api/proxy` adds it, pinned to the session's branch. */
 export const INQUIRY_BRANCH_FIELD = "branchCode";
@@ -153,49 +129,18 @@ export interface InquiryQueryCriterion {
   readonly queryValue: string;
 }
 
-/** One condition while `/api/proxy` composes a search, and of a parsed fixed selection. */
-export interface InquiryCriteriaParam {
-  selectFieldName: string;
-  selectFieldType: InquiryFieldType;
-  selectFieldOperator: SelectionOperand;
-  selectFieldValue: string;
-  [key: string]: unknown;
-}
-
-const CRITERION_KEYS: ReadonlySet<string> = new Set([
-  "selectFieldName",
-  "selectFieldOperator",
-  "selectFieldValue",
-]);
-
 /**
- * One of the operator's filter values, as the browser sends it. Name, type and lock come from the
- * config. The only extra key allowed is the field's own name holding the same value
- * (`{ ..., accountNumber: "1001" }`, see `serializeCriteriaToWire`); any other key is refused.
+ * One search condition: an operator's filter as the browser sends it (name, type and lock come from
+ * the config), and also a parsed fixed-selection statement or the branch pin.
  */
-const inquiryOperatorCriterionSchema = z
-  .looseObject({
-    selectFieldName: z
-      .string()
-      .trim()
-      .regex(INQUIRY_FIELD_NAME_PATTERN, "Filter field names are letters, digits, _ and ."),
-    selectFieldOperator: selectionOperandSchema,
-    selectFieldValue: z.string().trim().min(1, "A filter value is required"),
-  })
-  .superRefine((criterion, ctx) => {
-    for (const [key, value] of Object.entries(criterion)) {
-      if (CRITERION_KEYS.has(key)) continue;
-      if (key !== criterion.selectFieldName) {
-        ctx.addIssue({ code: "custom", message: `Unknown filter key "${key}"`, path: [key] });
-      } else if (typeof value !== "string" || value.trim() !== criterion.selectFieldValue) {
-        ctx.addIssue({
-          code: "custom",
-          message: `"${key}" must repeat the filter value`,
-          path: [key],
-        });
-      }
-    }
-  });
+const inquiryOperatorCriterionSchema = z.strictObject({
+  selectFieldName: z
+    .string()
+    .trim()
+    .regex(INQUIRY_FIELD_NAME_PATTERN, "Filter field names are letters, digits, _ and ."),
+  selectFieldOperator: selectionOperandSchema,
+  selectFieldValue: z.string().trim().min(1, "A filter value is required"),
+});
 
 export type InquiryOperatorCriterion = z.infer<typeof inquiryOperatorCriterionSchema>;
 
@@ -204,12 +149,10 @@ export type InquiryOperatorCriterion = z.infer<typeof inquiryOperatorCriterionSc
  * filters only: `/api/proxy` resolves the controller, service, fixed selection, branch and row
  * cap from the saved inquiry, so none of them can be chosen by the browser.
  */
-export const inquiryRunDataSchema = z
-  .object({
-    queryString: z.array(inquiryOperatorCriterionSchema).max(100),
-    curPage: z.number().int().positive().default(1).optional(),
-  })
-  .strict();
+export const inquiryRunDataSchema = z.strictObject({
+  queryString: z.array(inquiryOperatorCriterionSchema).max(100),
+  curPage: z.number().int().positive().default(1),
+});
 
 /** One operator's filter input on the criteria screen, keyed by field name in `FilterCriteriaMap`. */
 const filterCriterionSchema = z.object({
@@ -232,10 +175,6 @@ export const inquiryTabStateSchema = z.object({
   currentPage: z.number().int().positive().optional(),
 });
 export type InquiryTabState = z.infer<typeof inquiryTabStateSchema>;
-
-/* ========================================================================== */
-/* 8. RESULT SET (proxy -> browser)                                           */
-/* ========================================================================== */
 
 /** A result row. `recordId` is the core's key, or "" when the row has none (no key is invented). */
 const inquiryRowSchema = z.looseObject({ recordId: z.string() });

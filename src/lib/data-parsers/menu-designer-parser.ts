@@ -16,7 +16,6 @@ interface RawMenuNode {
   id?: string | number;
   menuId?: string | number;
   label?: string;
-  title?: string;
   command?: string;
   componentName?: string;
   menuType?: MenuType;
@@ -48,14 +47,13 @@ function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem
   const menuType =
     menuTypeSchema.safeParse(String(raw.menuType ?? "").toUpperCase()).data ?? inferredType;
   const menuAction = String(raw.menuAction ?? "").toUpperCase() === "POPUP" ? "POPUP" : "SCREEN";
-  const label = String(raw.label ?? raw.title ?? id).trim();
+  const label = String(raw.label ?? id).trim();
   const command = trimmedCmd || undefined;
 
   return {
     id,
     menuId: raw.menuId,
     label,
-    title: label,
     command,
     componentName: raw.componentName || (command ? command.replace(/\./g, "_") : undefined),
     menuType,
@@ -132,9 +130,7 @@ export function parseMenuTreeRecord(
   const recordId =
     typeof rawObj.recordId === "string" && rawObj.recordId.trim()
       ? rawObj.recordId.trim().toUpperCase()
-      : typeof rawObj.id === "string" && rawObj.id.trim()
-        ? rawObj.id.trim().toUpperCase()
-        : undefined;
+      : undefined;
 
   const normalized = {
     ...rawObj,
@@ -153,13 +149,13 @@ export function parseMenuTreeRecord(
 
 /**
  * Sanitizes an individual menu item node recursively for wire persistence:
- * - Trims label, title, and command strings
+ * - Trims label and command strings
  * - Normalizes menuType (GROUP for folder nodes with children, INQUIRY/FORM for leaves)
  * - Sequentially aligns orderIndex
  * - Recursively purges empty/transient UI properties from children
  */
 function sanitizeMenuTreeNode(node: MenuItem, idx: number): MenuItem {
-  const label = (node.label ?? node.title ?? `node-${idx + 1}`).trim();
+  const label = node.label.trim();
   const children = Array.isArray(node.children)
     ? node.children
         .filter((child): child is MenuItem => Boolean(child) && typeof child === "object")
@@ -180,7 +176,6 @@ function sanitizeMenuTreeNode(node: MenuItem, idx: number): MenuItem {
     id: String(node.id || `node-${idx + 1}`),
     menuId: node.menuId,
     label,
-    title: node.title?.trim() || undefined,
     command,
     componentName: node.componentName?.trim() || undefined,
     menuType: node.menuType ?? inferredType,

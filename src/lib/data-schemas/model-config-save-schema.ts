@@ -1,3 +1,9 @@
+/**
+ * What a save to `MODEL.DEFINITION` must meet. Two checks, both run by the model screen before
+ * saving and again by `/api/proxy`: `modelConfigSaveSchema` (the model is valid on its own) and
+ * `savedModelIssues` (the save doesn't break the table already stored).
+ */
+
 import type { z } from "zod";
 import { authLevelSchema, MAX_AUTH_LEVEL, SERVICE_NAME_PATTERN } from "./common-schema";
 import {
@@ -6,15 +12,10 @@ import {
   type ModelConfigRecord,
   type ModelProperty,
   modelConfigRecordSchema,
-  PROPERTY_TYPES,
   type PropertyType,
   resolvePhysicalLength,
   resolvePhysicalStructure,
 } from "./model-config-schema";
-
-/* ========================================================================== */
-/* SAVE RULES (PUT): what may be written to MODEL.DEFINITION                  */
-/* ========================================================================== */
 
 const TABLE_NAME_PATTERN = /^[A-Z][A-Z0-9_.]*$/;
 const MODEL_ACCESS_CODES: readonly string[] = ["G", "B"];
@@ -22,10 +23,20 @@ const MODEL_NAME_PATTERN = /^[A-Z0-9_.]+$/;
 
 const isPositiveInteger = (v: unknown): boolean => Number.isInteger(Number(v)) && Number(v) > 0;
 
+/** A name as the database compares it: trimmed, upper case. */
+const upper = (v: unknown): string =>
+  String(v ?? "")
+    .trim()
+    .toUpperCase();
+
+/** Only `String` and `Number` columns may take their values from another model (`MODELNAME`). */
+const canLinkModel = (type: PropertyType): boolean =>
+  type === CBS_PROPERTY_TYPE.STRING || type === CBS_PROPERTY_TYPE.NUMBER;
+
 /**
- * Save rules of a property list (top-level columns, or an Array's sub-properties): unique names,
- * a positive length on variable-length columns, a well-formed MODELNAME (String/Number only),
- * at least one sub-property on Array, no PROP on non-Array, and no nested Array.
+ * The rules for a list of columns (a model's, or an Array column's sub-columns): unique names, a
+ * length above 0 where the type has no fixed length, `MODELNAME` only where allowed and well formed,
+ * at least one sub-column on an Array and none elsewhere, and no Array inside an Array.
  */
 function checkProperties(
   props: ModelProperty[],
@@ -35,13 +46,12 @@ function checkProperties(
 ): void {
   const seen = new Set<string>();
   props.forEach((prop, idx) => {
-    const path = [...basePath, idx];
     const label = prop.NAME || `#${prop.SN}`;
     const issue = (key: string, message: string) =>
-      ctx.addIssue({ code: "custom", message, path: [...path, key] });
+      ctx.addIssue({ code: "custom", message, path: [...basePath, idx, key] });
 
-    const lower = (prop.NAME || "").trim().toLowerCase();
-    if (lower && seen.has(lower)) {
+    const name = upper(prop.NAME);
+    if (name && seen.has(name)) {
       issue(
         "NAME",
         parentName
@@ -49,104 +59,88 @@ function checkProperties(
           : `Duplicate column name "${prop.NAME}". Each property must have a unique name.`,
       );
     }
-    seen.add(lower);
+    seen.add(name);
 
     if (FIXED_PROPERTY_LENGTHS[prop.TYPE] === undefined && !isPositiveInteger(prop.LENGTH)) {
       issue("LENGTH", `Property "${label}" needs a length greater than 0.`);
     }
 
     const modelName = (prop.MODELNAME || "").trim();
-    if (modelName) {
-      if (prop.TYPE !== CBS_PROPERTY_TYPE.STRING && prop.TYPE !== CBS_PROPERTY_TYPE.NUMBER) {
-        issue(
-          "MODELNAME",
-          `Property "${label}" cannot define MODELNAME. MODELNAME is supported only on String and Number properties.`,
-        );
-      } else if (!MODEL_NAME_PATTERN.test(modelName)) {
-        issue(
-          "MODELNAME",
-          `Property "${label}" has invalid MODELNAME "${modelName}". Use uppercase letters, digits, dots or underscores.`,
-        );
-      }
-    }
-
-    if (parentName && prop.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
+    if (modelName && !canLinkModel(prop.TYPE)) {
       issue(
-        "TYPE",
-        `Sub-property "${label}" cannot be of type Array. Nested arrays are not supported.`,
+        "MODELNAME",
+        `Property "${label}" cannot define MODELNAME. MODELNAME is supported only on String and Number properties.`,
+      );
+    } else if (modelName && !MODEL_NAME_PATTERN.test(modelName)) {
+      issue(
+        "MODELNAME",
+        `Property "${label}" has invalid MODELNAME "${modelName}". Use uppercase letters, digits, dots or underscores.`,
       );
     }
 
-    if (!parentName) {
-      const hasSubProps = Boolean(prop.PROP?.length);
-      if (prop.TYPE === CBS_PROPERTY_TYPE.ARRAY && !hasSubProps) {
-        issue("PROP", `Array property "${label}" must define at least one sub-property.`);
-      } else if (prop.TYPE !== CBS_PROPERTY_TYPE.ARRAY && hasSubProps) {
-        issue("PROP", `Property "${label}" of type ${prop.TYPE} cannot have sub-properties.`);
-      } else if (prop.TYPE === CBS_PROPERTY_TYPE.ARRAY && prop.PROP?.length) {
-        checkProperties(prop.PROP, [...path, "PROP"], ctx, prop.NAME || `#${prop.SN}`);
+    const isArray = prop.TYPE === CBS_PROPERTY_TYPE.ARRAY;
+    if (parentName) {
+      if (isArray) {
+        issue(
+          "TYPE",
+          `Sub-property "${label}" cannot be of type Array. Nested arrays are not supported.`,
+        );
       }
+      return;
+    }
+    const hasSubProps = Boolean(prop.PROP?.length);
+    if (isArray && !hasSubProps) {
+      issue("PROP", `Array property "${label}" must define at least one sub-property.`);
+    } else if (!isArray && hasSubProps) {
+      issue("PROP", `Property "${label}" of type ${prop.TYPE} cannot have sub-properties.`);
+    } else if (isArray) {
+      checkProperties(prop.PROP ?? [], [...basePath, idx, "PROP"], ctx, label);
     }
   });
 }
 
 /**
- * The record schema plus the rules a save must meet. Reads (GET) and browser drafts stay on
- * `modelConfigRecordSchema`, so a stored model that predates a rule still loads.
- * Used by the MODEL.CONFIG screen before saving and by `/api/proxy` on every save (PUT) to MODEL.DEFINITION.
+ * ① The model is valid on its own: the read schema plus the save rules. Reads and drafts use the
+ * plain `modelConfigRecordSchema`, so a draft in progress can be held and reopened before it is valid.
  */
 export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, ctx) => {
+  const issue = (path: (string | number)[], message: string) =>
+    ctx.addIssue({ code: "custom", message, path });
+
   if (!TABLE_NAME_PATTERN.test(data.TABLENAME)) {
-    ctx.addIssue({
-      code: "custom",
-      message:
-        "Table Name must be uppercase letters, digits, dots or underscores (e.g. ACCOUNT, USER.MGT).",
-      path: ["TABLENAME"],
-    });
+    issue(
+      ["TABLENAME"],
+      "Table Name must be uppercase letters, digits, dots or underscores (e.g. ACCOUNT, USER.MGT).",
+    );
   }
   if (!MODEL_ACCESS_CODES.includes(data.ACCESS)) {
-    ctx.addIssue({
-      code: "custom",
-      message: "Table Type must be G (Global) or B (Branch).",
-      path: ["ACCESS"],
-    });
+    issue(["ACCESS"], "Table Type must be G (Global) or B (Branch).");
   }
   if (!SERVICE_NAME_PATTERN.test(data.SERVICEPATH)) {
-    ctx.addIssue({
-      code: "custom",
-      message: "Service Path must be a service name: letters and digits (e.g. default, finxurm).",
-      path: ["SERVICEPATH"],
-    });
+    issue(
+      ["SERVICEPATH"],
+      "Service Path must be a service name: letters and digits (e.g. default, finxurm).",
+    );
   }
-  // Same range as the wire `authLevel`: a higher level could never be authorized
+  // Same range as a request's `authLevel`: a higher level could never be authorized
   if (!authLevelSchema.safeParse(data.AUTHLEVEL).success) {
-    ctx.addIssue({
-      code: "custom",
-      message: `Authorization Level must be a whole number from 0 to ${MAX_AUTH_LEVEL} (0 = no authorization).`,
-      path: ["AUTHLEVEL"],
-    });
+    issue(
+      ["AUTHLEVEL"],
+      `Authorization Level must be a whole number from 0 to ${MAX_AUTH_LEVEL} (0 = no authorization).`,
+    );
   }
   const sequenceLength = data.IDDEF.SEQUENCELENGTH;
   if (sequenceLength !== undefined && sequenceLength !== "" && !isPositiveInteger(sequenceLength)) {
-    ctx.addIssue({
-      code: "custom",
-      message: "Sequence Length must be a whole number greater than 0.",
-      path: ["IDDEF", "SEQUENCELENGTH"],
-    });
+    issue(["IDDEF", "SEQUENCELENGTH"], "Sequence Length must be a whole number greater than 0.");
   }
   if (data.PROPERTIES.length === 0) {
-    ctx.addIssue({
-      code: "custom",
-      message: "At least one column/property must be configured in the data dictionary.",
-      path: ["PROPERTIES"],
-    });
+    issue(
+      ["PROPERTIES"],
+      "At least one column/property must be configured in the data dictionary.",
+    );
   }
   checkProperties(data.PROPERTIES, ["PROPERTIES"], ctx);
 });
-
-/* ========================================================================== */
-/* SAVED-MODEL RULES: what a save may not change once the table exists        */
-/* ========================================================================== */
 
 /** One way a save would break the stored table; `path` is the form path, as a Zod issue's. */
 export interface SavedModelIssue {
@@ -154,52 +148,29 @@ export interface SavedModelIssue {
   readonly message: string;
 }
 
-const sameText = (a: unknown, b: unknown): boolean =>
-  String(a ?? "")
-    .trim()
-    .toUpperCase() ===
-  String(b ?? "")
-    .trim()
-    .toUpperCase();
-
 /** A column as the database sees it, normalized the way `sanitizeModelConfigRecord` writes it. */
 function physicalColumn(prop: ModelProperty) {
-  const type: PropertyType = PROPERTY_TYPES.includes(prop.TYPE)
-    ? prop.TYPE
-    : CBS_PROPERTY_TYPE.STRING;
-  const canLinkModel = type === CBS_PROPERTY_TYPE.STRING || type === CBS_PROPERTY_TYPE.NUMBER;
   return {
-    type,
-    structure: resolvePhysicalStructure(type, prop.STRUCTURE),
-    length: resolvePhysicalLength(type, prop.LENGTH),
-    modelName: canLinkModel
-      ? String(prop.MODELNAME ?? "")
-          .trim()
-          .toUpperCase()
-      : "",
+    type: prop.TYPE,
+    structure: resolvePhysicalStructure(prop.TYPE, prop.STRUCTURE),
+    length: resolvePhysicalLength(prop.TYPE, prop.LENGTH),
+    modelName: canLinkModel(prop.TYPE) ? upper(prop.MODELNAME) : "",
     required: Boolean(prop.REQUIRED),
   };
 }
 
-/** Columns are matched by name (case-insensitive), which is what the stored table knows them by. */
+/** Saved columns are matched by name (any case): that is what the stored table knows them by. */
 function checkSavedColumns(
   next: readonly ModelProperty[],
   saved: readonly ModelProperty[],
   basePath: (string | number)[],
   issues: SavedModelIssue[],
 ): void {
-  const byName = new Map(
-    next.map((prop, idx) => [
-      String(prop.NAME ?? "")
-        .trim()
-        .toUpperCase(),
-      idx,
-    ]),
-  );
+  const byName = new Map(next.map((prop, idx) => [upper(prop.NAME), idx]));
   for (const old of saved) {
     const name = String(old.NAME ?? "").trim();
     if (!name) continue;
-    const idx = byName.get(name.toUpperCase());
+    const idx = byName.get(upper(name));
     if (idx === undefined) {
       issues.push({
         path: basePath,
@@ -244,23 +215,23 @@ function checkSavedColumns(
 }
 
 /**
- * Rules a save must keep against the model already stored, because the table and its rows depend
- * on it: the table name and prefix stay, and every saved column (and sub-column) stays with the
- * same name, type, structure and linked model, a length that only grows, and no new "required".
- * The screen checks it against the record it loaded; `/api/proxy` against the live model.
+ * ② The save keeps the table already stored: the table name and prefix stay, and every saved
+ * column (and sub-column) keeps its name, type, structure and linked model, a length that only
+ * grows, and no new "required". The screen checks against the record it loaded, `/api/proxy`
+ * against the live model.
  */
 export function savedModelIssues(
   next: ModelConfigRecord,
   saved: ModelConfigRecord,
 ): SavedModelIssue[] {
   const issues: SavedModelIssue[] = [];
-  if (!sameText(next.TABLENAME, saved.TABLENAME)) {
+  if (upper(next.TABLENAME) !== upper(saved.TABLENAME)) {
     issues.push({
       path: ["TABLENAME"],
       message: `Table Name can't change once created (saved as ${saved.TABLENAME}).`,
     });
   }
-  if (!sameText(next.PREFIX, saved.PREFIX)) {
+  if (upper(next.PREFIX) !== upper(saved.PREFIX)) {
     issues.push({
       path: ["PREFIX"],
       message: `Table Prefix can't change once created (saved as "${saved.PREFIX ?? ""}").`,

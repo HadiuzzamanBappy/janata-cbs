@@ -260,6 +260,9 @@ async function runSuite() {
 
   const advancedLayout: FormConfigRecord = {
     title: "Advanced Layout",
+    description: "",
+    authNumber: 1,
+    frmRoutine: { rtnValidate: [], rtnBeforeAuth: [], rtnAfterAuth: [] },
     frmElements: {
       sections: [
         {
@@ -333,6 +336,9 @@ async function runSuite() {
   };
   const orphanLayout: FormConfigRecord = {
     title: "Orphans",
+    description: "",
+    authNumber: 1,
+    frmRoutine: { rtnValidate: [], rtnBeforeAuth: [], rtnAfterAuth: [] },
     frmElements: {
       sections: [
         {
@@ -642,6 +648,9 @@ async function runSuite() {
 
   const loadedSpec = {
     title: "T",
+    description: "",
+    authNumber: 1,
+    frmRoutine: { rtnValidate: [], rtnBeforeAuth: [], rtnAfterAuth: [] },
     frmElements: {
       sections: [
         {
@@ -1137,6 +1146,9 @@ async function runSuite() {
 
   const stackedSpec = compileFormSpec(testModel, {
     title: "Stacked",
+    description: "",
+    authNumber: 1,
+    frmRoutine: { rtnValidate: [], rtnBeforeAuth: [], rtnAfterAuth: [] },
     frmElements: {
       layout: "stacked",
       sections: [{ id: "sec_s", containerType: "card", fields: [] }],

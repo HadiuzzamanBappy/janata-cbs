@@ -15,6 +15,8 @@ import {
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
   isApiSuccess,
+  menuTreeRecordSchema,
+  menuTreeSaveSchema,
   modelConfigRecordSchema,
   modelConfigSaveSchema,
 } from "@/lib/data-schemas";
@@ -57,6 +59,7 @@ const SAVE_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
   [CbsControlTable.MODEL_DEFINITION]: modelConfigSaveSchema,
   [CbsControlTable.FORM_CONFIG]: formConfigSave,
   [CbsControlTable.INQUIRY_CONFIG]: inquiryConfigSaveSchema,
+  [CbsControlTable.MENU_TREE]: menuTreeSaveSchema,
 };
 
 /**
@@ -67,6 +70,7 @@ const HOLD_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
   [CbsControlTable.MODEL_DEFINITION]: modelConfigRecordSchema,
   [CbsControlTable.FORM_CONFIG]: formConfigHold,
   [CbsControlTable.INQUIRY_CONFIG]: inquiryConfigRecordSchema,
+  [CbsControlTable.MENU_TREE]: menuTreeRecordSchema,
 };
 
 /** The schema a save or hold's `data` must pass; nothing for any other request. */

@@ -40,7 +40,7 @@ If a button is greyed out, hold the mouse over it to see why.
 - at least 8 characters
 - one uppercase letter (A–Z) and one lowercase letter (a–z)
 - one number (0–9)
-- one special character (for example `!@#$%`)
+- one special character: anything that isn't a letter or a number, such as `!`, `@`, `_` or `-`
 
 If you're on someone else's sign-on, select **Sign in with a different account**.
 

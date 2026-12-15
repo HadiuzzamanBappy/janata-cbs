@@ -1,12 +1,10 @@
+/** The save rules (PUT) of a CONFIG.FORM record, on top of its read schema. */
+import { authLevelSchema, MAX_AUTH_LEVEL } from "./common-schema";
 import { formConfigRecordSchema } from "./form-config-schema";
 import type { FieldVisibilityCondition, FormElement } from "./form-engine-schema";
 import { hasFieldOptions, isLookupParameter, parseLookupCondition } from "./form-parameter-schema";
 import { CHOICE_WIDGETS } from "./form-widget-schema";
 import { CBS_PROPERTY_TYPE } from "./model-config-schema";
-
-/* ========================================================================== */
-/* SAVE RULES (PUT): what may be written to CONFIG.FORM                       */
-/* ========================================================================== */
 
 const ROUTINE_GROUPS = [
   { key: "rtnValidate", label: "Validation Routine" },
@@ -14,15 +12,17 @@ const ROUTINE_GROUPS = [
   { key: "rtnAfterAuth", label: "After-Auth Routine" },
 ] as const;
 
+/** A form's level: a whole number from 1 to `MAX_AUTH_LEVEL` (0 is the model's "no authorization"). */
+const formAuthLevelSchema = authLevelSchema.min(1);
+
 /** Condition targets are form fields (first path segment) or the record's audit block. */
 const AUDIT_PATH_PREFIX = "auditData.";
 
+/** Every field a condition names, through nested `and` / `or`. */
 function conditionTargets(condition: FieldVisibilityCondition): string[] {
-  if ("and" in condition && Array.isArray(condition.and))
-    return condition.and.flatMap(conditionTargets);
-  if ("or" in condition && Array.isArray(condition.or))
-    return condition.or.flatMap(conditionTargets);
-  return "field" in condition && typeof condition.field === "string" ? [condition.field] : [];
+  if ("and" in condition) return condition.and.flatMap(conditionTargets);
+  if ("or" in condition) return condition.or.flatMap(conditionTargets);
+  return [condition.field];
 }
 
 function isValidRegex(pattern: string): boolean {
@@ -34,19 +34,31 @@ function isValidRegex(pattern: string): boolean {
   }
 }
 
+type Path = (string | number)[];
+
+/** What the field checks share: how to report an issue and which rule targets exist. */
+type FieldCheck = {
+  issue: (path: Path, message: string) => void;
+  isKnownTarget: (target: string) => boolean;
+};
+
 /**
- * The record schema plus the designer's save rules. Reads (GET) stay on `formConfigRecordSchema`,
- * so a stored layout that predates a rule still loads. Used by the FORM.CONFIG designer before
- * saving and by `/api/proxy` on every save (PUT) to CONFIG.FORM.
+ * The record schema plus the designer's save rules. Reads (GET) and holds stay on
+ * `formConfigRecordSchema`, so a draft in progress can be held and reopened before it is valid.
+ * Used by the FORM.CONFIG designer before saving and by `/api/proxy` on every save (PUT) to
+ * CONFIG.FORM. Field names are already trimmed and non-empty (the read schema).
  */
 export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ctx) => {
-  const issue = (path: (string | number)[], message: string) =>
-    ctx.addIssue({ code: "custom", path, message });
+  const issue = (path: Path, message: string) => ctx.addIssue({ code: "custom", path, message });
 
   if (!form.title.trim()) issue(["title"], "Form title is required");
 
+  if (!formAuthLevelSchema.safeParse(form.authNumber).success) {
+    issue(["authNumber"], `Authorization Level must be a whole number from 1 to ${MAX_AUTH_LEVEL}`);
+  }
+
   for (const { key, label } of ROUTINE_GROUPS) {
-    (form.frmRoutine?.[key] ?? []).forEach((routine, idx) => {
+    form.frmRoutine[key].forEach((routine, idx) => {
       if (!routine.routineName.trim()) {
         issue(
           ["frmRoutine", key, idx, "routineName"],
@@ -62,11 +74,12 @@ export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ct
     return;
   }
 
-  const fieldNames = new Set(
-    sections.flatMap((s) => s.fields.map((f) => f.NAME.trim().toLowerCase())),
-  );
-  const isKnownTarget = (target: string) =>
-    target.startsWith(AUDIT_PATH_PREFIX) || fieldNames.has(target.split(".")[0].toLowerCase());
+  const fieldNames = new Set(sections.flatMap((s) => s.fields.map((f) => f.NAME.toLowerCase())));
+  const check: FieldCheck = {
+    issue,
+    isKnownTarget: (target) =>
+      target.startsWith(AUDIT_PATH_PREFIX) || fieldNames.has(target.split(".")[0].toLowerCase()),
+  };
 
   const seenSectionIds = new Set<string>();
   const seenFieldNames = new Map<string, string>(); // lowercase name -> section display
@@ -91,26 +104,22 @@ export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ct
 
     section.fields.forEach((field, fIdx) => {
       const fieldPath = [...secPath, "fields", fIdx];
-      const name = field.NAME.trim();
-      const display = name || `#${fIdx + 1}`;
-      const lowerName = name.toLowerCase();
-
-      if (lowerName && seenFieldNames.has(lowerName)) {
+      const lowerName = field.NAME.toLowerCase();
+      const usedIn = seenFieldNames.get(lowerName);
+      if (usedIn) {
         issue(
           [...fieldPath, "NAME"],
-          `Duplicate field name "${name}" (already used in ${seenFieldNames.get(lowerName)})`,
+          `Duplicate field name "${field.NAME}" (already used in ${usedIn})`,
         );
-      } else if (lowerName) {
+      } else {
         seenFieldNames.set(lowerName, secDisplay);
       }
 
-      checkFieldRules(field, fieldPath, display, issue, isKnownTarget);
-      checkInnerFields(field, fieldPath, display, issue, isKnownTarget);
+      checkFieldRules(field, fieldPath, field.NAME, check);
+      checkInnerFields(field, fieldPath, field.NAME, check);
     });
   });
 });
-
-type IssueFn = (path: (string | number)[], message: string) => void;
 
 /**
  * Inner fields of an object group (`PROP`): the group keeps at least one, names are unique
@@ -118,39 +127,39 @@ type IssueFn = (path: (string | number)[], message: string) => void;
  */
 function checkInnerFields(
   group: FormElement,
-  groupPath: (string | number)[],
+  groupPath: Path,
   groupDisplay: string,
-  issue: IssueFn,
-  isKnownTarget: (target: string) => boolean,
+  check: FieldCheck,
 ): void {
   const inner = group.PROP;
   if (!inner) return;
   if (inner.length === 0) {
-    issue([...groupPath, "PROP"], `Object group "${groupDisplay}" needs at least one field`);
+    check.issue([...groupPath, "PROP"], `Object group "${groupDisplay}" needs at least one field`);
     return;
   }
   const seen = new Set<string>();
   inner.forEach((child, idx) => {
     const childPath = [...groupPath, "PROP", idx];
-    const name = child.NAME.trim();
-    const display = `${groupDisplay}.${name || `#${idx + 1}`}`;
-    const lower = name.toLowerCase();
-    if (lower && seen.has(lower)) {
-      issue([...childPath, "NAME"], `Duplicate field "${name}" in object group "${groupDisplay}"`);
+    const display = `${groupDisplay}.${child.NAME}`;
+    const lower = child.NAME.toLowerCase();
+    if (seen.has(lower)) {
+      check.issue(
+        [...childPath, "NAME"],
+        `Duplicate field "${child.NAME}" in object group "${groupDisplay}"`,
+      );
     }
     seen.add(lower);
-    checkFieldRules(child, childPath, display, issue, isKnownTarget);
-    checkInnerFields(child, childPath, display, issue, isKnownTarget);
+    checkFieldRules(child, childPath, display, check);
+    checkInnerFields(child, childPath, display, check);
   });
 }
 
 /** Save rules of one field (top-level or inner): label, rule targets, options and ranges. */
 function checkFieldRules(
   field: FormElement,
-  fieldPath: (string | number)[],
+  fieldPath: Path,
   display: string,
-  issue: IssueFn,
-  isKnownTarget: (target: string) => boolean,
+  { issue, isKnownTarget }: FieldCheck,
 ): void {
   if (!field.LABEL?.trim()) issue([...fieldPath, "LABEL"], `Field "${display}" Label is required`);
 
@@ -176,7 +185,7 @@ function checkFieldRules(
   }
 
   (field.CASCADE ?? []).forEach((rule, rIdx) => {
-    for (const target of Object.keys(rule.set ?? {})) {
+    for (const target of Object.keys(rule.set)) {
       if (!isKnownTarget(target)) {
         issue(
           [...fieldPath, "CASCADE", rIdx, "set"],

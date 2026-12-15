@@ -1,28 +1,31 @@
+/**
+ * The form layout (`frmElements` of a CONFIG.FORM record): its fields, the cards and tabs that
+ * group them, and the rules that make a field react to the others.
+ */
 import { z } from "zod";
 import { formFieldParameterSchema } from "./form-parameter-schema";
 import { formWidgetShape } from "./form-widget-schema";
 import { baseFieldSchema } from "./model-config-schema";
 
-/* ========================================================================== */
-/* 1. REACTIVE ACTIONS & VALIDATION RULES                                     */
-/* ========================================================================== */
-
+/** `ON_CHANGE`: when this field changes, write into the `target` field. */
 const formOnChangeRuleSchema = z.object({
   target: z.string().min(1, "Target field key is required"),
   action: z.enum(["join", "copy", "clear", "uppercase", "lowercase"]).default("copy"),
   delimiter: z.string().optional(),
 });
 
+/** `TRANSFORM`: how the typed value is reshaped. */
 const fieldTransformSchema = z.enum(["uppercase", "lowercase", "trim", "stripWhitespace", "none"]);
 export type FieldTransform = z.infer<typeof fieldTransformSchema>;
 
+/** `CASCADE`: when this field equals `when`, set the fields in `set`. */
 const fieldCascadeRuleSchema = z.object({
   when: z.unknown().refine((v) => v !== undefined, "Cascade 'when' condition is required"),
   set: z.record(z.string(), z.unknown()),
 });
 export type FieldCascadeRule = z.infer<typeof fieldCascadeRuleSchema>;
 
-/** `min` / `max`: the value range for numeric fields, the length range for text fields. */
+/** `VALIDATION`: `min` / `max` is the value range for numbers, the length range for text. */
 const fieldValidationRuleSchema = z.object({
   matches: z.string().optional(),
   message: z.string().optional(),
@@ -44,6 +47,7 @@ const fieldConditionOperatorSchema = z.enum([
   "falsy",
 ]);
 
+/** One test on another field; `truthy` / `falsy` need no `value`. */
 const singleFieldConditionSchema = z
   .object({
     field: z.string().min(1, "Target dependency field is required"),
@@ -56,6 +60,7 @@ const singleFieldConditionSchema = z
   });
 type SingleFieldCondition = z.infer<typeof singleFieldConditionSchema>;
 
+/** `VISIBLE_WHEN` / `DISABLED_WHEN`: one test, or tests nested with `and` / `or`. */
 export type FieldVisibilityCondition =
   SingleFieldCondition | { and: FieldVisibilityCondition[] } | { or: FieldVisibilityCondition[] };
 
@@ -67,40 +72,26 @@ const fieldVisibilityConditionSchema: z.ZodType<FieldVisibilityCondition> = z.la
   ]),
 );
 
-/* ========================================================================== */
-/* 2. FORM ELEMENT SCHEMA (Form Engine Presentation Element)                  */
-/* ========================================================================== */
-
+/** Field widths; an unset `WIDTH` is worked out from the column's `LENGTH`. */
 export const SEMANTIC_WIDTH_TOKENS = ["xs", "sm", "md", "lg", "xl", "xxl", "full"] as const;
-const semanticWidthTokenSchema = z.enum(SEMANTIC_WIDTH_TOKENS);
-export type SemanticWidthToken = z.infer<typeof semanticWidthTokenSchema>;
+export type SemanticWidthToken = (typeof SEMANTIC_WIDTH_TOKENS)[number];
 
-/** @internal Exported only for scripts/verify. */
-export const propertyWidthSchema = z.preprocess((val) => {
-  if (typeof val === "string") {
-    const s = val.toLowerCase().trim();
-    if (SEMANTIC_WIDTH_TOKENS.includes(s as SemanticWidthToken)) {
-      return s;
-    }
-  }
-  return "md";
-}, semanticWidthTokenSchema.default("md"));
+/** A form setting the core may send as `null`: read as unset. */
+const unsetWhenNull = <T extends z.ZodType>(schema: T) =>
+  schema
+    .nullish()
+    .transform((v) => v ?? undefined)
+    .optional();
 
 // Built from the column shape, not `baseFieldSchema` itself: model reads stay loose, but a
 // form field keeps only the keys the designer authors, so unknown keys never reach CONFIG.FORM.
+// `REQUIRED` and `MODELNAME` have no default here: unset means "use the model's value".
 const baseFormElementSchema = z.object({
   ...baseFieldSchema.shape,
-  REQUIRED: z
-    .union([z.boolean(), z.null()])
-    .transform((v) => (v === null ? undefined : v))
-    .optional(),
-  MODELNAME: z
-    .string()
-    .trim()
-    .transform((v) => v.toUpperCase())
-    .optional(),
+  REQUIRED: unsetWhenNull(z.boolean()),
+  MODELNAME: z.string().trim().toUpperCase().optional(),
   LABEL: z.string().optional(),
-  WIDTH: propertyWidthSchema.optional(),
+  WIDTH: unsetWhenNull(z.enum(SEMANTIC_WIDTH_TOKENS)),
   DISABLED: z.boolean().optional(),
   ENRICHTEXT: z.string().optional(),
   DEFAULTVALUE: z.string().optional(),
@@ -115,6 +106,7 @@ const baseFormElementSchema = z.object({
   ...formWidgetShape,
 });
 
+/** One form field; an `Array` field has its child fields in `PROP`. */
 export type FormElement = z.infer<typeof baseFormElementSchema> & {
   PROP?: FormElement[];
 };
@@ -123,46 +115,29 @@ export const formElementSchema: z.ZodType<FormElement> = baseFormElementSchema.e
   PROP: z.lazy(() => z.array(formElementSchema)).optional(),
 });
 
-/* ========================================================================== */
-/* 3. FORM LAYOUT SECTIONS & CONTAINERS (Form Engine Layout Nodes)            */
-/* ========================================================================== */
-
 /**
- * Universal Container Type:
- * - 'card': Standard elevated card box with title bar and optional collapse
- * - 'tab': Tab pane clustered inside a TabGroup header
- * - 'field': a loose field with no container. Only in memory: it is stored as the bare field in
- *   `frmElements.elements`, and takes a full row on screen.
+ * `card` (a titled box) or `tab` (a pane in a tab group). `field` is a loose field with no
+ * container: in memory only, it is stored as the bare field and takes a full row on screen.
  */
 export const formContainerTypeSchema = z.enum(["card", "tab", "field"]);
 export type FormContainerType = z.infer<typeof formContainerTypeSchema>;
 
-/** The container types stored in `frmElements.elements` (a loose field is stored bare). */
-const storedContainerTypeSchema = z.enum(["card", "tab"]);
-
 /** Spacing presets for a form or one container. */
-export const FORM_DENSITIES = ["compact", "normal", "spacious"] as const;
+const FORM_DENSITIES = ["compact", "normal", "spacious"] as const;
 export type FormDensity = (typeof FORM_DENSITIES)[number];
 export const DEFAULT_FORM_DENSITY: FormDensity = "compact";
 
-/** Label placement: label beside the input (`horizontal`) or above it (`stacked`). */
-export const FORM_LAYOUTS = ["horizontal", "stacked"] as const;
+/** Label beside the input (`horizontal`) or above it (`stacked`). */
+const FORM_LAYOUTS = ["horizontal", "stacked"] as const;
 export type FormLayout = (typeof FORM_LAYOUTS)[number];
 export const DEFAULT_FORM_LAYOUT: FormLayout = "horizontal";
 
-/**
- * Universal Container Visual & Behavioral Configuration:
- * Allows configuring styling, borders, density, badges, icons, and behavior per container.
- */
+/** A container's look: card style, spacing, tab style and height, badge. Unset means default. */
 export const containerConfigSchema = z.object({
-  /**
-   * Card style preset ("ghost" = frameless). No schema default so a parsed layout
-   * leaves it unset until explicitly configured.
-   */
+  /** Card style; `ghost` is frameless. */
   variant: z.enum(["default", "subtle", "bordered", "elevated", "ghost"]).optional(),
   density: z.enum(FORM_DENSITIES).optional(),
-
-  // Tab Group container styling & height modes (renderers fall back to "card" / "auto")
+  /** Tab group style and height (renderers fall back to `card` / `auto`). */
   tabVariant: z.enum(["card", "workbench", "pills"]).optional(),
   heightMode: z.enum(["auto", "fill", "fixed"]).optional(),
   minHeight: z
@@ -174,40 +149,31 @@ export const containerConfigSchema = z.object({
         .regex(/^\d+(\.\d+)?(px|rem|em|%|vh|vw)?$/, "Invalid CSS length"),
     ])
     .optional(),
-
   badge: z.string().optional(),
   badgeVariant: z.enum(["default", "secondary", "outline", "destructive"]).optional(),
 });
 export type ContainerConfig = z.infer<typeof containerConfigSchema>;
 
+/** A card or tab and its fields. Tabs sharing a `groupId` form one tab group. */
 const formSectionSchema = z.object({
   id: z.string().min(1, "Section ID is required"),
   title: z.string().optional(),
   description: z.string().optional(),
-
-  // Container classification
   containerType: formContainerTypeSchema.default("card"),
-
-  // Multi-pane grouping (tabs, steps, accordions)
   groupId: z.string().optional(),
   groupTitle: z.string().optional(),
-
-  // Grid layout inside this section
+  /** Grid columns inside the section. */
   columns: z.number().int().min(1).max(4).optional(),
   collapsible: z.boolean().optional(),
   isCollapsed: z.boolean().optional(),
-
-  // Container visual & behavioral configuration
   containerConfig: containerConfigSchema.optional(),
-
-  // Fields placed in this section (scalar or object fields)
   fields: z.array(formElementSchema).default([]),
 });
 export type FormSection = z.infer<typeof formSectionSchema>;
 
 /** A card or tab in `frmElements.elements`; its fields live inside it. */
 const storedContainerSchema = formSectionSchema.extend({
-  containerType: storedContainerTypeSchema,
+  containerType: formContainerTypeSchema.exclude(["field"]),
 });
 
 /** One entry of `frmElements.elements`: a container (it has `containerType`) or a bare field. */
@@ -237,9 +203,6 @@ export const formElementsContainerSchema = z
       (el, idx): FormSection => ("containerType" in el ? el : looseFieldSection(el, idx)),
     ),
   }));
+
 /** The in-memory layout (`sections`) every screen renders and the designer edits. */
-export type FormElementsContainer = {
-  layout?: FormLayout;
-  density?: FormDensity;
-  sections: FormSection[];
-};
+export type FormElementsContainer = z.output<typeof formElementsContainerSchema>;

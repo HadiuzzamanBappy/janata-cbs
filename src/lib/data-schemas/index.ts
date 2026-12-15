@@ -1,11 +1,6 @@
 /**
- * Centralized Domain & Wire Schemas
- *
- * Single Source of Truth for CBS Meta-Config features:
- * 1. Model Config
- * 2. Form Config
- * 3. Inquiry Config
- * 4. Menu Designer (Catalog & Tree)
+ * Every Zod contract (wire, env, config records and their save rules, URL and cross-window
+ * messages) and the types derived from them. Import them from here, never from a file.
  */
 
 export * from "./auth-schema";
@@ -17,8 +12,9 @@ export * from "./form-config-schema";
 export * from "./form-engine-schema";
 export * from "./form-parameter-schema";
 export * from "./form-widget-schema";
+export * from "./inquiry-config-save-schema";
 export * from "./inquiry-config-schema";
-export * from "./inquiry-save-schema";
+export * from "./menu-designer-save-schema";
 export * from "./menu-designer-schema";
 export * from "./model-config-save-schema";
 export * from "./model-config-schema";

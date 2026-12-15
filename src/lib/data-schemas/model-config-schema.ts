@@ -1,16 +1,16 @@
+/**
+ * `MODEL.DEFINITION`: the table behind a screen (its name, columns and record IDs), plus the
+ * column rules every form inherits. A read schema: lenient, it fills in defaults. The save rules
+ * are in `model-config-save-schema.ts`.
+ */
+
 import { z } from "zod";
 import { auditDataSchema } from "./common-schema";
 
-/* ========================================================================== */
-/* 1. PHYSICAL DATABASE COLUMN TYPES (Canonical 7 Core Types)                 */
-/* ========================================================================== */
-
 /**
- * Canonical MODEL.DEFINITION column types.
- * - **Comparisons** (`===`, `!==`, `case`) use this constant, never a string literal.
- * - **Declared values** (field-spec JSON such as `fields/*.ts`, objects built in code, mock rows)
- *   use the plain literal, e.g. `TYPE: "Array"`. The compiler still checks it against
- *   `PropertyType`, and the JSON stays copy-paste-ready for the CBS database.
+ * The 7 column types. Compare with this constant (`=== CBS_PROPERTY_TYPE.ARRAY`); declared values
+ * (field-spec JSON, mock rows) use the plain literal (`TYPE: "Array"`), which TypeScript still
+ * checks and which stays copy-paste-ready for the database.
  */
 export const CBS_PROPERTY_TYPE = {
   STRING: "String",
@@ -23,29 +23,26 @@ export const CBS_PROPERTY_TYPE = {
 } as const;
 
 const propertyTypeSchema = z.enum(CBS_PROPERTY_TYPE);
-
-/** Ordered list of column types (drives the MODEL.CONFIG type selector). */
-export const PROPERTY_TYPES = propertyTypeSchema.options;
 export type PropertyType = z.infer<typeof propertyTypeSchema>;
 
-/** Canonical physical column structure types: Single ("S") vs Multi ("M"). */
+/** The column types in order (the model designer's type list). */
+export const PROPERTY_TYPES = propertyTypeSchema.options;
+
+/** The types a nested column may have: all but `Array`. */
+export const SUB_PROPERTY_TYPES: readonly PropertyType[] = PROPERTY_TYPES.filter(
+  (t) => t !== CBS_PROPERTY_TYPE.ARRAY,
+);
+
+/** Whether a column holds one value (`S`) or a list of values (`M`). */
 export const CBS_PROPERTY_STRUCTURE = {
   SINGLE: "S",
   MULTI: "M",
 } as const;
 
-export const propertyStructureSchema = z.enum(CBS_PROPERTY_STRUCTURE);
+const propertyStructureSchema = z.enum(CBS_PROPERTY_STRUCTURE);
 export type PropertyStructure = z.infer<typeof propertyStructureSchema>;
 
-/** Ordered list of column types allowed for nested sub-properties (excludes Array). */
-export const SUB_PROPERTY_TYPES: readonly PropertyType[] = PROPERTY_TYPES.filter(
-  (t) => t !== CBS_PROPERTY_TYPE.ARRAY,
-);
-
-/**
- * Canonical physical storage lengths for fixed-size database column types.
- * Types not listed here (String, Number) have variable lengths configured per column.
- */
+/** Types whose length is fixed. `String` and `Number` take the length set on the column. */
 export const FIXED_PROPERTY_LENGTHS: Readonly<Partial<Record<PropertyType, number>>> = {
   Date: 10,
   DateTime: 19,
@@ -54,14 +51,10 @@ export const FIXED_PROPERTY_LENGTHS: Readonly<Partial<Record<PropertyType, numbe
   Array: 0,
 };
 
-/** Default physical column length when not explicitly specified. */
+/** The length of a `String` or `Number` column that sets none. */
 export const DEFAULT_PROPERTY_LENGTH = 50;
 
-/**
- * Resolves the canonical physical column length for a given column type.
- * - Fixed-size types (Date, DateTime, Time, Boolean, Array) always return their exact physical length (e.g. Array -> 0).
- * - Variable-size types (String, Number) parse positive lengths or fall back to `fallback`.
- */
+/** A column's length: fixed for its type, else the given length if it is a positive number, else `fallback`. */
 export function resolvePhysicalLength(
   type: PropertyType,
   rawLength?: unknown,
@@ -75,32 +68,21 @@ export function resolvePhysicalLength(
 }
 
 /**
- * Resolves effective field structure (Single "S" vs Multi "M"):
- * - Boolean is always strictly Single ("S").
- * - Physical DB Single ("S") can NEVER be widened to Multi ("M") on a form.
- * - Physical DB Multi ("M") MAY be narrowed to Single ("S") by a form override.
+ * A field's structure on a form. `Boolean` is always single. A single column can never become
+ * multi on a form (the table can't store a list); a multi column may be shown as single.
  */
 export function resolvePhysicalStructure(
   type: PropertyType,
   modelStructure?: PropertyStructure,
   formStructure?: PropertyStructure,
 ): PropertyStructure {
-  if (type === CBS_PROPERTY_TYPE.BOOLEAN) return CBS_PROPERTY_STRUCTURE.SINGLE;
-  if (modelStructure === CBS_PROPERTY_STRUCTURE.SINGLE) return CBS_PROPERTY_STRUCTURE.SINGLE;
-  if (modelStructure === CBS_PROPERTY_STRUCTURE.MULTI) {
-    return formStructure === CBS_PROPERTY_STRUCTURE.SINGLE
-      ? CBS_PROPERTY_STRUCTURE.SINGLE
-      : CBS_PROPERTY_STRUCTURE.MULTI;
-  }
-  return formStructure === CBS_PROPERTY_STRUCTURE.MULTI
-    ? CBS_PROPERTY_STRUCTURE.MULTI
-    : CBS_PROPERTY_STRUCTURE.SINGLE;
+  const { SINGLE, MULTI } = CBS_PROPERTY_STRUCTURE;
+  if (type === CBS_PROPERTY_TYPE.BOOLEAN || modelStructure === SINGLE) return SINGLE;
+  if (modelStructure === MULTI) return formStructure === SINGLE ? SINGLE : MULTI;
+  return formStructure === MULTI ? MULTI : SINGLE;
 }
 
-/* ========================================================================== */
-/* 2. BASE PHYSICAL FIELD SCHEMA (MODEL.DEFINITION Pure Column DDL)           */
-/* ========================================================================== */
-
+/** One column, without nested columns. The form field schema builds on it. */
 export const baseFieldSchema = z.looseObject({
   SN: z.coerce.string().default(""),
   NAME: z
@@ -109,7 +91,7 @@ export const baseFieldSchema = z.looseObject({
     .min(1, "Property name is required")
     .regex(
       /^[a-zA-Z][a-zA-Z0-9_]*$/,
-      "Property name must start with a letter and contain only letters and numbers",
+      "Property name must start with a letter and contain only letters, numbers and _",
     ),
   TYPE: propertyTypeSchema.default("String"),
   STRUCTURE: z
@@ -119,17 +101,12 @@ export const baseFieldSchema = z.looseObject({
     )
     .default(CBS_PROPERTY_STRUCTURE.SINGLE),
   LENGTH: z.coerce.number().default(DEFAULT_PROPERTY_LENGTH),
-  REQUIRED: z
-    .union([z.boolean(), z.null()])
-    .transform((v) => Boolean(v))
-    .default(false),
-  MODELNAME: z
-    .string()
-    .trim()
-    .default("")
-    .transform((v) => v.toUpperCase()),
+  REQUIRED: z.boolean().nullish().transform(Boolean),
+  /** The model a lookup field takes its values from. */
+  MODELNAME: z.string().trim().toUpperCase().default(""),
 });
 
+/** One column; an `Array` column has its nested columns in `PROP`. */
 export type ModelProperty = z.infer<typeof baseFieldSchema> & {
   PROP?: ModelProperty[];
 };
@@ -138,10 +115,7 @@ export const modelPropertySchema: z.ZodType<ModelProperty> = baseFieldSchema.ext
   PROP: z.lazy(() => z.array(modelPropertySchema)).optional(),
 });
 
-/**
- * Canonical factory for creating a new ModelProperty draft with physical defaults.
- * Centralizes default initialization so new generic property fields only need one update here.
- */
+/** A new empty column with every default (the designer's "add column"). */
 export function createModelProperty(
   sn: string,
   overrides: Partial<ModelProperty> = {},
@@ -158,10 +132,7 @@ export function createModelProperty(
   };
 }
 
-/* ========================================================================== */
-/* 4. TABLE RECORD: MODEL CONFIG RECORD (MODEL.DEFINITION)                    */
-/* ========================================================================== */
-
+/** How the core makes a new record ID: prefix, sequence length, and when the sequence resets (Day, Month, Year). */
 const idDefSchema = z.object({
   IDPREFIX: z.string().default(""),
   SEQUENCELENGTH: z.union([z.number(), z.string()]).default(""),
@@ -170,6 +141,7 @@ const idDefSchema = z.object({
   IDPATTERN: z.string().default(""),
 });
 
+/** A `MODEL.DEFINITION` record: one table and its columns. */
 export const modelConfigRecordSchema = z.looseObject({
   _DEVBY: z.string().default(""),
   _DEVDATE: z.string().default(""),
@@ -181,7 +153,6 @@ export const modelConfigRecordSchema = z.looseObject({
   READONLY: z.boolean().default(false),
   SEARCHABLE: z.boolean().default(false),
   ASSOCIATES: z.array(z.string()).default([]),
-  /** Authorization levels a record needs; 0 = no authorization. Empty falls back to 1. */
   AUTHLEVEL: z
     .preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().optional())
     .default(1),

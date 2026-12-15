@@ -1,32 +1,43 @@
+/**
+ * A choice field's `PARAMETER`: where its options come from (a fixed list, the rows of a model,
+ * or a list inside one record), plus the helpers that read it.
+ */
+
 import { z } from "zod";
 
-/* ========================================================================== */
-/* 1. PARAMETER / LOOKUP CONTRACT (Presentation Layer Input Selectors)        */
-/* ========================================================================== */
+/** Where a choice field's options come from. */
+export const CBS_PARAMETER_TYPE = {
+  /** A fixed list written into the form (`data`) */
+  OPTIONS: "O",
+  /** The rows of a model (`modelName`) */
+  MODEL: "M",
+  /** The `arrayField` list inside record `recordId` of a model */
+  ARRAY: "A",
+} as const;
+
+/** The model an array lookup reads when it names none. */
+const DEFAULT_ARRAY_LOOKUP_MODEL = "LOOKUP";
 
 const parameterOptionItemSchema = z.object({
   code: z.union([z.string(), z.number()]),
   label: z.string(),
 });
 
-/** Where a choice field's options come from: fixed list, model lookup, or an array inside a record. */
-export const CBS_PARAMETER_TYPE = {
-  OPTIONS: "O",
-  MODEL: "M",
-  ARRAY: "A",
-} as const;
-
-/** The model an array lookup (`type: "A"`) reads when it names none. */
-export const DEFAULT_ARRAY_LOOKUP_MODEL = "LOOKUP";
-
 export const formFieldParameterSchema = z.object({
   type: z.enum(CBS_PARAMETER_TYPE).default(CBS_PARAMETER_TYPE.OPTIONS),
+  /** `O`: the fixed options, e.g. `{ code: "M", label: "Male" }`. */
   data: z.array(parameterOptionItemSchema).default([]),
+  /** `M` and `A`: the model to read. */
   modelName: z.string().optional(),
+  /** `A`: the record that holds the list. */
   recordId: z.string().optional(),
+  /** `A`: the field of that record that is the list. */
   arrayField: z.string().optional(),
+  /** `M` and `A`: the column saved as the field's value. */
   codeField: z.string().optional(),
+  /** `M` and `A`: the column the user sees. */
   displayField: z.string().optional(),
+  /** `M` and `A`: an optional filter on the rows, `field == 'value'`. */
   condition: z.string().optional(),
 });
 
@@ -73,15 +84,15 @@ export const hasFieldOptions = (
 /** A lookup's `condition`: one `field == 'value'` (or `===`) test on each option row. */
 const LOOKUP_CONDITION_PATTERN = /^(\w+)\s*(?:===|==)\s*['"]([^'"]+)['"]$/;
 
-export interface LookupCondition {
+interface LookupCondition {
   readonly field: string;
   readonly value: string;
 }
 
 /**
- * Reads a lookup's `condition`. Undefined when it is blank (no filter); null when the text is not
- * a supported condition. The save rules refuse null, and the engine shows no options for it rather
- * than every option.
+ * Reads a lookup's `condition` with a fixed pattern, never as code. Undefined when it is blank (no
+ * filter); null when the text is not a supported condition. The save rules refuse null, and the
+ * engine shows no options for it rather than every option.
  */
 export function parseLookupCondition(
   condition: string | undefined | null,

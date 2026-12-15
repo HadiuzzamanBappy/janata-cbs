@@ -32,7 +32,7 @@ export function CbsMenuTreeItem({ node, openSettingsTab, clearSession }: CbsMenu
   const isFolder = !node.command;
   const hasChildren = Boolean(node.children && node.children.length > 0);
   const isLeaf = !isFolder;
-  const nodeLabel = node.label || node.title || "";
+  const nodeLabel = node.label;
 
   // Check if this node or any child node is currently active
   const isChildActive = React.useMemo(

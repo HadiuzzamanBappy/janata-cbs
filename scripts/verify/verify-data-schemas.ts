@@ -446,7 +446,7 @@ async function runSuite() {
       JSON.stringify(ghostConfig) === JSON.stringify({ variant: "ghost" }),
   );
 
-  // 5c. Untitled cards save, tabs need a title, legacy date offsets still load
+  // 5c. Untitled cards save, tabs need a title, a cleared date offset is unset, a text offset fails
   const untitledCard = formConfigSaveSchema.safeParse({
     ...sampleForm,
     frmElements: { elements: [{ ...sampleForm.frmElements.elements[0], title: "" }] },
@@ -459,25 +459,27 @@ async function runSuite() {
       },
     })
     .error?.issues.map((i) => i.path.join("."));
-  const legacyDateConfig = formConfigRecordSchema.parse({
-    ...sampleForm,
-    frmElements: {
-      elements: [
-        {
-          ...sampleForm.frmElements.elements[0],
-          fields: [{ ...mainField, DATE_CONFIG: { minDateOffset: "", maxDateOffset: "-3" } }],
-        },
-      ],
-    },
-  }).frmElements.sections[0].fields[0].DATE_CONFIG;
+  const formWithOffsets = (DATE_CONFIG: Record<string, unknown>) =>
+    formConfigRecordSchema.safeParse({
+      ...sampleForm,
+      frmElements: {
+        elements: [
+          { ...sampleForm.frmElements.elements[0], fields: [{ ...mainField, DATE_CONFIG }] },
+        ],
+      },
+    });
+  const dateConfig = formWithOffsets({ minDateOffset: "", maxDateOffset: -3 }).data?.frmElements
+    .sections[0].fields[0].DATE_CONFIG;
+  const textOffsetRefused = !formWithOffsets({ maxDateOffset: "-3" }).success;
   recordTest(
-    "5c. Form Save Schema: untitled card saves, untitled tab is rejected; stored string date offsets read as numbers",
-    { card: "untitled", tab: "untitled", legacyOffsets: { min: "", max: "-3" } },
-    { untitledCard: untitledCard.success, untitledTabIssues, legacyDateConfig },
+    "5c. Form Save Schema: untitled card saves, untitled tab is rejected; a cleared date offset is unset, a text offset is refused",
+    { card: "untitled", tab: "untitled", offsets: { min: "", max: -3, text: "-3" } },
+    { untitledCard: untitledCard.success, untitledTabIssues, dateConfig, textOffsetRefused },
     untitledCard.success &&
       JSON.stringify(untitledTabIssues) === JSON.stringify(["frmElements.sections.0.title"]) &&
-      legacyDateConfig?.minDateOffset === undefined &&
-      legacyDateConfig?.maxDateOffset === -3,
+      dateConfig?.minDateOffset === undefined &&
+      dateConfig?.maxDateOffset === -3 &&
+      textOffsetRefused,
   );
 
   // 5d. Object groups: inner fields meet the same save rules, unique within their group
@@ -746,27 +748,28 @@ async function runSuite() {
   );
 
   // 9. Semantic Width & Widget Constraints Defense
-  const fallbackWidthSample = {
-    NAME: "branchCode",
-    LABEL: "Branch Code",
-    WIDTH: "invalid_width_token", // Should normalize to default 'md'
-  };
-  const fallbackResult = formElementSchema.safeParse(fallbackWidthSample);
-  const isFallbackNormal = fallbackResult.success && fallbackResult.data.WIDTH === "md";
+  const withWidth = (WIDTH: unknown) =>
+    formElementSchema.safeParse({ NAME: "branchCode", LABEL: "Branch Code", WIDTH });
+  const invalidWidthResult = withWidth("invalid_width_token");
+  const nullWidthResult = withWidth(null);
+  const isInvalidWidthRefused = !invalidWidthResult.success;
+  const isNullWidthUnset = nullWidthResult.success && nullWidthResult.data.WIDTH === undefined;
   const isWidgetAllowed = isWidgetCompatibleWithType("Number", "amount");
   const isWidgetDisallowed = !isWidgetCompatibleWithType("Number", "textarea");
   recordTest(
-    "9. Schema Defense: propertyWidthSchema normalizes invalid widths to 'md' & compatibility matrix guards widgets",
+    "9. Schema Defense: an unknown width is refused, a null width is unset & compatibility matrix guards widgets",
     {
-      parsedWidth: fallbackResult.data?.WIDTH,
+      invalidWidthParsed: invalidWidthResult.success,
+      nullWidth: nullWidthResult.data?.WIDTH,
       numberCanBeAmount: isWidgetAllowed,
       numberCannotBeTextarea: isWidgetDisallowed,
     },
     {
-      fallbackNormal: isFallbackNormal,
+      invalidWidthRefused: isInvalidWidthRefused,
+      nullWidthUnset: isNullWidthUnset,
       compatibilityMatrixValid: isWidgetAllowed && isWidgetDisallowed,
     },
-    isFallbackNormal && isWidgetAllowed && isWidgetDisallowed,
+    isInvalidWidthRefused && isNullWidthUnset && isWidgetAllowed && isWidgetDisallowed,
   );
 
   // 10. Inquiry Config Specification Schema (1:1 Canonical CBS Structure)
@@ -948,17 +951,6 @@ async function runSuite() {
       { selectFieldName: " accountNumber ", selectFieldOperator: "EQ", selectFieldValue: "1001" },
     ],
   });
-  // The browser mirrors each filter as { [name]: value } (serializeCriteriaToWire): allowed
-  const runMirror = inquiryRunDataSchema.safeParse({
-    queryString: [
-      {
-        selectFieldName: "accountNumber",
-        selectFieldOperator: "EQ",
-        selectFieldValue: "1001",
-        accountNumber: "1001",
-      },
-    ],
-  });
   const runBad = [
     { queryString: [], perPage: 1000000 },
     { queryString: "branchCode EQ JB0002" },
@@ -975,14 +967,14 @@ async function runSuite() {
         },
       ],
     },
-    // The mirror key must repeat the value, not smuggle another one
+    // No extra key, not even one named like the field
     {
       queryString: [
         {
           selectFieldName: "accountNumber",
           selectFieldOperator: "EQ",
           selectFieldValue: "1001",
-          accountNumber: "9999",
+          accountNumber: "1001",
         },
       ],
     },
@@ -993,9 +985,9 @@ async function runSuite() {
   });
   const resultWithTotal = inquiryResultSchema.safeParse({ rows: [], total: 7 });
   recordTest(
-    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, only the matching { [name]: value } mirror); results carry rows and hasMore (no total)",
+    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, no extra key); results carry rows and hasMore (no total)",
     {
-      ok: ["accountNumber EQ 1001", "with mirror key accountNumber: 1001"],
+      ok: ["accountNumber EQ 1001"],
       bad: [
         "perPage",
         "string query",
@@ -1003,18 +995,16 @@ async function runSuite() {
         "XX",
         "blank",
         "selectFieldType",
-        "mirror key with another value",
+        "extra key accountNumber: 1001",
       ],
     },
     {
       ok: runOk.data,
-      mirror: runMirror.success,
       bad: runBad,
       result: result.success,
       resultWithTotal: resultWithTotal.success,
     },
     runOk.success &&
-      runMirror.success &&
       runOk.data.queryString[0].selectFieldName === "accountNumber" &&
       runBad.every((passed) => !passed) &&
       result.success &&

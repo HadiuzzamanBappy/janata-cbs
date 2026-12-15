@@ -8,24 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cbsAuth } from "@/lib/cbs-client";
 import { cn } from "@/lib/core-utils";
-import { changePasswordSchema, isApiSuccess, MIN_PASSWORD_LENGTH } from "@/lib/data-schemas";
-
-/** Live checklist rules; mirrors `changePasswordSchema`, which stays the authority on submit. */
-const PASSWORD_RULES = [
-  {
-    id: "length",
-    label: `At least ${MIN_PASSWORD_LENGTH} characters`,
-    test: (v: string) => v.length >= MIN_PASSWORD_LENGTH,
-  },
-  { id: "upper", label: "One uppercase letter (A–Z)", test: (v: string) => /[A-Z]/.test(v) },
-  { id: "lower", label: "One lowercase letter (a–z)", test: (v: string) => /[a-z]/.test(v) },
-  { id: "digit", label: "One number (0–9)", test: (v: string) => /\d/.test(v) },
-  {
-    id: "special",
-    label: "One special character (!@#$%^&*…)",
-    test: (v: string) => /[!@#$%^&*(),.?":{}|<>]/.test(v),
-  },
-] as const;
+import { changePasswordSchema, isApiSuccess, PASSWORD_RULES } from "@/lib/data-schemas";
 
 function RuleLine({ passed, label }: { passed: boolean; label: string }) {
   return (

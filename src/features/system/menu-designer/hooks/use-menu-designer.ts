@@ -6,18 +6,9 @@ import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
 import { parseMenuTreeRecord } from "@/lib/data-parsers";
-import {
-  isApiNotFound,
-  isApiSuccess,
-  type MenuItem,
-  menuTreeRecordSchema,
-} from "@/lib/data-schemas";
+import { isApiNotFound, isApiSuccess, type MenuItem, menuTreeSaveSchema } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
-import {
-  type MenuDesignerValidationError,
-  mapMdZodIssues,
-  validateMenuTreeDomain,
-} from "./md-validation";
+import { type MenuDesignerValidationError, mapMdZodIssues } from "./md-validation";
 import { useMdActions } from "./use-md-actions";
 import { useMdCatalog } from "./use-md-catalog";
 import { INITIAL_MENU_TREE, useMdPersistence } from "./use-md-persistence";
@@ -159,10 +150,8 @@ export function useMenuDesigner(tabId?: string) {
   ]);
 
   const handleValidate = React.useCallback((): boolean => {
-    const result = menuTreeRecordSchema.safeParse(formData);
-    const zodIssues = !result.success ? mapMdZodIssues(result.error.issues) : [];
-    const domainIssues = validateMenuTreeDomain(formData.menuTree || []);
-    const allIssues = [...zodIssues, ...domainIssues];
+    const result = menuTreeSaveSchema.safeParse(formData);
+    const allIssues = result.success ? [] : mapMdZodIssues(result.error.issues);
 
     if (allIssues.length > 0) {
       setValidationErrors(allIssues);

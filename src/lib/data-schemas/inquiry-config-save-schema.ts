@@ -1,18 +1,19 @@
+/**
+ * The fixed-selection grammar of an INQUIRY record and its save rules (PUT), on top of its read
+ * schema.
+ */
+import { z } from "zod";
 import { SERVICE_NAME_PATTERN } from "./common-schema";
 import {
   INQUIRY_BRANCH_FIELD,
   INQUIRY_FIELD_NAME_PATTERN,
   INQUIRY_ID_TOKENS,
-  type InquiryCriteriaParam,
+  type InquiryOperatorCriterion,
   inquiryConfigRecordSchema,
   isOperandAllowed,
   isRowCommand,
   isSelectionOperand,
 } from "./inquiry-config-schema";
-
-/* ========================================================================== */
-/* 1. FIXED SELECTION GRAMMAR (INQInfo.fixedSelection)                        */
-/* ========================================================================== */
 
 const FIXED_STATEMENT_PATTERN = /^([A-Za-z0-9_.]+)\s+([A-Za-z]{2})\s+(.+)$/;
 const QUOTED_VALUE_PATTERN = /^(["'])(.*)\1$/;
@@ -53,7 +54,7 @@ function parseFixedValue(raw: string): string | null {
 }
 
 interface ParsedFixedSelection {
-  readonly criteria: InquiryCriteriaParam[];
+  readonly criteria: InquiryOperatorCriterion[];
   /** Statements that aren't `field OPERAND value` with a known operand and a clean value. */
   readonly invalid: string[];
 }
@@ -64,7 +65,7 @@ interface ParsedFixedSelection {
  * inquiry. The save schema rejects invalid statements and `/api/proxy` refuses to run them.
  */
 export function parseFixedSelection(fixedSelection?: string): ParsedFixedSelection {
-  const criteria: InquiryCriteriaParam[] = [];
+  const criteria: InquiryOperatorCriterion[] = [];
   const invalid: string[] = [];
   const { statements, unterminated } = splitFixedStatements(fixedSelection ?? "");
   for (const statement of statements) {
@@ -77,7 +78,6 @@ export function parseFixedSelection(fixedSelection?: string): ParsedFixedSelecti
     }
     criteria.push({
       selectFieldName: match[1],
-      selectFieldType: "text",
       selectFieldOperator: operand,
       selectFieldValue: value,
     });
@@ -86,22 +86,18 @@ export function parseFixedSelection(fixedSelection?: string): ParsedFixedSelecti
   return { criteria, invalid };
 }
 
-/* ========================================================================== */
-/* 2. SAVE RULES (PUT on INQUIRY): what may be written to INQUIRY.CONFIG      */
-/* ========================================================================== */
-
 const ROW_COL_PATTERN = /^\d+,\d+$/;
 const FIELD_LENGTH_PATTERN = /^\d+,[LRC]$/;
 const PAGE_SIZE_PATTERN = /^[1-9]\d*$/;
 
 /**
- * The record schema plus the designer's save rules. Reads stay on `inquiryConfigRecordSchema`,
- * so a stored inquiry that predates a rule still loads (and `/api/proxy` still refuses to run what
- * would be unsafe). Used by the INQUIRY.CONFIG designer before saving and by `/api/proxy` on every
+ * The record schema plus the designer's save rules. Reads and holds stay on
+ * `inquiryConfigRecordSchema`, so a draft in progress can be held and reopened before it is valid
+ * (and `/api/proxy` still refuses to run what would be unsafe). Used by the INQUIRY.CONFIG designer before saving and by `/api/proxy` on every
  * inquiry commit. Unknown top-level keys are rejected, so nothing rides along unchecked.
  */
-export const inquiryConfigSaveSchema = inquiryConfigRecordSchema
-  .strict()
+export const inquiryConfigSaveSchema = z
+  .strictObject(inquiryConfigRecordSchema.shape)
   .superRefine((inq, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: "custom", path, message });
@@ -237,7 +233,7 @@ export const inquiryConfigSaveSchema = inquiryConfigRecordSchema
         ) {
           issue(
             [...path, "cmdFor"],
-            `Command field "${token}" must be one of the columns (or @ID)`,
+            `Command field "${token}" must be one of the columns (or @ID / recordId)`,
           );
         }
       }

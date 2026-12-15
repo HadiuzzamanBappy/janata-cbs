@@ -1,33 +1,22 @@
+/**
+ * A command the operator can run: one line in the command search. Built from three sources: the
+ * built-in commands (`MASTER_COMMAND_DEFINITIONS`), menu items, and the core's `CONTROL` records.
+ */
+
 import { z } from "zod";
+import { menuActionSchema, menuTypeSchema } from "./menu-designer-schema";
 
-/* -------------------------------------------------------------------------- */
-/* 1. Canonical Domain Command / Control Action Types                         */
-/* -------------------------------------------------------------------------- */
+/** How a command opens: a menu item's `menuAction` (`SCREEN` = a tab, `POPUP` = a window), or `SETTINGS` (the settings dialog). */
+const controlActionSchema = z.enum([...menuActionSchema.options, "SETTINGS"]);
 
-/**
- * Action target for CBS command controls:
- * - "SCREEN": opens inside an integrated Workspace Tab
- * - "POPUP": opens inside a multi-monitor detached popup window
- * - "SETTINGS": opens application settings modal dialog
- */
-const controlActionSchema = z.enum(["SCREEN", "POPUP", "SETTINGS"]);
-
-/**
- * Visual / functional classification for executable CBS commands:
- * - "FORM": Interactive input/maintenance form (OpsForm screen)
- * - "INQUIRY": Read-only query / inquiry screen
- * - "REPORT": Analytical or ledger report screen
- * - "SETTINGS": System configuration / preferences dialog
- * (Note: "GROUP" is a folder container in menus, not an executable command).
- */
-const controlTypeSchema = z.enum(["FORM", "INQUIRY", "REPORT", "SETTINGS"]);
+/** What kind of screen a command opens: a menu item's `menuType` except `GROUP` (a folder), or `SETTINGS`. */
+const controlTypeSchema = z.enum([...menuTypeSchema.exclude(["GROUP"]).options, "SETTINGS"]);
 export type ControlType = z.infer<typeof controlTypeSchema>;
 
 /**
- * A command the operator can run: a static catalog entry (`MASTER_COMMAND_DEFINITIONS`) or one
- * built from a menu item. Both are built in code, never parsed, so the schema only gives the type.
- * `controlAction` and `controlType` mirror the menu item's `menuAction` and `menuType`, and pick the
- * icon and how the command opens.
+ * One command. `controlType` picks its icon, `controlAction` how it opens. The built-in and menu
+ * commands are built in code; the core's `CONTROL` records are not yet checked (D8 in
+ * `docs/devs/LAYER_REVIEW.md`), so for now the schema only gives the type.
  */
 const controlCommandSchema = z.object({
   command: z.string().trim().min(1, "Command identifier is required"),

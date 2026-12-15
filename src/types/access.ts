@@ -1,28 +1,35 @@
 /**
- * Canonical CBS Maker-Checker & RIDASHL Access Control Types
+ * Record functions (RIDASHL) and the user rights that allow them, one right per function.
  */
-
-/* -------------------------------------------------------------------------- */
-/* 1. Canonical CBS Function Codes (RIDASHL)                                  */
-/* -------------------------------------------------------------------------- */
 
 /**
  * The record functions the app sends, one per request (`CBS_REQUEST_PAIRS`). Each is also the
  * user right that allows it, 1:1.
  */
 export const CbsRecordFunction = {
+  /** Open a record to view it */
   SEE: "S",
-  /** Open for input: `GET` + `I`; the core locks the record and returns the copy to edit */
+  /** Open a record to edit it; the core locks it and returns the copy to edit (the maker) */
   INPUT: "I",
+  /** Delete an unauthorized record */
   DELETE: "D",
+  /** Authorize a pending record (the checker, never its maker) */
   AUTHORIZE: "A",
+  /** Reverse a live record, or reject a pending one */
   REVERSE: "R",
+  /** Save a draft to finish later */
   HOLD: "H",
+  /** List records */
   LIST: "L",
+  /** Get a new record ID from the core */
   NEW_ID: "ID",
+  /** Run an inquiry search */
   QUERY: "Q",
+  /** Save a new record; fails if it exists */
   INSERT_ONLY: "N",
+  /** Save changes to an existing record */
   UPDATE: "U",
+  /** Save a record, new or existing */
   UPSERT: "M",
 } as const;
 
@@ -79,6 +86,7 @@ interface CbsFunctionDefinition {
   readonly description: string;
 }
 
+/** Label and hint for each command letter, shown in the command search and permission errors. */
 export const CBS_FUNCTION_DEFINITIONS = {
   [CbsRecordFunction.SEE]: {
     code: CbsRecordFunction.SEE,
@@ -117,10 +125,10 @@ export const CBS_FUNCTION_DEFINITIONS = {
   },
 } as const satisfies Record<CbsCommandLetter, CbsFunctionDefinition>;
 
-/* -------------------------------------------------------------------------- */
-/* 2. Canonical User Security Context                                         */
-/* -------------------------------------------------------------------------- */
-
+/**
+ * What access checks know about the signed-in user: the ID (for Four-Eyes), whether the
+ * command line is allowed, and the rights (`accessibility`, record function letters) and roles.
+ */
 export interface CbsUserSecurityContext {
   readonly userId?: string;
   readonly commandLine?: boolean;

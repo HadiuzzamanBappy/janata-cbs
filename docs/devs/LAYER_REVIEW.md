@@ -429,7 +429,7 @@ Findings that belong to a higher layer are not fixed early: they go in the defer
 
 | Stop | Layer                                                       | Status                     | Commit     |
 | ---- | ----------------------------------------------------------- | -------------------------- | ---------- |
-| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Fixed, waiting owner audit | `1e56ad38` |
+| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Fixed, waiting owner audit | `f6524afc` |
 | 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Not started                |            |
 | 3    | L2: `core-utils`, `cbs-*`                                   | Not started                |            |
 | 4    | L3 / L3.5: `store`, `hooks`                                 | Not started                |            |
@@ -440,7 +440,7 @@ Findings that belong to a higher layer are not fixed early: they go in the defer
 
 Gate baseline after the last commit: `lint`, `typecheck`, `verify:all` (16/16) and `knip` clean; `pnpm deprecated` reports 3 uses of `priority` (deferred item D6).
 
-### L0 record (`1e56ad38`)
+### L0 record (`f6524afc`)
 
 **What changed**
 
@@ -458,7 +458,7 @@ Gate baseline after the last commit: `lint`, `typecheck`, `verify:all` (16/16) a
 
 **Owner audit checklist**
 
-- [ ] Read the change: `git show --stat 1e56ad38`, then `git show 1e56ad38 -- src/types src/lib/data-schemas`.
+- [ ] Read the change: `git show --stat f6524afc`, then `git show f6524afc -- src/types src/lib/data-schemas`.
 - [ ] Rerun the L0 commands (section 4): only the expected hits.
 - [ ] Rerun the gates (section 2): clean except the 3 `priority` uses.
 - [ ] Open the menu designer: dragging a catalog item onto the tree and onto a folder still works.

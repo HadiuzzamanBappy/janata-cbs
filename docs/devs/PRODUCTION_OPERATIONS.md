@@ -133,11 +133,13 @@ Core menu items this app can't open yet are listed in the `cbs-command-and-navig
 
 The repository includes `Dockerfile`, `.dockerignore`, and `docker-compose.yml` (using `output: "standalone"` in `next.config.ts`). Compose runs two isolated containers on a private `cbs-net` bridge network:
 
-- `web` (`cbs-web`, image `janatacbs:web`) — Next.js production server on host port `8181` (container port `3000`), reading runtime configuration from `.env` and connecting to `redis://redis:6379`.
+- `web` (`cbs-web`, image `cbs:web`) — Next.js production server on host port `8181` (container port `3000`), reading runtime configuration from `.env` and connecting to `redis://redis:6379`.
 - `redis` (`cbs-redis`) — `redis:7-alpine` with persistent volume `cbs-redis-data` and **no host port `6379` published**, keeping it isolated from any existing Redis on the host.
 
 > [!NOTE]
 > The `Dockerfile` build stage sets `DATA_SOURCE=static` and `CACHE_ENABLED=false` only for `pnpm build` so `src/lib/core-config/env.ts` does not require a live `CORE_URL` at image build time. At runtime, `web` uses your `.env` values.
+>
+> The `NEXT_PUBLIC_*` values are the exception: they are built into the browser code. Compose passes them from `.env` to the build as build args, so after changing one, rebuild with `docker compose up -d --build`. A restart alone keeps the old values in the browser.
 
 ### First-time setup on the server
 

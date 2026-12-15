@@ -1,7 +1,4 @@
-/**
- * Centralized Banking Theme & Accent Registry for Janata CBS.
- * Single source of truth for color presets, cookies, and tokens.
- */
+/** The accent colour presets and the cookie that remembers a user's choice. */
 
 import { clientConfig } from "./client";
 

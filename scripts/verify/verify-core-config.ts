@@ -58,7 +58,9 @@ function recordTest(
 
 async function runSuite() {
   const { clientConfig } = await import("@/lib/core-config");
-  const { cbsWirePayloadSchema, envSchema, serviceEnvSchema } = await import("@/lib/data-schemas");
+  const { cbsWirePayloadSchema, envSchema, publicEnvSchema, serviceEnvSchema } = await import(
+    "@/lib/data-schemas"
+  );
 
   console.log("================================================================================");
   console.log("       CBS CORE CONFIGURATION VERIFICATION (@/lib/core-config)                  ");
@@ -94,7 +96,7 @@ async function runSuite() {
   const restOk = restEnv(" http://172.18.18.66:8080/finx// ");
   const restCases = {
     url: restOk.data?.CORE_URL,
-    lookupPageSize: restOk.data?.NEXT_PUBLIC_LOOKUP_PAGE_SIZE,
+    lookupPageSize: publicEnvSchema.parse({}).NEXT_PUBLIC_LOOKUP_PAGE_SIZE,
     missing: restEnv(undefined).success,
     noScheme: restEnv("172.18.18.66:8080/finx").success,
     otherScheme: restEnv("ftp://172.18.18.66/finx").success,

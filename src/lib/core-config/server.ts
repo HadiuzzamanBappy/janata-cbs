@@ -26,31 +26,26 @@ export function resolveService(servicePath?: string | null): ServiceDef | undefi
 }
 
 /**
- * Complete Server-Only Application Configuration.
- * Composes isomorphic client constants with validated server-only runtime secrets and infrastructure configs.
- * Protected by `import "server-only"`.
+ * Every setting server code needs: `clientConfig` plus the checked server environment.
+ * Server code only (`import "server-only"`).
  */
 export const serverConfig = {
   ...clientConfig,
 
-  // 1. Application & Runtime Mode
-  nodeEnv: env.NODE_ENV,
+  // Runtime
   isDev: env.NODE_ENV === "development",
-  logLevel: env.LOG_LEVEL,
   dataSource: env.DATA_SOURCE,
-
-  // 2. Security & Authentication
-  loginLimit: env.LOGIN_LIMIT,
+  /** Mark the session cookie Secure (ignored in development). */
   useHttps: env.USE_HTTPS,
 
-  // 3. Core Banking Engine (REST)
+  // Core
   core: {
     url: env.CORE_URL,
     timeoutMs: env.CORE_TIMEOUT_MS,
     channel: env.CLIENT_ID,
   },
 
-  // 4. Caching Layer (Redis)
+  // Cache (Redis)
   redis: {
     url: env.REDIS_URL,
     keyPrefix: env.REDIS_KEY_PREFIX,
@@ -71,10 +66,11 @@ export const serverConfig = {
     },
   },
 
-  // 5. Server Session Invariants
+  // Login and session
   auth: {
     ...clientConfig.auth,
     loginLimit: env.LOGIN_LIMIT,
-    sessionMaxAgeSeconds: (env.NEXT_PUBLIC_LOGOUT_TIME + 1) * 60,
+    /** One minute past the idle logout, so the browser's own logout comes first. */
+    sessionMaxAgeSeconds: (clientConfig.logoutTime + 1) * 60,
   },
 } as const;

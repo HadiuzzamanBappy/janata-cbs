@@ -1,13 +1,7 @@
 import "server-only";
 import { type Env, envSchema, serviceEnvSchema } from "@/lib/data-schemas";
 
-export type { Env };
-export { envSchema };
-
-/**
- * Validated runtime server environment configuration.
- * Protected by `import "server-only"`.
- */
+/** The server's environment, checked once at start-up (`envSchema`). Server code only. */
 export const env: Env = envSchema.parse({
   NODE_ENV: process.env.NODE_ENV,
   LOG_LEVEL: process.env.LOG_LEVEL,
@@ -20,22 +14,17 @@ export const env: Env = envSchema.parse({
   CORE_TIMEOUT_MS: process.env.CORE_TIMEOUT_MS,
   CLIENT_ID: process.env.CLIENT_ID,
 
+  CACHE_ENABLED: process.env.CACHE_ENABLED,
   REDIS_URL: process.env.REDIS_URL,
   REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX,
-  CACHE_ENABLED: process.env.CACHE_ENABLED,
   CACHE_COOLDOWN_MS: process.env.CACHE_COOLDOWN_MS,
-  CACHE_INVALIDATE_TOKEN: process.env.CACHE_INVALIDATE_TOKEN,
   MENU_TTL_SECONDS: process.env.MENU_TTL_SECONDS,
   SPEC_TTL_SECONDS: process.env.SPEC_TTL_SECONDS,
-
-  NEXT_PUBLIC_APP_KEY: process.env.NEXT_PUBLIC_APP_KEY,
-  NEXT_PUBLIC_CENTRAL_BRANCH: process.env.NEXT_PUBLIC_CENTRAL_BRANCH,
-  NEXT_PUBLIC_LOGOUT_TIME: process.env.NEXT_PUBLIC_LOGOUT_TIME,
-  NEXT_PUBLIC_LOOKUP_PAGE_SIZE: process.env.NEXT_PUBLIC_LOOKUP_PAGE_SIZE,
+  CACHE_INVALIDATE_TOKEN: process.env.CACHE_INVALIDATE_TOKEN,
 });
 
 /**
- * Microservices from `SERVICE_<NAME>_URL` as `{ name (lowercase): address }`. Validated at
+ * Microservices from `SERVICE_<NAME>_URL` as `{ name (lowercase): base URL }`. Checked at
  * start-up, so a misspelled or leftover `SERVICE_*` key stops the app instead of misrouting.
  */
 export const serviceEnv: Readonly<Record<string, string>> = serviceEnvSchema.parse({

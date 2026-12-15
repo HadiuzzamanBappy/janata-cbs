@@ -1,27 +1,27 @@
+/**
+ * The shared request and reply contracts: reply statuses, audit stamps, the browser's request to
+ * `/api/proxy` (strict), the envelope sent to the core, and the core's reply (lenient).
+ */
+
 import { z } from "zod";
 import { CBS_RECORD_STATUSES, isAllowedPair, isCbsMutationRequest } from "@/types";
 
-/* -------------------------------------------------------------------------- */
-/* 1. Protocol & Banking Enums (Zero Fallbacks, Strict Whitelist)             */
-/* -------------------------------------------------------------------------- */
-
-/** Canonical BFF/core response statuses. The single source for every status comparison. */
+/** The status of every reply, from the core and from `/api/proxy`. */
 export const CBS_API_STATUS = {
   SUCCESS: "SUCCESS",
   FAIL: "FAIL",
   ERROR: "ERROR",
   RECORD_NOT_FOUND: "RECORD_NOT_FOUND",
-  RETRY: "RETRY",
 } as const;
 export type ApiStatus = (typeof CBS_API_STATUS)[keyof typeof CBS_API_STATUS];
 export const apiStatusSchema = z.enum(CBS_API_STATUS);
 
-/** The one success predicate for any API response envelope. */
+/** Whether a reply succeeded. */
 export function isApiSuccess(response: { readonly status: string }): boolean {
   return response.status === CBS_API_STATUS.SUCCESS;
 }
 
-/** The one not-found predicate: the core says so by status or by a 404 code. */
+/** Whether the record doesn't exist: the core says so by status or by a 404 code. */
 export function isApiNotFound(response: {
   readonly status: string;
   readonly statusCode?: number;
@@ -31,13 +31,9 @@ export function isApiNotFound(response: {
 
 const cbsRecordStatusSchema = z.enum(CBS_RECORD_STATUSES);
 
-/* -------------------------------------------------------------------------- */
-/* 2. Maker-Checker Audit Trail Contract                                      */
-/* -------------------------------------------------------------------------- */
-
 /**
- * Audit trail directly from DB ledger.
- * Resilient: Safely extracts standard audit stamps even if DB carries extra attributes.
+ * The audit stamps on a record: status, revision, inputter, authorizer and branch. All optional
+ * (a new record has none); extra keys are dropped.
  */
 export const auditDataSchema = z.object({
   recStatus: z.union([cbsRecordStatusSchema, z.literal("")]).optional(),
@@ -51,10 +47,19 @@ export const auditDataSchema = z.object({
 
 export type AuditData = z.infer<typeof auditDataSchema>;
 
-/* -------------------------------------------------------------------------- */
-/* 3. Client -> BFF Wire Request (Zero Tolerance: STRICT)                     */
-/* -------------------------------------------------------------------------- */
+/** Highest authorization level a record can need (`0` = no authorization). */
+export const MAX_AUTH_LEVEL = 9;
 
+/** A request's `authLevel` and a model's `AUTHLEVEL`: a whole number from 0 to `MAX_AUTH_LEVEL`. */
+export const authLevelSchema = z.number().int().min(0).max(MAX_AUTH_LEVEL);
+
+/** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */
+export const DEFAULT_SERVICE = "default";
+
+/** A service name (jar name = DB `servicePath` = `SERVICE_<NAME>_URL`): letters and digits. */
+export const SERVICE_NAME_PATTERN = /^[A-Za-z0-9]+$/;
+
+/** A write (`PUT`, `DEL`, `REV`) must carry an idempotency key. */
 const enforceMutationIdempotency = (
   val: { requestType: string; idempotencyKey?: string },
   ctx: z.RefinementCtx,
@@ -67,18 +72,6 @@ const enforceMutationIdempotency = (
     });
   }
 };
-
-/** Highest authorization level a record can need (`0` = no authorization). */
-export const MAX_AUTH_LEVEL = 9;
-
-/** A request's `authLevel` and a model's `AUTHLEVEL`: a whole number from 0 to `MAX_AUTH_LEVEL`. */
-export const authLevelSchema = z.number().int().min(0).max(MAX_AUTH_LEVEL);
-
-/** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */
-export const DEFAULT_SERVICE = "default";
-
-/** A service name (jar name = DB `servicePath` = `SERVICE_<NAME>_URL`): letters and digits. */
-export const SERVICE_NAME_PATTERN = /^[A-Za-z0-9]+$/;
 
 /**
  * Only a pair in `CBS_REQUEST_PAIRS` gets through: a crafted request can't send something the
@@ -97,11 +90,15 @@ const enforceAllowedPair = (
   }
 };
 
+/**
+ * The browser's request to `/api/proxy`, checked before anything else. Strict: an unknown key is
+ * refused, so the browser can't send `userId` or `branchCode` (the proxy takes them from the session).
+ */
 export const cbsWirePayloadSchema = z
   .object({
     idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
     requestType: z.string().trim().toUpperCase(),
-    controlName: z.string().optional(),
+    controlName: z.string().trim().toUpperCase().optional(),
     recordFunction: z.string().trim().toUpperCase().optional(),
     recordId: z.string().optional(),
     authLevel: authLevelSchema.optional(),
@@ -120,10 +117,6 @@ export const cbsWirePayloadSchema = z
   .superRefine(enforceMutationIdempotency);
 
 export type CbsWirePayload = z.infer<typeof cbsWirePayloadSchema>;
-
-/* -------------------------------------------------------------------------- */
-/* 5. Server Envelope Contract (BFF Proxy -> Core Dispatcher)                 */
-/* -------------------------------------------------------------------------- */
 
 /**
  * The envelope `/api/proxy` builds (`buildCoreEnvelope`) from a payload that already passed
@@ -145,10 +138,6 @@ const coreEnvelopeSchema = z.object({
   data: z.record(z.string(), z.unknown()).default({}),
 });
 export type CoreEnvelope = z.infer<typeof coreEnvelopeSchema>;
-
-/* -------------------------------------------------------------------------- */
-/* 5b. REST Core Reply (Core -> BFF)                                          */
-/* -------------------------------------------------------------------------- */
 
 /**
  * The reply envelope of the REST core and of every microservice. Optional keys are `.nullish()`:
@@ -187,11 +176,10 @@ export const coreRecordIdsDataSchema = z.object({
   recordIds: z.array(z.string()),
 });
 
-/* -------------------------------------------------------------------------- */
-/* 6. Universal Core -> BFF -> Client API Response Envelope                  */
-/* -------------------------------------------------------------------------- */
-
-/** @internal Exported only for scripts/verify. */
+/**
+ * The reply `/api/proxy` sends the browser: the core's reply, cleaned up, with a known status.
+ * @internal Exported only for scripts/verify.
+ */
 export const apiResponseSchema = z.object({
   status: apiStatusSchema,
   statusCode: z.number().int(),
@@ -199,7 +187,6 @@ export const apiResponseSchema = z.object({
   message: z.string().optional(),
   data: z.unknown().optional(),
   errors: z.array(z.string()).readonly().optional(),
-  fieldErrors: z.record(z.string(), z.array(z.string()).readonly()).readonly().optional(),
   timestamp: z.string(),
 });
 

@@ -4,10 +4,7 @@
 
 import { CbsRecordFunction } from "./access";
 
-/* -------------------------------------------------------------------------- */
-/* 1. Wire Protocol Request Types (Verbs)                                     */
-/* -------------------------------------------------------------------------- */
-
+/** The request type of every core request; the record function says what it does. */
 export const CbsRequestType = {
   /** Read: one record (`S`, `I`, `A`, `D`, `R`), a list (`L`), a new record ID (`ID`) or an inquiry search (`Q`) */
   GET: "GET",
@@ -28,9 +25,7 @@ const CBS_MUTATION_REQUEST_TYPES: ReadonlySet<string> = new Set<string>([
   CbsRequestType.REV,
 ]);
 
-/**
- * Returns true if the requestType is a state-changing mutation requiring idempotency.
- */
+/** Whether a request type is a write (`PUT`, `DEL`, `REV`), so it needs an idempotency key. */
 export function isCbsMutationRequest(requestType: string): boolean {
   return CBS_MUTATION_REQUEST_TYPES.has((requestType || "").trim().toUpperCase());
 }
@@ -42,7 +37,6 @@ export function isCbsMutationRequest(requestType: string): boolean {
  */
 export const CBS_REQUEST_PAIRS = {
   [CbsRequestType.GET]: [
-    // Opening a record (`CBS_OPEN_FUNCTIONS`): the core returns the copy for that function
     CbsRecordFunction.SEE,
     CbsRecordFunction.INPUT,
     CbsRecordFunction.AUTHORIZE,
@@ -89,13 +83,10 @@ export const CbsListMode = {
 } as const;
 export type CbsListMode = (typeof CbsListMode)[keyof typeof CbsListMode];
 
-/* -------------------------------------------------------------------------- */
-/* 2. Target Control Table Identifiers                                       */
-/* -------------------------------------------------------------------------- */
-
 /** The `MENU.TREE` record everyone's menu is read from (one menu for everyone, for now). */
 export const CBS_MAIN_MENU_ID = "MENU.ONE";
 
+/** The core's system tables the app reads and writes by name (the request's control). */
 export const CbsControlTable = {
   BRANCH: "BRANCH",
   CONTROL: "CONTROL",

@@ -1,8 +1,6 @@
 /**
- * Core Banking Configuration
- *
- * Provides isomorphic client-safe configuration for UI components by default,
- * while isolating server secrets behind explicit server modules.
+ * App settings safe for the browser (`clientConfig`) and the theme presets. Server settings and
+ * secrets are only in `@/lib/core-config/server`.
  */
 
 export * from "./client";

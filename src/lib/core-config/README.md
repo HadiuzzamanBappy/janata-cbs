@@ -1,98 +1,94 @@
-# ⚙️ Core Configuration (`@/lib/core-config`)
+# Core Configuration (`@/lib/core-config`)
 
-The central configuration engine for the **Janata Core Banking Workbench**.
+Every app setting, read from the environment once and checked. It keeps a hard line between
+settings safe for the browser and server-only secrets (the core URL, Redis, microservice URLs,
+the cache token).
 
-It enforces a strict security boundary separating client-safe runtime constants from server-only secrets (such as Redis credentials, the core URL, and internal microservice URLs) using Next.js `import "server-only"`.
-
----
-
-## 📦 What It Contains
+## What it contains
 
 ```text
 src/lib/core-config/
-├── client.ts    # Client-safe constants, routes, formatters, and storage keys (clientConfig)
-├── env.ts       # Validated server environment variables via Zod ('server-only')
-├── server.ts    # Composed server configuration, core settings, and service registry (serverConfig)
-├── theme.ts     # Centralized banking theme & accent presets
-└── index.ts     # Default entrypoint: re-exports client.ts and theme.ts (never env.ts or server.ts)
+├── client.ts    # clientConfig: NEXT_PUBLIC_* settings, routes, formats, storage keys (browser-safe)
+├── env.ts       # env + serviceEnv: the server environment, checked at start-up ('server-only')
+├── server.ts    # serverConfig + the service registry (SERVICES, resolveService) ('server-only')
+├── theme.ts     # accent colour presets and the theme cookie
+└── index.ts     # entry point: client.ts and theme.ts only, never env.ts or server.ts
 ```
 
----
+## How a key reaches the app
 
-## 🚀 How to Use
+```text
+.env / .env.local
+  ├─ server keys ───── envSchema ─────── env.ts ──── serverConfig (server.ts)
+  ├─ SERVICE_<NAME>_URL ─ serviceEnvSchema ─ env.ts ── SERVICES (server.ts)
+  └─ NEXT_PUBLIC_* ─── publicEnvSchema ── client.ts ─ clientConfig ─┐
+                                                                     └─ spread into serverConfig
+```
 
-### 1. In Client Components (`'use client'`) & Shared UI
+Each key is defined, checked and given its default once, in `src/lib/data-schemas/env-schema.ts`.
 
-Import from `@/lib/core-config`:
+- **Server keys** are checked when the server starts. A bad value stops it with a clear error.
+- **`NEXT_PUBLIC_*` keys** are built into the code by `pnpm build`, so a bad value fails the build.
+  Changing one needs a rebuild (with Docker: `docker compose up -d --build`).
+
+## How to use
+
+In client components and shared code:
 
 ```typescript
 import { clientConfig } from "@/lib/core-config";
 
-// Read client route or formatting rule
 const timeoutMin = clientConfig.logoutTime;
-const currency = clientConfig.format.currency; // "BDT"
 const proxyEndpoint = clientConfig.routes.api.proxy; // "/api/proxy"
-const maxTabs = clientConfig.workbench.maxOpenTabs; // 15
+const maxTabs = clientConfig.workbench.maxOpenTabs;
 ```
 
----
-
-### 2. In Server Components, Server Actions & API Routes
-
-Import from `@/lib/core-config/server`:
+In server components, Server Actions and API routes:
 
 ```typescript
 import { resolveService, serverConfig } from "@/lib/core-config/server";
 
-// Access validated runtime secrets & infrastructure endpoints
 const coreUrl = serverConfig.core.url;
-const redisUrl = serverConfig.redis.url;
 const urm = resolveService("finxurm"); // { name, address } or undefined
 ```
 
-`serverConfig` spreads `clientConfig`, so server code needs only this one import.
+`serverConfig` includes `clientConfig`, so server code needs only this one import.
 
-> **Security guard:** `server.ts` and `env.ts` start with `import "server-only"`, so a client import fails the build, and `pnpm verify:layers` rejects any `"use client"` file that imports `@/lib/core-config/server`.
+> **Security guard:** `server.ts` and `env.ts` start with `import "server-only"`, so a client import
+> fails the build, and `pnpm verify:layers` rejects any `"use client"` file that imports
+> `@/lib/core-config/server`.
 
----
+## Adding a setting
 
-## 📐 Rules for Scaling: Adding New Configurations
+**A server setting or secret:**
 
-To keep the security boundary intact when adding new configurations, follow these strict rules:
+1. Add it to `envSchema` in `src/lib/data-schemas/env-schema.ts`, with its check and default.
+2. Read it in `env.ts` (`process.env.YOUR_KEY`).
+3. Expose it in `serverConfig` (`server.ts`) under its group (`core`, `redis`, `auth`).
+4. Add it to `.env.example` with a one-line comment.
 
-### Rule 1: Adding a Server Secret / Environment Variable
+**A browser setting that differs per deployment:**
 
-1. Add the variable and validation rules to `envSchema` in `src/lib/data-schemas/env-schema.ts`.
-2. Map it to `process.env.YOUR_VAR` in `src/lib/core-config/env.ts`.
-3. Expose it under the relevant category (`core`, `redis`, `auth`) in `src/lib/core-config/server.ts`.
+1. Add `NEXT_PUBLIC_YOUR_KEY` to `publicEnvSchema` in `env-schema.ts`.
+2. Read it in `client.ts`, written out in full (`process.env.NEXT_PUBLIC_YOUR_KEY`): Next.js only
+   builds in keys it can see.
+3. Expose it in `clientConfig`.
+4. Add it to `.env.example`, and as a build arg in `docker-compose.yml` and the `Dockerfile`.
 
-### Rule 2: Adding a Public Client Setting
+**A fixed value** (a route, a storage key, a format) goes straight into `client.ts`.
 
-1. If it must be configurable per deployment, prefix with `NEXT_PUBLIC_` and add a fallback in `client.ts`:
-
-   ```typescript
-   export const clientConfig = {
-     // ...
-     featureFlag: process.env.NEXT_PUBLIC_FEATURE_FLAG === "true",
-   };
-   ```
-2. If it is a static banking invariant (route, localStorage key, format), add it directly into `client.ts`.
-
-### Rule 3: Adding a Microservice Endpoint
-
-No code change: add one env line, `SERVICE_<NAME>_URL`, where NAME is the jar name and the DB `servicePath`, then restart. `serviceEnvSchema` (`env-schema.ts`) collects every such key into `SERVICES`:
+**A microservice** needs no code: add one env line, `SERVICE_<NAME>_URL`, where NAME is the jar
+name and the DB `servicePath`, then restart.
 
 ```env
 SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL; the BFF POSTs to base URL + /transaction
 ```
 
-`default` is reserved for the core (`CORE_URL`). Start-up fails on any other `SERVICE_*` key, on `SERVICE_DEFAULT_URL` and on an address that isn't an http(s) base URL. Trailing slashes are stripped.
+`default` is reserved for the core (`CORE_URL`). Start-up fails on any other `SERVICE_*` key, on
+`SERVICE_DEFAULT_URL` and on an address that isn't an http(s) base URL. Trailing slashes are
+stripped.
 
----
-
-## 🧪 Verification
-
-Run the environment matrix and schema verification:
+## Verification
 
 ```bash
 pnpm verify:config

@@ -1,15 +1,15 @@
 /**
- * Canonical CBS Record Lifecycle & Ledger Statuses
+ * Record statuses: `NEW` is set by the app before the first save, the rest come from the core.
  */
 
 /**
- * Chronological record lifecycle statuses in Core Banking:
- *  - NEW: Uncommitted newly created draft
- *  - UA:  Unauthorized / Input Not Authorized (pending Maker-Checker approval in $NAU)
- *  - AU:  Authorized / Live ledger record
- *  - HLD: Held / Parked draft
- *  - REV: Reversed accounting transaction
- *  - DEL: Deleted draft
+ * The status of a record:
+ *  - NEW: a new record, not saved yet
+ *  - UA:  saved, waiting for a checker to authorize it
+ *  - AU:  authorized, the live record
+ *  - HLD: held, a draft saved to finish later
+ *  - REV: reversed
+ *  - DEL: deleted (only an unauthorized record can be)
  */
 export const CbsRecordStatus = {
   NEW: "NEW",
@@ -25,46 +25,15 @@ export const CBS_RECORD_STATUSES = Object.values(CbsRecordStatus);
 
 interface CbsRecordStatusDefinition {
   readonly code: CbsRecordStatus;
-  readonly description: string;
   readonly label: string;
-  readonly variant: "default" | "secondary" | "destructive" | "outline" | "success" | "warning";
 }
 
+/** The label for each status; the audit panel lists them as its status legend. */
 export const CBS_RECORD_STATUS_DEFINITIONS = {
-  [CbsRecordStatus.NEW]: {
-    code: CbsRecordStatus.NEW,
-    description: "Newly initialized uncommitted record",
-    label: "New Draft",
-    variant: "outline",
-  },
-  [CbsRecordStatus.UA]: {
-    code: CbsRecordStatus.UA,
-    description: "Unauthorized (awaiting Checker approval in $NAU)",
-    label: "Pending Approval",
-    variant: "secondary",
-  },
-  [CbsRecordStatus.AU]: {
-    code: CbsRecordStatus.AU,
-    description: "Live authorized ledger record",
-    label: "Authorized",
-    variant: "success",
-  },
-  [CbsRecordStatus.HLD]: {
-    code: CbsRecordStatus.HLD,
-    description: "Parked / held draft pending completion",
-    label: "Held",
-    variant: "warning",
-  },
-  [CbsRecordStatus.REV]: {
-    code: CbsRecordStatus.REV,
-    description: "Reversed accounting transaction",
-    label: "Reversed",
-    variant: "destructive",
-  },
-  [CbsRecordStatus.DEL]: {
-    code: CbsRecordStatus.DEL,
-    description: "Deleted unauthorized draft",
-    label: "Deleted",
-    variant: "destructive",
-  },
+  [CbsRecordStatus.NEW]: { code: CbsRecordStatus.NEW, label: "New Draft" },
+  [CbsRecordStatus.UA]: { code: CbsRecordStatus.UA, label: "Pending Approval" },
+  [CbsRecordStatus.AU]: { code: CbsRecordStatus.AU, label: "Authorized" },
+  [CbsRecordStatus.HLD]: { code: CbsRecordStatus.HLD, label: "Held" },
+  [CbsRecordStatus.REV]: { code: CbsRecordStatus.REV, label: "Reversed" },
+  [CbsRecordStatus.DEL]: { code: CbsRecordStatus.DEL, label: "Deleted" },
 } as const satisfies Record<CbsRecordStatus, CbsRecordStatusDefinition>;

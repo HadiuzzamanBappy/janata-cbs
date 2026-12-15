@@ -1,5 +1,5 @@
 /**
- * Canonical CBS UI Screen & Workspace Presentation Modes
+ * Screen states: form modes, inquiry steps, where a record came from and which generic screen to draw.
  */
 
 /** A form with no record open: the record lookup. */
@@ -26,21 +26,13 @@ export const CBS_RECORD_ORIGIN = {
 } as const;
 export type CbsRecordOrigin = (typeof CBS_RECORD_ORIGIN)[keyof typeof CBS_RECORD_ORIGIN];
 
-/**
- * Workspace rendering display targets:
- *  - panel: Embedded inside workbench tabbed interface
- *  - window: Detached standalone browser popup window
- */
-const WORKSPACE_DISPLAY_MODES = ["panel", "window"] as const;
-export type WorkspaceDisplayMode = (typeof WORKSPACE_DISPLAY_MODES)[number];
-
-/** Generic screen hosts a workbench tab can render (bespoke screens resolve by command key). */
+/** The generic screens a tab can show; a bespoke screen is found by its command instead. */
 export const CBS_SCREEN_COMPONENTS = {
   DYNAMIC_FORM: "DYNAMIC_FORM",
   INQUIRY_SCREEN: "INQUIRY_SCREEN",
 } as const;
 
-/** Two-step inquiry flow: criteria selection, then the result grid. */
+/** The two steps of an inquiry: enter the filters, then see the result grid. */
 export const CBS_INQUIRY_STEP = {
   SELECTION: "SELECTION",
   RESULTS: "RESULTS",

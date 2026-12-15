@@ -427,16 +427,16 @@ Findings that belong to a higher layer are not fixed early: they go in the defer
 
 ### Status
 
-| Stop | Layer                                                       | Status                     | Commit                                          |
-| ---- | ----------------------------------------------------------- | -------------------------- | ----------------------------------------------- |
-| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Fixed, waiting owner audit | `f6524afc`, `190d43d4`, second pass uncommitted |
-| 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Not started                |                                                 |
-| 3    | L2: `core-utils`, `cbs-*`                                   | Not started                |                                                 |
-| 4    | L3 / L3.5: `store`, `hooks`                                 | Not started                |                                                 |
-| 5    | L4: `components`                                            | Not started                |                                                 |
-| 6    | L5: `features`                                              | Not started                |                                                 |
-| 7    | L6: `app`, `proxy.ts`                                       | Not started                |                                                 |
-| 8    | `mock/`                                                     | Not started                |                                                 |
+| Stop | Layer                                                       | Status                     | Commit                             |
+| ---- | ----------------------------------------------------------- | -------------------------- | ---------------------------------- |
+| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Fixed, waiting owner audit | `f6524afc`, `190d43d4`, `987d5964` |
+| 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Not started                |                                    |
+| 3    | L2: `core-utils`, `cbs-*`                                   | Not started                |                                    |
+| 4    | L3 / L3.5: `store`, `hooks`                                 | Not started                |                                    |
+| 5    | L4: `components`                                            | Not started                |                                    |
+| 6    | L5: `features`                                              | Not started                |                                    |
+| 7    | L6: `app`, `proxy.ts`                                       | Not started                |                                    |
+| 8    | `mock/`                                                     | Not started                |                                    |
 
 Gate baseline after the L0 second pass: `lint`, `typecheck`, `verify:all` (16/16) and `knip` clean; `pnpm deprecated` reports 3 uses of `priority` (deferred item D6); `pnpm format:check` fails on its own script (`--write=false` is not a Biome flag), `pnpm lint` covers formatting meanwhile.
 
@@ -466,9 +466,9 @@ Gate baseline after the L0 second pass: `lint`, `typecheck`, `verify:all` (16/16
 - [ ] Open a model in Model Config: the Authorization Level help text reads "0 to 9".
 - [ ] Mark L0 done in the status table.
 
-### L0 second pass (uncommitted)
+### L0 second pass (`190d43d4`, `987d5964`)
 
-A file-by-file pass over `src/types`, `src/lib/data-schemas` and the env setup (`core-config`, `.env.example`, `docker-compose.yml`). `190d43d4` holds the types, `common-schema` and env part; the rest is in the working tree. The system is treated as fresh: no reader keeps an old stored shape alive.
+A file-by-file pass over `src/types`, `src/lib/data-schemas` and the env setup (`core-config`, `.env.example`, `docker-compose.yml`). `190d43d4` holds the types, `common-schema` and env part; `987d5964` the rest. The system is treated as fresh: no reader keeps an old stored shape alive.
 
 **What changed**
 
@@ -517,7 +517,7 @@ A file-by-file pass over `src/types`, `src/lib/data-schemas` and the env setup (
 - [ ] Menu designer: Validate flags an empty folder, a command placed twice and a fifth level. The mock `MENU.ONE` places `INQ USER.MGT.NAU.LIST` twice: remove one copy, then save.
 - [ ] Form designer: an Authorization Level of 0 or 10 can't be saved; clearing it saves 1.
 - [ ] Run an inquiry with filters: results come back and the request body carries no mirror key.
-- [ ] Commit the pass, then mark L0 done in the status table.
+- [ ] Mark L0 done in the status table.
 
 ### Deferred findings
 

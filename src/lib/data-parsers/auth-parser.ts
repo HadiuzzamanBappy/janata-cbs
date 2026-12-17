@@ -23,7 +23,9 @@ function idleTimeoutOf(minutes: number | null | undefined): number | undefined {
  * Maps the `data` of the REST core's login reply to the session user. Throws a `ZodError` when
  * the reply lacks a required field (the core's fault, a 502) and `LoginRefusedError` when the core
  * refuses the user. The login defaults live here only: a missing `initLogin` is `false`, a
- * missing `commandLine` is `true`, and a value the core sends is kept.
+ * missing `commandLine` is `true`, a missing name, date or role is empty, and a value the core
+ * sends is kept. The login reply has no branch name: it stays empty until a
+ * branch switch reads it from the core.
  */
 export function parseAuthWirePayload(data: unknown): ParsedUserAuthResult {
   const login = coreLoginDataSchema.parse(data);
@@ -35,12 +37,12 @@ export function parseAuthWirePayload(data: unknown): ParsedUserAuthResult {
     userId: login.userId,
     fullName: user.userName?.trim() ?? "",
     branchCode: user.branchCode,
+    branchName: "",
     txnDate: user.txnDate?.trim() ?? "",
     userRole: user.roleId ? [user.roleId] : [],
     accessibility: DEFAULT_ACCESSIBILITY,
     commandLine: user.commandLine ?? true,
     initLogin: user.initLogin ?? false,
-    userStatus: 1, // active: an inactive user was refused above
     idleTimeoutMinutes: idleTimeoutOf(user.timeOutMinutes),
   });
 

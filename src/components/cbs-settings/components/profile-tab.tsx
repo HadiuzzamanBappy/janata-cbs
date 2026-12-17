@@ -32,14 +32,6 @@ export function ProfileTab() {
               <h2 className="text-sm font-semibold tracking-tight truncate">{user.fullName}</h2>
               <div className="flex items-center text-2xs text-muted-foreground gap-1.5">
                 <span className="font-mono text-foreground font-medium">{user.userId}</span>
-                <span>&bull;</span>
-                <span
-                  className={
-                    user.userStatus === 1 ? "text-success font-medium" : "text-muted-foreground"
-                  }
-                >
-                  {user.userStatus === 1 ? "Active" : "Inactive"}
-                </span>
               </div>
             </div>
           </div>

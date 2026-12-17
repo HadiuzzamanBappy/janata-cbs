@@ -388,6 +388,10 @@ async function runSuite() {
     currentUserSchema.parse({
       userId: "U1",
       branchCode: "JB9999",
+      branchName: "",
+      fullName: "",
+      userRole: [],
+      txnDate: "",
       accessibility: [],
       commandLine: true,
       initLogin: false,

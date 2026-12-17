@@ -131,6 +131,7 @@ async function runSuite() {
   // The env must exist before core-config loads (it is read once, at start-up)
   const rest = await startRestServer();
   process.env.DATA_SOURCE = "rest";
+  process.env.REDIS_URL = "redis://127.0.0.1:6379"; // cache on by default; no Redis runs here
   process.env.CORE_URL = `${rest.base}/finx/`;
   process.env.SERVICE_FINXURM_URL = `${rest.base}/finxurm`;
   process.env.SERVICE_FINXBAD_URL = `${rest.base}/bad`;

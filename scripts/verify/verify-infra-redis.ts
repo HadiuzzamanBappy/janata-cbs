@@ -62,6 +62,8 @@ function recordTest(
 async function runSuite() {
   // This suite never calls the core; static keeps start-up from needing CORE_URL.
   process.env.DATA_SOURCE = "static";
+  // The cache is on by default, so start-up needs a Redis URL (none runs here: tests the fallback).
+  process.env.REDIS_URL = "redis://127.0.0.1:6379";
   const {
     cacheKey,
     circuitOpen,

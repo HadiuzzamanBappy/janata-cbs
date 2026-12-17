@@ -126,7 +126,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.EMP.INFO": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 18,
       recInputter: "IA0245820",
       recInputTime: "2026-10-01 05:07:05",
@@ -244,7 +243,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "USER.MGT.NAU.LIST": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 5,
       recInputter: "IA0245820",
       recInputTime: "2026-10-07 06:24:49",
@@ -356,7 +354,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USER.MGT.AUTH": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 11,
       recInputter: "IA0245820",
       recInputTime: "2026-11-08 07:27:44",
@@ -474,7 +471,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USER.UNAU.LIST": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 1,
       recInputter: "IA0245820",
       recInputTime: "2026-10-15 05:07:48",
@@ -578,7 +574,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USR.PASS.RST.UN.LIST": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 2,
       recInputter: "IA0245820",
       recInputTime: "2026-11-03 10:20:14",
@@ -636,7 +631,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "INQ.USER.MGT.AUTH.LIST": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 2,
       recInputter: "IA0245820",
       recInputTime: "2026-11-05 11:36:51",
@@ -762,7 +756,6 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USER.LIST": {
     auditData: {
-      recStatus: "",
       recCurrNumber: 1,
       recInputter: "IA0245820",
       recInputTime: "2026-10-15 05:10:46",

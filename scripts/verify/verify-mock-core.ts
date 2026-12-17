@@ -316,6 +316,8 @@ async function runSuite() {
     authLevel: 1,
     userId: "MAKER01",
     channel: "web-client",
+    clientIp: "10.0.0.7",
+    dateTime: "2026-12-10T10:00:00+06:00",
     data: {},
   });
   const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), "mock-token");

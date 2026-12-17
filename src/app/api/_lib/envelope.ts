@@ -3,7 +3,8 @@ import { nowIsoDateTime } from "@/lib/core-utils";
 import { type CbsWirePayload, type CoreEnvelope, DEFAULT_SERVICE } from "@/lib/data-schemas";
 import type { SessionData } from "@/lib/infra-redis";
 
-type EnvelopeRequest = Pick<CbsWirePayload, "requestType"> & Partial<CbsWirePayload>;
+type EnvelopeRequest = Pick<CbsWirePayload, "requestType" | "recordFunction"> &
+  Partial<CbsWirePayload>;
 
 /**
  * Builds the core envelope for a BFF route. Branch, user and channel always come from the
@@ -16,11 +17,11 @@ export function buildCoreEnvelope(
   clientIp: string,
 ): CoreEnvelope {
   return {
-    servicePath: body.servicePath || DEFAULT_SERVICE,
+    servicePath: body.servicePath ?? DEFAULT_SERVICE,
     requestType: body.requestType,
     controlName: body.controlName ?? "",
     branchCode: session.currUser.branchCode,
-    recordFunction: body.recordFunction ?? "",
+    recordFunction: body.recordFunction,
     recordId: body.recordId ?? "",
     authLevel: body.authLevel ?? 1,
     idempotencyKey: body.idempotencyKey,

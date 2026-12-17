@@ -154,7 +154,7 @@ async function runSuite() {
     cbsWirePayloadSchema.safeParse({ requestType: "GET", recordFunction: "S", servicePath })
       .success;
   recordTest(
-    "3.3 Wire servicePath: a service name or empty; never an address",
+    "3.3 Wire servicePath: a service name only (missing means the core); never empty or an address",
     ["finxurm", "", "/api/v1/data", "localhost:8282"],
     {
       finxurm: wire("finxurm"),
@@ -162,7 +162,7 @@ async function runSuite() {
       path: wire("/api/v1/data"),
       host: wire("localhost:8282"),
     },
-    wire("finxurm") && wire("") && !wire("/api/v1/data") && !wire("localhost:8282"),
+    wire("finxurm") && !wire("") && !wire("/api/v1/data") && !wire("localhost:8282"),
   );
 
   // 4. Client Storage Namespace Invariants

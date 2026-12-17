@@ -15,7 +15,6 @@
 
 import {
   type ApiResponse,
-  apiResponseSchema,
   cbsWirePayloadSchema,
   changePasswordSchema,
   coreLoginDataSchema,
@@ -312,6 +311,8 @@ async function runSuite() {
         authLevel: 1,
         userId: "DESIGNER",
         channel: "verify",
+        clientIp: "127.0.0.1",
+        dateTime: "2026-12-17T10:00:00+06:00",
         data: data as Record<string, unknown>,
       },
       async (read) => {
@@ -642,29 +643,17 @@ async function runSuite() {
   const missingKeyResult = cbsWirePayloadSchema.safeParse(missingKeyMutation);
   const readResult = cbsWirePayloadSchema.safeParse(readWire);
 
-  const sampleApiResponse = {
-    status: "SUCCESS",
-    statusCode: 200,
-    message: "Record saved",
-    data: { id: "10001" },
-    timestamp: "2026-11-03T00:58:00.000Z",
-    success: true,
-  };
-  const responseResult = apiResponseSchema.safeParse(sampleApiResponse);
-
   recordTest(
-    "7. Wire & Response Schemas: Enforces UUIDv4 idempotencyKey on mutations, optional on reads",
+    "7. Wire Schema: Enforces UUIDv4 idempotencyKey on mutations, optional on reads",
     { mutationWithKey: validMutationWire.requestType, readWithoutKey: readWire.requestType },
     {
       mutationWithKeyValid: wireResult.success,
       mutationMissingKeyRejected: !missingKeyResult.success,
       readWithoutKeyValid: readResult.success,
-      resSuccess: responseResult.success,
     },
     wireResult.success === true &&
       missingKeyResult.success === false &&
-      readResult.success === true &&
-      responseResult.success === true,
+      readResult.success === true,
   );
 
   // 7b. Allowed pairs only: every pair in CBS_REQUEST_PAIRS passes; anything else, including the

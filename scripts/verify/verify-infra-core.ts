@@ -461,6 +461,8 @@ async function runSuite() {
     authLevel: 1,
     userId: "U1",
     channel: "web-client",
+    clientIp: "10.0.0.7",
+    dateTime: "2026-12-10T10:00:00+06:00",
     data,
   });
 

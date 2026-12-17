@@ -530,6 +530,8 @@ async function verifyServerFourEyes() {
     authLevel: 1,
     userId,
     channel: "verify",
+    clientIp: "127.0.0.1",
+    dateTime: "2026-12-17T10:00:00+06:00",
     data: {},
     ...overrides,
   });

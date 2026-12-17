@@ -23,7 +23,6 @@ interface RawMenuNode {
   children?: RawMenuNode[];
   items?: RawMenuNode[];
   isVisible?: boolean;
-  orderIndex?: number;
   [key: string]: unknown;
 }
 
@@ -59,7 +58,6 @@ function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem
     menuType,
     menuAction,
     isVisible: raw.isVisible !== false,
-    orderIndex: typeof raw.orderIndex === "number" ? raw.orderIndex : idx + 1,
     children,
   };
 }
@@ -151,7 +149,6 @@ export function parseMenuTreeRecord(
  * Sanitizes an individual menu item node recursively for wire persistence:
  * - Trims label and command strings
  * - Normalizes menuType (GROUP for folder nodes with children, INQUIRY/FORM for leaves)
- * - Sequentially aligns orderIndex
  * - Recursively purges empty/transient UI properties from children
  */
 function sanitizeMenuTreeNode(node: MenuItem, idx: number): MenuItem {
@@ -181,7 +178,6 @@ function sanitizeMenuTreeNode(node: MenuItem, idx: number): MenuItem {
     menuType: node.menuType ?? inferredType,
     menuAction,
     isVisible: node.isVisible !== false,
-    orderIndex: idx + 1,
     children,
   };
 }

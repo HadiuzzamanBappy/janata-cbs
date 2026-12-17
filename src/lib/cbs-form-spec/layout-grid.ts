@@ -8,7 +8,11 @@
  * - Single row fallback (cols <= 1) assigns full row span ("w-full col-span-1") to all fields.
  */
 
-import { INLINE_WIDTH_WIDGETS, type SemanticWidthToken } from "@/lib/data-schemas";
+import {
+  type FormWidgetType,
+  INLINE_WIDTH_WIDGETS,
+  type SemanticWidthToken,
+} from "@/lib/data-schemas";
 import { deriveSemanticWidth } from "./field-normalizer";
 
 /**
@@ -49,7 +53,7 @@ export function getInputWidthClass(
   width?: SemanticWidthToken,
   length?: number,
   type?: string,
-  widget?: string,
+  widget?: FormWidgetType,
 ): string {
   if (widget && INLINE_WIDTH_WIDGETS.has(widget)) return "w-auto";
   if (widget === "date") {

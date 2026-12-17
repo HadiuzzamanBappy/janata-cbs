@@ -95,7 +95,7 @@ interface LookupCondition {
  * engine shows no options for it rather than every option.
  */
 export function parseLookupCondition(
-  condition: string | undefined | null,
+  condition: string | undefined,
 ): LookupCondition | null | undefined {
   const text = condition?.trim();
   if (!text) return undefined;

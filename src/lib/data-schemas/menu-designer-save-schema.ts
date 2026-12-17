@@ -6,7 +6,8 @@ const MAX_MENU_TREE_DEPTH = 4;
 
 /**
  * The record schema plus the designer's save rules: no item deeper than `MAX_MENU_TREE_DEPTH`, no
- * empty folder, and no command placed twice. Reads and holds stay on `menuTreeRecordSchema`. Used
+ * empty folder, and no command placed twice. Reads and holds stay on `menuTreeRecordSchema` (a held
+ * tree still needs a description, and every item an ID and a label). Used
  * by the MENU.TREE designer before saving and by `/api/proxy` on every save (PUT) to MENU.TREE.
  */
 export const menuTreeSaveSchema = menuTreeRecordSchema.superRefine((record, ctx) => {

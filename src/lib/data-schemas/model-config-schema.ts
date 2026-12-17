@@ -1,11 +1,14 @@
 /**
  * `MODEL.DEFINITION`: the table behind a screen (its name, columns and record IDs), plus the
- * column rules every form inherits. A read schema: lenient, it fills in defaults. The save rules
+ * column rules every form inherits. The read schema fills in defaults and still needs a table
+ * name, description, table type, service path and a name on every column. It keeps keys it doesn't
+ * know: the core's models carry more than this app edits (`VIEWDEF`, `IDROUTINE`, `PREDIFINEID`…),
+ * and a save sends the whole record, so dropping them would delete them at the core. The save rules
  * are in `model-config-save-schema.ts`.
  */
 
 import { z } from "zod";
-import { auditDataSchema } from "./common-schema";
+import { auditDataSchema, storedAuthLevelSchema } from "./common-schema";
 
 /**
  * The 7 column types. Compare with this constant (`=== CBS_PROPERTY_TYPE.ARRAY`); declared values
@@ -54,17 +57,13 @@ export const FIXED_PROPERTY_LENGTHS: Readonly<Partial<Record<PropertyType, numbe
 /** The length of a `String` or `Number` column that sets none. */
 export const DEFAULT_PROPERTY_LENGTH = 50;
 
-/** A column's length: fixed for its type, else the given length if it is a positive number, else `fallback`. */
-export function resolvePhysicalLength(
-  type: PropertyType,
-  rawLength?: unknown,
-  fallback: number = DEFAULT_PROPERTY_LENGTH,
-): number {
+/** A column's length: fixed for its type, else the given length if above 0, else `DEFAULT_PROPERTY_LENGTH`. */
+export function resolvePhysicalLength(type: PropertyType, length?: number): number {
   const fixed = FIXED_PROPERTY_LENGTHS[type];
   if (fixed !== undefined) return fixed;
 
-  const num = Math.floor(Number(rawLength));
-  return Number.isFinite(num) && num > 0 ? num : fallback;
+  const whole = Math.floor(length ?? 0);
+  return Number.isFinite(whole) && whole > 0 ? whole : DEFAULT_PROPERTY_LENGTH;
 }
 
 /**
@@ -153,9 +152,8 @@ export const modelConfigRecordSchema = z.looseObject({
   READONLY: z.boolean().default(false),
   SEARCHABLE: z.boolean().default(false),
   ASSOCIATES: z.array(z.string()).default([]),
-  AUTHLEVEL: z
-    .preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().optional())
-    .default(1),
+  /** 0 (no authorization) to 9 on save. */
+  AUTHLEVEL: storedAuthLevelSchema,
   SERVICEPATH: z.string().min(1, "Service Path is required"),
   IDDEF: z.preprocess((val) => val ?? {}, idDefSchema),
   PROPERTIES: z.array(modelPropertySchema).default([]),

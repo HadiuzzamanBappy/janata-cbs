@@ -27,7 +27,6 @@ const baseMenuItemSchema = z.object({
   menuType: menuTypeSchema.optional(),
   menuAction: menuActionSchema.optional(),
   isVisible: z.boolean().default(true),
-  orderIndex: z.number().default(0),
 });
 
 /** One item of the sidebar, sidebar drawer and designer canvas; a folder has its items in `children`. */

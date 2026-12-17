@@ -4,10 +4,6 @@ import { isMenuFolderNode, type MenuItem } from "@/lib/data-schemas";
 /* Shared Internal Helpers                                                    */
 /* -------------------------------------------------------------------------- */
 
-function reindexList(list: MenuItem[]): MenuItem[] {
-  return list.map((item, idx) => ({ ...item, orderIndex: idx + 1 }));
-}
-
 function extractNode(
   tree: MenuItem[],
   targetId: string,
@@ -67,7 +63,7 @@ export function reorderNodeInTree(tree: MenuItem[], activeId: string, overId: st
   if (!targetParentId) {
     const nextList = [...remaining];
     nextList.splice(targetIndex, 0, nodeToMove);
-    return reindexList(nextList);
+    return nextList;
   }
 
   function insert(list: MenuItem[]): MenuItem[] {
@@ -77,7 +73,7 @@ export function reorderNodeInTree(tree: MenuItem[], activeId: string, overId: st
         nextChildren.splice(targetIndex, 0, nodeToMove);
         return {
           ...node,
-          children: reindexList(nextChildren),
+          children: nextChildren,
         };
       }
       if (node.children?.length > 0) {
@@ -103,7 +99,7 @@ export function shiftNodeOrderInTree(
       const updated = [...list];
       const [moved] = updated.splice(idx, 1);
       if (moved) updated.splice(targetIdx, 0, moved);
-      return reindexList(updated);
+      return updated;
     }
     return list.map((item) => {
       if (item.children?.length > 0) {
@@ -146,7 +142,7 @@ export function indentNodeInTree(tree: MenuItem[], nodeId: string): MenuItem[] {
         const nextChildren = [...item.children, nodeToNest];
         return {
           ...item,
-          children: reindexList(nextChildren),
+          children: nextChildren,
         };
       }
       if (item.children?.length > 0) {
@@ -193,7 +189,7 @@ export function outdentNodeInTree(tree: MenuItem[], nodeId: string): MenuItem[] 
     const insertAt = parentIdx !== -1 ? parentIdx + 1 : cleanTree.length;
     const nextTree = [...cleanTree];
     nextTree.splice(insertAt, 0, nodeToPromote);
-    return reindexList(nextTree);
+    return nextTree;
   }
 
   function insertAtGrandParent(list: MenuItem[]): MenuItem[] {
@@ -205,7 +201,7 @@ export function outdentNodeInTree(tree: MenuItem[], nodeId: string): MenuItem[] 
         nextChildren.splice(insertAt, 0, nodeToPromote);
         return {
           ...item,
-          children: reindexList(nextChildren),
+          children: nextChildren,
         };
       }
       if (item.children?.length > 0) {

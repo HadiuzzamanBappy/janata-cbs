@@ -2,7 +2,6 @@ import { formatNameToLabel } from "@/lib/core-utils";
 import {
   CBS_PROPERTY_STRUCTURE,
   CBS_PROPERTY_TYPE,
-  DEFAULT_PROPERTY_LENGTH,
   type FormElement,
   type FormFieldParameter,
   type FormWidgetType,
@@ -105,7 +104,7 @@ export function modelPropToFormElement(p: ModelProperty, idx: number = 0): FormE
   const param = resolveFieldParameter(undefined, modelName);
 
   const normType = (p.TYPE || CBS_PROPERTY_TYPE.STRING) as PropertyType;
-  const normLength = resolvePhysicalLength(normType, p.LENGTH, DEFAULT_PROPERTY_LENGTH);
+  const normLength = resolvePhysicalLength(normType, p.LENGTH);
   const normStructure = resolvePhysicalStructure(normType, p.STRUCTURE);
 
   const effectiveWidget = resolveWidgetType(p.TYPE, param, undefined, normStructure, {

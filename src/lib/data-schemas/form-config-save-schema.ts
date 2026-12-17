@@ -44,9 +44,9 @@ type FieldCheck = {
 
 /**
  * The record schema plus the designer's save rules. Reads (GET) and holds stay on
- * `formConfigRecordSchema`, so a draft in progress can be held and reopened before it is valid.
- * Used by the FORM.CONFIG designer before saving and by `/api/proxy` on every save (PUT) to
- * CONFIG.FORM. Field names are already trimmed and non-empty (the read schema).
+ * `formConfigRecordSchema`, so a draft can be held before these rules pass (every placed field
+ * still needs a name). Used by the FORM.CONFIG designer before saving and by `/api/proxy` on every
+ * save (PUT) to CONFIG.FORM. Field names are already trimmed and non-empty (the read schema).
  */
 export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ctx) => {
   const issue = (path: Path, message: string) => ctx.addIssue({ code: "custom", path, message });
@@ -208,7 +208,8 @@ function checkFieldRules(
   }
 
   if (
-    CHOICE_WIDGETS.has(field.WIDGET ?? "") &&
+    field.WIDGET !== undefined &&
+    CHOICE_WIDGETS.has(field.WIDGET) &&
     field.TYPE !== CBS_PROPERTY_TYPE.BOOLEAN &&
     !hasFieldOptions(field.PARAMETER, field.MODELNAME)
   ) {

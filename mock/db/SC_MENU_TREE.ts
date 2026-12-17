@@ -15,7 +15,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
         label: "Operational",
         command: "",
         isVisible: true,
-        orderIndex: 1,
         children: [
           {
             id: "n_1786858624172_1",
@@ -23,7 +22,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             label: "User Management",
             command: "",
             isVisible: true,
-            orderIndex: 1,
             children: [
               {
                 id: "n_1786858673775_5",
@@ -31,7 +29,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 label: "User Request",
                 command: "",
                 isVisible: true,
-                orderIndex: 1,
                 children: [
                   {
                     id: "n_1787137168951_1",
@@ -41,7 +38,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 1,
                     children: [],
                   },
                   {
@@ -52,7 +48,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 2,
                     children: [],
                   },
                 ],
@@ -63,7 +58,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 label: "User Creation",
                 command: "",
                 isVisible: true,
-                orderIndex: 2,
                 children: [
                   {
                     id: "n_1791792195423_1",
@@ -73,7 +67,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 1,
                     children: [],
                   },
                   {
@@ -84,7 +77,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 2,
                     children: [],
                   },
                 ],
@@ -95,7 +87,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 label: "User Password Reset",
                 command: "",
                 isVisible: true,
-                orderIndex: 3,
                 children: [
                   {
                     id: "n_1793857791123_1",
@@ -105,7 +96,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "FORM",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 1,
                     children: [],
                   },
                   {
@@ -116,7 +106,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 2,
                     children: [],
                   },
                 ],
@@ -127,7 +116,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 label: "User Amendment Request",
                 command: "",
                 isVisible: true,
-                orderIndex: 4,
                 children: [
                   {
                     id: "n_1793874735321_2",
@@ -137,7 +125,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 1,
                     children: [],
                   },
                   {
@@ -148,7 +135,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 2,
                     children: [],
                   },
                 ],
@@ -159,7 +145,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 label: "Report",
                 command: "",
                 isVisible: true,
-                orderIndex: 5,
                 children: [
                   {
                     id: "n_1792041107109_2",
@@ -169,7 +154,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                     menuType: "INQUIRY",
                     menuAction: "SCREEN",
                     isVisible: true,
-                    orderIndex: 1,
                     children: [],
                   },
                 ],
@@ -182,7 +166,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             label: "Customer Manage",
             command: "",
             isVisible: true,
-            orderIndex: 2,
             children: [
               {
                 id: "n_1786859112388_8",
@@ -192,7 +175,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "FORM",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 1,
                 children: [],
               },
               {
@@ -203,7 +185,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "FORM",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 2,
                 children: [],
               },
               {
@@ -214,7 +195,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "FORM",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 3,
                 children: [],
               },
               {
@@ -225,7 +205,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "FORM",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 4,
                 children: [],
               },
             ],
@@ -236,7 +215,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             label: "Account Manage",
             command: "",
             isVisible: true,
-            orderIndex: 3,
             children: [
               {
                 id: "n_1786859119420_9",
@@ -246,7 +224,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "FORM",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 1,
                 children: [],
               },
             ],
@@ -257,7 +234,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             label: "Funds Manage",
             command: "",
             isVisible: true,
-            orderIndex: 4,
             children: [
               {
                 id: "n_1786859124995_10",
@@ -267,7 +243,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "FORM",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 1,
                 children: [],
               },
             ],
@@ -278,7 +253,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             label: "Daily Inquiry",
             command: "",
             isVisible: true,
-            orderIndex: 5,
             children: [
               {
                 id: "n_1786862443210_2",
@@ -288,7 +262,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "INQUIRY",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 1,
                 children: [],
               },
               {
@@ -299,7 +272,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
                 menuType: "INQUIRY",
                 menuAction: "SCREEN",
                 isVisible: true,
-                orderIndex: 2,
                 children: [],
               },
             ],
@@ -312,7 +284,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
         label: "Development Utility",
         command: "",
         isVisible: true,
-        orderIndex: 2,
         children: [
           {
             id: "n_1791699737289_3",
@@ -322,7 +293,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             menuType: "FORM",
             menuAction: "SCREEN",
             isVisible: true,
-            orderIndex: 1,
             children: [],
           },
           {
@@ -333,7 +303,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             menuType: "FORM",
             menuAction: "SCREEN",
             isVisible: true,
-            orderIndex: 2,
             children: [],
           },
           {
@@ -344,7 +313,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             menuType: "FORM",
             menuAction: "SCREEN",
             isVisible: true,
-            orderIndex: 3,
             children: [],
           },
           {
@@ -355,7 +323,6 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
             menuType: "FORM",
             menuAction: "SCREEN",
             isVisible: true,
-            orderIndex: 4,
             children: [],
           },
         ],

@@ -1,6 +1,5 @@
 import {
   CBS_PROPERTY_TYPE,
-  DEFAULT_PROPERTY_LENGTH,
   type ModelConfigRecord,
   type ModelProperty,
   PROPERTY_TYPES,
@@ -57,7 +56,7 @@ function sanitizeModelProperty(prop: ModelProperty, index?: number): ModelProper
     VALID_PROPERTY_TYPES.has(rawType) ? rawType : CBS_PROPERTY_TYPE.STRING
   ) as ModelProperty["TYPE"];
   const normStructure = resolvePhysicalStructure(normType, prop.STRUCTURE);
-  const normLength = resolvePhysicalLength(normType, prop.LENGTH, DEFAULT_PROPERTY_LENGTH);
+  const normLength = resolvePhysicalLength(normType, prop.LENGTH);
   const canLinkModel =
     normType === CBS_PROPERTY_TYPE.STRING || normType === CBS_PROPERTY_TYPE.NUMBER;
 

@@ -64,10 +64,10 @@ interface ParsedFixedSelection {
  * doesn't parse is reported in `invalid`, never dropped silently: a lost condition would widen the
  * inquiry. The save schema rejects invalid statements and `/api/proxy` refuses to run them.
  */
-export function parseFixedSelection(fixedSelection?: string): ParsedFixedSelection {
+export function parseFixedSelection(fixedSelection: string): ParsedFixedSelection {
   const criteria: InquiryOperatorCriterion[] = [];
   const invalid: string[] = [];
-  const { statements, unterminated } = splitFixedStatements(fixedSelection ?? "");
+  const { statements, unterminated } = splitFixedStatements(fixedSelection);
   for (const statement of statements) {
     const match = FIXED_STATEMENT_PATTERN.exec(statement);
     const operand = match?.[2]?.toUpperCase() ?? "";
@@ -92,9 +92,10 @@ const PAGE_SIZE_PATTERN = /^[1-9]\d*$/;
 
 /**
  * The record schema plus the designer's save rules. Reads and holds stay on
- * `inquiryConfigRecordSchema`, so a draft in progress can be held and reopened before it is valid
- * (and `/api/proxy` still refuses to run what would be unsafe). Used by the INQUIRY.CONFIG designer before saving and by `/api/proxy` on every
- * inquiry commit. Unknown top-level keys are rejected, so nothing rides along unchecked.
+ * `inquiryConfigRecordSchema`, so a draft can be held before these rules pass (and `/api/proxy`
+ * still refuses to run what would be unsafe). Used by the INQUIRY.CONFIG designer before saving and
+ * by `/api/proxy` on every inquiry commit. Text is already trimmed (the read schema). Unknown
+ * top-level keys are rejected, so nothing rides along unchecked.
  */
 export const inquiryConfigSaveSchema = z
   .strictObject(inquiryConfigRecordSchema.shape)
@@ -104,14 +105,14 @@ export const inquiryConfigSaveSchema = z
     const info = inq.INQInfo;
     const branchField = INQUIRY_BRANCH_FIELD.toLowerCase();
 
-    if (!info.controllerName.trim()) {
+    if (!info.controllerName) {
       issue(["INQInfo", "controllerName"], "Target Table / Controller is required");
     }
-    if (!info.description.trim()) issue(["INQInfo", "description"], "Description is required");
-    if (!PAGE_SIZE_PATTERN.test(info.perpageItem.trim())) {
+    if (!info.description) issue(["INQInfo", "description"], "Description is required");
+    if (!PAGE_SIZE_PATTERN.test(info.perpageItem)) {
       issue(["INQInfo", "perpageItem"], "Rows per page must be a whole number greater than 0");
     }
-    if (!SERVICE_NAME_PATTERN.test(info.inqServicePath.trim())) {
+    if (!SERVICE_NAME_PATTERN.test(info.inqServicePath)) {
       issue(
         ["INQInfo", "inqServicePath"],
         "Service Path must be a service name: letters and digits (e.g. default, finxurm)",
@@ -132,9 +133,9 @@ export const inquiryConfigSaveSchema = z
       );
     }
 
-    const columnNames = new Set(inq.INQDef.map((c) => c.fieldName.trim().toLowerCase()));
+    const columnNames = new Set(inq.INQDef.map((c) => c.fieldName.toLowerCase()));
     // The row command field is a row value the core sends, not necessarily a displayed column
-    if (info.cmdFromInternal && !info.cmdFieldName.trim()) {
+    if (info.cmdFromInternal && !info.cmdFieldName) {
       issue(
         ["INQInfo", "cmdFieldName"],
         "Row Command Field is required when Dynamic Row Command is enabled",
@@ -144,7 +145,7 @@ export const inquiryConfigSaveSchema = z
     const seenFilters = new Set<string>();
     inq.INQSelectField.forEach((filter, idx) => {
       const path = ["INQSelectField", idx];
-      const name = filter.selectFieldName.trim();
+      const name = filter.selectFieldName;
       const key = name.toLowerCase();
       if (!name) {
         issue([...path, "selectFieldName"], "Field Key is required");
@@ -167,7 +168,7 @@ export const inquiryConfigSaveSchema = z
         );
       }
       seenFilters.add(key);
-      if (!filter.selectFieldDisplay.trim()) {
+      if (!filter.selectFieldDisplay) {
         issue([...path, "selectFieldDisplay"], "Display Label is required");
       }
       if (!isOperandAllowed(filter.selectFieldType, filter.selectFieldOperator)) {
@@ -176,7 +177,7 @@ export const inquiryConfigSaveSchema = z
           `Operator ${filter.selectFieldOperator} works only on text filters, not ${filter.selectFieldType}`,
         );
       }
-      const locked = filter.selectFieldOperatorFixed.trim();
+      const locked = filter.selectFieldOperatorFixed;
       if (locked && locked !== filter.selectFieldOperator) {
         issue(
           [...path, "selectFieldOperatorFixed"],
@@ -189,20 +190,20 @@ export const inquiryConfigSaveSchema = z
     const seenColumns = new Set<string>();
     inq.INQDef.forEach((col, idx) => {
       const path = ["INQDef", idx];
-      const name = col.fieldName.trim();
-      const cell = col.fieldRowCol.trim();
+      const name = col.fieldName;
+      const cell = col.fieldRowCol;
       if (!name) {
         issue([...path, "fieldName"], "Field Name is required");
       } else if (seenColumns.has(name.toLowerCase())) {
         issue([...path, "fieldName"], `Duplicate column field name "${name}"`);
       }
       seenColumns.add(name.toLowerCase());
-      if (!col.fieldDisplay.trim()) issue([...path, "fieldDisplay"], "Display Header is required");
+      if (!col.fieldDisplay) issue([...path, "fieldDisplay"], "Display Header is required");
       // Two columns may share a position: the core stores that, and the table keeps their order
       if (!ROW_COL_PATTERN.test(cell)) {
         issue([...path, "fieldRowCol"], `Position "${cell}" must be "row,column" (e.g. 1,2)`);
       }
-      if (!FIELD_LENGTH_PATTERN.test(col.fieldLength.trim())) {
+      if (!FIELD_LENGTH_PATTERN.test(col.fieldLength)) {
         issue(
           [...path, "fieldLength"],
           `Width "${col.fieldLength}" must be "length,L|R|C" (e.g. 20,L)`,
@@ -212,8 +213,8 @@ export const inquiryConfigSaveSchema = z
 
     inq.INQCmds.forEach((cmd, idx) => {
       const path = ["INQCmds", idx];
-      if (!cmd.cmdButton.trim()) issue([...path, "cmdButton"], "Button label is required");
-      const command = cmd.cmdFor.trim();
+      if (!cmd.cmdButton) issue([...path, "cmdButton"], "Button label is required");
+      const command = cmd.cmdFor;
       // With a dynamic row command the row supplies the command, so the action needs no target
       if (!command) {
         if (!info.cmdFromInternal) issue([...path, "cmdFor"], "Command target is required");

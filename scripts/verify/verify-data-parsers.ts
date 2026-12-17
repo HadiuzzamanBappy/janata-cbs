@@ -598,7 +598,6 @@ async function runSuite() {
         menuId: 10,
         label: "  Banking Operations  ",
         isVisible: true,
-        orderIndex: 99,
         children: [
           {
             id: "leaf_1",
@@ -608,7 +607,6 @@ async function runSuite() {
             menuType: "FORM" as const,
             menuAction: "SCREEN" as const,
             isVisible: true,
-            orderIndex: 42,
             children: [],
           },
         ],
@@ -618,25 +616,21 @@ async function runSuite() {
   const sanitizedTree = sanitizeMenuTreeRecord(sampleTreeRecord);
 
   recordTest(
-    "8. Menu Tree Sanitizer: Normalizes casing, trims whitespace & realigns sequential orderIndex",
+    "8. Menu Tree Sanitizer: Normalizes casing and trims whitespace",
     { recordId: sampleTreeRecord.recordId, rootNodes: sampleTreeRecord.menuTree.length },
     {
       recordId: sanitizedTree.recordId,
       description: sanitizedTree.treeDescription,
       rootLabel: sanitizedTree.menuTree[0]?.label,
-      rootOrderIndex: sanitizedTree.menuTree[0]?.orderIndex,
       leafLabel: sanitizedTree.menuTree[0]?.children[0]?.label,
       leafCommand: sanitizedTree.menuTree[0]?.children[0]?.command,
-      leafOrderIndex: sanitizedTree.menuTree[0]?.children[0]?.orderIndex,
     },
     sanitizedTree.recordId === "MENU.ONE" &&
       sanitizedTree.treeDescription === "Main Navigation Menu" &&
       sanitizedTree.menuTree.length === 1 &&
       sanitizedTree.menuTree[0]?.label === "Banking Operations" &&
-      sanitizedTree.menuTree[0]?.orderIndex === 1 &&
       sanitizedTree.menuTree[0]?.children[0]?.label === "Customer Account" &&
-      sanitizedTree.menuTree[0]?.children[0]?.command === "ACCOUNT I" &&
-      sanitizedTree.menuTree[0]?.children[0]?.orderIndex === 1,
+      sanitizedTree.menuTree[0]?.children[0]?.command === "ACCOUNT I",
   );
 
   // ----------------------------------------------------------------------------

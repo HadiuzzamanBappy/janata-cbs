@@ -27,7 +27,7 @@ It imports only `zod` and `@/types`, and every consumer imports it through the b
 | `menu-designer-save-schema.ts`  | Menu save rules (`menuTreeSaveSchema`): depth, no empty folder, no command placed twice                                                                                                                                                                                                                                                            |
 | `screen-params-schema.ts`       | Popup URL params (`popupSearchParamsSchema`, `popupRouteParamsSchema`) and the popup → shell dock message (`dockTabPayloadSchema`)                                                                                                                                                                                                                 |
 
-Each config record has a lenient read schema, used for reads and holds so a draft in progress can be held and reopened before it is valid, and a strict save schema (`*-save-schema.ts`) that the designer and `/api/proxy` share.
+Each config record has a lenient read schema, used for reads and holds so a draft can be held before the save rules pass (it still needs its identifying fields, such as a model's table name or a form field's name), and a strict save schema (`*-save-schema.ts`) that the designer and `/api/proxy` share. Model records keep keys the app doesn't know, because the core's models carry more than the designer edits; the other records drop them.
 
 ---
 

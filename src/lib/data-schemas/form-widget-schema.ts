@@ -6,7 +6,6 @@
 import { z } from "zod";
 import {
   CBS_PROPERTY_STRUCTURE,
-  CBS_PROPERTY_TYPE,
   type PropertyStructure,
   type PropertyType,
 } from "./model-config-schema";
@@ -31,7 +30,7 @@ export type FormWidgetType = z.infer<typeof formWidgetTypeSchema>;
 export const FORM_WIDGET_TYPES = formWidgetTypeSchema.options;
 
 /** Widgets that pick from a list, so they need options unless a model lookup feeds them. */
-export const CHOICE_WIDGETS: ReadonlySet<string> = new Set<FormWidgetType>([
+export const CHOICE_WIDGETS: ReadonlySet<FormWidgetType> = new Set<FormWidgetType>([
   "select",
   "radio-group",
   "segmented",
@@ -39,7 +38,7 @@ export const CHOICE_WIDGETS: ReadonlySet<string> = new Set<FormWidgetType>([
 ]);
 
 /** Widgets holding one value, so they need a single (`S`) column. */
-const SINGLE_VALUE_WIDGETS: ReadonlySet<string> = new Set<FormWidgetType>([
+const SINGLE_VALUE_WIDGETS: ReadonlySet<FormWidgetType> = new Set<FormWidgetType>([
   "checkbox",
   "switch",
   "radio-group",
@@ -47,7 +46,7 @@ const SINGLE_VALUE_WIDGETS: ReadonlySet<string> = new Set<FormWidgetType>([
 ]);
 
 /** Widgets sized by their content (`w-auto`), never by the field's width. */
-export const INLINE_WIDTH_WIDGETS: ReadonlySet<string> = new Set<FormWidgetType>([
+export const INLINE_WIDTH_WIDGETS: ReadonlySet<FormWidgetType> = new Set<FormWidgetType>([
   "switch",
   "checkbox",
   "radio-group",
@@ -81,17 +80,14 @@ const DEFAULT_WIDGET_FOR_TYPE: Record<PropertyType, FormWidgetType> = {
 const TEXTAREA_MIN_LENGTH = 80;
 
 interface WidgetEligibilityContext {
-  type: PropertyType | string;
+  type: PropertyType;
   structure?: PropertyStructure;
   length?: number;
   modelName?: string;
 }
 
-const typeOf = (type: PropertyType | string): PropertyType =>
-  (type || CBS_PROPERTY_TYPE.STRING).trim() as PropertyType;
-
-export function getDefaultWidgetForType(type: PropertyType | string): FormWidgetType {
-  return DEFAULT_WIDGET_FOR_TYPE[typeOf(type)] ?? "text";
+export function getDefaultWidgetForType(type: PropertyType): FormWidgetType {
+  return DEFAULT_WIDGET_FOR_TYPE[type];
 }
 
 /**
@@ -107,7 +103,7 @@ export function widgetIneligibleReason(
 ): string | null {
   const model = context.modelName?.trim();
   if (model) return widget === "select" ? null : `Locked to Select (Dropdown) for model ${model}`;
-  if (!COMPATIBLE_WIDGETS_FOR_TYPE[typeOf(context.type)]?.includes(widget)) {
+  if (!COMPATIBLE_WIDGETS_FOR_TYPE[context.type].includes(widget)) {
     return `Incompatible with ${context.type} data type`;
   }
   const structure = context.structure ?? CBS_PROPERTY_STRUCTURE.SINGLE;
@@ -130,20 +126,19 @@ export function widgetIneligibleReason(
 /** The widgets that can edit this column (those with no `widgetIneligibleReason`). */
 export function getCompatibleWidgets(context: WidgetEligibilityContext): FormWidgetType[] {
   if (context.modelName?.trim()) return ["select"];
-  return (COMPATIBLE_WIDGETS_FOR_TYPE[typeOf(context.type)] ?? []).filter(
+  return COMPATIBLE_WIDGETS_FOR_TYPE[context.type].filter(
     (widget) => widgetIneligibleReason(context, widget) === null,
   );
 }
 
-/** Whether `widget` (any case) can edit a column of this type and structure. */
+/** Whether `widget` can edit a column of this type and structure. */
 export function isWidgetCompatibleWithType(
-  type: PropertyType | string,
-  widget: FormWidgetType | string,
+  type: PropertyType,
+  widget: FormWidgetType,
   structure: PropertyStructure = CBS_PROPERTY_STRUCTURE.SINGLE,
   options?: { length?: number; modelName?: string },
 ): boolean {
-  const normWidget = (widget || "text").trim().toLowerCase() as FormWidgetType;
-  return widgetIneligibleReason({ type, structure, ...options }, normWidget) === null;
+  return widgetIneligibleReason({ type, structure, ...options }, widget) === null;
 }
 
 // Each setting below is honoured by the form engine. Value ranges live in VALIDATION.min / max and

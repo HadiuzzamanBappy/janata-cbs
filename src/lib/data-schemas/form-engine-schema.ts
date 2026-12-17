@@ -83,9 +83,9 @@ const unsetWhenNull = <T extends z.ZodType>(schema: T) =>
     .transform((v) => v ?? undefined)
     .optional();
 
-// Built from the column shape, not `baseFieldSchema` itself: model reads stay loose, but a
-// form field keeps only the keys the designer authors, so unknown keys never reach CONFIG.FORM.
-// `REQUIRED` and `MODELNAME` have no default here: unset means "use the model's value".
+// Built from the column shape, not `baseFieldSchema` itself: a model column keeps the core's keys,
+// but a form field keeps only the keys the designer authors, so unknown keys never reach
+// CONFIG.FORM. `REQUIRED` and `MODELNAME` have no default here: unset means "use the model's value".
 const baseFormElementSchema = z.object({
   ...baseFieldSchema.shape,
   REQUIRED: unsetWhenNull(z.boolean()),

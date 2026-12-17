@@ -308,7 +308,6 @@ async function runSuite() {
       menuId: 100,
       label: "Customer Services",
       isVisible: true,
-      orderIndex: 0,
       children: [
         {
           id: "itm_cu",
@@ -316,7 +315,6 @@ async function runSuite() {
           label: "Customer Profile",
           command: "CUSTOMER I",
           isVisible: true,
-          orderIndex: 0,
           children: [],
         },
         {
@@ -325,7 +323,6 @@ async function runSuite() {
           label: "Search Customers",
           command: "INQ GET.CUST",
           isVisible: true,
-          orderIndex: 1,
           children: [],
         },
       ],

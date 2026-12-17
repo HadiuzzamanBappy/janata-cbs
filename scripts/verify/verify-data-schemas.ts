@@ -594,7 +594,6 @@ async function runSuite() {
         menuId: 10,
         label: "General Operations",
         isVisible: true,
-        orderIndex: 0,
         children: [
           {
             id: "node_11",
@@ -602,7 +601,6 @@ async function runSuite() {
             label: "Account Form",
             command: "ACCOUNT I",
             isVisible: true,
-            orderIndex: 0,
             children: [],
           },
         ],

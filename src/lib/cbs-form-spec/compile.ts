@@ -12,7 +12,6 @@ import { logger } from "@/lib/core-logger";
 import { formatNameToLabel } from "@/lib/core-utils";
 import {
   CBS_PROPERTY_TYPE,
-  DEFAULT_PROPERTY_LENGTH,
   type FormConfigRecord,
   type FormElement,
   type FormSection,
@@ -122,11 +121,7 @@ export function mergeFieldWithModelProp(
     : (modelProp.PROP ?? []).map((sp, idx) => modelPropToFormElement(sp, idx));
 
   const physicalType = (modelProp.TYPE || field.TYPE || CBS_PROPERTY_TYPE.STRING) as PropertyType;
-  const effectiveLength = resolvePhysicalLength(
-    physicalType,
-    modelProp.LENGTH ?? field.LENGTH,
-    DEFAULT_PROPERTY_LENGTH,
-  );
+  const effectiveLength = resolvePhysicalLength(physicalType, modelProp.LENGTH ?? field.LENGTH);
   const effectiveStructure = resolvePhysicalStructure(
     physicalType,
     modelProp.STRUCTURE,

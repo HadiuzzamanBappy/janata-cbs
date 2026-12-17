@@ -65,7 +65,7 @@ function checkProperties(
       issue("LENGTH", `Property "${label}" needs a length greater than 0.`);
     }
 
-    const modelName = (prop.MODELNAME || "").trim();
+    const modelName = prop.MODELNAME;
     if (modelName && !canLinkModel(prop.TYPE)) {
       issue(
         "MODELNAME",
@@ -100,8 +100,9 @@ function checkProperties(
 }
 
 /**
- * ① The model is valid on its own: the read schema plus the save rules. Reads and drafts use the
- * plain `modelConfigRecordSchema`, so a draft in progress can be held and reopened before it is valid.
+ * ① The model is valid on its own: the read schema plus the save rules. Reads and holds use the
+ * plain `modelConfigRecordSchema`, so a draft can be held before these rules pass (it still needs
+ * what the read schema requires).
  */
 export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, ctx) => {
   const issue = (path: (string | number)[], message: string) =>
@@ -130,7 +131,7 @@ export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, 
     );
   }
   const sequenceLength = data.IDDEF.SEQUENCELENGTH;
-  if (sequenceLength !== undefined && sequenceLength !== "" && !isPositiveInteger(sequenceLength)) {
+  if (sequenceLength !== "" && !isPositiveInteger(sequenceLength)) {
     issue(["IDDEF", "SEQUENCELENGTH"], "Sequence Length must be a whole number greater than 0.");
   }
   if (data.PROPERTIES.length === 0) {
@@ -237,6 +238,7 @@ export function savedModelIssues(
       message: `Table Prefix can't change once created (saved as "${saved.PREFIX ?? ""}").`,
     });
   }
-  checkSavedColumns(next.PROPERTIES ?? [], saved.PROPERTIES ?? [], ["PROPERTIES"], issues);
+  // `saved` still arrives unparsed (D9), so its keys are guarded
+  checkSavedColumns(next.PROPERTIES, saved.PROPERTIES ?? [], ["PROPERTIES"], issues);
   return issues;
 }

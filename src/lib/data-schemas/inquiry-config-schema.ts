@@ -28,13 +28,12 @@ export type InquiryFieldType = (typeof INQUIRY_FIELD_TYPES)[number];
 const selectionOperandSchema = z.enum(INQUIRY_OPERANDS);
 const inquiryFieldTypeSchema = z.enum(INQUIRY_FIELD_TYPES);
 
-const OPERAND_SET: ReadonlySet<string> = new Set(INQUIRY_OPERANDS);
 /** Pattern-match operands only make sense on text filters. */
 const TEXT_ONLY_OPERANDS: ReadonlySet<SelectionOperand> = new Set(["CT", "SW", "EW", "LK"]);
 
 /** Narrows any string to a known operand (case-sensitive: operands are stored upper-case). */
 export function isSelectionOperand(value: string): value is SelectionOperand {
-  return OPERAND_SET.has(value);
+  return selectionOperandSchema.safeParse(value).success;
 }
 
 /** Whether a filter of this type accepts the operand (pattern operands are text-only). */
@@ -45,12 +44,15 @@ export function isOperandAllowed(type: InquiryFieldType, operand: SelectionOpera
 /** Filter and column names the core accepts: letters, digits, `_` and `.` (e.g. `auditData.recStatus`). */
 export const INQUIRY_FIELD_NAME_PATTERN = /^[A-Za-z0-9_.]+$/;
 
+/** A text setting, trimmed once here so no reader trims it again; missing = `fallback`. */
+const trimmedText = (fallback = "") => z.string().trim().default(fallback);
+
 const inqSelectFieldSchema = z.object({
-  selectFieldName: z.string().default(""),
-  selectFieldDisplay: z.string().default(""),
+  selectFieldName: trimmedText(),
+  selectFieldDisplay: trimmedText(),
   selectFieldType: inquiryFieldTypeSchema.default("text"),
   selectFieldOperator: selectionOperandSchema.default("EQ"),
-  selectFieldOperatorFixed: z.string().default(""),
+  selectFieldOperatorFixed: trimmedText(),
   selectFieldValue: z.string().default(""),
   selectFieldRequired: z.boolean().default(false),
 });
@@ -58,20 +60,20 @@ const inqSelectFieldSchema = z.object({
 export type INQSelectField = z.infer<typeof inqSelectFieldSchema>;
 
 const inqDefSchema = z.object({
-  fieldName: z.string().default(""),
-  fieldDisplay: z.string().default(""),
-  fieldType: z.string().default("DC"),
-  fieldFunc: z.string().default(""),
-  fieldRowCol: z.string().default("1,1"),
-  fieldLength: z.string().default("20,L"),
+  fieldName: trimmedText(),
+  fieldDisplay: trimmedText(),
+  fieldType: trimmedText("DC"),
+  fieldFunc: trimmedText(),
+  fieldRowCol: trimmedText("1,1"),
+  fieldLength: trimmedText("20,L"),
   dataPassable: z.boolean().default(false),
 });
 
 export type INQDef = z.infer<typeof inqDefSchema>;
 
 const inqCmdSchema = z.object({
-  cmdFor: z.string().default(""),
-  cmdButton: z.string().default(""),
+  cmdFor: trimmedText(),
+  cmdButton: trimmedText(),
 });
 
 export type INQCmd = z.infer<typeof inqCmdSchema>;
@@ -91,19 +93,19 @@ export function isRowCommand(command: string): boolean {
 export const INQUIRY_ID_TOKENS: readonly string[] = ["@ID", "RECORDID"];
 
 const inqInfoSchema = z.object({
-  controllerName: z.string().default(""),
-  description: z.string().default(""),
+  controllerName: trimmedText(),
+  description: trimmedText(),
   pageOrientation: z.enum(["Portrait", "Landscape"]).default("Portrait"),
-  perpageItem: z.string().default("30"),
+  perpageItem: trimmedText("30"),
   showSerial: z.boolean().default(false),
   showPagination: z.boolean().default(false),
   showBranchWise: z.boolean().default(false),
-  inqType: z.string().default("DFT"),
-  rptControllerName: z.string().default(""),
+  inqType: trimmedText("DFT"),
+  rptControllerName: trimmedText(),
   fixedSelection: z.string().default(""),
-  inqServicePath: z.string().default(DEFAULT_SERVICE),
+  inqServicePath: trimmedText(DEFAULT_SERVICE),
   cmdFromInternal: z.boolean().default(false),
-  cmdFieldName: z.string().default(""),
+  cmdFieldName: trimmedText(),
 });
 
 export type INQInfo = z.infer<typeof inqInfoSchema>;

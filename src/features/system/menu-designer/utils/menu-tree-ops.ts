@@ -76,7 +76,6 @@ export function addCatalogItemToTree(
     menuType: (item.menuType as MenuType) || (isGroup ? "GROUP" : "FORM"),
     menuAction: (item.menuAction as MenuAction) || "SCREEN",
     isVisible: true,
-    orderIndex: 0,
     children: [],
   };
 
@@ -87,7 +86,7 @@ export function addCatalogItemToTree(
         ? targetIndex
         : next.length;
     next.splice(insertAt, 0, newNode);
-    return next.map((n, idx) => ({ ...n, orderIndex: idx + 1 }));
+    return next;
   }
 
   function insertIntoParent(list: MenuItem[]): MenuItem[] {
@@ -102,7 +101,7 @@ export function addCatalogItemToTree(
         nextChildren.splice(insertAt, 0, newNode);
         return {
           ...node,
-          children: nextChildren.map((c, idx) => ({ ...c, orderIndex: idx + 1 })),
+          children: nextChildren,
         };
       }
       if (node.children?.length > 0) {
@@ -151,9 +150,8 @@ export function deleteNodeFromTree(tree: MenuItem[], nodeId: string): MenuItem[]
   function removeFromList(list: MenuItem[]): MenuItem[] {
     return list
       .filter((n) => n.id !== nodeId)
-      .map((n, idx) => ({
+      .map((n) => ({
         ...n,
-        orderIndex: idx + 1,
         children: n.children?.length > 0 ? removeFromList(n.children) : [],
       }));
   }
@@ -175,7 +173,7 @@ export function ungroupFolderInTree(tree: MenuItem[], folderId: string): MenuIte
         });
       }
     }
-    return result.map((item, idx) => ({ ...item, orderIndex: idx + 1 }));
+    return result;
   }
   return ungroup(tree);
 }

@@ -37,6 +37,15 @@ export const MAX_AUTH_LEVEL = 9;
 /** A request's `authLevel` and a model's `AUTHLEVEL`: a whole number from 0 to `MAX_AUTH_LEVEL`. */
 export const authLevelSchema = z.number().int().min(0).max(MAX_AUTH_LEVEL);
 
+/**
+ * A stored auth level as a config record holds it (a model's `AUTHLEVEL`, a form's `authNumber`):
+ * missing or cleared (`""`, `null`) reads as 1. The save rules check the range.
+ */
+export const storedAuthLevelSchema = z.preprocess(
+  (v) => (v === "" || v === null ? undefined : v),
+  z.coerce.number().default(1),
+);
+
 /** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */
 export const DEFAULT_SERVICE = "default";
 

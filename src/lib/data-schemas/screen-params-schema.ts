@@ -1,3 +1,8 @@
+/**
+ * What a detached popup window receives from outside its own code: its URL (`/screen/[id]?…`) and
+ * the tab it hands back to the main shell. Both are trust boundaries, so both are parsed here.
+ */
+
 import { z } from "zod";
 import {
   CBS_INQUIRY_STEP,

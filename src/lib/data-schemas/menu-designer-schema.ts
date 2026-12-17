@@ -23,7 +23,6 @@ const baseMenuItemSchema = z.object({
     .nullish()
     .transform((v) => v ?? undefined)
     .optional(),
-  componentName: z.string().trim().optional(),
   menuType: menuTypeSchema.optional(),
   menuAction: menuActionSchema.optional(),
   isVisible: z.boolean().default(true),

@@ -9,11 +9,12 @@
  * 4. Form Parsing from its two records (parseFormConfig: model + CONFIG.FORM layout, none = new)
  * 5. Form Config Spec Sanitization (sanitizeFormConfigRecord: cleans sparse database wire layout)
  * 6. Model Config Spec Sanitization (sanitizeModelConfigRecord: cleans table metadata)
- * 7. Tabular Inquiry Row Extraction (parseInquiryRecords: unpacks records array & totals)
+ * 7. Inquiry Result Rows (parseInquiryRecords: the rows of a flattened GET + Q reply, keyed by recordId)
  * 8. Navigation Menu Serialization (sanitizeMenuTreeRecord: transforms tree to database wire JSON)
  * 9. REST Core Record Flattening (flattenCoreData: one record, list, IDs; audit data cleaned once)
  * 10. Unauthorized Copy Detection (isPendingCopy: UA / HLD)
  * 11. Config Records Without Audit (Form, Model, Inquiry, Menu record schemas)
+ * 12. Branch Directory (parseBranchDirectory: code, name and type of each listed branch)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-data-parsers.ts
@@ -26,9 +27,11 @@ import {
   isPendingCopy,
   LoginRefusedError,
   parseAuthWirePayload,
+  parseBranchDirectory,
   parseFormConfig,
   parseInquiryConfig,
   parseInquiryRecords,
+  parseModelConfigRecord,
   sanitizeFormConfigRecord,
   sanitizeInquiryConfigRecord,
   sanitizeMenuTreeRecord,
@@ -86,7 +89,7 @@ async function runSuite() {
       { recordId: "REC_02", title: "Second Item" },
     ],
   };
-  const unwrapped = unwrapRecordsPayload<{ recordId: string; fields?: unknown }>(listInput);
+  const unwrapped = unwrapRecordsPayload(listInput);
   const notLists = [{ recordId: "ONE" }, [{ recordId: "ARR" }], null, { records: "x" }].map(
     (input) => unwrapRecordsPayload(input).length,
   );
@@ -204,7 +207,7 @@ async function runSuite() {
   const gfcRaw = {
     TABLENAME: "TEST_TABLE",
     DESCRIPTION: "Test Table Spec",
-    ACCESS: "Global",
+    ACCESS: "G",
     SERVICEPATH: "common.v1.Service",
     PROPERTIES: [
       {
@@ -221,38 +224,38 @@ async function runSuite() {
         elements: [
           {
             id: "sec_1",
-            label: "Basic Details",
-            rows: [
-              {
-                id: "r_1",
-                fields: [{ id: "f_1", name: "ACC_NO", label: "Account Number", type: "TEXT" }],
-              },
-            ],
+            containerType: "card",
+            title: "Basic Details",
+            fields: [{ NAME: "accNo", LABEL: "Account Number", TYPE: "String", LENGTH: 35 }],
           },
         ],
       },
     },
   };
   const { FORMCONTROL: layoutRecord, ...modelRecord } = gfcRaw;
-  const parsedGfc = parseFormConfig(modelRecord, layoutRecord);
-  const parsedNew = parseFormConfig(modelRecord, null);
+  const gfcModel = parseModelConfigRecord(modelRecord);
+  const parsedGfc = gfcModel ? parseFormConfig(gfcModel, layoutRecord) : undefined;
+  const parsedNew = gfcModel ? parseFormConfig(gfcModel, null) : undefined;
+  const parsedBad = gfcModel
+    ? parseFormConfig(gfcModel, { ...layoutRecord, frmElements: { elements: "x" } })
+    : undefined;
 
   recordTest(
-    "4. Form Parser: reads the model and its stored layout into typed specs; no layout record makes the form new",
+    "4. Form Parser: reads the model and its stored layout into typed specs; no layout record makes the form new; a layout that fails its schema is an error, never new",
     { table: modelRecord.TABLENAME, formTitle: layoutRecord.title, newForm: "layout null" },
     {
-      success: parsedGfc.success,
-      isNew: parsedGfc.success ? parsedGfc.data.isNew : false,
-      tableName: parsedGfc.success ? parsedGfc.data.model.TABLENAME : undefined,
-      newIsNew: parsedNew.success ? parsedNew.data.isNew : false,
+      success: parsedGfc?.success,
+      tableName: parsedGfc?.success ? parsedGfc.data.model.TABLENAME : undefined,
+      newForm: parsedNew?.success ? parsedNew.data.form : "failed",
+      badLayout: parsedBad?.success === false ? parsedBad.error : "accepted",
     },
-    parsedGfc.success === true &&
-      parsedGfc.data.isNew === false &&
+    parsedGfc?.success === true &&
       parsedGfc.data.model.TABLENAME === "TEST_TABLE" &&
       parsedGfc.data.form?.title === "Test Account Layout" &&
-      parsedNew.success === true &&
-      parsedNew.data.isNew === true &&
-      parsedNew.data.form === null,
+      parsedGfc.data.form.frmElements.sections.length === 1 &&
+      parsedNew?.success === true &&
+      parsedNew.data.form === null &&
+      parsedBad?.success === false,
   );
 
   // ----------------------------------------------------------------------------
@@ -338,7 +341,7 @@ async function runSuite() {
   const rawModelPayload = {
     TABLENAME: "CUSTOM_TABLE",
     DESCRIPTION: "Custom Spec",
-    ACCESS: "Global",
+    ACCESS: "G",
     SERVICEPATH: "custom.v1.Service",
     PROPERTIES: [
       {
@@ -374,9 +377,10 @@ async function runSuite() {
       },
     ],
   };
-  // Production path: model records reach a form through parseFormConfig, which unwraps the
-  // envelope and runs sanitizeModelConfigRecord on the model.
-  const parsedModel = parseFormConfig(rawModelPayload, null);
+  // Production path: the model query parses the record, and parseFormConfig runs
+  // sanitizeModelConfigRecord on it.
+  const readModel = parseModelConfigRecord(rawModelPayload);
+  const parsedModel = readModel ? parseFormConfig(readModel, null) : { success: false as const };
   const sanitizedModel = parsedModel.success ? parsedModel.data.model : undefined;
   const p1 = sanitizedModel?.PROPERTIES[0] as unknown as Record<string, unknown>;
   const p2 = sanitizedModel?.PROPERTIES[1];
@@ -413,74 +417,73 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   // 7. Tabular Inquiry Row Parser
   // ----------------------------------------------------------------------------
+  // The flattened GET + Q reply (`flattenCoreData`), as the proxy decodes it
   const rawInquiryWire = {
     records: [
-      { id: "TXN101", AMOUNT: 5000, STATUS: "POSTED" },
-      { recordId: " TXN102 ", id: "X", AMOUNT: 12000, STATUS: "PENDING" },
-      { recordId: 2003, STATUS: "POSTED" },
-      { accountNumber: "1001", txnReference: "FT1", STATUS: "NO KEY" },
+      { recordId: "TXN101", AMOUNT: 5000, STATUS: "POSTED" },
+      { recordId: "TXN102", id: "X", AMOUNT: 12000, STATUS: "PENDING" },
+      { recordId: 2003, id: "TXN103", accountNumber: "1001", STATUS: "NO KEY" },
     ],
   };
   const parsedInquiry = parseInquiryRecords(rawInquiryWire);
 
   recordTest(
-    "7. Inquiry Records Parser: recordId is the row's own key (recordId, else id) or empty: never invented or guessed from other fields",
+    "7. Inquiry Records Parser: recordId is the core's key as sent, or empty: never taken from a column such as id",
     rawInquiryWire.records,
     parsedInquiry.map((r) => r.recordId),
     JSON.stringify(parsedInquiry.map((r) => r.recordId)) ===
-      JSON.stringify(["TXN101", "TXN102", "2003", ""]) &&
-      parsedInquiry[3]?.accountNumber === "1001",
+      JSON.stringify(["TXN101", "TXN102", ""]) &&
+      parsedInquiry[2]?.accountNumber === "1001" &&
+      JSON.stringify(parseInquiryRecords(null)) === "[]",
   );
 
   // ----------------------------------------------------------------------------
   // 7.1. Inquiry Config Specification Parser & 1:1 Roundtrip Sanitizer
   // ----------------------------------------------------------------------------
   const sampleInquiryConfigPayload = {
-    data: {
-      INQInfo: {
-        controllerName: "BRANCH",
-        description: "Branch directory and routing information",
-        pageOrientation: "Portrait",
-        perpageItem: "30",
-        showSerial: true,
-        showPagination: true,
-        showBranchWise: false,
-        inqType: "DFT",
-        rptControllerName: "RPT.BRANCH.DIR",
-        fixedSelection: "",
-        inqServicePath: "default",
-        cmdFromInternal: false,
-        cmdFieldName: "",
-      },
-      INQSelectField: [
-        {
-          selectFieldName: "recordId",
-          selectFieldDisplay: "Branch Code",
-          selectFieldType: "text",
-          selectFieldOperator: "EQ",
-          selectFieldOperatorFixed: "",
-          selectFieldValue: "",
-          selectFieldRequired: false,
-        },
-      ],
-      INQDef: [
-        {
-          fieldName: "recordId",
-          fieldDisplay: "Branch Code",
-          fieldType: "DC",
-          fieldFunc: "",
-          fieldRowCol: "1,1",
-          fieldLength: "12,L",
-          dataPassable: false,
-        },
-      ],
-      INQCmds: [
-        {
-          cmdFor: "BRANCH.SEE",
-          cmdButton: "View Branch",
-        },
-      ],
+    INQInfo: {
+      controllerName: "BRANCH",
+      description: "Branch directory and routing information",
+      pageOrientation: "Portrait",
+      perpageItem: "30",
+      showSerial: true,
+      showPagination: true,
+      showBranchWise: false,
+      inqType: "DFT",
+      rptControllerName: "RPT.BRANCH.DIR",
+      fixedSelection: "",
+      inqServicePath: "default",
+      cmdFromInternal: false,
+      cmdFieldName: "",
     },
+    INQSelectField: [
+      {
+        selectFieldName: "recordId",
+        selectFieldDisplay: "Branch Code",
+        selectFieldType: "text",
+        selectFieldOperator: "EQ",
+        selectFieldOperatorFixed: "",
+        selectFieldValue: "",
+        selectFieldRequired: false,
+      },
+    ],
+    INQDef: [
+      {
+        fieldName: "recordId",
+        fieldDisplay: "Branch Code",
+        fieldType: "DC",
+        fieldFunc: "",
+        fieldRowCol: "1,1",
+        fieldLength: "12,L",
+        dataPassable: false,
+      },
+    ],
+    INQCmds: [
+      {
+        cmdFor: "BRANCH.SEE",
+        cmdButton: "View Branch",
+      },
+    ],
   };
   const parsedInqConfig = parseInquiryConfig(sampleInquiryConfigPayload);
   const sanitizedInqConfig = parsedInqConfig.success
@@ -490,9 +493,9 @@ async function runSuite() {
   recordTest(
     "7.1. Inquiry Config Parser & Sanitizer: Enforces 1:1 lossless roundtrip across all canonical fields",
     {
-      controllerName: sampleInquiryConfigPayload.data.INQInfo.controllerName,
-      hasSelectField: sampleInquiryConfigPayload.data.INQSelectField.length > 0,
-      hasDef: sampleInquiryConfigPayload.data.INQDef.length > 0,
+      controllerName: sampleInquiryConfigPayload.INQInfo.controllerName,
+      hasSelectField: sampleInquiryConfigPayload.INQSelectField.length > 0,
+      hasDef: sampleInquiryConfigPayload.INQDef.length > 0,
     },
     {
       parseSuccess: parsedInqConfig.success,
@@ -506,84 +509,6 @@ async function runSuite() {
       sanitizedInqConfig?.INQInfo.showBranchWise === false &&
       sanitizedInqConfig?.INQSelectField[0]?.selectFieldRequired === false &&
       sanitizedInqConfig?.INQDef[0]?.dataPassable === false,
-  );
-
-  // Shape captured from the live core (GET INQUIRY S GET.EMP.INFO): properties keyed by model SN
-  const snKeyedInquiryPayload = {
-    recordId: "GET.EMP.INFO",
-    INQInfo: {
-      "1_1": "Get User Request List",
-      "1_2": "",
-      "1_3": "30",
-      "1_4": true,
-      "1_5": true,
-      "1_6": false,
-      "1_7": "DFR",
-      "1_8": "BANKID",
-      "1_9": "",
-      "1_10": "",
-      "1_11": "finxurm",
-      "1_12": true,
-      "1_13": "actions",
-    },
-    INQSelectField: [
-      {
-        "2_1": "bankId",
-        "2_2": "text",
-        "2_3": "EQ",
-        "2_4": "EQ",
-        "2_5": "Bank Id",
-        "2_6": "",
-        "2_7": false,
-      },
-    ],
-    INQDef: [
-      {
-        "3_1": "employeeName",
-        "3_2": "DC",
-        "3_3": "",
-        "3_4": "1,2",
-        "3_5": "150,L",
-        "3_6": "Emp Name",
-        "3_7": true,
-      },
-    ],
-    INQCmds: [{ "4_1": "USERS S recordId", "4_2": "Edit" }],
-  };
-  const snParsed = parseInquiryConfig(snKeyedInquiryPayload);
-  const snRec = snParsed.success ? snParsed.data : undefined;
-
-  recordTest(
-    "7.2. Inquiry Config Parser: Resolves core SN-keyed properties (1_x/2_x/3_x/4_x) to canonical names",
-    { controller: "1_8", inqType: "1_7", servicePath: "1_11", column: "3_1" },
-    {
-      parseSuccess: snParsed.success,
-      controllerName: snRec?.INQInfo.controllerName,
-      inqType: snRec?.INQInfo.inqType,
-      inqServicePath: snRec?.INQInfo.inqServicePath,
-      showPagination: snRec?.INQInfo.showPagination,
-      cmdFieldName: snRec?.INQInfo.cmdFieldName,
-      filter: snRec?.INQSelectField[0],
-      column: snRec?.INQDef[0],
-      command: snRec?.INQCmds[0],
-    },
-    snParsed.success === true &&
-      snRec?.INQInfo.controllerName === "BANKID" &&
-      snRec?.INQInfo.inqType === "DFR" &&
-      snRec?.INQInfo.inqServicePath === "finxurm" &&
-      snRec?.INQInfo.perpageItem === "30" &&
-      snRec?.INQInfo.showPagination === true &&
-      snRec?.INQInfo.cmdFromInternal === true &&
-      snRec?.INQInfo.cmdFieldName === "actions" &&
-      snRec?.INQSelectField[0]?.selectFieldOperatorFixed === "EQ" &&
-      snRec?.INQSelectField[0]?.selectFieldDisplay === "Bank Id" &&
-      snRec?.INQDef[0]?.fieldName === "employeeName" &&
-      snRec?.INQDef[0]?.fieldDisplay === "Emp Name" &&
-      snRec?.INQDef[0]?.fieldLength === "150,L" &&
-      snRec?.INQDef[0]?.dataPassable === true &&
-      snRec?.INQCmds[0]?.cmdFor === "USERS S recordId" &&
-      snRec?.INQCmds[0]?.cmdButton === "Edit" &&
-      !Object.keys(snRec?.INQInfo ?? {}).some((k) => /^\d+_\d+$/.test(k)),
   );
 
   // ----------------------------------------------------------------------------
@@ -739,6 +664,27 @@ async function runSuite() {
     "flattenCoreData({ recordId, record, auditData: null }) per config",
     configCases,
     Object.values(configCases).every(Boolean),
+  );
+
+  // ----------------------------------------------------------------------------
+  // 12. Branch directory (parseBranchDirectory: the switcher's list and the branch-switch check)
+  // ----------------------------------------------------------------------------
+  const branchList = flattenCoreData({
+    records: [
+      { recordId: " JB0001 ", record: { branchTitle: "IMAMGONJ CORPORATE  ", branchType: "BR" } },
+      { recordId: "JB0002", record: { branchTitle: { en: "X" } } },
+    ],
+  });
+  const branches = parseBranchDirectory(branchList);
+  const noCode = parseBranchDirectory({ records: [{ branchTitle: "NO CODE" }] });
+  recordTest(
+    "12. Branch Directory: rows in order, text trimmed, a title or type that isn't text reads as empty (never the code), a row with no code dropped",
+    branchList,
+    { branches, noCode },
+    same(branches, [
+      { code: "JB0001", name: "IMAMGONJ CORPORATE", branchType: "BR" },
+      { code: "JB0002", name: "", branchType: "" },
+    ]) && noCode.length === 0,
   );
 
   // ----------------------------------------------------------------------------

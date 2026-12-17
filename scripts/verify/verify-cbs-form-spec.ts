@@ -84,7 +84,7 @@ const testModel: ModelConfigRecord = {
   DESCRIPTION: "Customer Account Definition",
   PREFIX: "AC",
   SERVICEPATH: "account.service",
-  ACCESS: "BRANCH",
+  ACCESS: "B",
   SEARCHABLE: true,
   USERDEFINEID: false,
   READONLY: false,

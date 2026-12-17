@@ -1,10 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { compileFormSpec } from "@/lib/cbs-form-spec";
 import {
-  extractModelConfigRecord,
   parseFormConfig,
   parseInquiryConfig,
   parseMNU,
+  parseModelConfigRecord,
 } from "@/lib/data-parsers";
 import {
   type FormConfigRecord,
@@ -56,8 +56,7 @@ function formConfigRecordId(command: string): string {
 
 /**
  * Builds an operational form from its model and its layout (`parseFormConfig`, then
- * `compileFormSpec`). A layout the parser had to repair never runs: a dropped field could take
- * wrong input, so only the designer opens it, to repair and save it.
+ * `compileFormSpec`). A layout that fails its schema, or has no sections, never runs.
  */
 export function buildOperationalForm(
   command: string,
@@ -69,10 +68,10 @@ export function buildOperationalForm(
   if (!parsed.success) {
     throw new Error(`Form "${formId}": ${parsed.error}`);
   }
-  const { model, form, repairs } = parsed.data;
-  if (!form || repairs.length > 0) {
+  const { model, form } = parsed.data;
+  if (!form) {
     throw new Error(
-      `Form "${formId}" in CONFIG.FORM could not be read. Open it in Form Design (FC) to repair it.`,
+      `Form "${formId}" has no layout in CONFIG.FORM. Create it in Form Design (FC).`,
     );
   }
   if (!form.frmElements.sections.length) {
@@ -121,15 +120,17 @@ export const schemaQueries = {
           modelConfigPayloads.get(cleanId, { recordFunction }),
           { silent: true },
         );
-        const record = isApiSuccess(res) ? extractModelConfigRecord(res.data) : null;
-        if (!record) {
-          const message =
-            res.message || `Failed to load ${CbsControlTable.MODEL_DEFINITION} for "${cleanId}"`;
-          const notFound = isApiSuccess(res) || isApiNotFound(res);
-          throw notFound ? new ModelConfigNotFoundError(message) : new Error(message);
+        if (isApiSuccess(res) && res.data) {
+          const record = parseModelConfigRecord(res.data);
+          if (record) return record;
+          throw new Error(
+            `${CbsControlTable.MODEL_DEFINITION} "${cleanId}" is stored invalid: fix it at the core`,
+          );
         }
-        // Not schema-validated on purpose: designers must be able to open invalid records to fix them.
-        return record as ModelConfigRecord;
+        const message =
+          res.message || `Failed to load ${CbsControlTable.MODEL_DEFINITION} for "${cleanId}"`;
+        const notFound = isApiSuccess(res) || isApiNotFound(res);
+        throw notFound ? new ModelConfigNotFoundError(message) : new Error(message);
       },
     });
   },

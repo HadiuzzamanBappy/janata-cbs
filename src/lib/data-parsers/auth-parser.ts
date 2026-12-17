@@ -1,4 +1,4 @@
-import { type CurrentUser, coreLoginDataSchema, currentUserSchema } from "@/lib/data-schemas";
+import { type CurrentUser, coreLoginDataSchema } from "@/lib/data-schemas";
 import { DEFAULT_ACCESSIBILITY } from "@/types";
 
 export interface ParsedUserAuthResult {
@@ -24,7 +24,8 @@ function idleTimeoutOf(minutes: number | null | undefined): number | undefined {
  * the reply lacks a required field (the core's fault, a 502) and `LoginRefusedError` when the core
  * refuses the user. The login defaults live here only: a missing `initLogin` is `false`, a
  * missing `commandLine` is `true`, a missing name, date or role is empty, and a value the core
- * sends is kept. The login reply has no branch name: it stays empty until a
+ * sends is kept. The REST core sends neither `initLogin` nor `commandLine` yet, so today every
+ * user gets those two defaults. The login reply has no branch name: it stays empty until a
  * branch switch reads it from the core.
  */
 export function parseAuthWirePayload(data: unknown): ParsedUserAuthResult {
@@ -33,18 +34,18 @@ export function parseAuthWirePayload(data: unknown): ParsedUserAuthResult {
   if (!login.userActivity.isActive) throw new LoginRefusedError("User is inactive");
 
   const { user } = login;
-  const currUser = currentUserSchema.parse({
+  const currUser: CurrentUser = {
     userId: login.userId,
-    fullName: user.userName?.trim() ?? "",
+    fullName: user.userName ?? "",
     branchCode: user.branchCode,
     branchName: "",
-    txnDate: user.txnDate?.trim() ?? "",
+    txnDate: user.txnDate ?? "",
     userRole: user.roleId ? [user.roleId] : [],
-    accessibility: DEFAULT_ACCESSIBILITY,
+    accessibility: [...DEFAULT_ACCESSIBILITY],
     commandLine: user.commandLine ?? true,
     initLogin: user.initLogin ?? false,
     idleTimeoutMinutes: idleTimeoutOf(user.timeOutMinutes),
-  });
+  };
 
   return { currUser, token: login.jwtToken };
 }

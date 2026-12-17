@@ -48,7 +48,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
         const res = await cbs.send<unknown>(payload, { silent: true });
 
         if (isApiSuccess(res) && res.data) {
-          const raw = unwrapRecordsPayload<unknown>(res.data);
+          const raw = unwrapRecordsPayload(res.data);
           const list =
             Array.isArray(raw) && raw.length > 0 ? raw : Array.isArray(res.data) ? res.data : [];
 

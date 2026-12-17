@@ -2,137 +2,74 @@ import {
   CBS_PROPERTY_TYPE,
   type ModelConfigRecord,
   type ModelProperty,
-  PROPERTY_TYPES,
+  modelConfigRecordSchema,
   resolvePhysicalLength,
   resolvePhysicalStructure,
+  storedAuthLevelSchema,
 } from "@/lib/data-schemas";
-import { unwrapRecordsPayload } from "./core-record-parser";
-
-/* -------------------------------------------------------------------------- */
-/* Constants & Type Mappings                                                  */
-/* -------------------------------------------------------------------------- */
-
-const VALID_PROPERTY_TYPES = new Set<string>(PROPERTY_TYPES);
-
-const BOOLEAN_FLAGS = ["USERDEFINEID", "READONLY", "SEARCHABLE"] as const;
-const OPTIONAL_STRINGS = ["PREFIX", "_DEVBY", "_DEVDATE"] as const;
-
-/* -------------------------------------------------------------------------- */
-/* Inbound Wire Response Parser                                               */
-/* -------------------------------------------------------------------------- */
 
 /**
- * Normalizes and extracts the inner model config record from arbitrary CBS response envelopes.
+ * A `MODEL.DEFINITION` record from the core (the flat `data` of a `GET` + `S` reply), checked by
+ * the read schema; `null` when it fails. Every stored model passed the proxy's save or hold check,
+ * so one that fails came from outside the app and is fixed at the core.
  */
-export function extractModelConfigRecord(rawPayload: unknown): Record<string, unknown> | null {
-  if (!rawPayload || typeof rawPayload !== "object") return null;
-  const payload = rawPayload as Record<string, unknown>;
-
-  let target: Record<string, unknown> =
-    unwrapRecordsPayload(payload)[0] ?? (Array.isArray(payload) ? payload[0] : payload);
-  if (!target || typeof target !== "object") return null;
-
-  if (target.data && typeof target.data === "object" && !Array.isArray(target.data)) {
-    target = target.data as Record<string, unknown>;
-  }
-  if (target.record && typeof target.record === "object" && !Array.isArray(target.record)) {
-    target = target.record as Record<string, unknown>;
-  }
-  return target;
+export function parseModelConfigRecord(data: unknown): ModelConfigRecord | null {
+  const parsed = modelConfigRecordSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Outbound Database Serializers & Physical Column Sanitizers                 */
-/* -------------------------------------------------------------------------- */
-
 /**
- * Sanitizes a ModelProperty for MODEL.DEFINITION: enforces physical invariants and purges UI noise.
- * `PROP` is a generic column on every property: Array keeps its sanitized sub-properties,
- * every other type writes `[]`.
+ * One column as the database stores it: its type's structure and length, `MODELNAME` only on a
+ * `String` or `Number` column (upper case), and sub-columns only on an `Array` (`[]` elsewhere).
  */
-function sanitizeModelProperty(prop: ModelProperty, index?: number): ModelProperty {
-  const rawType = prop.TYPE;
-  const normType = (
-    VALID_PROPERTY_TYPES.has(rawType) ? rawType : CBS_PROPERTY_TYPE.STRING
-  ) as ModelProperty["TYPE"];
-  const normStructure = resolvePhysicalStructure(normType, prop.STRUCTURE);
-  const normLength = resolvePhysicalLength(normType, prop.LENGTH);
+function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
   const canLinkModel =
-    normType === CBS_PROPERTY_TYPE.STRING || normType === CBS_PROPERTY_TYPE.NUMBER;
-
+    prop.TYPE === CBS_PROPERTY_TYPE.STRING || prop.TYPE === CBS_PROPERTY_TYPE.NUMBER;
   return {
-    SN: String(prop.SN || (index !== undefined ? index + 1 : "")).trim(),
-    NAME: String(prop.NAME || "").trim(),
-    TYPE: normType,
-    STRUCTURE: normStructure,
-    LENGTH: normLength,
-    REQUIRED: Boolean(prop.REQUIRED),
-    MODELNAME: canLinkModel
-      ? String(prop.MODELNAME || "")
-          .trim()
-          .toUpperCase()
-      : "",
+    SN: prop.SN,
+    NAME: prop.NAME.trim(),
+    TYPE: prop.TYPE,
+    STRUCTURE: resolvePhysicalStructure(prop.TYPE, prop.STRUCTURE),
+    LENGTH: resolvePhysicalLength(prop.TYPE, prop.LENGTH),
+    REQUIRED: prop.REQUIRED,
+    MODELNAME: canLinkModel ? prop.MODELNAME.trim().toUpperCase() : "",
     PROP:
-      normType === CBS_PROPERTY_TYPE.ARRAY && Array.isArray(prop.PROP)
-        ? prop.PROP.map((sub, sIdx) => sanitizeModelProperty(sub, sIdx))
+      prop.TYPE === CBS_PROPERTY_TYPE.ARRAY
+        ? (prop.PROP ?? []).map((sub) => sanitizeModelProperty(sub))
         : [],
   };
 }
 
 /**
- * Sanitizes a ModelConfigRecord for sparse persistence.
+ * The designer's model as the core stores it, for a save, a hold, the preview and the JSON tab:
+ * typed text trimmed, every key written (empty values too), and every column cleaned. A cleared
+ * auth level is the designer's `""` and reads as `DEFAULT_AUTH_LEVEL`. `auditData` is kept: it
+ * carries `recCurrNumber`, the version the core checks on a save.
  */
-export function sanitizeModelConfigRecord(record: Partial<ModelConfigRecord>): ModelConfigRecord {
-  const rawAccess = String(record.ACCESS || "G")
-    .trim()
-    .toUpperCase();
-  // The designer passes raw form state, where a cleared Number input is "".
-  const rawAuthLevel: unknown = record.AUTHLEVEL;
-  const result: Partial<ModelConfigRecord> = {
-    TABLENAME: String(record.TABLENAME || "").trim(),
-    DESCRIPTION: String(record.DESCRIPTION || record.TABLENAME || "").trim(),
-    ACCESS: rawAccess.startsWith("B") ? "B" : "G",
-    SERVICEPATH: String(record.SERVICEPATH || "").trim(),
-    AUTHLEVEL: rawAuthLevel === "" || rawAuthLevel == null ? 1 : Number(rawAuthLevel),
+export function sanitizeModelConfigRecord(record: ModelConfigRecord): ModelConfigRecord {
+  const { IDDEF } = record;
+  return {
+    _DEVBY: record._DEVBY,
+    _DEVDATE: record._DEVDATE,
+    DESCRIPTION: record.DESCRIPTION.trim(),
+    PREFIX: record.PREFIX.trim(),
+    TABLENAME: record.TABLENAME.trim(),
+    USERDEFINEID: record.USERDEFINEID,
+    ACCESS: record.ACCESS,
+    READONLY: record.READONLY,
+    SEARCHABLE: record.SEARCHABLE,
+    ASSOCIATES: record.ASSOCIATES,
+    AUTHLEVEL: storedAuthLevelSchema.parse(record.AUTHLEVEL),
+    SERVICEPATH: record.SERVICEPATH.trim(),
+    IDDEF: {
+      IDPREFIX: IDDEF.IDPREFIX.trim(),
+      // The core stores 0 for no sequence length
+      SEQUENCELENGTH: IDDEF.SEQUENCELENGTH || "",
+      SEQUENCERESET: IDDEF.SEQUENCERESET,
+      SEQRESETPERIOD: IDDEF.SEQRESETPERIOD,
+      IDPATTERN: IDDEF.IDPATTERN.trim(),
+    },
+    PROPERTIES: record.PROPERTIES.map((prop) => sanitizeModelProperty(prop)),
+    ...(record.auditData ? { auditData: record.auditData } : {}),
   };
-
-  for (const key of OPTIONAL_STRINGS) {
-    const val = record[key]?.trim();
-    if (val) result[key] = val;
-  }
-  for (const flag of BOOLEAN_FLAGS) {
-    if (record[flag]) result[flag] = true;
-  }
-
-  if (Array.isArray(record.ASSOCIATES) && record.ASSOCIATES.length > 0) {
-    const cleanAssoc = record.ASSOCIATES.map((a) => String(a || "").trim()).filter(Boolean);
-    if (cleanAssoc.length > 0) result.ASSOCIATES = cleanAssoc;
-  }
-
-  if (record.IDDEF) {
-    const { IDPREFIX, SEQUENCELENGTH, SEQUENCERESET, SEQRESETPERIOD, IDPATTERN } = record.IDDEF;
-    if (
-      IDPREFIX?.trim() ||
-      SEQUENCELENGTH ||
-      SEQUENCERESET ||
-      SEQRESETPERIOD?.trim() ||
-      IDPATTERN?.trim()
-    ) {
-      result.IDDEF = {
-        IDPREFIX: String(IDPREFIX || "").trim(),
-        SEQUENCELENGTH: SEQUENCELENGTH || "",
-        SEQUENCERESET: Boolean(SEQUENCERESET),
-        SEQRESETPERIOD:
-          (String(SEQRESETPERIOD || "")
-            .trim()
-            .toUpperCase() as "D" | "M" | "Y") || "",
-        IDPATTERN: String(IDPATTERN || "").trim(),
-      };
-    }
-  }
-
-  result.PROPERTIES = (record.PROPERTIES || []).map((p, i) => sanitizeModelProperty(p, i));
-  if (record.auditData) result.auditData = record.auditData;
-
-  return result as ModelConfigRecord;
 }

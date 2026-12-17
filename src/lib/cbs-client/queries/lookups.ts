@@ -1,7 +1,11 @@
 import { queryOptions } from "@tanstack/react-query";
 import { clientConfig } from "@/lib/core-config";
 import { logger } from "@/lib/core-logger";
-import { parseBranchDirectory, unwrapRecordsPayload } from "@/lib/data-parsers";
+import {
+  type BranchDirectoryItem,
+  parseBranchDirectory,
+  unwrapRecordsPayload,
+} from "@/lib/data-parsers";
 import {
   type ControlCommand,
   isApiSuccess,
@@ -29,12 +33,6 @@ function warnIfCutOff<T>(rows: T[], table: string): T[] {
   return rows;
 }
 
-export interface BranchDirectoryItem {
-  code: string;
-  name: string;
-  type: string;
-}
-
 /**
  * Tier: Master Reference Directories & Form Dropdown Lookups (`BRANCH`, `SC.LOOKUP`, etc.).
  */
@@ -53,13 +51,7 @@ export const lookupQueries = {
         if (records.length === 0) {
           throw new Error("No branch records found from core banking service");
         }
-
-        return records.map(({ code, name, branchType }) => {
-          const isCentral =
-            code === clientConfig.centralBranch ||
-            code.replace(/\D/g, "") === clientConfig.centralBranch.replace(/\D/g, "");
-          return { code, name, type: isCentral ? "Head Office" : branchType || "General" };
-        });
+        return records;
       },
     }),
 

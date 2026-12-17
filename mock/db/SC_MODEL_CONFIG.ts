@@ -247,7 +247,6 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
     PROPERTIES: [
       {
         NAME: "itemArray",
-        LABEL: "Item Array",
         TYPE: "Array",
         LENGTH: 1,
         STRUCTURE: "M",
@@ -1088,19 +1087,6 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
-      },
-    ],
-    PREDIFINEID: false,
-    VIEWDEF: [
-      {
-        VIEWNAME: "USER.MGT.BANKID",
-        DESCRIPTION: "USER.MGT.BANKID",
-        FIELDS: [
-          {
-            TABLENAME: "USER.MGT",
-            FIELDNAME: "empBankId",
-          },
-        ],
       },
     ],
     auditData: {

@@ -1,10 +1,9 @@
 /**
  * `MODEL.DEFINITION`: the table behind a screen (its name, columns and record IDs), plus the
  * column rules every form inherits. The read schema fills in defaults and still needs a table
- * name, description, table type, service path and a name on every column. It keeps keys it doesn't
- * know: the core's models carry more than this app edits (`VIEWDEF`, `IDROUTINE`, `PREDIFINEID`…),
- * and a save sends the whole record, so dropping them would delete them at the core. The save rules
- * are in `model-config-save-schema.ts`.
+ * name, description, table type (G or B), service path and a name on every column. Keys it
+ * doesn't know are dropped: the REST core's models hold only these, and a save writes every one
+ * of them (`sanitizeModelConfigRecord`). The save rules are in `model-config-save-schema.ts`.
  */
 
 import { z } from "zod";
@@ -82,7 +81,7 @@ export function resolvePhysicalStructure(
 }
 
 /** One column, without nested columns. The form field schema builds on it. */
-export const baseFieldSchema = z.looseObject({
+export const baseFieldSchema = z.object({
   SN: z.coerce.string().default(""),
   NAME: z
     .string()
@@ -141,14 +140,15 @@ const idDefSchema = z.object({
 });
 
 /** A `MODEL.DEFINITION` record: one table and its columns. */
-export const modelConfigRecordSchema = z.looseObject({
+export const modelConfigRecordSchema = z.object({
   _DEVBY: z.string().default(""),
   _DEVDATE: z.string().default(""),
   DESCRIPTION: z.string().min(1, "Description is required"),
   PREFIX: z.string().default(""),
   TABLENAME: z.string().min(1, "Table Name is required"),
   USERDEFINEID: z.boolean().default(false),
-  ACCESS: z.string().min(1, "Table Type (Global / Branch) is required"),
+  /** Global (`G`) or one row set per branch (`B`). */
+  ACCESS: z.enum(["G", "B"], "Table Type must be G (Global) or B (Branch)."),
   READONLY: z.boolean().default(false),
   SEARCHABLE: z.boolean().default(false),
   ASSOCIATES: z.array(z.string()).default([]),

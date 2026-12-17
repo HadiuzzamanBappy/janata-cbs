@@ -23,11 +23,11 @@ const requiredLoginText = (message: string) => z.string({ error: message }).trim
 export const coreLoginDataSchema = z.object({
   userId: requiredLoginText("The core's login reply has no userId"),
   user: z.object({
-    userName: z.string().nullish(),
+    userName: z.string().trim().nullish(),
     branchCode: requiredLoginText("The core's login reply has no branchCode"),
-    roleId: z.string().nullish(),
+    roleId: z.string().trim().nullish(),
     timeOutMinutes: z.number().nullish(),
-    txnDate: z.string().nullish(),
+    txnDate: z.string().trim().nullish(),
     initLogin: z.boolean().nullish(),
     commandLine: z.boolean().nullish(),
   }),

@@ -16,7 +16,6 @@ import {
 } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { reopenFunction } from "@/lib/cbs-record";
-import { logger } from "@/lib/core-logger";
 import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
 import type { CbsOpenFunction } from "@/types";
 import { readFormRecords } from "./fc-record-read";
@@ -135,25 +134,14 @@ export function useFormConfig(tabId?: string) {
     async (cleanId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       const read = await readFormRecords(queryClient, cleanId, recordFunction);
       if (!read.ok) return { result: "failed", message: read.message };
-      const { model, form, isNew, repairs } = read.parsed;
+      const { model, form } = read.parsed;
       setTargetModelRecord(model);
       setRawRecord(read.layout);
       setValidationErrors([]);
-      if (!form) {
-        if (isNew) return { result: "missing" };
-        return { result: "failed", message: `Stored layout for #${cleanId} could not be parsed.` };
-      }
+      if (!form) return { result: "missing" };
       hydrate(form);
       setSelectedSectionId(null);
       setSelectedFieldId(null);
-      if (repairs.length > 0) {
-        logger.warn(`Stored layout #${cleanId} opened with invalid parts dropped`, { repairs });
-        toast.add({
-          title: "Stored Layout Repaired",
-          description: `${repairs.length} invalid part${repairs.length > 1 ? "s were" : " was"} dropped from #${cleanId}. Review the layout and save to store the repaired version.`,
-          type: "warning",
-        });
-      }
       return { result: "found" };
     },
     [hydrate, queryClient],

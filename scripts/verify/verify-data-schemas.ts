@@ -123,7 +123,7 @@ async function runSuite() {
   const sampleModel = {
     TABLENAME: "TEST_TABLE",
     DESCRIPTION: "Test Table Specification",
-    ACCESS: "Global",
+    ACCESS: "G",
     SERVICEPATH: "common.v1.TestService",
     PROPERTIES: [
       {
@@ -182,30 +182,29 @@ async function runSuite() {
     .error?.issues.map((i) => i.path.join("."));
   const expectedSaveIssues = [
     "TABLENAME",
-    "ACCESS",
     "SERVICEPATH",
     "AUTHLEVEL",
     "IDDEF.SEQUENCELENGTH",
     "PROPERTIES.0.LENGTH",
   ];
-  const cleanSave = modelConfigSaveSchema.safeParse({
-    ...sampleModel,
-    ACCESS: "G",
-    SERVICEPATH: "finxurm",
-  });
+  const cleanSave = modelConfigSaveSchema.safeParse({ ...sampleModel, SERVICEPATH: "finxurm" });
   const emptySave = modelConfigSaveSchema.safeParse({
     ...sampleModel,
-    ACCESS: "G",
     SERVICEPATH: "default",
     PROPERTIES: [],
   });
+  // The table type is G or B on every read, so a hold can't park another value either
+  const accessRead = modelConfigRecordSchema
+    .safeParse({ ...sampleModel, ACCESS: "Global" })
+    .error?.issues.map((i) => i.path.join("."));
   recordTest(
-    "4b. Model Save Schema: uppercase table, G/B, service name, auth level 0-9, numeric sequence, positive length, ≥1 property",
-    { readSampleAccess: sampleModel.ACCESS, readSampleService: sampleModel.SERVICEPATH },
-    { saveIssues, cleanSave: cleanSave.success, emptySave: emptySave.success },
+    "4b. Model Save Schema: uppercase table, service name, auth level 0-9, numeric sequence, positive length, ≥1 property; the read schema takes only G or B",
+    { readSampleService: sampleModel.SERVICEPATH, readAccess: "Global" },
+    { saveIssues, cleanSave: cleanSave.success, emptySave: emptySave.success, accessRead },
     JSON.stringify(saveIssues) === JSON.stringify(expectedSaveIssues) &&
       cleanSave.success &&
-      !emptySave.success,
+      !emptySave.success &&
+      JSON.stringify(accessRead) === JSON.stringify(["ACCESS"]),
   );
 
   // 4c. Property rules are save rules; reads and drafts stay lenient. MODELNAME on Number is valid
@@ -342,9 +341,13 @@ async function runSuite() {
     coreDown: (await modelSave(savedModel, liveDown))?.status,
     newRecord: (await modelSave(shrunk, liveOk, "N"))?.status,
     hold: (await modelSave(shrunk, liveOk, "H"))?.status ?? "not checked",
+    storedInvalid: (
+      await modelSave(savedModel, { ...liveOk, data: { ...savedModel, ACCESS: "X" } })
+    )?.status,
+    emptyReply: (await modelSave(shrunk, { ...liveOk, data: null }))?.status ?? "allowed",
   };
   recordTest(
-    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M), and any save it can't check, reading the live model with GET + S; a hold (H) is not checked",
+    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M), and any save it can't check (core down, or a stored model that fails its schema), reading the live model with GET + S; an empty reply is a new model; a hold (H) is not checked",
     { saved: "BRANCH: code(String 10), lines[txt], flag" },
     { ...savedCases, proxyCases, guardReads: [...new Set(guardReads)] },
     savedCases.unchanged.length === 0 &&
@@ -356,6 +359,8 @@ async function runSuite() {
       proxyCases.coreDown === 503 &&
       proxyCases.newRecord === 409 &&
       proxyCases.hold === "not checked" &&
+      proxyCases.storedInvalid === 503 &&
+      proxyCases.emptyReply === "allowed" &&
       guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_DEFINITION}`),
   );
 

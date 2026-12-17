@@ -44,8 +44,15 @@ export function isOperandAllowed(type: InquiryFieldType, operand: SelectionOpera
 /** Filter and column names the core accepts: letters, digits, `_` and `.` (e.g. `auditData.recStatus`). */
 export const INQUIRY_FIELD_NAME_PATTERN = /^[A-Za-z0-9_.]+$/;
 
-/** A text setting, trimmed once here so no reader trims it again; missing = `fallback`. */
-const trimmedText = (fallback = "") => z.string().trim().default(fallback);
+/**
+ * A text setting, trimmed once here so no reader trims it again; missing or blank = `fallback`, so
+ * a stored record, a designer draft and the proxy read a cleared setting the same way.
+ */
+const trimmedText = (fallback = "") =>
+  z
+    .string()
+    .default("")
+    .transform((text) => text.trim() || fallback);
 
 const inqSelectFieldSchema = z.object({
   selectFieldName: trimmedText(),

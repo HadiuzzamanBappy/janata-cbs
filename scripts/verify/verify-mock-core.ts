@@ -60,7 +60,9 @@ async function runSuite() {
   const { mockCore } = await import("@mock/core");
   const { resolveTable } = await import("@mock/core/database-router");
   const { SC_USER } = await import("@mock/db");
-  const { parseAuthWirePayload, parseFormConfig, parseMNU } = await import("@/lib/data-parsers");
+  const { parseAuthWirePayload, parseFormConfig, parseMNU, parseModelConfigRecord } = await import(
+    "@/lib/data-parsers"
+  );
   const { dispatch } = await import("@/lib/infra-core");
   const { CbsControlTable, CbsCorePath } = await import("@/types");
 
@@ -325,7 +327,10 @@ async function runSuite() {
   const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), "mock-token");
   const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), "mock-token");
   const parsedMenu = parseMNU(menu.data);
-  const parsedForm = parseFormConfig(model.data, form.data);
+  const accountModel = parseModelConfigRecord(model.data);
+  const parsedForm = accountModel
+    ? parseFormConfig(accountModel, form.data)
+    : { success: false as const, error: "model fails its schema" };
   recordTest(
     "9. Through dispatch the replies come back flat: the menu tree (its `menuTree` nodes, not the record) and the ACCOUNT form parse; a microservice's request is answered offline too",
     "dispatch GET S MENU.TREE · MODEL.DEFINITION + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
@@ -333,7 +338,7 @@ async function runSuite() {
       menu: parsedMenu.success
         ? parsedMenu.data.map((node) => [node.label, node.children.length])
         : parsedMenu.error,
-      form: parsedForm.success ? { isNew: parsedForm.data.isNew } : parsedForm.error,
+      form: parsedForm.success ? { layout: parsedForm.data.form !== null } : parsedForm.error,
       viaService: [
         viaService.status,
         (viaService.data as Record<string, unknown> | null)?.recordId,
@@ -343,7 +348,7 @@ async function runSuite() {
       parsedMenu.data[0]?.label === "Operational" &&
       parsedMenu.data[0].children.length > 0 &&
       parsedForm.success &&
-      !parsedForm.data.isNew &&
+      parsedForm.data.form !== null &&
       viaService.status === "SUCCESS" &&
       (viaService.data as Record<string, unknown>).recordId === "AC1001" &&
       "accountTitle" in (viaService.data as object),

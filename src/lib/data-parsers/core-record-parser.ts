@@ -3,6 +3,7 @@ import {
   coreRecordDataSchema,
   coreRecordIdsDataSchema,
   coreRecordListDataSchema,
+  type InquiryRow,
 } from "@/lib/data-schemas";
 import { CbsRecordStatus } from "@/types";
 
@@ -27,11 +28,12 @@ function cleanAuditData(audit: unknown): FieldMap | undefined {
 }
 
 /**
- * One core record in the flat shape every parser and screen reads. Audit data is read beside
- * `record`, then inside it, until a core sample shows which one the core uses.
+ * One core record in the flat shape every parser and screen reads; the core's `recordId` wins
+ * over a field of the same name. Audit data is read beside `record`, then inside it, until a core
+ * reply that carries audit data shows which one the core uses.
  */
 function flattenRecord({ recordId, record, auditData }: CoreRecordData): FieldMap {
-  const { auditData: nestedAudit, ...fields } = record;
+  const { recordId: _fieldId, auditData: nestedAudit, ...fields } = record;
   const audit = cleanAuditData(auditData) ?? cleanAuditData(nestedAudit);
   return { recordId, ...fields, ...(audit ? { auditData: audit } : {}) };
 }
@@ -53,10 +55,24 @@ export function flattenCoreData(data: unknown): unknown {
   return data;
 }
 
-/** The records of a flattened list reply (`{ records: [...] }`); `[]` for anything else. */
-export function unwrapRecordsPayload<T = unknown>(data: unknown): T[] {
+/** The records of a flattened list reply (`{ records: [...] }`), plain objects only; `[]` for anything else. */
+export function unwrapRecordsPayload(data: unknown): FieldMap[] {
   const records = asFieldMap(data)?.records;
-  return Array.isArray(records) ? (records as T[]) : [];
+  return Array.isArray(records)
+    ? records.filter((item): item is FieldMap => asFieldMap(item) !== undefined)
+    : [];
+}
+
+/**
+ * The rows of a flattened inquiry search (`GET` + `Q`) reply, keyed by the core's `recordId` (the
+ * key a row button's `@ID` opens), or "" when a row has none: a key is never taken from a column.
+ * Runs once, in the BFF proxy; clients receive the rows and only validate them.
+ */
+export function parseInquiryRecords(data: unknown): InquiryRow[] {
+  return unwrapRecordsPayload(data).map((row) => ({
+    ...row,
+    recordId: typeof row.recordId === "string" ? row.recordId : "",
+  }));
 }
 
 /** The maker (`auditData.recInputter`) of a flat record; undefined when none is recorded. */

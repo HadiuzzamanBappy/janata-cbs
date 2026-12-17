@@ -72,7 +72,6 @@ export function addCatalogItemToTree(
     menuId: numericMenuId || undefined,
     label: item.label,
     command: item.command?.trim().toUpperCase() || undefined,
-    componentName: item.command ? item.command.replace(/\./g, "_") : undefined,
     menuType: (item.menuType as MenuType) || (isGroup ? "GROUP" : "FORM"),
     menuAction: (item.menuAction as MenuAction) || "SCREEN",
     isVisible: true,

@@ -4,7 +4,7 @@ import {
   isRecordMaker,
   isReverseRequest,
 } from "@/lib/cbs-access";
-import { extractModelConfigRecord, extractRecordInputter } from "@/lib/data-parsers";
+import { extractRecordInputter, parseModelConfigRecord } from "@/lib/data-parsers";
 import {
   type ApiResponse,
   type CoreEnvelope,
@@ -100,8 +100,9 @@ export async function verifyFourEyes(
 /**
  * A save (`PUT` + `N` / `U` / `M`) to MODEL.DEFINITION must keep the saved model's table and columns
  * (`savedModelIssues`), read with `GET` + `S`. A hold is not checked: it parks work in progress.
- * A model the core doesn't have yet is new and has nothing to keep; any other read failure
- * refuses the save, because the rules couldn't be checked.
+ * A model the core doesn't have yet (not found, or an empty reply) is new and has nothing to keep;
+ * a read failure or a saved model that fails its schema refuses the save, because the rules
+ * couldn't be checked.
  */
 export async function verifySavedModel(
   request: CoreEnvelope,
@@ -125,8 +126,14 @@ export async function verifySavedModel(
       message: `Cannot save #${request.recordId}: the saved model could not be loaded to check its columns.`,
     };
   }
-  const saved = extractModelConfigRecord(res.data) as ModelConfigRecord | null;
-  if (!saved?.TABLENAME) return null;
+  if (!res.data) return null;
+  const saved = parseModelConfigRecord(res.data);
+  if (!saved) {
+    return {
+      status: 503,
+      message: `Cannot save #${request.recordId}: the saved model fails its schema, so its columns can't be checked.`,
+    };
+  }
 
   const issues = savedModelIssues(request.data as ModelConfigRecord, saved);
   if (issues.length === 0) return null;

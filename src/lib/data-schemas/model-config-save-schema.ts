@@ -18,7 +18,6 @@ import {
 } from "./model-config-schema";
 
 const TABLE_NAME_PATTERN = /^[A-Z][A-Z0-9_.]*$/;
-const MODEL_ACCESS_CODES: readonly string[] = ["G", "B"];
 const MODEL_NAME_PATTERN = /^[A-Z0-9_.]+$/;
 
 const isPositiveInteger = (v: unknown): boolean => Number.isInteger(Number(v)) && Number(v) > 0;
@@ -114,9 +113,6 @@ export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, 
       "Table Name must be uppercase letters, digits, dots or underscores (e.g. ACCOUNT, USER.MGT).",
     );
   }
-  if (!MODEL_ACCESS_CODES.includes(data.ACCESS)) {
-    issue(["ACCESS"], "Table Type must be G (Global) or B (Branch).");
-  }
   if (!SERVICE_NAME_PATTERN.test(data.SERVICEPATH)) {
     issue(
       ["SERVICEPATH"],
@@ -156,7 +152,7 @@ function physicalColumn(prop: ModelProperty) {
     structure: resolvePhysicalStructure(prop.TYPE, prop.STRUCTURE),
     length: resolvePhysicalLength(prop.TYPE, prop.LENGTH),
     modelName: canLinkModel(prop.TYPE) ? upper(prop.MODELNAME) : "",
-    required: Boolean(prop.REQUIRED),
+    required: prop.REQUIRED,
   };
 }
 
@@ -169,8 +165,7 @@ function checkSavedColumns(
 ): void {
   const byName = new Map(next.map((prop, idx) => [upper(prop.NAME), idx]));
   for (const old of saved) {
-    const name = String(old.NAME ?? "").trim();
-    if (!name) continue;
+    const name = old.NAME;
     const idx = byName.get(upper(name));
     if (idx === undefined) {
       issues.push({
@@ -235,10 +230,9 @@ export function savedModelIssues(
   if (upper(next.PREFIX) !== upper(saved.PREFIX)) {
     issues.push({
       path: ["PREFIX"],
-      message: `Table Prefix can't change once created (saved as "${saved.PREFIX ?? ""}").`,
+      message: `Table Prefix can't change once created (saved as "${saved.PREFIX}").`,
     });
   }
-  // `saved` still arrives unparsed (D9), so its keys are guarded
-  checkSavedColumns(next.PROPERTIES, saved.PROPERTIES ?? [], ["PROPERTIES"], issues);
+  checkSavedColumns(next.PROPERTIES, saved.PROPERTIES, ["PROPERTIES"], issues);
   return issues;
 }

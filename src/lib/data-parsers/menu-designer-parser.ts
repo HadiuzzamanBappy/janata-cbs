@@ -1,205 +1,87 @@
 import {
-  type MenuAction,
+  isMenuFolderNode,
   type MenuItem,
   type MenuTreeRecord,
   type MenuType,
   menuTreeRecordSchema,
-  menuTypeSchema,
 } from "@/lib/data-schemas";
-import { unwrapRecordsPayload } from "./core-record-parser";
 
-/* ========================================================================== */
-/* 0. NAVIGATION MENU TREE PARSER (Sidebar Navigation)                        */
-/* ========================================================================== */
+type MenuTreeRead = { success: true; data: MenuTreeRecord } | { success: false; error: string };
 
-interface RawMenuNode {
-  id?: string | number;
-  menuId?: string | number;
-  label?: string;
-  command?: string;
-  componentName?: string;
-  menuType?: MenuType;
-  menuAction?: MenuAction;
-  children?: RawMenuNode[];
-  items?: RawMenuNode[];
-  isVisible?: boolean;
-  [key: string]: unknown;
-}
-
-function normalizeNode(raw: RawMenuNode, idx: number, parentKey = "m"): MenuItem {
-  const id = String(raw.id ?? raw.menuId ?? `${parentKey}-${idx}`);
-  const rawChildren = raw.children ?? raw.items;
-  const children: MenuItem[] =
-    Array.isArray(rawChildren) && rawChildren.length > 0
-      ? rawChildren.map((c, i) => normalizeNode(c, i, id))
-      : [];
-
-  const trimmedCmd = raw.command ? String(raw.command).trim().toUpperCase() : "";
-  const inferredType: MenuType | undefined = trimmedCmd.startsWith("INQ")
-    ? "INQUIRY"
-    : children.length > 0
-      ? "GROUP"
-      : trimmedCmd
-        ? "FORM"
-        : undefined;
-
-  const menuType =
-    menuTypeSchema.safeParse(String(raw.menuType ?? "").toUpperCase()).data ?? inferredType;
-  const menuAction = String(raw.menuAction ?? "").toUpperCase() === "POPUP" ? "POPUP" : "SCREEN";
-  const label = String(raw.label ?? id).trim();
-  const command = trimmedCmd || undefined;
-
+/**
+ * A `MENU.TREE` record from the core (the flat `data` of a `GET` reply), checked by the read
+ * schema. Every stored tree passed the proxy's save or hold check, so one that fails came from
+ * outside the app and is fixed at the core.
+ */
+export function parseMenuTreeRecord(data: unknown): MenuTreeRead {
+  const parsed = menuTreeRecordSchema.safeParse(data);
+  if (parsed.success) return { success: true, data: parsed.data };
+  const [issue] = parsed.error.issues;
   return {
-    id,
-    menuId: raw.menuId,
-    label,
-    command,
-    componentName: raw.componentName || (command ? command.replace(/\./g, "_") : undefined),
-    menuType,
-    menuAction,
-    isVisible: raw.isVisible !== false,
-    children,
+    success: false,
+    error: `The menu tree fails its schema at ${issue.path.join(".") || "the record"}: ${issue.message}`,
   };
 }
 
 /**
- * Navigation tree parser used by the menu service and sidebar. Reads the `menuTree` of the flat
- * MENU.TREE record (`GET` + `S`, `MENU.ONE`).
+ * A menu item's type, for its icon: the stored one, else `GROUP` for a folder, `INQUIRY` for an
+ * `INQ …` command, else `FORM`. The REST core's stored items carry none.
  */
+function menuTypeOf(item: MenuItem): MenuType {
+  if (item.menuType) return item.menuType;
+  if (isMenuFolderNode(item)) return "GROUP";
+  return item.command?.toUpperCase().startsWith("INQ") ? "INQUIRY" : "FORM";
+}
+
+/** The items the sidebar shows: a hidden item (and all it holds) is dropped at every level. */
+function visibleItems(items: MenuItem[]): MenuItem[] {
+  return items
+    .filter((item) => item.isVisible)
+    .map((item) => ({
+      ...item,
+      menuType: menuTypeOf(item),
+      children: visibleItems(item.children),
+    }));
+}
+
+/** The sidebar's items from the active tree (`GET` + `S` on `MENU.ONE`), each with its type. */
 export function parseMNU(
-  rawPayload: unknown,
+  data: unknown,
 ): { success: true; data: MenuItem[] } | { success: false; error: string } {
-  if (!rawPayload) return { success: true, data: [] };
-
-  try {
-    const payload: unknown = rawPayload;
-    const tree = (payload as { menuTree?: unknown }).menuTree;
-    const list = Array.isArray(tree) ? tree : unwrapRecordsPayload(payload);
-    const nodes = (
-      Array.isArray(list) && list.length > 0
-        ? list
-        : Array.isArray(payload)
-          ? payload
-          : typeof payload === "object" && payload
-            ? [payload]
-            : []
-    ) as RawMenuNode[];
-
-    const data = nodes
-      .filter((node) => Boolean(node) && typeof node === "object" && node.isVisible !== false)
-      .map((node, i) => normalizeNode(node, i));
-
-    return { success: true, data };
-  } catch (err) {
-    return {
-      success: false,
-      error: `Failed to parse navigation menu: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
+  const tree = parseMenuTreeRecord(data);
+  return tree.success ? { success: true, data: visibleItems(tree.data.menuTree) } : tree;
 }
 
-/* ========================================================================== */
-/* 1. MENU TREE PARSERS (Table: SC_MENU_TREE)                                 */
-/* ========================================================================== */
-
 /**
- * Parses inbound JSON payload into a strictly validated MenuTreeRecord.
+ * One item for the wire: text trimmed, its type written, and an action only on a screen (a folder
+ * opens nothing). A folder keeps an empty command, as the core stores it.
  */
-export function parseMenuTreeRecord(
-  rawPayload: unknown,
-): { success: true; data: MenuTreeRecord } | { success: false; error: string } {
-  if (!rawPayload || typeof rawPayload !== "object") {
-    return { success: false, error: "Menu tree payload is invalid" };
-  }
-
-  const payload = rawPayload as Record<string, unknown>;
-  const target =
-    payload &&
-    typeof payload === "object" &&
-    !("treeDescription" in payload || "menuTree" in payload)
-      ? (unwrapRecordsPayload(payload)[0] ?? (Array.isArray(payload) ? payload[0] : payload))
-      : payload;
-
-  if (!target || typeof target !== "object") {
-    return { success: false, error: "Menu tree payload is empty or invalid" };
-  }
-
-  const rawObj = target as Record<string, unknown>;
-  const recordId =
-    typeof rawObj.recordId === "string" && rawObj.recordId.trim()
-      ? rawObj.recordId.trim().toUpperCase()
-      : undefined;
-
-  const normalized = {
-    ...rawObj,
-    recordId,
+function sanitizeMenuTreeNode(node: MenuItem): MenuItem {
+  const item: MenuItem = {
+    ...node,
+    command: node.command?.trim() ?? "",
+    children: node.children.map((child) => sanitizeMenuTreeNode(child)),
   };
-
-  const res = menuTreeRecordSchema.safeParse(normalized);
-  return res.success
-    ? { success: true, data: res.data }
-    : { success: false, error: `MenuTree validation failed: ${res.error.message}` };
-}
-
-/* ========================================================================== */
-/* 2. MENU TREE SANITIZATION & SERIALIZATION (Table: SC_MENU_TREE)            */
-/* ========================================================================== */
-
-/**
- * Sanitizes an individual menu item node recursively for wire persistence:
- * - Trims label and command strings
- * - Normalizes menuType (GROUP for folder nodes with children, INQUIRY/FORM for leaves)
- * - Recursively purges empty/transient UI properties from children
- */
-function sanitizeMenuTreeNode(node: MenuItem, idx: number): MenuItem {
-  const label = node.label.trim();
-  const children = Array.isArray(node.children)
-    ? node.children
-        .filter((child): child is MenuItem => Boolean(child) && typeof child === "object")
-        .map((child, childIdx) => sanitizeMenuTreeNode(child, childIdx))
-    : [];
-
-  const isFolder = children.length > 0;
-  const rawCmd = typeof node.command === "string" ? node.command.trim() : "";
-  const command = isFolder ? rawCmd || "" : rawCmd || undefined;
-
-  const inferredType: MenuType | undefined = isFolder
-    ? (node.menuType ?? undefined)
-    : (node.menuType ?? (rawCmd.toUpperCase().startsWith("INQ") ? "INQUIRY" : "FORM"));
-
-  const menuAction = isFolder ? undefined : node.menuAction === "POPUP" ? "POPUP" : "SCREEN";
-
+  const isFolder = isMenuFolderNode(item);
   return {
-    id: String(node.id || `node-${idx + 1}`),
+    id: node.id,
     menuId: node.menuId,
-    label,
-    command,
-    componentName: node.componentName?.trim() || undefined,
-    menuType: node.menuType ?? inferredType,
-    menuAction,
-    isVisible: node.isVisible !== false,
-    children,
+    label: node.label.trim(),
+    command: item.command,
+    menuType: menuTypeOf(item),
+    menuAction: isFolder ? undefined : (node.menuAction ?? "SCREEN"),
+    isVisible: node.isVisible,
+    children: item.children,
   };
 }
 
-/**
- * Sanitizes internal MenuTreeRecord for database storage or wire transmission.
- * Ensures consistent trimmed strings, sequential 1-based node order, and schema conformity.
- */
+/** The designer's tree as the core stores it, for a save, a hold and the JSON tab. */
 export function sanitizeMenuTreeRecord(record: MenuTreeRecord): MenuTreeRecord {
-  const recordId = (record.recordId || (record as { id?: string }).id)?.trim().toUpperCase();
-  const sanitized: MenuTreeRecord = {
-    recordId: recordId || undefined,
-    treeDescription: (record.treeDescription ?? "").trim(),
-    isActive: record.isActive !== false,
-    menuTree: Array.isArray(record.menuTree)
-      ? record.menuTree
-          .filter((item): item is MenuItem => Boolean(item) && typeof item === "object")
-          .map((item, idx) => sanitizeMenuTreeNode(item, idx))
-      : [],
-    auditData: record.auditData,
+  return {
+    recordId: record.recordId?.trim().toUpperCase() || undefined,
+    treeDescription: record.treeDescription.trim(),
+    isActive: record.isActive ?? true,
+    menuTree: record.menuTree.map((item) => sanitizeMenuTreeNode(item)),
+    ...(record.auditData ? { auditData: record.auditData } : {}),
   };
-
-  const result = menuTreeRecordSchema.safeParse(sanitized);
-  return result.success ? result.data : sanitized;
 }

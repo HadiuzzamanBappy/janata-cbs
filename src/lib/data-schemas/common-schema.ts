@@ -34,16 +34,19 @@ export function isApiNotFound(response: {
 /** Highest authorization level a record can need (`0` = no authorization). */
 export const MAX_AUTH_LEVEL = 9;
 
+/** The authorization level of a config record that sets none. */
+export const DEFAULT_AUTH_LEVEL = 1;
+
 /** A request's `authLevel` and a model's `AUTHLEVEL`: a whole number from 0 to `MAX_AUTH_LEVEL`. */
 export const authLevelSchema = z.number().int().min(0).max(MAX_AUTH_LEVEL);
 
 /**
  * A stored auth level as a config record holds it (a model's `AUTHLEVEL`, a form's `authNumber`):
- * missing or cleared (`""`, `null`) reads as 1. The save rules check the range.
+ * missing or cleared (`""`, `null`) reads as `DEFAULT_AUTH_LEVEL`. The save rules check the range.
  */
 export const storedAuthLevelSchema = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
-  z.coerce.number().default(1),
+  z.coerce.number().default(DEFAULT_AUTH_LEVEL),
 );
 
 /** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */

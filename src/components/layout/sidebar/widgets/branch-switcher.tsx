@@ -80,7 +80,7 @@ export function BranchSwitcher({
       (b) =>
         b.name.toLowerCase().includes(q) ||
         b.code.toLowerCase().includes(q) ||
-        b.type.toLowerCase().includes(q),
+        b.branchType.toLowerCase().includes(q),
     );
   }, [branchSearch, branches]);
 

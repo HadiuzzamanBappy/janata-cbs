@@ -426,20 +426,20 @@ Findings that belong to a higher layer are not fixed early: they go in the defer
 
 **L1, owner-led**: each file is read and audited with the L0 method (who uses each export, whether it runs, whether each optional and default is true, nothing declared twice, no legacy leniency, a readable order). Order: `data-parsers` (`core-record-parser`, `auth-parser`, `model-config-parser`, the form parser and serializer, the inquiry parser, serializer and rows, `menu-designer-parser`, `branch-parser`), then `core-logger`, `core-config`, `infra-core` and `infra-redis`. The L1 deferred items (D1, D9, D11 to D14, D16, D17) are fixed when their file comes up.
 
-Every L1 unit is reviewed and fixed: `data-parsers` (`42b82d84`), `core-logger` (`e019eb47`), `core-config` (`f1256ad3`), `infra-core` (`3d0715aa`) and `infra-redis` (the commit after it). Next: the owner runs the **Owner audit checklist** of the L1 record. L2 starts only when the owner marks L1 done.
+Every L1 unit is reviewed and fixed: `data-parsers` (`42b82d84`), `core-logger` (`e019eb47`), `core-config` (`f1256ad3`), `infra-core` (`3d0715aa`, then its layout: login moved out, one hop fewer) and `infra-redis` (`2439159d`). Next: the owner runs the **Owner audit checklist** of the L1 record. L2 starts only when the owner marks L1 done.
 
 ### Status
 
-| Stop | Layer                                                       | Status             | Commit                                                                                                                                   |
-| ---- | ----------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Done               | `f6524afc`, `190d43d4`, `987d5964`, `f9516609`, `6fc3fc4b`, `4d0e61df`, `e7727574`                                                       |
-| 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Fixed, owner audit | `42b82d84` (`data-parsers`), `e019eb47` (`core-logger`), `f1256ad3` (`core-config`), `3d0715aa` (`infra-core`), the `infra-redis` commit |
-| 3    | L2: `core-utils`, `cbs-*`                                   | Not started        |                                                                                                                                          |
-| 4    | L3 / L3.5: `store`, `hooks`                                 | Not started        |                                                                                                                                          |
-| 5    | L4: `components`                                            | Not started        |                                                                                                                                          |
-| 6    | L5: `features`                                              | Not started        |                                                                                                                                          |
-| 7    | L6: `app`, `proxy.ts`                                       | Not started        |                                                                                                                                          |
-| 8    | `mock/`                                                     | Not started        |                                                                                                                                          |
+| Stop | Layer                                                       | Status             | Commit                                                                                                                                                              |
+| ---- | ----------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | L0: `src/types`, `src/lib/data-schemas`                     | Done               | `f6524afc`, `190d43d4`, `987d5964`, `f9516609`, `6fc3fc4b`, `4d0e61df`, `e7727574`                                                                                  |
+| 2    | L1: `core-config`, `core-logger`, `data-parsers`, `infra-*` | Fixed, owner audit | `42b82d84` (`data-parsers`), `e019eb47` (`core-logger`), `f1256ad3` (`core-config`), `3d0715aa` (`infra-core`), `2439159d` (`infra-redis`), the `infra-core` layout |
+| 3    | L2: `core-utils`, `cbs-*`                                   | Not started        |                                                                                                                                                                     |
+| 4    | L3 / L3.5: `store`, `hooks`                                 | Not started        |                                                                                                                                                                     |
+| 5    | L4: `components`                                            | Not started        |                                                                                                                                                                     |
+| 6    | L5: `features`                                              | Not started        |                                                                                                                                                                     |
+| 7    | L6: `app`, `proxy.ts`                                       | Not started        |                                                                                                                                                                     |
+| 8    | `mock/`                                                     | Not started        |                                                                                                                                                                     |
 
 Gate baseline after L1 `data-parsers` (`42b82d84`, rerun 2026-12-20): `lint`, `typecheck`, `verify:all` (16/16) and `knip` clean; `pnpm deprecated` reports 3 uses of `priority` (deferred item D6); `pnpm format:check` fails on its own script (`--write=false` is not a Biome flag), `pnpm lint` covers formatting meanwhile.
 
@@ -563,9 +563,9 @@ An owner-led pass over every `data-schemas` file for keys that claim something u
 - [ ] Menu designer: add, move and delete items, then save; the order on the sidebar follows the tree.
 - [ ] Model designer: open a model, change a description, save; the model's other keys survive (check the record at the core).
 
-### L1 owner-led audit (`42b82d84`, `e019eb47`, `f1256ad3`, `3d0715aa`)
+### L1 owner-led audit (`42b82d84`, `e019eb47`, `f1256ad3`, `3d0715aa`, `2439159d`)
 
-The L0 owner-led method, one file at a time, in the order of the **Next step**. `42b82d84` holds `data-parsers`, `e019eb47` `core-logger`, `f1256ad3` `core-config`, `3d0715aa` `infra-core`; `infra-redis` is the commit after it.
+The L0 owner-led method, one file at a time, in the order of the **Next step**. `42b82d84` holds `data-parsers`, `e019eb47` `core-logger`, `f1256ad3` `core-config`, `3d0715aa` `infra-core`, `2439159d` `infra-redis`; the `infra-core` layout change came after them.
 
 **What changed: core-record-parser**
 
@@ -681,6 +681,15 @@ The L0 owner-led method, one file at a time, in the order of the **Next step**. 
 - **Sound, no change**: fail open with a 5 s circuit and a memory fallback, Redis as the source of truth for sessions, one active login per user, a rate limiter that never fails open, `SCAN` deletes, one fetch per cold key, the spec cache dropped when Redis comes back, and "clear all" never touching sessions.
 - **Owner side**: put the Redis password or TLS in `REDIS_URL` (`rediss://`), and keep Redis's `maxmemory-policy` at `noeviction`, so sessions and login counters are never evicted to make room for specs.
 
+**What changed: infra-core layout (owner request, after the L1 audit)**
+
+The owner asked whether the gRPC-era layout of `infra-core` still fits a REST core. It does: one sender, one body builder, one routing table, no folders needed for 3 files. Two leftovers were fixed; renaming the `rest*` names and giving the body builder its own file were offered and left for later.
+
+- **The login flow moved out of the gateway**: `loginUser` and `logoutUser` (core login, `parseAuthWirePayload`, the Redis session) moved from `infra-core/auth.ts` to `src/app/api/_lib/auth.ts`, beside the proxy's own flow, so `infra-core` only talks to the core and no longer imports `infra-redis`. Its barrel now exports `dispatch`, `restLogin`, `restLogout` and `RestTransportError`; only `/api/login` and `/api/logout` call the flow. No code in it changed.
+- **One hop fewer**: `restProcess`, a pass-through left from when `dispatch` chose between gRPC and REST, is gone. `dispatch` sends with `sendToCore` and `toCoreRequest` and builds the `ApiResponse` itself, so the in-between type (`ApiResponse` with an unchecked `status`) is gone too. `sendToCore` takes the service `dispatch` resolved (`name`, `address`), not a second `{ name, url }` shape. Offline, its error label is "The core" for every service, since the mock answers them all.
+- **Docs**: the infra-core README (layout, pipeline, sign-in section) and the data-parsers README name the new places.
+- **Tests**: none changed; `verify:core` already goes through `dispatch`, and no suite called `loginUser`.
+
 **Owner audit checklist**
 
 - [ ] Open a record, the record finder and the branch switch: each loads as before.
@@ -703,6 +712,7 @@ The L0 owner-led method, one file at a time, in the order of the **Next step**. 
 - [ ] With `CACHE_ENABLED=true` and a password in `REDIS_URL`, start the server: the `Redis connected successfully at` line shows the host and port, no password.
 - [ ] Open a form twice (`pnpm cache:inspect` lists its `spec:form:` key), save its config, and open it again: the change shows at once.
 - [ ] Save a model whose ID differs from its table name (`USER.MGT`, `USER_MGT`): the model and its form open with the change.
+- [ ] Sign in, sign in with a wrong password, and sign out (the login flow now lives in `src/app/api/_lib/auth.ts`): each behaves as before; a microservice screen still opens.
 
 ### Deferred findings
 

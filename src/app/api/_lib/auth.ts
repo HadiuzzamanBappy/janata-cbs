@@ -13,8 +13,8 @@ import {
   isApiSuccess,
   type LoginInput,
 } from "@/lib/data-schemas";
+import { RestTransportError, restLogin, restLogout } from "@/lib/infra-core";
 import { createSession, destroySession, getFromSession } from "@/lib/infra-redis";
-import { RestTransportError, restLogin, restLogout } from "./rest-client";
 
 const log = logger.withContext("AUTH_SERVICE");
 

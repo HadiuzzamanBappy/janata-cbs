@@ -1,10 +1,8 @@
 import "server-only";
 
 import { mockCore } from "@mock/core";
-import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
-import { flattenCoreData } from "@/lib/data-parsers";
+import { serverConfig } from "@/lib/core-config/server";
 import {
-  type ApiResponse,
   type CoreEnvelope,
   type CoreReply,
   coreReplySchema,
@@ -79,16 +77,13 @@ async function postJson(
   return { httpStatus: res.status, json: await res.json().catch(() => null) };
 }
 
-/** Where a call goes: the core at `CORE_URL`, or a microservice at its own base URL. */
+/** Where a call goes: a registered service (`resolveService`), its name and REST base URL. */
 interface CoreTarget {
   readonly name: string;
-  readonly url: string;
+  readonly address: string;
 }
 
-const targetName = (service: string): string =>
-  service === DEFAULT_SERVICE ? "The core" : `Service "${service}"`;
-
-const CORE: CoreTarget = { name: targetName(DEFAULT_SERVICE), url: serverConfig.core.url };
+const CORE: CoreTarget = { name: DEFAULT_SERVICE, address: serverConfig.core.url };
 
 /** The offline core's answer, as if it came over the wire (a copy, so no caller shares its tables). */
 function postToMock(path: CbsCorePath, body: unknown): PostedJson {
@@ -103,16 +98,17 @@ function postToMock(path: CbsCorePath, body: unknown): PostedJson {
  * else a 502. A bare HTTP 401 or 403 keeps its status: on a 401 `/api/proxy` ends the session, so
  * the operator signs in again instead of keeping a token the core refuses.
  */
-async function sendToCore(
+export async function sendToCore(
   path: CbsCorePath,
   body: unknown,
   token: string,
   target: CoreTarget = CORE,
 ): Promise<CoreReply> {
   const { timeoutMs } = serverConfig.core;
+  const name = target.name === DEFAULT_SERVICE ? "The core" : `Service "${target.name}"`;
   const posted = isStaticMode()
     ? postToMock(path, body)
-    : await postJson(target.name, `${target.url}${path}`, body, token, timeoutMs);
+    : await postJson(name, `${target.address}${path}`, body, token, timeoutMs);
   const reply = coreReplySchema.safeParse(posted.json);
   const { httpStatus } = posted;
   if (
@@ -121,13 +117,13 @@ async function sendToCore(
   ) {
     const why = httpStatus === UPSTREAM_STATUS.UNAUTHORIZED ? "not signed in" : "not allowed";
     throw new RestTransportError(
-      `${target.name} refused the request as ${why} (HTTP ${httpStatus})`,
+      `${name} refused the request as ${why} (HTTP ${httpStatus})`,
       httpStatus,
     );
   }
   if (!reply.success) {
     throw new RestTransportError(
-      `${target.name} returned HTTP ${posted.httpStatus} without a CBS response`,
+      `${name} returned HTTP ${posted.httpStatus} without a CBS response`,
       UPSTREAM_STATUS.BAD_GATEWAY,
     );
   }
@@ -174,7 +170,7 @@ function coreDataOf({ recordFunction, recordId, data }: CoreEnvelope): Record<st
  * The REST request body, `{ context, data }`: the one place that knows its shape. `context` is
  * the same for every request; the idempotency key goes only on a write (`PUT`, `DEL`, `REV`).
  */
-function toCoreRequest(envelope: CoreEnvelope) {
+export function toCoreRequest(envelope: CoreEnvelope) {
   const idempotencyKey = isCbsMutationRequest(envelope.requestType)
     ? envelope.idempotencyKey
     : undefined;
@@ -193,29 +189,5 @@ function toCoreRequest(envelope: CoreEnvelope) {
       ...(idempotencyKey ? { idempotencyKey } : {}),
     },
     data: coreDataOf(envelope),
-  };
-}
-
-/**
- * Sends one request to `{baseUrl}/transaction` (the core's `CORE_URL` or a microservice's
- * `SERVICE_<NAME>_URL`) with the core login token. The reply comes back as an `ApiResponse` with
- * no `null` left and its `data` flat (`flattenCoreData`), but its `status` not yet checked:
- * `dispatch` does that. The core's `statusCode` is kept as it is, so a 401 still ends the session.
- */
-export async function restProcess(
-  baseUrl: string,
-  envelope: CoreEnvelope,
-  token: string,
-): Promise<Omit<ApiResponse, "status"> & { readonly status: string }> {
-  const target = { name: targetName(serviceNameOf(envelope.servicePath)), url: baseUrl };
-  const reply = await sendToCore(CbsCorePath.TRANSACTION, toCoreRequest(envelope), token, target);
-  return {
-    status: reply.status,
-    statusCode: reply.statusCode,
-    idempotencyKey: reply.idempotencyKey ?? "",
-    message: reply.message ?? "",
-    data: flattenCoreData(reply.data ?? null),
-    errors: reply.errors ?? [],
-    timestamp: reply.timestamp,
   };
 }

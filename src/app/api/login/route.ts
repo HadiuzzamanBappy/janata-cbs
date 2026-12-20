@@ -2,8 +2,8 @@ import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
 import type { ApiResponse } from "@/lib/data-schemas";
 import { loginSchema } from "@/lib/data-schemas";
-import { loginUser } from "@/lib/infra-core";
 import { clearRateLimit, rateLimit } from "@/lib/infra-redis";
+import { loginUser } from "../_lib/auth";
 import {
   apiError,
   apiFail,

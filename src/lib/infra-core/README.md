@@ -1,8 +1,8 @@
 # ⚡ CBS Infrastructure: Core Gateway (`@/lib/infra-core`)
 
-A pure, server-only dispatching and authentication engine connecting the **Janata Core Banking Workbench (BFF)** to the Java core and its microservices over REST.
+A pure, server-only gateway connecting the **Janata Core Banking Workbench (BFF)** to the Java core and its microservices over REST. It only talks to the core: what the BFF does with a reply (sessions, cache, guards) lives in the API routes and `src/app/api/_lib/`.
 
-It enforces a strict security boundary (`import "server-only"`), sends every request as a REST `{ context, data }` body, forwards attempt-scoped idempotency keys on writes, flattens every reply to the record shape the app reads, and manages the operator session lifecycle via Redis.
+It enforces a strict security boundary (`import "server-only"`), sends every request as a REST `{ context, data }` body, forwards attempt-scoped idempotency keys on writes, and flattens every reply to the record shape the app reads.
 
 ---
 
@@ -10,10 +10,9 @@ It enforces a strict security boundary (`import "server-only"`), sends every req
 
 ```text
 src/lib/infra-core/
-├── auth.ts         # loginUser / logoutUser: core login / logout, then createSession / destroySession in @/lib/infra-redis
-├── dispatch.ts     # Routes by servicePath to the core or a microservice (static: every service to the core)
-├── rest-client.ts  # isStaticMode, sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body), restProcess
-└── index.ts        # Server-only barrel export
+├── dispatch.ts     # dispatch: routes by servicePath, sends the transaction, checks and flattens the reply
+├── rest-client.ts  # isStaticMode, sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body)
+└── index.ts        # Server-only barrel: dispatch, restLogin, restLogout, RestTransportError
 ```
 
 ---
@@ -32,16 +31,16 @@ Client Request via /api/proxy (HTTP JSON)
      (DATA_SOURCE=static: every service goes to the mock core)
                  │
                  ▼
-     [ 3. restProcess() → toCoreRequest() ] (rest-client.ts)
+     [ 3. toCoreRequest() ] (rest-client.ts)
      { context, data }: context from the envelope, data by record function,
      idempotencyKey only on PUT / DEL / REV
                  │
                  ▼
-     [ 4. sendToCore() ]
+     [ 4. sendToCore() ] (rest-client.ts)
      POST {base URL}/transaction, Bearer <core token>, CORE_TIMEOUT_MS; reply checked with coreReplySchema
                  │
                  ▼
-     [ 5. Normalize ]
+     [ 5. Normalize ] (dispatch.ts)
      null → "" / [], data through flattenCoreData(), the core's statusCode kept
                  │
                  ▼
@@ -95,18 +94,18 @@ const response = await dispatch(envelope, session.token);
 - An unregistered name fails with `503` (`Service "x" is not available`) and is never sent to the core. Transport failures map to `503` (unreachable), `504` (timeout) and `502` (reply without a CBS envelope); any other fault while calling is a `500`.
 - Static mode (`DATA_SOURCE=static`) sends every service to the core, which `sendToCore` answers from the mock, so `servicePath` is ignored. Outside static mode, `src/instrumentation.ts` logs the routing table once at start-up (`Services: default → http://…/finx, finxurm → http://…/finxurm`).
 
-### 3. Authentication & Session Management (`loginUser`, `logoutUser`)
+### 3. Sign-in and sign-out at the core (`restLogin`, `restLogout`)
 
 ```typescript
-import { loginUser, logoutUser } from "@/lib/infra-core";
+import { RestTransportError, restLogin, restLogout } from "@/lib/infra-core";
 
-const result = await loginUser({ username: "teller01", password: "secret" });
-await logoutUser();
+const reply = await restLogin({ username: "teller01", password: "secret" }); // the core's CoreReply
+await restLogout(session.token);
 ```
 
-`loginUser` calls `restLogin` (`rest-client.ts`), which goes through `sendToCore`: one JSON POST to `CORE_URL` + path with the `CORE_TIMEOUT_MS` deadline. The reply must be the core's envelope. `parseAuthWirePayload` turns it into the session user. Failures: unreachable `503`, timeout `504`, no CBS reply or a missing required field `502`, an unauthenticated or inactive user `403`, a core failure keeps the core's status and message. With `DATA_SOURCE=static`, `sendToCore` answers from `mockCore` (`@mock/core`) instead of `fetch`, for login, logout and every transaction alike.
+`restLogin` POSTs `{ username, password }` to `CORE_URL` + `/auth/login` with no token, and `restLogout` an empty body to `/auth/logout` with the session's bearer token, both through `sendToCore` (the `CORE_TIMEOUT_MS` deadline, the reply checked as the core's envelope). A transport failure throws `RestTransportError` with its status: unreachable `503`, timeout `504`, no CBS reply `502`. With `DATA_SOURCE=static`, `sendToCore` answers from `mockCore` (`@mock/core`) instead of `fetch`, for login, logout and every transaction alike.
 
-`logoutUser` calls `restLogout` (`POST {CORE_URL}/auth/logout`, empty body, the session's bearer token), then always destroys the local session: if the core is down or refuses, it logs a warning and the operator is still signed out here.
+The sign-in flow around them is `loginUser` / `logoutUser` in `src/app/api/_lib/auth.ts`, called by `/api/login` and `/api/logout`. `loginUser` reads the reply with `parseAuthWirePayload` and creates the Redis session; an unauthenticated or inactive user is a `403`, a reply missing a required field a `502`, and a core failure keeps the core's status and message. `logoutUser` always destroys the local session, so a core that is down or refuses never keeps the operator signed in here.
 
 ---
 

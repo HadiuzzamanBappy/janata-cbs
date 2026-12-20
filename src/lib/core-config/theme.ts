@@ -1,15 +1,16 @@
-/** The accent colour presets and the cookie that remembers a user's choice. */
+/**
+ * The accent colour presets. The user's choice is kept in the
+ * `clientConfig.storage.cookies.themeAccent` cookie, whose value is a preset `id`.
+ */
 
-import { clientConfig } from "./client";
-
-export interface ThemePreset {
+interface ThemePreset {
   id: string;
   name: string;
   description: string;
   previewColor: string;
 }
 
-export const CBS_THEME_PRESETS: readonly ThemePreset[] = [
+export const CBS_THEME_PRESETS = [
   {
     id: "color",
     name: "Janata Brand (Cyan)",
@@ -22,11 +23,11 @@ export const CBS_THEME_PRESETS: readonly ThemePreset[] = [
     description: "High contrast financial terminal",
     previewColor: "#18181b",
   },
-] as const;
+] as const satisfies readonly ThemePreset[];
 
+/** A preset `id`: `"color"` or `"bw"`. */
 export type CbsThemeAccent = (typeof CBS_THEME_PRESETS)[number]["id"];
 
 export const DEFAULT_THEME_ACCENT: CbsThemeAccent = "color";
 
-export const THEME_COOKIE_NAME = clientConfig.storage.cookies.themeAccent;
 export const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year

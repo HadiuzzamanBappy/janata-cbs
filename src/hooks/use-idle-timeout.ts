@@ -15,7 +15,7 @@ import { useSessionStore } from "@/store";
 import { useActivityReporter } from "./use-activity-reporter";
 
 const STORAGE_KEY = clientConfig.storage.local.lastActivity;
-const WARNING_BEFORE_LOGOUT_MS = clientConfig.storage.idleWarningWindowMs;
+const WARNING_BEFORE_LOGOUT_MS = clientConfig.idleWarningWindowMs;
 const HEARTBEAT_INTERVAL_MS = 3 * 60 * 1000;
 
 interface UseIdleTimeoutOptions {

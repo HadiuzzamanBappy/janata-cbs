@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
+import { clientConfig } from "@/lib/core-config";
 import { serverConfig } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
 import type { CurrentUser } from "@/lib/data-schemas";
@@ -27,7 +28,7 @@ type SessionPatch = Partial<Omit<SessionData, "createdAt" | "currUser">> & {
 /* Configuration & In-Memory Fallback State                                   */
 /* -------------------------------------------------------------------------- */
 
-const COOKIE_NAME = serverConfig.auth.cookieName;
+const COOKIE_NAME = clientConfig.storage.cookies.sid;
 const DEFAULT_TTL_SECONDS = serverConfig.auth.sessionMaxAgeSeconds;
 
 /**
@@ -181,9 +182,9 @@ export async function createSession(
   store.set(COOKIE_NAME, id, COOKIE_OPTS);
 
   if (payload.currUser.initLogin) {
-    store.set(serverConfig.auth.initLoginCookie, "true", COOKIE_OPTS);
+    store.set(clientConfig.storage.cookies.initLogin, "true", COOKIE_OPTS);
   } else {
-    store.delete(serverConfig.auth.initLoginCookie);
+    store.delete(clientConfig.storage.cookies.initLogin);
   }
 
   return id;
@@ -308,5 +309,5 @@ export async function destroySession(): Promise<void> {
 
   const store = await cookies();
   store.delete(COOKIE_NAME);
-  store.delete(serverConfig.auth.initLoginCookie);
+  store.delete(clientConfig.storage.cookies.initLogin);
 }

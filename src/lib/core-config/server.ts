@@ -1,7 +1,16 @@
 import "server-only";
-import { DEFAULT_SERVICE } from "@/lib/data-schemas";
+import { DEFAULT_SERVICE, envSchema, serviceEnvSchema } from "@/lib/data-schemas";
 import { clientConfig } from "./client";
-import { env, serviceEnv } from "./env";
+
+/*
+ * The environment, checked once: `envSchema` lists every server key and its default,
+ * `serviceEnvSchema` every `SERVICE_<NAME>_URL`. `src/instrumentation.ts` loads this file when the
+ * server starts, so a bad value is refused there (see that file). Both read a plain copy of
+ * `process.env`: Zod's checks reject the `process.env` object itself.
+ */
+const env = envSchema.parse({ ...process.env });
+/** Microservices as `{ name (lowercase): base URL }`; a misspelled `SERVICE_*` key is refused. */
+const serviceEnv = serviceEnvSchema.parse({ ...process.env });
 
 interface ServiceDef {
   readonly name: string;
@@ -26,12 +35,10 @@ export function resolveService(servicePath?: string | null): ServiceDef | undefi
 }
 
 /**
- * Every setting server code needs: `clientConfig` plus the checked server environment.
- * Server code only (`import "server-only"`).
+ * The server's own settings, from the checked environment. Settings the browser shares (routes,
+ * cookie and storage names, `NEXT_PUBLIC_*`) stay in `clientConfig`. Server code only.
  */
 export const serverConfig = {
-  ...clientConfig,
-
   // Runtime
   isDev: env.NODE_ENV === "development",
   dataSource: env.DATA_SOURCE,
@@ -68,8 +75,9 @@ export const serverConfig = {
 
   // Login and session
   auth: {
-    ...clientConfig.auth,
+    /** Login attempts allowed per username within `rateLimitWindowSec`; a success clears the count. */
     loginLimit: env.LOGIN_LIMIT,
+    rateLimitWindowSec: 60,
     /** One minute past the idle logout, so the browser's own logout comes first. */
     sessionMaxAgeSeconds: (clientConfig.logoutTime + 1) * 60,
   },

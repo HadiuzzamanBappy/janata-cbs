@@ -3,12 +3,7 @@ import { Geist_Mono, Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-  CBS_THEME_PRESETS,
-  clientConfig,
-  DEFAULT_THEME_ACCENT,
-  THEME_COOKIE_NAME,
-} from "@/lib/core-config";
+import { CBS_THEME_PRESETS, clientConfig, DEFAULT_THEME_ACCENT } from "@/lib/core-config";
 import { ThemeProvider } from "@/store";
 
 const inter = Inter({
@@ -29,7 +24,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Read persisted theme cookie synchronously on the server (Zero FOUC, Zero Client Scripts)
   const cookieStore = await cookies();
-  const rawTheme = cookieStore.get(THEME_COOKIE_NAME)?.value;
+  const rawTheme = cookieStore.get(clientConfig.storage.cookies.themeAccent)?.value;
   const initialTheme = CBS_THEME_PRESETS.find((p) => p.id === rawTheme)?.id ?? DEFAULT_THEME_ACCENT;
 
   return (

@@ -9,10 +9,10 @@ Next.js dynamically-evaluated parameters and request contexts are asynchronous P
   ```ts
   // CORRECT (the cookie name comes from config, never a literal)
   const cookieStore = await cookies();
-  const sessionId = cookieStore.get(serverConfig.auth.cookieName)?.value;
+  const sessionId = cookieStore.get(clientConfig.storage.cookies.sid)?.value;
 
   // INCORRECT - fatal runtime error
-  const sessionId = cookies().get(serverConfig.auth.cookieName)?.value;
+  const sessionId = cookies().get(clientConfig.storage.cookies.sid)?.value;
   ```
 - **Page Props (`params` & `searchParams`):**
 

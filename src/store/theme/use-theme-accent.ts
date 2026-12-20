@@ -4,10 +4,9 @@ import * as React from "react";
 import {
   CBS_THEME_PRESETS,
   type CbsThemeAccent,
+  clientConfig,
   DEFAULT_THEME_ACCENT,
   THEME_COOKIE_MAX_AGE,
-  THEME_COOKIE_NAME,
-  type ThemePreset,
 } from "@/lib/core-config";
 
 /**
@@ -32,7 +31,7 @@ export function useThemeAccent() {
         return domAttr;
       }
       // 2. Cookie fallback
-      const cookieVal = getClientCookie(THEME_COOKIE_NAME) as CbsThemeAccent;
+      const cookieVal = getClientCookie(clientConfig.storage.cookies.themeAccent) as CbsThemeAccent;
       if (cookieVal && CBS_THEME_PRESETS.some((p) => p.id === cookieVal)) {
         return cookieVal;
       }
@@ -48,13 +47,13 @@ export function useThemeAccent() {
       document.documentElement.setAttribute("data-theme", nextAccent);
 
       // 2. Persist in Cookie so Next.js Server RootLayout reads it on reload and paints frame 0
-      document.cookie = `${THEME_COOKIE_NAME}=${encodeURIComponent(nextAccent)}; path=/; max-age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax`;
+      document.cookie = `${clientConfig.storage.cookies.themeAccent}=${encodeURIComponent(nextAccent)}; path=/; max-age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax`;
     }
   }, []);
 
   return {
     accent,
     setAccent,
-    presets: CBS_THEME_PRESETS as readonly ThemePreset[],
+    presets: CBS_THEME_PRESETS,
   };
 }

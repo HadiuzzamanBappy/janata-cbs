@@ -9,25 +9,27 @@ the cache token).
 ```text
 src/lib/core-config/
 ├── client.ts    # clientConfig: NEXT_PUBLIC_* settings, routes, formats, storage keys (browser-safe)
-├── env.ts       # env + serviceEnv: the server environment, checked at start-up ('server-only')
-├── server.ts    # serverConfig + the service registry (SERVICES, resolveService) ('server-only')
-├── theme.ts     # accent colour presets and the theme cookie
-└── index.ts     # entry point: client.ts and theme.ts only, never env.ts or server.ts
+├── server.ts    # the server environment (checked at start-up), serverConfig and the service
+│                #   registry (SERVICES, resolveService) ('server-only')
+├── theme.ts     # accent colour presets
+└── index.ts     # entry point: client.ts and theme.ts only, never server.ts
 ```
 
 ## How a key reaches the app
 
 ```text
 .env / .env.local
-  ├─ server keys ───── envSchema ─────── env.ts ──── serverConfig (server.ts)
-  ├─ SERVICE_<NAME>_URL ─ serviceEnvSchema ─ env.ts ── SERVICES (server.ts)
-  └─ NEXT_PUBLIC_* ─── publicEnvSchema ── client.ts ─ clientConfig ─┐
-                                                                     └─ spread into serverConfig
+  ├─ server keys ───── envSchema ──────── server.ts ── serverConfig
+  ├─ SERVICE_<NAME>_URL ─ serviceEnvSchema ─ server.ts ── SERVICES
+  └─ NEXT_PUBLIC_* ─── publicEnvSchema ── client.ts ─ clientConfig
 ```
 
 Each key is defined, checked and given its default once, in `src/lib/data-schemas/env-schema.ts`.
 
-- **Server keys** are checked when the server starts. A bad value stops it with a clear error.
+- **Server keys** are checked when the server starts: `src/instrumentation.ts` loads `server.ts`.
+  A missing or bad value is logged as `Failed to prepare server` with the key and the reason, and
+  every request then answers 500 until the value is fixed and the server restarted. `server.ts`
+  reads the whole environment, so a key in `envSchema` needs no other line.
 - **`NEXT_PUBLIC_*` keys** are built into the code by `pnpm build`, so a bad value fails the build.
   Changing one needs a rebuild (with Docker: `docker compose up -d --build`).
 
@@ -52,9 +54,10 @@ const coreUrl = serverConfig.core.url;
 const urm = resolveService("finxurm"); // { name, address } or undefined
 ```
 
-`serverConfig` includes `clientConfig`, so server code needs only this one import.
+`serverConfig` holds only the server's own settings. Server code that needs a route, a cookie name
+or a `NEXT_PUBLIC_*` setting imports `clientConfig` too: each setting has one name.
 
-> **Security guard:** `server.ts` and `env.ts` start with `import "server-only"`, so a client import
+> **Security guard:** `server.ts` starts with `import "server-only"`, so a client import
 > fails the build, and `pnpm verify:layers` rejects any `"use client"` file that imports
 > `@/lib/core-config/server`.
 
@@ -63,9 +66,8 @@ const urm = resolveService("finxurm"); // { name, address } or undefined
 **A server setting or secret:**
 
 1. Add it to `envSchema` in `src/lib/data-schemas/env-schema.ts`, with its check and default.
-2. Read it in `env.ts` (`process.env.YOUR_KEY`).
-3. Expose it in `serverConfig` (`server.ts`) under its group (`core`, `redis`, `auth`).
-4. Add it to `.env.example` with a one-line comment.
+2. Expose it in `serverConfig` (`server.ts`) under its group (`core`, `redis`, `auth`).
+3. Add it to `.env.example` with a one-line comment.
 
 **A browser setting that differs per deployment:**
 
@@ -75,7 +77,8 @@ const urm = resolveService("finxurm"); // { name, address } or undefined
 3. Expose it in `clientConfig`.
 4. Add it to `.env.example`, and as a build arg in `docker-compose.yml` and the `Dockerfile`.
 
-**A fixed value** (a route, a storage key, a format) goes straight into `client.ts`.
+**A fixed value** goes straight into `client.ts` (a route, a format, a cookie, storage or channel
+name, all under `storage`) or, if only the server reads it, into `serverConfig`.
 
 **A microservice** needs no code: add one env line, `SERVICE_<NAME>_URL`, where NAME is the jar
 name and the DB `servicePath`, then restart.
@@ -84,8 +87,8 @@ name and the DB `servicePath`, then restart.
 SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL; the BFF POSTs to base URL + /transaction
 ```
 
-`default` is reserved for the core (`CORE_URL`). Start-up fails on any other `SERVICE_*` key, on
-`SERVICE_DEFAULT_URL` and on an address that isn't an http(s) base URL. Trailing slashes are
+`default` is reserved for the core (`CORE_URL`). Start-up refuses any other `SERVICE_*` key,
+`SERVICE_DEFAULT_URL` and an address that isn't an http(s) base URL. Trailing slashes are
 stripped.
 
 ## Verification

@@ -9,8 +9,8 @@ export function proxy(request: NextRequest) {
   const publicPaths: string[] = [clientConfig.routes.login, clientConfig.routes.api.login];
   const isPublicPath = publicPaths.includes(pathname);
   const isScreenPath = pathname.startsWith(clientConfig.routes.screen);
-  const hasSession = request.cookies.has(clientConfig.auth.cookieName);
-  const isInitLogin = request.cookies.get(clientConfig.auth.initLoginCookie)?.value === "true";
+  const hasSession = request.cookies.has(clientConfig.storage.cookies.sid);
+  const isInitLogin = request.cookies.get(clientConfig.storage.cookies.initLogin)?.value === "true";
 
   // Restricted pre-auth session: user must complete initial password change before accessing workbench.
   // Allow /change-password, /login (handled by Server Component with Redis check to avoid self-redirects), and /api/*.

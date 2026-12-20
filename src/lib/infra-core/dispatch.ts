@@ -1,6 +1,6 @@
 import "server-only";
 
-import { resolveService, SERVICES, serviceNameOf } from "@/lib/core-config/server";
+import { resolveService, serviceNameOf } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
 import {
   type ApiResponse,
@@ -13,12 +13,6 @@ import {
 import { isStaticMode, RestTransportError, restProcess, UPSTREAM_STATUS } from "./rest-client";
 
 const coreLogger = logger.withContext("CORE");
-
-if (!isStaticMode()) {
-  coreLogger.info(
-    `Services: ${[...SERVICES.values()].map((s) => `${s.name} → ${s.address}`).join(", ")}`,
-  );
-}
 
 function failResponse(envelope: CoreEnvelope, statusCode: number, message: string): ApiResponse {
   return {

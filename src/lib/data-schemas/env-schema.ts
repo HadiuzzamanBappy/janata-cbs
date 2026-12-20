@@ -1,6 +1,6 @@
 /**
- * The environment, checked once: a missing or bad value stops the app with a clear error instead
- * of failing later. `envSchema` holds the server's keys, `serviceEnvSchema` the microservices and
+ * The environment, checked once: a missing or bad value is refused when the server starts
+ * (`src/instrumentation.ts`) instead of failing later. `envSchema` holds the server's keys, `serviceEnvSchema` the microservices and
  * `publicEnvSchema` the `NEXT_PUBLIC_*` keys built into the browser code. Keys and sections follow
  * `.env.example`.
  */
@@ -62,7 +62,7 @@ export const envSchema = z.preprocess(
 
       // Cache (Redis)
       CACHE_ENABLED: booleanEnv(true),
-      /** Required when the cache is on: no default, so a forgotten URL stops start-up. */
+      /** Required when the cache is on: no default, so a forgotten URL is refused at start-up. */
       REDIS_URL: z.string().default(""),
       REDIS_KEY_PREFIX: z.string().default("cbs"),
       CACHE_COOLDOWN_MS: z.coerce.number().int().nonnegative().default(5000),
@@ -89,13 +89,12 @@ export const envSchema = z.preprocess(
       }
     }),
 );
-export type Env = z.infer<typeof envSchema>;
 
 const SERVICE_ENV_KEY = /^SERVICE_([A-Z0-9]+)_URL$/;
 
 /**
  * Collects every `SERVICE_<NAME>_URL` into `{ name (lowercase): base URL }`. NAME is the jar name
- * and the DB `servicePath`, so a new microservice is one env line. Start-up fails on any other
+ * and the DB `servicePath`, so a new microservice is one env line. Start-up refuses any other
  * `SERVICE_*` key (a misspelled name can't misroute quietly), on `SERVICE_DEFAULT_URL` (the core
  * is always `CORE_URL`), and on an address that isn't an http(s) base URL, an empty one included.
  */

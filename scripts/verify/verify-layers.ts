@@ -44,7 +44,7 @@ const LAYERS: ReadonlyArray<readonly [prefix: string, rank: number, label: strin
 
 const SERVER_SPECIFIERS = [
   /^@\/lib\/infra-(core|redis)/,
-  /^@\/lib\/core-config\/(server|env)/,
+  /^@\/lib\/core-config\/server/,
   /^ioredis$/,
 ];
 const SEALED_DIRS = ["lib/infra-core/", "lib/infra-redis/"] as const;

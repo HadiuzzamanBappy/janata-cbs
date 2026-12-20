@@ -35,7 +35,7 @@ Every unit is imported through its public barrel: `index.ts`, or `server.ts` for
 
 ## Server / client boundary
 
-- **Sealed server modules**: every file in `src/lib/infra-core/` and `src/lib/infra-redis/` starts with `import "server-only"` (also true of `src/proxy.ts` and `core-config/server.ts` / `env.ts`).
+- **Sealed server modules**: every file in `src/lib/infra-core/` and `src/lib/infra-redis/` starts with `import "server-only"` (also true of `src/proxy.ts` and `core-config/server.ts`).
 - **Client files** (`"use client"`) never import `@/lib/infra-core`, `@/lib/infra-redis`, `@/lib/core-config/server` or `ioredis`.
 - `src/components/ui/` (vendored shadcn) is excluded from the audit. Never hand-edit it.
 

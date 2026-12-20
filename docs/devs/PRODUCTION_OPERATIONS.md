@@ -10,7 +10,7 @@ Set these in the server environment (never commit real values):
 
 | Variable                  | Production value                           | Why                                                                                                                                     |
 | ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATA_SOURCE`             | `rest`                                     | Live Java core over REST at `CORE_URL`. `static` is the offline mock. A leftover `grpc` fails start-up.                                 |
+| `DATA_SOURCE`             | `rest`                                     | Live Java core over REST at `CORE_URL`. `static` is the offline mock. A leftover `grpc` is refused at start-up.                         |
 | `CACHE_ENABLED`           | `true`                                     | Sessions, login limits and the spec cache live in Redis, so they survive restarts and are shared between instances.                     |
 | `REDIS_URL`               | your Redis                                 | Required when the cache is on.                                                                                                          |
 | `CACHE_INVALIDATE_TOKEN`  | long random value (`openssl rand -hex 32`) | Enables `DELETE /api/cache`. Empty = the endpoint is disabled.                                                                          |
@@ -19,6 +19,8 @@ Set these in the server environment (never commit real values):
 | `NEXT_PUBLIC_LOGOUT_TIME` | minutes, for example `10`                  | Idle sign-out for a user whose login reply has no `timeOutMinutes` (the core's value wins); the server session lasts one minute longer. |
 | `LOG_LEVEL`               | `info` or `warn`                           | Logs are JSON lines on stdout / stderr in production; PII is masked.                                                                    |
 | `SERVICE_<NAME>_URL`      | one per microservice (see §6)              | Routes requests whose `servicePath` is NAME. Without it, those requests fail with `503`.                                                |
+
+The server checks these when it starts. A missing or bad value is logged as `Failed to prepare server` with the key and the reason, and every request then answers `500` until the value is fixed and the app restarted.
 
 > [!IMPORTANT]
 > Run **one** instance if Redis is optional for you. With several instances behind a load balancer, Redis must be up: without it, sessions exist only in the instance that created them.
@@ -105,12 +107,12 @@ A request goes to the service named by its `servicePath` (from the model, form o
 SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL, without /transaction; trailing slashes stripped
 ```
 
-At start-up the log shows the routing table: `[CORE] Services: default → http://172.18.18.66:8080/finx, finxurm → http://localhost:8282/finxurm`.
+Outside the offline mock, the start-up log shows the routing table, one JSON line with context `CORE`: `"message":"Services: default → http://172.18.18.66:8080/finx, finxurm → http://localhost:8282/finxurm"`.
 
 | Symptom                                                                                       | Cause                                                                            |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| The app doesn't start: `SERVICE_X is not recognised; use SERVICE_<NAME>_URL`                  | A leftover or misspelled key, for example the retired `SERVICE_URM_BASE_URL`     |
-| The app doesn't start: `SERVICE_X_URL must be an http(s):// base URL`                         | A bad address, such as a missing scheme or a leftover gRPC `host:port`           |
+| Every request answers 500; the start-up log shows `SERVICE_X is not recognised`               | A leftover or misspelled key, for example the retired `SERVICE_URM_BASE_URL`     |
+| Every request answers 500; the start-up log shows `SERVICE_X_URL must be an http(s)://…`      | A bad address, such as a missing scheme or a leftover gRPC `host:port`           |
 | Screen error `Service "finxurm" is not available` (503) and a `No route for service` log line | No `SERVICE_FINXURM_URL` line                                                    |
 | `Service "finxurm" is unreachable` (503) or `timed out` (504)                                 | The jar is down, or slower than `CORE_TIMEOUT_MS`                                |
 | `returned HTTP … without a CBS response` (502)                                                | The jar answered, but not with the CBS envelope (`status`, `statusCode`, `data`) |
@@ -137,7 +139,7 @@ The repository includes `Dockerfile`, `.dockerignore`, and `docker-compose.yml` 
 - `redis` (`cbs-redis`) — `redis:7-alpine` with persistent volume `cbs-redis-data` and **no host port `6379` published**, keeping it isolated from any existing Redis on the host.
 
 > [!NOTE]
-> The `Dockerfile` build stage sets `DATA_SOURCE=static` and `CACHE_ENABLED=false` only for `pnpm build` so `src/lib/core-config/env.ts` does not require a live `CORE_URL` at image build time. At runtime, `web` uses your `.env` values.
+> The `Dockerfile` build stage sets `DATA_SOURCE=static` and `CACHE_ENABLED=false` only for `pnpm build` so `src/lib/core-config/server.ts` does not require a live `CORE_URL` at image build time. At runtime, `web` uses your `.env` values.
 >
 > The `NEXT_PUBLIC_*` values are the exception: they are built into the browser code. Compose passes them from `.env` to the build as build args, so after changing one, rebuild with `docker compose up -d --build`. A restart alone keeps the old values in the browser.
 

@@ -93,7 +93,7 @@ const response = await dispatch(envelope, session.token);
 - `default` is the core, at `CORE_URL`.
 - Any other name comes from `SERVICE_<NAME>_URL`, the service's http(s) base URL. Every service gets the same REST body at base URL + `/transaction`, with `Authorization: Bearer <core token>`.
 - An unregistered name fails with `503` (`Service "x" is not available`) and is never sent to the core. Transport failures map to `503` (unreachable), `504` (timeout) and `502` (reply without a CBS envelope); any other fault while calling is a `500`.
-- Static mode (`DATA_SOURCE=static`) sends every service to the core, which `sendToCore` answers from the mock, so `servicePath` is ignored. The routing table is logged once at start-up (`Services: default → http://…/finx, finxurm → http://…/finxurm`).
+- Static mode (`DATA_SOURCE=static`) sends every service to the core, which `sendToCore` answers from the mock, so `servicePath` is ignored. Outside static mode, `src/instrumentation.ts` logs the routing table once at start-up (`Services: default → http://…/finx, finxurm → http://…/finxurm`).
 
 ### 3. Authentication & Session Management (`loginUser`, `logoutUser`)
 

@@ -21,15 +21,16 @@ All key names and TTLs come from `serverConfig.redis` in `@/lib/core-config/serv
 
 `/api/proxy` calls `resolveCacheDescriptor()` for every request. It returns a key only for a **plain read of a spec**:
 
-| Control (`CbsControlTable`)   | Key                                                      | TTL                       |
-| ----------------------------- | -------------------------------------------------------- | ------------------------- |
-| `CONFIG.FORM` (`FORM_CONFIG`) | `spec:form:<ID>`                                         | `SPEC_TTL_SECONDS` (3600) |
-| `MODEL.DEFINITION`            | `spec:model:<ID>`                                        | `SPEC_TTL_SECONDS`        |
-| `INQUIRY` (`INQUIRY_CONFIG`)  | `spec:enq:<ID>`                                          | `SPEC_TTL_SECONDS`        |
-| `MENU.TREE`, `MENU`           | `menu:<ID>`, or `menu:user:<userId>` when there is no ID | `MENU_TTL_SECONDS` (600)  |
+| Control (`CbsControlTable`)   | Key               | TTL                       |
+| ----------------------------- | ----------------- | ------------------------- |
+| `CONFIG.FORM` (`FORM_CONFIG`) | `spec:form:<ID>`  | `SPEC_TTL_SECONDS` (3600) |
+| `MODEL.DEFINITION`            | `spec:model:<ID>` | `SPEC_TTL_SECONDS`        |
+| `INQUIRY` (`INQUIRY_CONFIG`)  | `spec:enq:<ID>`   | `SPEC_TTL_SECONDS`        |
+| `MENU.TREE`, `MENU`           | `menu:<ID>`       | `MENU_TTL_SECONDS` (600)  |
 
 Everything else returns `null` and goes straight to the core:
 
+- a read with no record ID, or one sent to a microservice (spec tables live on the core)
 - mutations (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`, holds included)
 - every read but `S`: lists (`L`), new IDs (`ID`) and inquiry searches (`Q`) are runtime data, and the cache key doesn't include the record function
 
@@ -44,7 +45,7 @@ After every request that succeeds, `/api/proxy` calls `autoInvalidateOnMutation(
 1. the control is one of the cached configs above, and
 2. the request is a mutation (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`). A `GET` is never a mutation, so a new-ID read (`GET` + `ID`) is ignored.
 
-It then finds the target ID from the payload (`TABLENAME`, `formId`, `inquiryId` or `targetModel`, or else `recordId`), and `invalidateCache(id)` deletes that ID's form, model, inquiry and menu keys plus every user menu. The next screen that opens gets the new spec.
+It then clears the record ID and, for a model, its `TABLENAME` too (the two can differ: model `USER.MGT` has `USER_MGT`): `invalidateCache(id)` deletes the form, model, inquiry and menu keys that start with that ID. The next screen that opens gets the new spec.
 
 You can also invalidate by hand: `DELETE /api/cache` (header `x-cache-token`; the endpoint is **disabled** unless `CACHE_INVALIDATE_TOKEN` is set, and the token is compared in constant time), or `pnpm cache:clear` from a terminal. "Clear all" deletes only `spec:*` and `menu:*` (`SPEC_CACHE_PATTERNS`), never sessions or rate-limit counters, so it never signs anyone out. `pnpm cache:inspect` lists the cached keys.
 
@@ -54,8 +55,8 @@ When Redis reconnects after an outage, the client flushes `spec:*` and `menu:*` 
 
 ## 🛡️ Resilience rules
 
-1. **Fail open.** A Redis error trips the circuit for `CACHE_COOLDOWN_MS` (5000). While the circuit is open, the cache is skipped and requests go straight to the core; nothing throws.
-2. **One fetch per cold key.** `getOrSet()` collapses concurrent misses on the same key into one fetch, and every caller gets that result. Only values that pass `shouldCache` (default: not `null`) are stored.
+1. **Fail open.** A Redis error trips the circuit for `CACHE_COOLDOWN_MS` (5000). While the circuit is open, the cache is skipped and requests go straight to the core; nothing throws. `cacheRead`, `cacheSet` and `cacheDelete` own that check, so callers never repeat it. The log names Redis's host and port, never `REDIS_URL`, which may carry a password.
+2. **One fetch per cold key.** `getOrSet()` collapses concurrent misses on the same key into one fetch, and every caller gets that result. Only values that pass `shouldCache` are stored (the proxy passes `isCacheableReply`).
 3. **Redis is the source of truth for sessions whenever it's reachable.** A Redis miss means the session is gone (logged out, superseded or expired), so a copy elsewhere can never revive it. Memory holds only what Redis couldn't store (cache disabled or Redis down); such sessions move back to Redis on their first read after recovery, and expired memory entries are pruned on write. Memory sessions are lost on restart and aren't shared between instances. A user has one active session at a time; signing on elsewhere ends the older one.
 4. **Each session lives as long as its user's idle timeout.** The sliding lifetime (Redis TTL, inactivity check and memory pruning) is the user's `idleTimeoutMinutes` from the core's login reply plus one minute, else `NEXT_PUBLIC_LOGOUT_TIME` plus one minute. The browser's idle watcher uses the same minutes, so it signs the user out first.
 5. **The rate limiter never fails open.** The window starts at the first attempt (`SET … EX NX`; retries don't extend it), it's keyed on the normalized sign-on name (not the client-supplied `X-Forwarded-For`), and it's cleared after a successful login. While Redis is unavailable, it counts in process memory (per instance).
@@ -68,14 +69,18 @@ How `/api/proxy` uses the cache:
 
 ```typescript
 import { isApiSuccess } from "@/lib/data-schemas";
-import { autoInvalidateOnMutation, getOrSet, resolveCacheDescriptor } from "@/lib/infra-redis";
+import {
+  autoInvalidateOnMutation,
+  getOrSet,
+  isCacheableReply,
+  resolveCacheDescriptor,
+} from "@/lib/infra-redis";
 
-const dispatchDecoded = async () =>
-  decodeResponse(envelope.requestType, await dispatch(envelope, token));
+const dispatchFresh = async () => decodeResponse(envelope, await dispatch(envelope, token));
 const cacheDesc = resolveCacheDescriptor(envelope); // null when the request must not be cached
 const response = cacheDesc
-  ? await getOrSet(cacheDesc.key, dispatchDecoded, cacheDesc.ttl, isApiSuccess) // failures are never cached
-  : await dispatchDecoded();
+  ? await getOrSet(cacheDesc.key, dispatchFresh, cacheDesc.ttl, isCacheableReply) // failures and pending copies are never cached
+  : await dispatchFresh();
 
 if (isApiSuccess(response)) await autoInvalidateOnMutation(envelope);
 ```

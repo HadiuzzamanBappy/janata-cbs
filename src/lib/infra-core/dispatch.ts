@@ -38,7 +38,7 @@ function resolveCoreStatus(rawStatus: string): ApiStatus {
 }
 
 /**
- * Dispatches a CBS envelope to the service named by `servicePath` (empty = the core) as a REST
+ * Dispatches a CBS envelope to the service named by `servicePath` (`default` = the core) as a REST
  * `{ context, data }` request to its base URL + `/transaction`. The reply comes back flat. An
  * unregistered service fails with 503 and is never sent to the core. Offline (`DATA_SOURCE=static`)
  * the mock core answers for every service.

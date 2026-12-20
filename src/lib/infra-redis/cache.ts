@@ -2,14 +2,18 @@ import "server-only";
 
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
 import { isPendingCopy } from "@/lib/data-parsers";
-import { type ApiResponse, DEFAULT_SERVICE, isApiSuccess } from "@/lib/data-schemas";
+import {
+  type ApiResponse,
+  type CoreEnvelope,
+  DEFAULT_SERVICE,
+  isApiSuccess,
+} from "@/lib/data-schemas";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
 import {
   cacheDelete,
   cacheGet,
   cacheKey,
   cacheSet,
-  circuitOpen,
   deleteKeysMatching,
   SPEC_CACHE_PATTERNS,
 } from "./client";
@@ -18,56 +22,26 @@ import {
 /* Declarative Domain Specification Policies                                  */
 /* -------------------------------------------------------------------------- */
 
-export interface CacheDescriptorTarget {
-  requestType: string;
-  controlName?: string | null;
-  recordFunction?: string | null;
-  recordId?: string | null;
-  servicePath?: string | null;
-}
-
 interface SpecCachePolicy {
   resolveKey: (id: string) => string;
   ttlSeconds: number;
-  requiresRecordId: boolean;
 }
 
 const { cacheKeys, specTtlSeconds, menuTtlSeconds } = serverConfig.redis;
 
-const SPEC_POLICIES: Readonly<Record<string, SpecCachePolicy>> = {
-  [CbsControlTable.FORM_CONFIG]: {
-    resolveKey: (id) => cacheKeys.formSpec(id),
-    ttlSeconds: specTtlSeconds,
-    requiresRecordId: true,
-  },
-  [CbsControlTable.MODEL_DEFINITION]: {
-    resolveKey: (id) => cacheKeys.modelSpec(id),
-    ttlSeconds: specTtlSeconds,
-    requiresRecordId: true,
-  },
-  [CbsControlTable.INQUIRY_CONFIG]: {
-    resolveKey: (id) => cacheKeys.inquirySpec(id),
-    ttlSeconds: specTtlSeconds,
-    requiresRecordId: true,
-  },
-  [CbsControlTable.MENU_TREE]: {
-    resolveKey: (id) => cacheKeys.menu(id),
-    ttlSeconds: menuTtlSeconds,
-    requiresRecordId: true,
-  },
-  [CbsControlTable.MENU]: {
-    resolveKey: (id) => cacheKeys.menu(id),
-    ttlSeconds: menuTtlSeconds,
-    requiresRecordId: true,
-  },
-};
-
-const INVALIDATABLE_CONTROLS: ReadonlySet<string> = new Set<string>([
-  CbsControlTable.MODEL_DEFINITION,
-  CbsControlTable.FORM_CONFIG,
-  CbsControlTable.INQUIRY_CONFIG,
-  CbsControlTable.MENU_TREE,
-  CbsControlTable.MENU,
+/** The cached config tables: a read of one record is cached, a write to one clears it. */
+const SPEC_POLICIES: ReadonlyMap<string, SpecCachePolicy> = new Map([
+  [CbsControlTable.FORM_CONFIG, { resolveKey: cacheKeys.formSpec, ttlSeconds: specTtlSeconds }],
+  [
+    CbsControlTable.MODEL_DEFINITION,
+    { resolveKey: cacheKeys.modelSpec, ttlSeconds: specTtlSeconds },
+  ],
+  [
+    CbsControlTable.INQUIRY_CONFIG,
+    { resolveKey: cacheKeys.inquirySpec, ttlSeconds: specTtlSeconds },
+  ],
+  [CbsControlTable.MENU_TREE, { resolveKey: cacheKeys.menu, ttlSeconds: menuTtlSeconds }],
+  [CbsControlTable.MENU, { resolveKey: cacheKeys.menu, ttlSeconds: menuTtlSeconds }],
 ]);
 
 /* -------------------------------------------------------------------------- */
@@ -75,75 +49,51 @@ const INVALIDATABLE_CONTROLS: ReadonlySet<string> = new Set<string>([
 /* -------------------------------------------------------------------------- */
 
 /**
- * Resolves cache key and TTL for read-only specification/catalog requests.
- * Returns null for transactional mutations or runtime query data.
+ * The cache key and TTL for a read of one spec record from the core (`GET` + `S` on a table in
+ * `SPEC_POLICIES`, with a record ID), else `null`: writes, lists (`L`), new IDs (`ID`) and inquiry
+ * searches (`Q`) are runtime data, and the key carries no record function. The envelope's fields
+ * are already trimmed and upper-cased by the wire schema.
  */
 export function resolveCacheDescriptor(
-  target: CacheDescriptorTarget,
+  target: Pick<
+    CoreEnvelope,
+    "servicePath" | "requestType" | "recordFunction" | "controlName" | "recordId"
+  >,
 ): { key: string; ttl: number } | null {
-  const reqType = (target.requestType || "").toUpperCase().trim();
-  const recFunc = (target.recordFunction || "").toUpperCase().trim();
-
-  // 0. Spec keys carry no service, and spec tables live on the core: cache only the core's reads
+  // Spec keys carry no service, and spec tables live on the core: cache only the core's reads
   if (serviceNameOf(target.servicePath) !== DEFAULT_SERVICE) return null;
+  if (target.requestType !== CbsRequestType.GET) return null;
+  if (target.recordFunction !== CbsRecordFunction.SEE) return null;
 
-  // 1. Invariant: mutations and lists are strictly non-cacheable
-  if (isCbsMutationRequest(reqType) || recFunc === CbsRecordFunction.LIST) return null;
-
-  // 2. Only a read of one record (`S`): new IDs (`ID`) and inquiry searches (`Q`) are runtime
-  //    data, and the cache key carries no record function.
-  if (recFunc && recFunc !== CbsRecordFunction.SEE) return null;
-
-  // 3. Must be a read intent (SEE or GET)
-  const isRead = recFunc === CbsRecordFunction.SEE || reqType === CbsRequestType.GET;
-  if (!isRead) return null;
-
-  // 4. Resolve canonical domain control table
-  const ctrl = (target.controlName || "").toUpperCase().trim();
-  const policy = SPEC_POLICIES[ctrl];
-  if (!policy) return null;
-
-  const recordId = (target.recordId || "").trim();
-  if (policy.requiresRecordId && !recordId) return null;
-
-  return { key: policy.resolveKey(recordId), ttl: policy.ttlSeconds };
+  const policy = SPEC_POLICIES.get(target.controlName);
+  if (!policy || !target.recordId) return null;
+  return { key: policy.resolveKey(target.recordId), ttl: policy.ttlSeconds };
 }
 
 /**
- * Checks if a transaction is a schema/configuration mutation and invalidates corresponding cache keys.
+ * After a successful write (`PUT`, `DEL`, `REV`) to a cached table, clears that record's specs.
+ * Spec keys are the record ID, which can differ from the table a model's data names (model
+ * `USER.MGT` has TABLENAME `USER_MGT`), so both are cleared.
  */
-export async function autoInvalidateOnMutation(target: {
-  requestType: string;
-  controlName?: string | null;
-  recordFunction?: string | null;
-  recordId?: string | null;
-  data?: unknown;
-}): Promise<number> {
-  const reqType = (target.requestType || "").toUpperCase().trim();
-  const ctrl = (target.controlName || "").toUpperCase().trim();
-  if (!INVALIDATABLE_CONTROLS.has(ctrl)) return 0;
+export async function autoInvalidateOnMutation(
+  target: Pick<CoreEnvelope, "requestType" | "controlName" | "recordId" | "data">,
+): Promise<number> {
+  if (!SPEC_POLICIES.has(target.controlName)) return 0;
+  if (!isCbsMutationRequest(target.requestType)) return 0;
 
-  if (!isCbsMutationRequest(reqType)) return 0;
-
-  // Spec keys are the record ID, which can differ from the ID the data names (model `USER.MGT`
-  // has TABLENAME `USER_MGT`), so both are cleared.
-  const payload = target.data as Record<string, unknown> | undefined;
-  const dataId =
-    (payload?.TABLENAME as string) ||
-    (payload?.formId as string) ||
-    (payload?.inquiryId as string) ||
-    (payload?.targetModel as string) ||
-    "";
-  const targetIds = new Set(
-    [target.recordId || "", dataId].map((id) => id.trim().toUpperCase()).filter(Boolean),
-  );
+  const { TABLENAME } = target.data;
+  const tableName = typeof TABLENAME === "string" ? TABLENAME.trim().toUpperCase() : "";
+  const targetIds = new Set([target.recordId, tableName].filter(Boolean));
 
   if (targetIds.size > 0) {
     const counts = await Promise.all([...targetIds].map((id) => invalidateCache(id)));
     return counts.reduce((sum, n) => sum + n, 0);
   }
 
-  if (ctrl === CbsControlTable.MENU_TREE || ctrl === CbsControlTable.MENU) {
+  if (
+    target.controlName === CbsControlTable.MENU_TREE ||
+    target.controlName === CbsControlTable.MENU
+  ) {
     return cacheDelete(cacheKey(cacheKeys.menu("*")));
   }
 
@@ -185,21 +135,17 @@ function singleFlight<T>(key: string, run: () => Promise<T>): Promise<T> {
 export async function getOrSet<T>(
   key: string,
   fetcher: () => Promise<T>,
-  ttlSeconds: number = serverConfig.redis.defaultTtlSeconds,
-  shouldCache: (value: T) => boolean = (value) => value != null,
+  ttlSeconds: number,
+  shouldCache: (value: T) => boolean,
 ): Promise<T> {
   const fullKey = cacheKey(key);
-
-  if (serverConfig.redis.enabled && !circuitOpen()) {
-    const cached = await cacheGet<T>(fullKey);
-    if (cached !== null) return cached;
-  }
+  // `cacheGet` and `cacheSet` skip Redis themselves while it is disabled or the circuit is open
+  const cached = await cacheGet<T>(fullKey);
+  if (cached !== null) return cached;
 
   return singleFlight(fullKey, async () => {
     const freshData = await fetcher();
-    if (serverConfig.redis.enabled && !circuitOpen() && shouldCache(freshData)) {
-      await cacheSet(fullKey, freshData, ttlSeconds);
-    }
+    if (shouldCache(freshData)) await cacheSet(fullKey, freshData, ttlSeconds);
     return freshData;
   });
 }
@@ -215,7 +161,6 @@ export async function invalidateCache(controlName?: string): Promise<number> {
       cacheKey(cacheKeys.modelSpec(`${cleanCmd}*`)),
       cacheKey(cacheKeys.inquirySpec(`${cleanCmd}*`)),
       cacheKey(cacheKeys.menu(`${cleanCmd}*`)),
-      cacheKey(cacheKeys.menu("user*")),
     ];
     return deleteKeysMatching(patterns);
   }

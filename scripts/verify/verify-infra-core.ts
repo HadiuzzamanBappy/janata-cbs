@@ -160,14 +160,14 @@ async function runSuite() {
 
   // ── 2. Service Routing & the REST request ──
   console.log("\n── 2. Service Routing & REST Request (resolveService, dispatch) ──");
-  const core = resolveService("");
+  const core = resolveService("default");
   recordTest(
-    "2.1 Empty or default servicePath routes to the core over REST at CORE_URL (trailing slash stripped)",
-    { servicePath: "", CORE_URL: process.env.CORE_URL },
+    "2.1 The default servicePath (any case) routes to the core over REST at CORE_URL (trailing slash stripped)",
+    { servicePath: "default", CORE_URL: process.env.CORE_URL },
     core,
     core?.name === "default" &&
       core.address === `${rest.base}/finx` &&
-      resolveService(" Default ")?.name === "default",
+      resolveService("Default")?.name === "default",
   );
 
   const urm = resolveService("FinXURM");
@@ -403,9 +403,9 @@ async function runSuite() {
   const failures = {
     bad: await failureOf("finxbad"),
     down: await failureOf("finxdown"),
-    bare401: await failureOf("", "BARE401"),
-    bare403: await failureOf("", "BARE403"),
-    cbs401: await failureOf("", "CBS401"),
+    bare401: await failureOf("default", "BARE401"),
+    bare403: await failureOf("default", "BARE403"),
+    cbs401: await failureOf("default", "CBS401"),
   };
   rest.close();
   recordTest(

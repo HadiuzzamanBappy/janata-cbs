@@ -81,7 +81,16 @@ async function runSuite() {
   } = await import("@/lib/infra-redis");
   const { CbsControlTable, CbsRecordFunction, CbsRequestType } = await import("@/types");
   const { serverConfig } = await import("@/lib/core-config/server");
-  const { currentUserSchema } = await import("@/lib/data-schemas");
+  const { currentUserSchema, DEFAULT_SERVICE } = await import("@/lib/data-schemas");
+  /** The envelope fields the proxy passes to the cache: the core, no table and no ID unless set. */
+  const envelope = <T extends { requestType: string }>(fields: T) => ({
+    servicePath: DEFAULT_SERVICE,
+    controlName: "",
+    recordFunction: "",
+    recordId: "",
+    data: {},
+    ...fields,
+  });
 
   console.log("================================================================================");
   console.log("   CBS INFRA REDIS SPECIFICATION & RESILIENCE VERIFICATION SUITE               ");
@@ -115,12 +124,14 @@ async function runSuite() {
   // ---------------------------------------------------------------------------
   // 2. Declarative Spec Cache Policies (Read Operations)
   // ---------------------------------------------------------------------------
-  const formDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "ACCOUNT",
-  });
+  const formDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "ACCOUNT",
+    }),
+  );
   recordTest(
     "3. Form Config Spec maps to canonical formSpec key & TTL",
     { control: CbsControlTable.FORM_CONFIG, id: "ACCOUNT" },
@@ -129,11 +140,13 @@ async function runSuite() {
       formDesc?.ttl === serverConfig.redis.specTtlSeconds,
   );
 
-  const missingControlDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "ACCOUNT",
-  });
+  const missingControlDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "ACCOUNT",
+    }),
+  );
   recordTest(
     "4b. Missing controlName strictly returns null (zero legacy shims)",
     { controlName: undefined, recordId: "ACCOUNT" },
@@ -141,13 +154,15 @@ async function runSuite() {
     missingControlDesc === null,
   );
 
-  const microserviceDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "ACCOUNT",
-    servicePath: "finxurm",
-  });
+  const microserviceDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "ACCOUNT",
+      servicePath: "finxurm",
+    }),
+  );
   recordTest(
     "4c. A microservice's spec read is never cached (spec keys carry no service)",
     { servicePath: "finxurm", requestType: "GET", recordId: "ACCOUNT" },
@@ -155,12 +170,14 @@ async function runSuite() {
     microserviceDesc === null,
   );
 
-  const modelDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.MODEL_DEFINITION,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "CUSTOMER",
-  });
+  const modelDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.MODEL_DEFINITION,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "CUSTOMER",
+    }),
+  );
   recordTest(
     "5. Model Config Spec maps to modelSpec key",
     { control: CbsControlTable.MODEL_DEFINITION, id: "CUSTOMER" },
@@ -168,12 +185,14 @@ async function runSuite() {
     modelDesc?.key === serverConfig.redis.cacheKeys.modelSpec("CUSTOMER"),
   );
 
-  const enqDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.INQUIRY_CONFIG,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "DAILY_TXN",
-  });
+  const enqDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.INQUIRY_CONFIG,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "DAILY_TXN",
+    }),
+  );
   recordTest(
     "6. Inquiry Config Spec maps to inquirySpec key",
     { control: CbsControlTable.INQUIRY_CONFIG, id: "DAILY_TXN" },
@@ -181,17 +200,21 @@ async function runSuite() {
     enqDesc?.key === serverConfig.redis.cacheKeys.inquirySpec("DAILY_TXN"),
   );
 
-  const menuDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.MENU_TREE,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "MENU.ONE",
-  });
-  const menuWithoutId = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.MENU_TREE,
-    recordFunction: CbsRecordFunction.SEE,
-  });
+  const menuDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.MENU_TREE,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "MENU.ONE",
+    }),
+  );
+  const menuWithoutId = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.MENU_TREE,
+      recordFunction: CbsRecordFunction.SEE,
+    }),
+  );
   recordTest(
     "7. The menu tree read (GET + S MENU.TREE MENU.ONE) maps to its menu key with the menu TTL; a menu read with no ID isn't cached",
     { control: CbsControlTable.MENU_TREE, recordId: ["MENU.ONE", "(none)"] },
@@ -204,12 +227,14 @@ async function runSuite() {
   // ---------------------------------------------------------------------------
   // 3. Strict Non-Cacheable Rejection Guards
   // ---------------------------------------------------------------------------
-  const mutationDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.PUT,
-    controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.UPDATE,
-    recordId: "ACCOUNT",
-  });
+  const mutationDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.PUT,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.UPDATE,
+      recordId: "ACCOUNT",
+    }),
+  );
   recordTest(
     "8. Mutations (PUT/UPDATE) are strictly non-cacheable (returns null)",
     { requestType: "PUT", func: "I" },
@@ -218,29 +243,37 @@ async function runSuite() {
   );
 
   const runtimeReads = {
-    inquirySearch: resolveCacheDescriptor({
-      requestType: CbsRequestType.GET,
-      controlName: CbsControlTable.INQUIRY_CONFIG,
-      recordFunction: CbsRecordFunction.QUERY,
-      recordId: "DAILY_TXN",
-    }),
-    list: resolveCacheDescriptor({
-      requestType: CbsRequestType.GET,
-      controlName: CbsControlTable.FORM_CONFIG,
-      recordFunction: CbsRecordFunction.LIST,
-    }),
-    newId: resolveCacheDescriptor({
-      requestType: CbsRequestType.GET,
-      controlName: CbsControlTable.FORM_CONFIG,
-      recordFunction: CbsRecordFunction.NEW_ID,
-      recordId: "ACCOUNT",
-    }),
-    hold: resolveCacheDescriptor({
-      requestType: CbsRequestType.PUT,
-      controlName: CbsControlTable.FORM_CONFIG,
-      recordFunction: CbsRecordFunction.HOLD,
-      recordId: "ACCOUNT",
-    }),
+    inquirySearch: resolveCacheDescriptor(
+      envelope({
+        requestType: CbsRequestType.GET,
+        controlName: CbsControlTable.INQUIRY_CONFIG,
+        recordFunction: CbsRecordFunction.QUERY,
+        recordId: "DAILY_TXN",
+      }),
+    ),
+    list: resolveCacheDescriptor(
+      envelope({
+        requestType: CbsRequestType.GET,
+        controlName: CbsControlTable.FORM_CONFIG,
+        recordFunction: CbsRecordFunction.LIST,
+      }),
+    ),
+    newId: resolveCacheDescriptor(
+      envelope({
+        requestType: CbsRequestType.GET,
+        controlName: CbsControlTable.FORM_CONFIG,
+        recordFunction: CbsRecordFunction.NEW_ID,
+        recordId: "ACCOUNT",
+      }),
+    ),
+    hold: resolveCacheDescriptor(
+      envelope({
+        requestType: CbsRequestType.PUT,
+        controlName: CbsControlTable.FORM_CONFIG,
+        recordFunction: CbsRecordFunction.HOLD,
+        recordId: "ACCOUNT",
+      }),
+    ),
   };
   recordTest(
     "9. Only a GET + S read is cached: an inquiry search (Q), a list (L), a new ID (ID) and a hold (H) never are, even on a spec table",
@@ -271,12 +304,14 @@ async function runSuite() {
       JSON.stringify({ live: true, noAudit: true, pending: false, held: false, failed: false }),
   );
 
-  const missingIdDesc = resolveCacheDescriptor({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: "",
-  });
+  const missingIdDesc = resolveCacheDescriptor(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.SEE,
+      recordId: "",
+    }),
+  );
   recordTest(
     "11. Missing recordId on spec requiring ID returns null",
     { control: CbsControlTable.FORM_CONFIG, recordId: "" },
@@ -287,12 +322,14 @@ async function runSuite() {
   // ---------------------------------------------------------------------------
   // 4. Auto-Invalidation on Mutation & Read-Sequence Protection
   // ---------------------------------------------------------------------------
-  const gniResult = await autoInvalidateOnMutation({
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.FORM_CONFIG,
-    recordFunction: CbsRecordFunction.NEW_ID,
-    recordId: "ACCOUNT",
-  });
+  const gniResult = await autoInvalidateOnMutation(
+    envelope({
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.FORM_CONFIG,
+      recordFunction: CbsRecordFunction.NEW_ID,
+      recordId: "ACCOUNT",
+    }),
+  );
   recordTest(
     "12. A new-ID read (GET + ID) never triggers cache invalidation",
     { requestType: "GET", recordFunction: "ID", control: CbsControlTable.FORM_CONFIG },
@@ -300,12 +337,14 @@ async function runSuite() {
     gniResult === 0,
   );
 
-  const opMutationResult = await autoInvalidateOnMutation({
-    requestType: CbsRequestType.PUT,
-    controlName: "ACCOUNT",
-    recordFunction: CbsRecordFunction.UPDATE,
-    recordId: "AC1001",
-  });
+  const opMutationResult = await autoInvalidateOnMutation(
+    envelope({
+      requestType: CbsRequestType.PUT,
+      controlName: "ACCOUNT",
+      recordFunction: CbsRecordFunction.UPDATE,
+      recordId: "AC1001",
+    }),
+  );
   recordTest(
     "13. A save on an operational table does not invalidate metadata caches",
     { requestType: "PUT", recordFunction: "U", control: "ACCOUNT" },

@@ -10,8 +10,6 @@ import { cacheDelete, cacheKey, cacheRead, cacheSet } from "./client";
 
 const sessionLogger = logger.withContext("SESSION");
 
-export type { CurrentUser };
-
 export interface SessionData {
   userId: string;
   token: string;

@@ -24,13 +24,16 @@ export const SERVICES: ReadonlyMap<string, ServiceDef> = new Map<string, Service
   ...Object.entries(serviceEnv).map(([name, address]) => [name, { name, address }] as const),
 ]);
 
-/** Service name for a `servicePath`: trimmed, lowercase, empty = the core. */
-export function serviceNameOf(servicePath?: string | null): string {
-  return servicePath?.trim().toLowerCase() || DEFAULT_SERVICE;
+/**
+ * Service name for a `servicePath`, lowercase as `SERVICE_<NAME>_URL` registers it. The envelope's
+ * `servicePath` is always a trimmed name (`default` when the browser sends none).
+ */
+export function serviceNameOf(servicePath: string): string {
+  return servicePath.toLowerCase();
 }
 
 /** The registered service for a `servicePath`, or `undefined` (never a silent fallback to the core). */
-export function resolveService(servicePath?: string | null): ServiceDef | undefined {
+export function resolveService(servicePath: string): ServiceDef | undefined {
   return SERVICES.get(serviceNameOf(servicePath));
 }
 
@@ -61,7 +64,6 @@ export const serverConfig = {
     invalidateToken: env.CACHE_INVALIDATE_TOKEN,
     menuTtlSeconds: env.MENU_TTL_SECONDS,
     specTtlSeconds: env.SPEC_TTL_SECONDS,
-    defaultTtlSeconds: 86400,
     cacheKeys: {
       formSpec: (id: string) => `spec:form:${id}`,
       modelSpec: (id: string) => `spec:model:${id}`,

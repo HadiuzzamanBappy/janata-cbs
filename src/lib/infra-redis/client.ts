@@ -13,6 +13,10 @@ const redisLogger = logger.withContext("REDIS");
 const PREFIX = serverConfig.redis.keyPrefix;
 const ENABLED = serverConfig.redis.enabled;
 const COOLDOWN_MS = serverConfig.redis.cooldownMs;
+/** Host and port only, for the log: `REDIS_URL` may carry a password. */
+const REDIS_HOST = URL.canParse(serverConfig.redis.url)
+  ? new URL(serverConfig.redis.url).host
+  : "REDIS_URL";
 
 type Client = Redis & { __warned?: boolean };
 
@@ -68,7 +72,7 @@ export function getRedisClient(): Client | null {
       const recovered = client.__warned === true;
       client.__warned = false;
       openUntil = 0;
-      redisLogger.info(`Redis connected successfully at ${serverConfig.redis.url}`);
+      redisLogger.info(`Redis connected successfully at ${REDIS_HOST}`);
       // Config saved during the outage couldn't invalidate the spec cache: drop it on recovery.
       if (recovered) void deleteKeysMatching(SPEC_CACHE_PATTERNS);
     });

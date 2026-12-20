@@ -32,6 +32,10 @@ const positiveInt = (defaultValue: number) =>
 
 const trimSlashes = (url: string) => url.replace(/\/+$/, "");
 
+/** The log levels, least to most severe: a level writes itself and every level after it. */
+export const logLevelSchema = z.enum(["debug", "info", "warn", "error"]);
+export type LogLevel = z.infer<typeof logLevelSchema>;
+
 /** An http(s) base URL the BFF can POST to (it adds `/auth/…` or `/transaction`). */
 function isHttpBaseUrl(address: string): boolean {
   return /^https?:\/\//i.test(address) && URL.canParse(address);
@@ -44,7 +48,7 @@ export const envSchema = z.preprocess(
       // Runtime (`NODE_ENV` is set by Next.js, not in `.env.example`)
       NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
       /** Checked here; read by `core-logger`, where missing = `debug` in development, `info` in production. */
-      LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
+      LOG_LEVEL: logLevelSchema.optional(),
       DATA_SOURCE: z.enum(["rest", "static"]).default("rest"),
 
       // Security

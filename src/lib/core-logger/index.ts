@@ -1,19 +1,11 @@
+import { type LogLevel, logLevelSchema } from "@/lib/data-schemas";
 import { redactSensitiveData } from "./redact";
 
 /* -------------------------------------------------------------------------- */
-/* Log Types & Priority Contracts                                             */
+/* Log Levels                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export type LogLevel = "debug" | "info" | "warn" | "error";
-
-const LOG_LEVEL_PRIORITIES: Record<LogLevel, number> = {
-  debug: 0,
-  info: 1,
-  warn: 2,
-  error: 3,
-};
-
-export interface LogEntry {
+interface LogEntry {
   timestamp: string;
   level: LogLevel;
   message: string;
@@ -21,24 +13,26 @@ export interface LogEntry {
   data?: unknown;
 }
 
+/**
+ * `LOG_LEVEL`, read on the server only (the browser has no such key). Missing or unknown means
+ * `debug` in development and `info` in production; the env check refuses an unknown value too.
+ */
+function configuredLevel(): LogLevel {
+  const configured = logLevelSchema.safeParse(process.env.LOG_LEVEL?.trim());
+  if (configured.success) return configured.data;
+  return process.env.NODE_ENV === "production" ? "info" : "debug";
+}
+
+const severity = (level: LogLevel) => logLevelSchema.options.indexOf(level);
+
 /* -------------------------------------------------------------------------- */
 /* Banking Logger Implementation                                              */
 /* -------------------------------------------------------------------------- */
 
 class BankingLogger {
-  private minLevel: LogLevel =
-    (process.env.LOG_LEVEL as LogLevel) ||
-    (process.env.NODE_ENV === "production" ? "info" : "debug");
+  private readonly minLevel = configuredLevel();
 
-  setLevel(level: LogLevel) {
-    this.minLevel = level;
-  }
-
-  private shouldLog(level: LogLevel): boolean {
-    return LOG_LEVEL_PRIORITIES[level] >= LOG_LEVEL_PRIORITIES[this.minLevel];
-  }
-
-  private formatMessage(entry: LogEntry): void {
+  private write(entry: LogEntry): void {
     const isProd = process.env.NODE_ENV === "production";
     const isBrowser = typeof window !== "undefined";
 
@@ -81,10 +75,10 @@ class BankingLogger {
     }
   }
 
-  private log(level: LogLevel, message: string, context?: string, data?: unknown) {
-    if (!this.shouldLog(level)) return;
+  private log(level: LogLevel, message: string, data?: unknown, context?: string) {
+    if (severity(level) < severity(this.minLevel)) return;
 
-    this.formatMessage({
+    this.write({
       timestamp: new Date().toISOString(),
       level,
       message,
@@ -93,31 +87,31 @@ class BankingLogger {
     });
   }
 
-  debug(message: string, data?: unknown, context?: string) {
-    this.log("debug", message, context, data);
+  debug(message: string, data?: unknown) {
+    this.log("debug", message, data);
   }
 
-  info(message: string, data?: unknown, context?: string) {
-    this.log("info", message, context, data);
+  info(message: string, data?: unknown) {
+    this.log("info", message, data);
   }
 
-  warn(message: string, data?: unknown, context?: string) {
-    this.log("warn", message, context, data);
+  warn(message: string, data?: unknown) {
+    this.log("warn", message, data);
   }
 
-  error(message: string, data?: unknown, context?: string) {
-    this.log("error", message, context, data);
+  error(message: string, data?: unknown) {
+    this.log("error", message, data);
   }
 
   /**
-   * Create a scoped child logger with a preset context tag (e.g. logger.withContext("REDIS"))
+   * A logger whose every line names where it came from (e.g. `logger.withContext("REDIS")`).
    */
   withContext(context: string) {
     return {
-      debug: (msg: string, data?: unknown) => this.debug(msg, data, context),
-      info: (msg: string, data?: unknown) => this.info(msg, data, context),
-      warn: (msg: string, data?: unknown) => this.warn(msg, data, context),
-      error: (msg: string, data?: unknown) => this.error(msg, data, context),
+      debug: (msg: string, data?: unknown) => this.log("debug", msg, data, context),
+      info: (msg: string, data?: unknown) => this.log("info", msg, data, context),
+      warn: (msg: string, data?: unknown) => this.log("warn", msg, data, context),
+      error: (msg: string, data?: unknown) => this.log("error", msg, data, context),
     };
   }
 }

@@ -38,7 +38,7 @@ export const createSessionStore = () => {
           try {
             await cbsAuth.logout();
           } catch (e) {
-            logger.error("Logout failed", e, "SESSION_STORE");
+            logger.withContext("SESSION_STORE").error("Logout failed", e);
           }
           set(SIGNED_OUT);
           // Tabs and staged drafts survive sign-out so the same operator can resume; the

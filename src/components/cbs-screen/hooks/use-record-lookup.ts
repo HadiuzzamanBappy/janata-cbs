@@ -72,7 +72,9 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
           setItems(staticItems ?? []);
         }
       } catch (err: unknown) {
-        logger.warn(`Failed to fetch records for ${cleanControl}`, err, "RECORD_LOOKUP");
+        logger
+          .withContext("RECORD_LOOKUP")
+          .warn(`Failed to fetch records for ${cleanControl}`, err);
         setItems(staticItems ?? []);
       } finally {
         setLoading(false);
@@ -98,7 +100,9 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
         const res = await cbs.send<{ recordId?: string }>(payload);
         return isApiSuccess(res) ? String(res.data?.recordId ?? "").trim() : "";
       } catch (err: unknown) {
-        logger.warn(`New record ID request failed for ${cleanControl}`, err, "RECORD_LOOKUP");
+        logger
+          .withContext("RECORD_LOOKUP")
+          .warn(`New record ID request failed for ${cleanControl}`, err);
         return "";
       } finally {
         setGeneratingId(false);

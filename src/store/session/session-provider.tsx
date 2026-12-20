@@ -27,7 +27,9 @@ export function SessionStoreProvider({ children }: { children: ReactNode }) {
               store.getState().setSession(user); // also sets currentBranch from the session
             }
           })
-          .catch((err) => logger.error("Failed to hydrate session", err, "SESSION_PROVIDER"))
+          .catch((err) =>
+            logger.withContext("SESSION_PROVIDER").error("Failed to hydrate session", err),
+          )
           .finally(() => {
             sessionFetchPromise = null;
           });

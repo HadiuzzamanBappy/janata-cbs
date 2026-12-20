@@ -65,7 +65,7 @@ export function MermaidDiagram({ chart }: { chart: string }) {
         }
       })
       .catch((err) => {
-        logger.error("Mermaid rendering error:", err, "MERMAID");
+        logger.withContext("MERMAID").error("Mermaid rendering error:", err);
       });
 
     return () => {

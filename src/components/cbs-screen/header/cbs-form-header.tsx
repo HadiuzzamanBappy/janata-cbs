@@ -129,7 +129,7 @@ export function CbsFormHeader({
         }
       }
     } catch (err) {
-      logger.warn("Failed to allocate new record sequence", err, "CBS_FORM_HEADER");
+      logger.withContext("CBS_FORM_HEADER").warn("Failed to allocate new record sequence", err);
     }
   }, [fetchNewRecordId, inputVal, onRecordIdChange, onCreateNew, onRecordSearch]);
 

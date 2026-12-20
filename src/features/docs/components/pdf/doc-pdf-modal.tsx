@@ -51,7 +51,7 @@ export function DocPdfModal({
       setIsCompleted(true);
       setIsGenerating(false);
     } catch (err: unknown) {
-      logger.error("PDF generation error:", err, "DOC_PDF");
+      logger.withContext("DOC_PDF").error("PDF generation error:", err);
       setErrorText(err instanceof Error ? err.message : "Failed to generate PDF manual.");
       setIsGenerating(false);
     }

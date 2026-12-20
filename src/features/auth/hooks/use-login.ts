@@ -47,11 +47,9 @@ export function useLogin() {
           cbsStorage.set("local", clientConfig.storage.local.lastActivity, String(Date.now()));
           // 3. Centralized Store sync
           setSession(authenticatedUser);
-          logger.info(
-            "Session initialized in store for",
-            { userId: authenticatedUser.userId },
-            "AUTH_FEATURE",
-          );
+          logger.withContext("AUTH_FEATURE").info("Session initialized in store for", {
+            userId: authenticatedUser.userId,
+          });
         }
 
         // 4. Navigation — use replace so browser Back cannot bounce back to /login
@@ -64,7 +62,7 @@ export function useLogin() {
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "An unexpected network error occurred";
         setError(message);
-        logger.error("Login attempt failed", err, "AUTH_FEATURE");
+        logger.withContext("AUTH_FEATURE").error("Login attempt failed", err);
         return null;
       } finally {
         setLoading(false);

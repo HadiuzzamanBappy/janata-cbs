@@ -71,7 +71,7 @@ export function useInquiryRunner(
         // An abort was superseded on purpose; UNAUTHORIZED is already handled by the transport
         if (controller.signal.aborted) return ABORTED;
         if (err instanceof Error && err.message === "UNAUTHORIZED") return FAILED;
-        logger.warn("Inquiry query failed", err, "INQUIRY");
+        logger.withContext("INQUIRY").warn("Inquiry query failed", err);
         toast.add({
           title: "Query Failed",
           description: err instanceof Error ? err.message : "Backend query failed",

@@ -7,7 +7,8 @@
  * 2. Sensitive Key Detection (isSensitiveKey: catches passwords, tokens, secrets)
  * 3. Deep Object & Array PII Redaction (redactSensitiveData: recursive sanitation)
  * 4. Circular Reference Safe Handling (prevents infinite recursion)
- * 5. Change-password fields (currPass / newPass) are redacted
+ * 5. Change-password fields (oldPassword / newPassword / confirmPassword) are redacted
+ * 6. Shared Reference Handling (an object used twice is not mistaken for a circular one)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-core-logger.ts
@@ -120,16 +121,28 @@ async function runSuite() {
     circularSafe === true,
   );
 
-  // 5. Change-password fields (CPW sends currPass / newPass) never reach the logs
+  // 5. The change-password form's fields never reach the logs
   const cpwLog = redactSensitiveData({
-    request: { data: { currPass: "Old@1234", newPass: "New@5678", oldPass: "x", confPass: "y" } },
+    request: {
+      data: { oldPassword: "Old@1234", newPassword: "New@5678", confirmPassword: "New@5678" },
+    },
   }) as { request: { data: Record<string, unknown> } };
   const cpwData = cpwLog.request.data;
   recordTest(
-    "5. Password Change Redaction: currPass, newPass, oldPass and confPass are masked",
-    { keys: ["currPass", "newPass", "oldPass", "confPass"] },
+    "5. Password Change Redaction: oldPassword, newPassword and confirmPassword are masked",
+    { keys: ["oldPassword", "newPassword", "confirmPassword"] },
     cpwData,
     Object.values(cpwData).every((v) => v === "[REDACTED]"),
+  );
+
+  // 6. An object used twice side by side is logged twice, not as "[Circular]"
+  const shared = { code: "BR01" };
+  const sharedLog = redactSensitiveData({ from: shared, to: shared });
+  recordTest(
+    "6. Shared Reference: An object used twice is logged at both places, not as '[Circular]'",
+    { sharedStructure: "{ from: x, to: x }" },
+    sharedLog,
+    JSON.stringify(sharedLog) === JSON.stringify({ from: { code: "BR01" }, to: { code: "BR01" } }),
   );
 
   // Final Summary

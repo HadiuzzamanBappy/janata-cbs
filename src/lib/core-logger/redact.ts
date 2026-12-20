@@ -3,14 +3,11 @@
 /* -------------------------------------------------------------------------- */
 
 const SENSITIVE_KEY_PATTERNS = [
-  /password/i,
-  /passwd/i,
+  /pass/i,
   /secret/i,
   /token/i,
   /authorization/i,
   /bearer/i,
-  /confpass/i,
-  /(curr|new|old)pass/i,
   /pin/i,
   /cvv/i,
   /ssn/i,
@@ -69,11 +66,11 @@ export function redactSensitiveData(data: unknown, seen = new WeakSet()): unknow
     return data;
   }
 
-  // Circular reference guard
+  // Circular reference guard: `seen` holds only the objects on the current path, so an object
+  // that appears twice side by side is logged twice
   if (seen.has(data)) {
     return "[Circular]";
   }
-  seen.add(data);
 
   if (data instanceof Error) {
     return {
@@ -83,20 +80,24 @@ export function redactSensitiveData(data: unknown, seen = new WeakSet()): unknow
     };
   }
 
+  seen.add(data);
+  let redacted: unknown;
   if (Array.isArray(data)) {
-    return data.map((item) => redactSensitiveData(item, seen));
-  }
-
-  const redacted: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(data as Record<string, unknown>)) {
-    if (isSensitiveKey(key)) {
-      redacted[key] = "[REDACTED]";
-    } else if (/account/i.test(key) && typeof val === "string" && val.length >= 4) {
-      redacted[key] = maskAccountNumber(val);
-    } else {
-      redacted[key] = redactSensitiveData(val, seen);
+    redacted = data.map((item) => redactSensitiveData(item, seen));
+  } else {
+    const fields: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(data as Record<string, unknown>)) {
+      if (isSensitiveKey(key)) {
+        fields[key] = "[REDACTED]";
+      } else if (/account/i.test(key) && typeof val === "string" && val.length >= 4) {
+        fields[key] = maskAccountNumber(val);
+      } else {
+        fields[key] = redactSensitiveData(val, seen);
+      }
     }
+    redacted = fields;
   }
+  seen.delete(data);
 
   return redacted;
 }

@@ -9,15 +9,16 @@ It automatically redacts sensitive banking credentials (passwords, PINs, auth to
 ## 📦 What It Contains
 
 1. **`logger`** (`index.ts`):
-   - Priority-based logging: `debug` (0) < `info` (1) < `warn` (2) < `error` (3).
+   - Priority-based logging: `debug` < `info` < `warn` < `error`, in the order of `logLevelSchema` (`@/lib/data-schemas`).
+   - The minimum level is `LOG_LEVEL`, read on the server only. When it is missing or unknown, and always in the browser, it is `debug` in development and `info` in production.
    - Scoped context creation via `logger.withContext("SUBSYSTEM")`.
    - Dual-mode output:
      - **Production Server:** Single-line, machine-readable JSON streamed to `process.stdout` and `process.stderr` (compatible with ELK, Datadog, CloudWatch).
-     - **Development & Browser:** Formatted, timestamped, and color-coded console output.
+     - **Development & Browser:** Timestamped console output, with the level and context in brackets.
 2. **`redactSensitiveData`** (`redact.ts`):
-   - Recursively scrubs credential keys (`password`, `token`, `secret`, `pin`, `cvv`, `authorization`, etc.) replacing values with `[REDACTED]`.
+   - Recursively scrubs credential keys (any key containing `pass`, `token`, `secret`, `pin`, `cvv`, `authorization`, etc.) replacing values with `[REDACTED]`.
    - Automatically masks account numbers (e.g. `AC12345678` -> `AC****5678`).
-   - Circular reference protection using `WeakSet` (prevents stack overflows on deep objects).
+   - Circular reference protection: an object inside itself is logged as `[Circular]`; an object used twice side by side is logged at both places.
    - Native JavaScript `Error` serialization (preserves `name`, `message`, and `stack`).
 
 ---
@@ -38,7 +39,7 @@ logger.error("Failed to connect to backend", error);
 
 ### 2. Scoped Child Logger with Context
 
-Recommended for modules, services, and routes:
+The one way to name where a line came from, for modules, services, routes and single calls (`logger.withContext("INQUIRY").warn(...)`):
 
 ```typescript
 import { logger } from "@/lib/core-logger";
@@ -93,7 +94,7 @@ If new sensitive fields or account prefixes are introduced by the banking system
 - **Adding Sensitive Keys:** Add regex pattern to `SENSITIVE_KEY_PATTERNS` in `redact.ts`.
 - **Adding Account Prefixes:** Update the prefix pattern (`AC|SB|CD|FD|LN`) in `redactSensitiveData()` in `redact.ts`.
 
-`isSensitiveKey()` and `maskAccountNumber()` are exported too, for code that has to mask a value outside a log call.
+`isSensitiveKey()`, `maskAccountNumber()` and `redactSensitiveData()` are exported for `verify:logger` only: app code logs through `logger`, which redacts every line.
 
 > [!IMPORTANT]
 > This module is the only place allowed to call `console.*`. Everywhere else, use `logger`.

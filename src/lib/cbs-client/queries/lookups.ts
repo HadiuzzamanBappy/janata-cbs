@@ -24,11 +24,9 @@ import { sendCbsRequest } from "../transport/proxy-client";
  */
 function warnIfCutOff<T>(rows: T[], table: string): T[] {
   if (rows.length >= clientConfig.lookupPageSize) {
-    logger.warn(
-      `${table} lookup returned a full page of ${rows.length} rows; the list may be cut off`,
-      undefined,
-      "CBS_LOOKUPS",
-    );
+    logger
+      .withContext("CBS_LOOKUPS")
+      .warn(`${table} lookup returned a full page of ${rows.length} rows; the list may be cut off`);
   }
   return rows;
 }

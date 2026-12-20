@@ -27,7 +27,7 @@ export function useChangePassword() {
     try {
       await cbsAuth.logout();
     } catch (err: unknown) {
-      logger.error("Logout during change-password cancel failed", err, "AUTH_FEATURE");
+      logger.withContext("AUTH_FEATURE").error("Logout during change-password cancel failed", err);
     } finally {
       clearSession();
       router.replace(clientConfig.routes.login);

@@ -6,113 +6,25 @@ import { clientConfig } from "@/lib/core-config";
 import { serverConfig } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
 import type { CurrentUser } from "@/lib/data-schemas";
-import { cacheDelete, cacheKey, cacheRead, cacheSet } from "./client";
+import {
+  dropActiveSessionId,
+  dropSession,
+  loadActiveSessionId,
+  loadSession,
+  type SessionData,
+  saveActiveSessionId,
+  saveSession,
+  sessionTtl,
+  sessionTtlSeconds,
+} from "./session-store";
 
 const sessionLogger = logger.withContext("SESSION");
-
-export interface SessionData {
-  userId: string;
-  token: string;
-  currUser: CurrentUser;
-  createdAt: number;
-  lastActiveAt: number;
-}
 
 type SessionPatch = Partial<Omit<SessionData, "createdAt" | "currUser">> & {
   currUser?: Partial<CurrentUser>;
 };
 
-/* -------------------------------------------------------------------------- */
-/* Configuration & In-Memory Fallback State                                   */
-/* -------------------------------------------------------------------------- */
-
 const COOKIE_NAME = clientConfig.storage.cookies.sid;
-const DEFAULT_TTL_SECONDS = serverConfig.auth.sessionMaxAgeSeconds;
-
-/**
- * A session's sliding lifetime: the user's idle timeout from the core, else
- * `NEXT_PUBLIC_LOGOUT_TIME`, plus one minute so the browser's own idle logout comes first.
- */
-export function sessionTtlSeconds(currUser: CurrentUser): number {
-  const minutes = currUser.idleTimeoutMinutes;
-  return minutes ? (minutes + 1) * 60 : DEFAULT_TTL_SECONDS;
-}
-
-const sessionTtl = (session: SessionData) => sessionTtlSeconds(session.currUser);
-
-declare global {
-  var __memorySessionStore: Map<string, SessionData> | undefined;
-  var __memoryUserSessionStore: Map<string, string> | undefined;
-}
-if (!globalThis.__memorySessionStore) {
-  globalThis.__memorySessionStore = new Map<string, SessionData>();
-}
-if (!globalThis.__memoryUserSessionStore) {
-  globalThis.__memoryUserSessionStore = new Map<string, string>();
-}
-const memoryStore = globalThis.__memorySessionStore;
-const memoryUserSessionStore = globalThis.__memoryUserSessionStore;
-
-const getSessionRedisKey = (id: string): string =>
-  cacheKey(serverConfig.redis.cacheKeys.session(id));
-
-const getUserSessionRedisKey = (userId: string): string =>
-  cacheKey(serverConfig.redis.cacheKeys.userSession(userId));
-
-/*
- * Storage rule: Redis is the source of truth whenever it is reachable, so a Redis miss means the
- * session is gone (logged out, superseded or expired), even if another copy exists somewhere.
- * Memory holds only what Redis couldn't store (cache disabled, or Redis down), and such an entry
- * moves back to Redis on the first read after recovery.
- */
-async function load<T>(
-  redisKey: string,
-  memory: Map<string, T>,
-  id: string,
-  ttlOf: (value: T) => number,
-): Promise<T | null> {
-  const stored = await cacheRead<T>(redisKey);
-  if (stored === undefined) return memory.get(id) ?? null; // Redis disabled or unavailable
-  if (stored !== null) return stored;
-
-  const pending = memory.get(id); // written while Redis was unavailable
-  if (pending === undefined) return null;
-  if (await cacheSet(redisKey, pending, ttlOf(pending))) memory.delete(id);
-  return pending;
-}
-
-async function save<T>(
-  redisKey: string,
-  memory: Map<string, T>,
-  id: string,
-  value: T,
-  ttlSeconds: number,
-) {
-  if (await cacheSet(redisKey, value, ttlSeconds)) {
-    memory.delete(id);
-    return;
-  }
-  memory.set(id, value);
-  pruneExpiredMemorySessions();
-}
-
-async function drop<T>(redisKey: string, memory: Map<string, T>, id: string): Promise<void> {
-  memory.delete(id);
-  await cacheDelete(redisKey);
-}
-
-/** Memory sessions are not swept by a Redis TTL, so expired ones (each by its own lifetime) go here. */
-function pruneExpiredMemorySessions(): void {
-  const now = Date.now();
-  for (const [id, session] of memoryStore) {
-    if (session.lastActiveAt < now - sessionTtl(session) * 1000) {
-      memoryStore.delete(id);
-      if (memoryUserSessionStore.get(session.userId) === id) {
-        memoryUserSessionStore.delete(session.userId);
-      }
-    }
-  }
-}
 
 /** Options for the session cookies set below (HTTP-only). */
 const COOKIE_OPTS = {
@@ -146,34 +58,28 @@ export async function createSession(
 
   // 1. Single Active Login: Invalidate any prior active session for this user across all devices
   const ttlSeconds = sessionTtlSeconds(data.currUser);
-  const userKey = getUserSessionRedisKey(data.userId);
-  const existingSessionId = await load(
-    userKey,
-    memoryUserSessionStore,
-    data.userId,
-    () => ttlSeconds,
-  );
+  const existingSessionId = await loadActiveSessionId(data.userId, ttlSeconds);
 
   if (existingSessionId) {
     sessionLogger.info(
       `Revoking previous active session ${existingSessionId} for user ${data.userId} to enforce single login`,
     );
-    await drop(getSessionRedisKey(existingSessionId), memoryStore, existingSessionId);
+    await dropSession(existingSessionId);
   }
 
   // Also clean up old session from current cookie if it differed
   if (oldId && oldId !== existingSessionId) {
-    await drop(getSessionRedisKey(oldId), memoryStore, oldId);
+    await dropSession(oldId);
   }
 
   const id = randomUUID();
   const now = Date.now();
   const payload: SessionData = { ...data, createdAt: now, lastActiveAt: now };
 
-  await save(getSessionRedisKey(id), memoryStore, id, payload, ttlSeconds);
+  await saveSession(id, payload);
 
   // 2. Index this session as the user's active session
-  await save(userKey, memoryUserSessionStore, data.userId, id, ttlSeconds);
+  await saveActiveSessionId(data.userId, id, ttlSeconds);
 
   // Session cookie: omit maxAge so the cookie persists for the active browser session.
   // Redis TTL and session.lastActiveAt strictly govern the sliding inactivity window.
@@ -195,25 +101,18 @@ export async function getSession(): Promise<SessionData | null> {
   const id = await currentSessionId();
   if (!id) return null;
 
-  const sessionKey = getSessionRedisKey(id);
-  const session = await load(sessionKey, memoryStore, id, sessionTtl);
+  const session = await loadSession(id);
   if (!session) return null;
   const ttlSeconds = sessionTtl(session);
 
   // Single Active Login Check: Ensure this session is still the active session for this user
-  const userKey = getUserSessionRedisKey(session.userId);
-  const activeSessionId = await load(
-    userKey,
-    memoryUserSessionStore,
-    session.userId,
-    () => ttlSeconds,
-  );
+  const activeSessionId = await loadActiveSessionId(session.userId, ttlSeconds);
 
   if (activeSessionId && activeSessionId !== id) {
     sessionLogger.warn(
       `Session ${id} superseded: user ${session.userId} has logged in from another browser or device`,
     );
-    await drop(sessionKey, memoryStore, id);
+    await dropSession(id);
     return null;
   }
 
@@ -223,18 +122,16 @@ export async function getSession(): Promise<SessionData | null> {
   if (session.lastActiveAt && now - session.lastActiveAt > maxInactiveMs) {
     const timeoutMin = Math.floor(ttlSeconds / 60);
     sessionLogger.warn(`Session ${id} expired due to inactivity (> ${timeoutMin}m)`);
-    await drop(sessionKey, memoryStore, id);
-    if (activeSessionId === id) {
-      await drop(userKey, memoryUserSessionStore, session.userId);
-    }
+    await dropSession(id);
+    if (activeSessionId === id) await dropActiveSessionId(session.userId);
     return null;
   }
 
   session.lastActiveAt = now;
-  await save(sessionKey, memoryStore, id, session, ttlSeconds);
+  await saveSession(id, session);
 
   // Refresh user session index TTL alongside active session
-  await save(userKey, memoryUserSessionStore, session.userId, id, ttlSeconds);
+  await saveActiveSessionId(session.userId, id, ttlSeconds);
 
   return session;
 }
@@ -266,7 +163,7 @@ async function updateSession(patch: SessionPatch): Promise<SessionData | null> {
     currUser: patch.currUser ? { ...session.currUser, ...patch.currUser } : session.currUser,
   };
 
-  await save(getSessionRedisKey(id), memoryStore, id, next, sessionTtl(next));
+  await saveSession(id, next);
   return next;
 }
 
@@ -293,16 +190,12 @@ export async function updateBranchCodeAndName(
 export async function destroySession(): Promise<void> {
   const id = await currentSessionId();
   if (id) {
-    const sessionKey = getSessionRedisKey(id);
-    const session = await load(sessionKey, memoryStore, id, sessionTtl);
+    const session = await loadSession(id);
     if (session?.userId) {
-      const userKey = getUserSessionRedisKey(session.userId);
-      const ttlSeconds = sessionTtl(session);
-      if ((await load(userKey, memoryUserSessionStore, session.userId, () => ttlSeconds)) === id) {
-        await drop(userKey, memoryUserSessionStore, session.userId);
-      }
+      const activeSessionId = await loadActiveSessionId(session.userId, sessionTtl(session));
+      if (activeSessionId === id) await dropActiveSessionId(session.userId);
     }
-    await drop(sessionKey, memoryStore, id);
+    await dropSession(id);
   }
 
   const store = await cookies();

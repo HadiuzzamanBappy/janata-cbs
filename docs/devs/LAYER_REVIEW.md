@@ -690,6 +690,11 @@ The owner asked whether the gRPC-era layout of `infra-core` still fits a REST co
 - **Docs**: the infra-core README (layout, pipeline, sign-in section) and the data-parsers README name the new places.
 - **Tests**: none changed; `verify:core` already goes through `dispatch`, and no suite called `loginUser`.
 
+**What changed: infra-redis session split (owner request)**
+
+- **Size budget**: `session.ts` was 311 lines, over the 280 allowance, which the infra-redis audit missed. It is split along its two jobs: `session-store.ts` (135 lines) keeps where a session lives (Redis, or memory while Redis is off or down; the keys, the lifetime, pruning) behind six named operations (`loadSession`, `saveSession`, `dropSession` and the same for the user's active-session ID); `session.ts` (204 lines) keeps the rules (single active login, idle expiry, the branch switch) and the cookies. The barrel exports the same names as before (`SessionData`, `sessionTtlSeconds` come from `session-store.ts`); nothing outside the unit changed, and no rule changed.
+- **Tests**: none changed. `verify:redis` checks only the session lifetime (`sessionTtlSeconds`): the rest needs `cookies()`. A throwaway offline run with stubbed cookies and the memory store (not kept) passed: sign-in, a second sign-in for the same user ending the first session, the branch switch, and sign-out.
+
 **Owner audit checklist**
 
 - [ ] Open a record, the record finder and the branch switch: each loads as before.
@@ -713,6 +718,7 @@ The owner asked whether the gRPC-era layout of `infra-core` still fits a REST co
 - [ ] Open a form twice (`pnpm cache:inspect` lists its `spec:form:` key), save its config, and open it again: the change shows at once.
 - [ ] Save a model whose ID differs from its table name (`USER.MGT`, `USER_MGT`): the model and its form open with the change.
 - [ ] Sign in, sign in with a wrong password, and sign out (the login flow now lives in `src/app/api/_lib/auth.ts`): each behaves as before; a microservice screen still opens.
+- [ ] Sessions after the split: sign in on two browsers as one user (the first is signed out on its next request), stay idle past the timeout (signed out), switch branch (kept), and with `CACHE_ENABLED=false` sign in and out.
 
 ### Deferred findings
 

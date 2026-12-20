@@ -4,6 +4,7 @@ import { mockCore } from "@mock/core";
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
 import { flattenCoreData } from "@/lib/data-parsers";
 import {
+  type ApiResponse,
   type CoreEnvelope,
   type CoreReply,
   coreReplySchema,
@@ -180,7 +181,7 @@ function toCoreRequest(envelope: CoreEnvelope) {
   return {
     context: {
       controlName: envelope.controlName,
-      servicePath: envelope.servicePath.trim() || DEFAULT_SERVICE,
+      servicePath: envelope.servicePath,
       requestType: envelope.requestType,
       recordFunction: envelope.recordFunction,
       userId: envelope.userId,
@@ -195,27 +196,17 @@ function toCoreRequest(envelope: CoreEnvelope) {
   };
 }
 
-/** A core or microservice reply with no `null` left and its `data` flat (`flattenCoreData`). */
-export interface CoreTransactionReply {
-  readonly status: string;
-  readonly statusCode: number;
-  readonly idempotencyKey: string;
-  readonly message: string;
-  readonly data: unknown;
-  readonly errors: string[];
-  readonly timestamp: string;
-}
-
 /**
  * Sends one request to `{baseUrl}/transaction` (the core's `CORE_URL` or a microservice's
- * `SERVICE_<NAME>_URL`) with the core login token. The core's `statusCode` is kept as it is, so a
- * 401 still ends the session.
+ * `SERVICE_<NAME>_URL`) with the core login token. The reply comes back as an `ApiResponse` with
+ * no `null` left and its `data` flat (`flattenCoreData`), but its `status` not yet checked:
+ * `dispatch` does that. The core's `statusCode` is kept as it is, so a 401 still ends the session.
  */
 export async function restProcess(
   baseUrl: string,
   envelope: CoreEnvelope,
   token: string,
-): Promise<CoreTransactionReply> {
+): Promise<Omit<ApiResponse, "status"> & { readonly status: string }> {
   const target = { name: targetName(serviceNameOf(envelope.servicePath)), url: baseUrl };
   const reply = await sendToCore(CbsCorePath.TRANSACTION, toCoreRequest(envelope), token, target);
   return {

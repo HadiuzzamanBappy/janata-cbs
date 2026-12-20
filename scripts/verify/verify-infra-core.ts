@@ -179,7 +179,7 @@ async function runSuite() {
   );
 
   const baseEnvelope = {
-    servicePath: "",
+    servicePath: "default",
     controlName: "CUSTOMER",
     recordId: "C1",
     branchCode: "JB9999",
@@ -369,7 +369,7 @@ async function runSuite() {
   const viaService = await dispatch(
     {
       ...baseEnvelope,
-      servicePath: " FinXURM ",
+      servicePath: "FinXURM",
       requestType: "GET",
       recordFunction: "L",
       data: { queryData },
@@ -379,7 +379,7 @@ async function runSuite() {
   const toService = rest.received[0];
   recordTest(
     "2.6 A microservice gets the same request at its base URL + /transaction, servicePath as configured, Bearer token; its list comes back flat",
-    { servicePath: " FinXURM ", SERVICE_FINXURM_URL: process.env.SERVICE_FINXURM_URL },
+    { servicePath: "FinXURM", SERVICE_FINXURM_URL: process.env.SERVICE_FINXURM_URL },
     {
       url: toService?.url,
       auth: toService?.auth,

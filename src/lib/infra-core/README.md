@@ -88,7 +88,7 @@ const response = await dispatch(envelope, session.token);
 
 ### 2. Service Routing via `servicePath`
 
-`dispatch()` resolves `envelope.servicePath` (trimmed, any case; empty = `default`) with `resolveService()` in `src/lib/core-config/server.ts`:
+`dispatch()` resolves `envelope.servicePath` (any case; `buildCoreEnvelope` fills `default` when the browser sends none) with `resolveService()` in `src/lib/core-config/server.ts`:
 
 - `default` is the core, at `CORE_URL`.
 - Any other name comes from `SERVICE_<NAME>_URL`, the service's http(s) base URL. Every service gets the same REST body at base URL + `/transaction`, with `Authorization: Bearer <core token>`.
@@ -114,7 +114,8 @@ await logoutUser();
 
 1. **Strict Server Boundary (`import "server-only"`):** Keeps the transport, tokens and service URLs out of browser bundles.
 2. **One send function:** `sendToCore()` applies the bearer token, the `CORE_TIMEOUT_MS` deadline and the reply check to every call, core or microservice.
-3. **The core's status passes through:** a downstream 401 ends the BFF session in `/api/proxy` and `/api/change-password`, so the login page never sends the user back with a token the core rejects. Any failure code outside 400–599 is sent as 400 (FAIL) or 502 (ERROR) by `failureHttpStatus()` (`src/app/api/_lib/response.ts`).
+3. **The core's status passes through:** a downstream 401 ends the BFF session in `/api/proxy`, so the login page never sends the user back with a token the core rejects. Any failure code outside 400–599 is sent as 400 (FAIL) or 502 (ERROR) by `failureHttpStatus()` (`src/app/api/_lib/response.ts`).
+4. **No customer data in the logs:** a failed request is logged at `warn` with its type, function, control and record ID and the core's status, code, message and errors, never the record's `data`. Only `LOG_LEVEL=debug` logs the whole request.
 
 ---
 

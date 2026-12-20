@@ -8,17 +8,18 @@ What to configure before go-live, and what to do after it: clearing the spec cac
 
 Set these in the server environment (never commit real values):
 
-| Variable                  | Production value                           | Why                                                                                                                                     |
-| ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATA_SOURCE`             | `rest`                                     | Live Java core over REST at `CORE_URL`. `static` is the offline mock. A leftover `grpc` is refused at start-up.                         |
-| `CACHE_ENABLED`           | `true`                                     | Sessions, login limits and the spec cache live in Redis, so they survive restarts and are shared between instances.                     |
-| `REDIS_URL`               | your Redis                                 | Required when the cache is on.                                                                                                          |
-| `CACHE_INVALIDATE_TOKEN`  | long random value (`openssl rand -hex 32`) | Enables `DELETE /api/cache`. Empty = the endpoint is disabled.                                                                          |
-| `USE_HTTPS`               | `true` if users reach the app over HTTPS   | Marks the session cookie `Secure`. Leave `false` only on plain-HTTP networks.                                                           |
-| `LOGIN_LIMIT`             | for example `5`                            | Failed sign-on attempts allowed per sign-on name per 60 s.                                                                              |
-| `NEXT_PUBLIC_LOGOUT_TIME` | minutes, for example `10`                  | Idle sign-out for a user whose login reply has no `timeOutMinutes` (the core's value wins); the server session lasts one minute longer. |
-| `LOG_LEVEL`               | `info` or `warn`                           | Logs are JSON lines on stdout / stderr in production; PII is masked.                                                                    |
-| `SERVICE_<NAME>_URL`      | one per microservice (see §6)              | Routes requests whose `servicePath` is NAME. Without it, those requests fail with `503`.                                                |
+| Variable                  | Production value                           | Why                                                                                                                                                                        |
+| ------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_SOURCE`             | `rest`                                     | Live Java core over REST at `CORE_URL`. `static` is the offline mock. A leftover `grpc` is refused at start-up.                                                            |
+| `CACHE_ENABLED`           | `true`                                     | Sessions, login limits and the spec cache live in Redis, so they survive restarts and are shared between instances.                                                        |
+| `REDIS_URL`               | your Redis                                 | Required when the cache is on.                                                                                                                                             |
+| `CACHE_INVALIDATE_TOKEN`  | long random value (`openssl rand -hex 32`) | Enables `DELETE /api/cache`. Empty = the endpoint is disabled.                                                                                                             |
+| `USE_HTTPS`               | `true` if users reach the app over HTTPS   | Marks the session cookie `Secure`. Leave `false` only on plain-HTTP networks.                                                                                              |
+| `LOGIN_LIMIT`             | for example `5`                            | Failed sign-on attempts allowed per sign-on name per 60 s.                                                                                                                 |
+| `NEXT_PUBLIC_LOGOUT_TIME` | minutes, for example `10`                  | Idle sign-out for a user whose login reply has no `timeOutMinutes` (the core's value wins); the server session lasts one minute longer.                                    |
+| `LOG_LEVEL`               | `info` or `warn`                           | Logs are JSON lines on stdout / stderr in production; PII is masked.                                                                                                       |
+| `SERVICE_<NAME>_URL`      | one per microservice (see §6)              | Routes requests whose `servicePath` is NAME. Without it, those requests fail with `503`.                                                                                   |
+| `NODE_EXTRA_CA_CERTS`     | path to your internal CA's PEM file        | Only if `CORE_URL` or a service uses https with a certificate from an internal CA (mount the file into the container). Without it every call fails as unreachable (`503`). |
 
 The server checks these when it starts. A missing or bad value is logged as `Failed to prepare server` with the key and the reason, and every request then answers `500` until the value is fixed and the app restarted.
 

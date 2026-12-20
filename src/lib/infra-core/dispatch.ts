@@ -66,12 +66,14 @@ export async function dispatch(envelope: CoreEnvelope, token: string): Promise<A
     const res = await restProcess(service.address, envelope, token);
     const status = resolveCoreStatus(res.status);
 
-    // Surface backend-side failures with the exact request that triggered them,
-    // since the host often returns ERROR with an empty message on unhandled exceptions.
+    // Surface backend-side failures with the request that triggered them, since the host often
+    // returns ERROR with an empty message on unhandled exceptions. The record's `data` stays out
+    // of the log: it holds customer details.
     if (status !== CBS_API_STATUS.SUCCESS) {
       coreLogger.warn(`← ${res.status} ${res.statusCode} for ${request}`, {
-        request: envelope,
-        response: res,
+        recordId: envelope.recordId,
+        message: res.message,
+        errors: res.errors,
       });
     }
 

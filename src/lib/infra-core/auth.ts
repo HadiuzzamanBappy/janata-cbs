@@ -22,7 +22,7 @@ export interface LoginResult {
   success: boolean;
   user?: CurrentUser;
   error?: string;
-  statusCode?: number;
+  statusCode: number;
   errors?: string[];
 }
 
@@ -48,7 +48,7 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
     };
   }
 
-  if (!isApiSuccess(res) || (res.statusCode !== 200 && res.statusCode !== 0)) {
+  if (!isApiSuccess(res) || res.statusCode !== 200) {
     const failureStatus = res.statusCode && res.statusCode !== 200 ? res.statusCode : 401;
     log.warn(
       `Login failed for user "${input.username}" (${failureStatus}): ${res.message || "Invalid credentials"}`,

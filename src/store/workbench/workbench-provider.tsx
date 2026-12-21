@@ -11,7 +11,7 @@ import {
 import { clientConfig } from "@/lib/core-config";
 import { cbsStorage } from "@/lib/core-utils";
 import { dockTabPayloadSchema } from "@/lib/data-schemas";
-import { useLazyStore, useScopedStore } from "../scoped-store";
+import { useLazyStore, useScopedStore, useScopedStoreApi } from "../scoped-store";
 import { useSessionStore } from "../session/session-provider";
 import { createWorkbenchStore, type WorkbenchState, type WorkbenchStore } from "./workbench-store";
 
@@ -95,6 +95,14 @@ export function WorkbenchStoreProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   return <WorkbenchStoreContext.Provider value={store}>{children}</WorkbenchStoreContext.Provider>;
+}
+
+/**
+ * The workbench store itself, without subscribing: for a read that must not re-render the caller,
+ * such as a mount-time snapshot or a value read inside an event handler.
+ */
+export function useWorkbenchStoreApi(): WorkbenchStore {
+  return useScopedStoreApi(WorkbenchStoreContext, "WorkbenchStore");
 }
 
 export function useWorkbenchStore<T>(selector: (state: WorkbenchState) => T): T;

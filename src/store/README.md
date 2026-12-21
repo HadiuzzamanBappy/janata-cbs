@@ -8,7 +8,7 @@ Layer L3: the client-side Zustand stores (session, workbench, alert) plus the th
 
 ```text
 src/store/
-├── scoped-store.ts          # useLazyStore (create once per provider) + useScopedStore (read with an optional selector)
+├── scoped-store.ts          # useLazyStore (create once per provider) + useScopedStore (read with an optional selector) + useScopedStoreApi (the store, unsubscribed)
 ├── root-provider.tsx        # CbsAppStoreProvider: QueryClient → Session → Workbench → Alert
 ├── session/                 # session-store.ts + session-provider.tsx
 ├── workbench/               # workbench-store.ts + workbench-provider.tsx
@@ -76,6 +76,8 @@ const closeTab = (tabId: string, isDirty: boolean) => {
   });
 };
 ```
+
+A read that must not re-render the caller, such as a mount-time snapshot or a value read inside an event handler, goes through the store itself: `useWorkbenchStoreApi().getState()`. `useCbsPersistence` reads its tab this way, once, at mount.
 
 Form drafts don't need a new store. They live on the tab (`WorkbenchTab.formData`, via `updateFormData` or `useCbsPersistence`).
 

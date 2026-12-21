@@ -9,7 +9,7 @@
  */
 
 import { Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { isRecordEditable } from "@/lib/cbs-access";
 import {
@@ -28,6 +28,9 @@ import { renderFieldWidget } from "../widgets/widget-renderer";
 import { FieldRow } from "./field-row";
 import { ObjectField } from "./object-field";
 
+/** A scalar field reads only its own value: never the whole record or every error. */
+type ScalarFieldFactoryProps = Omit<UnifiedFieldFactoryProps, "allValues" | "errors">;
+
 function ScalarFieldFactory({
   field,
   value,
@@ -38,7 +41,7 @@ function ScalarFieldFactory({
   labelOverride,
   labelSuffix,
   actionBeforeColon,
-}: UnifiedFieldFactoryProps) {
+}: ScalarFieldFactoryProps) {
   const isInputMode = isRecordEditable(mode);
   const isViewMode = !isInputMode;
   // A fixed value is a constant: always applied in input mode and never editable
@@ -284,19 +287,29 @@ function ScalarFieldFactory({
   );
 }
 
-export function UnifiedFieldFactory(props: UnifiedFieldFactoryProps) {
-  if (props.field.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
+/**
+ * Memoized: with the engine's stable `onChange`, typing in one field re-renders only that field.
+ * Keep whole-record props (`allValues`, `errors`) off it: they change on every keystroke.
+ */
+const MemoScalarFieldFactory = memo(ScalarFieldFactory);
+
+export function UnifiedFieldFactory({
+  allValues,
+  errors,
+  ...fieldProps
+}: UnifiedFieldFactoryProps) {
+  if (fieldProps.field.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
     return (
       <ObjectField
-        field={props.field}
-        values={props.allValues || {}}
-        onChange={props.onChange}
-        errors={props.errors}
-        disabled={props.disabled}
-        mode={props.mode}
+        field={fieldProps.field}
+        values={allValues || {}}
+        onChange={fieldProps.onChange}
+        errors={errors}
+        disabled={fieldProps.disabled}
+        mode={fieldProps.mode}
       />
     );
   }
 
-  return <ScalarFieldFactory {...props} />;
+  return <MemoScalarFieldFactory {...fieldProps} />;
 }

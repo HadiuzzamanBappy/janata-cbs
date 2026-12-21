@@ -12,13 +12,16 @@ import {
   resolveInitialRecordId,
   resolveInitialScreenMode,
 } from "@/lib/cbs-screen";
-import { useWorkbenchStore } from "@/store";
+import { useWorkbenchStore, useWorkbenchStoreApi } from "@/store";
 import {
   CBS_IDLE_MODE,
   type CbsOpenFunction,
   type CbsRecordOrigin,
   type CbsScreenMode,
 } from "@/types";
+
+/** The default ignored keys: one shared array, so the memoized dirty check holds between renders. */
+const NO_IGNORED_KEYS: readonly string[] = [];
 
 export interface UseCbsPersistenceReturn<TRecord> {
   // Identity & Mode
@@ -57,10 +60,15 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
   initialData,
   schema,
   fallbackMode = CBS_IDLE_MODE,
-  ignoredKeys = [],
+  ignoredKeys = NO_IGNORED_KEYS,
 }: CbsPersistenceOptions<TRecord>): UseCbsPersistenceReturn<TRecord> {
-  const { tabs, updateTabState } = useWorkbenchStore();
-  const currentTab = tabs.find((t) => t.id === tabId);
+  const updateTabState = useWorkbenchStore((s) => s.updateTabState);
+  // The tab only seeds the initial state below, so it is read once, at mount. Subscribing would
+  // re-render the screen on every workbench change, its own debounced tab sync included.
+  const workbenchStore = useWorkbenchStoreApi();
+  const [currentTab] = React.useState(() =>
+    workbenchStore.getState().tabs.find((t) => t.id === tabId),
+  );
 
   // ---------------------------------------------------------------------------
   // 1. Initial State Resolution (Mount-time resolution)

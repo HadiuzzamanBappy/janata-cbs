@@ -8,6 +8,9 @@ import type { FormConfigRecord } from "@/lib/data-schemas";
 /** An empty record: a new entry starts from it, and it is the baseline of a new entry. */
 const EMPTY_RECORD: Record<string, unknown> = {};
 
+/** The record's audit data is not operator input, so it never makes the form dirty. */
+const IGNORED_KEYS = ["auditData"] as const;
+
 export interface UseFormStateOptions {
   schema: FormConfigRecord | null;
   tabId?: string;
@@ -40,7 +43,7 @@ export function useFormState({ schema, tabId }: UseFormStateOptions) {
   } = useCbsPersistence<Record<string, unknown>>({
     tabId,
     initialData: EMPTY_RECORD,
-    ignoredKeys: ["auditData"],
+    ignoredKeys: IGNORED_KEYS,
   });
 
   const [errors, setErrors] = React.useState<Record<string, string>>({});

@@ -95,8 +95,17 @@ export function FormRenderer({
     });
   }, [blocks]);
 
+  // The latest committed inputs, read by the change handler below. The handler keeps one identity
+  // for the form's life, so a memoized field skips re-rendering when another field changes.
+  const latestRef = React.useRef({ values, sections, onChange, onRecordChange });
+  React.useLayoutEffect(() => {
+    latestRef.current = { values, sections, onChange, onRecordChange };
+  }, [values, sections, onChange, onRecordChange]);
+
   // Handle field change with TRANSFORM, CASCADE, and ON_CHANGE
-  const handleFieldChange = (key: string, rawVal: unknown) => {
+  const handleFieldChange = React.useCallback((key: string, rawVal: unknown) => {
+    const { values, sections, onChange, onRecordChange } = latestRef.current;
+
     // 1. Locate the field spec (inner fields of object groups included)
     const fieldSpec = findFieldSpecByKey(sections, key);
 
@@ -131,7 +140,7 @@ export function FormRenderer({
 
     // 5. Emit full nextValues to record subscribers
     onRecordChange?.(nextValues);
-  };
+  }, []);
 
   return (
     <FormLayoutContext.Provider value={layoutValue}>

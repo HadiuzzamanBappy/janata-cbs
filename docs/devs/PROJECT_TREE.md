@@ -159,7 +159,7 @@ janata-cbs/
     │   ├── session/                           # Operator session, clearance & branch context store
     │   ├── theme/                             # Theme provider (next-themes) and accent hook
     │   ├── workbench/                         # Workbench tabs (open tabs, active tab, drafts, dirty)
-    │   ├── scoped-store.ts                    # useLazyStore / useScopedStore
+    │   ├── scoped-store.ts                    # useLazyStore / useScopedStore / useScopedStoreApi
     │   └── root-provider.tsx                  # CbsAppStoreProvider (mounted by the shell and each popup)
     │
     └── types/                                 # Canonical Core Banking TypeScript Contracts

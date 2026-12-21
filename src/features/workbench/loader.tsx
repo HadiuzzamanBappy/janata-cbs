@@ -64,8 +64,11 @@ class ScreenErrorBoundary extends React.Component<
 /**
  * Universal Screen Loader mounting the resolved screen within Suspense & ErrorBoundary.
  * Provides individual loading skeletons for System vs Inquiry vs Form screens.
+ *
+ * Memoized on its string props: the hosts (the dashboard's tab list, a popup) re-render on every
+ * workbench change, and the screens below must not re-render with them.
  */
-export function ScreenLoader({
+export const ScreenLoader = React.memo(function ScreenLoader({
   command,
   tabId,
   mode = "panel",
@@ -94,4 +97,4 @@ export function ScreenLoader({
       </ScreenErrorBoundary>
     </div>
   );
-}
+});

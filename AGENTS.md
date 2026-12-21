@@ -37,7 +37,7 @@ Before saving any file:
 - **Zero legacy in code**: no shims, deprecated aliases or dual params (`?id=`).
 - **No dead code**: delete unused exports, imports, props, branches and files in the same change.
 - **Logging**: `logger` from `@/lib/core-logger` (it masks PII), never `console.*`. Biome's `noConsole` enforces this; only `core-logger` and `scripts/` are exempt.
-- **Production compatibility**: persisted browser data (`WorkbenchTab`, session, popup drafts), the core wire contract (the REST `{ context, data }` body, request types, control and field names) and operator-facing commands, aliases and `/screen/...` URLs must stay compatible or ship a migration. **Flag any change to them to the owner.**
+- **Production compatibility**: persisted browser data (`WorkbenchTab`, session, popup drafts), the core wire contract (the REST `{ context, data }` body, request types, control and field names) and operator-facing commands, aliases and `/screen/...` URLs must stay compatible or ship a migration. **Flag any change to them to the owner.** The system isn't launched yet, so until launch persisted browser data needs no migration (`.agents/rules/00-core-pillars.md` §1).
 - **No magic strings**: enums from `@/types` (`CbsRecordFunction`, `CbsRecordStatus`, `CbsRequestType`, `CbsControlTable`, `CBS_SCREEN_MODES`, `CBS_IDLE_MODE`); routes and keys from `clientConfig`.
 - **No fake IDs**: never `Date.now()`; record IDs come from input or the core (`GET` + `ID`).
 - **Size budget**: components ≤ 300 lines (350 if cohesive); hooks, helpers and stores ≤ 250 (280). Split along real responsibilities only.

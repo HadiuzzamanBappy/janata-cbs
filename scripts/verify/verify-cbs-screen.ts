@@ -5,7 +5,8 @@
  * capability exposed by `@/lib/cbs-screen` with explicit Input and Output visualization:
  * 1. Initial Record ID Resolution (resolveInitialRecordId: prop, tab, fallback)
  * 2. Screen Mode Precedence & Resolution (resolveInitialScreenMode: query, tab, default)
- * 3. Zod-Validated Form Data Resolution (resolveInitialFormData: schema check, fallback)
+ * 3. Zod-Validated Form Data Resolution (resolveInitialFormData: schema check, fallback) and the
+ *    starting baseline (resolveInitialBaseline: saved, new entry, loaded record)
  * 4. More Actions Resolution & Preset Inheritance (resolveMoreActions & getDefaultMoreActions)
  * 5. Zod Issue to Tab Validation Mapping (mapZodIssuesToTabs: tab routing & message extraction)
  * 6. Workbench Popup Tab ID Generation (makePopupTabId: formatting & normalization)
@@ -27,6 +28,7 @@ import {
   makePopupTabId,
   mapZodIssuesToTabs,
   resolveCbsActionBar,
+  resolveInitialBaseline,
   resolveInitialFormData,
   resolveInitialRecordId,
   resolveInitialScreenMode,
@@ -34,7 +36,7 @@ import {
   setWorkbenchDraft,
 } from "@/lib/cbs-screen";
 import { clientConfig } from "@/lib/core-config";
-import { dockTabPayloadSchema } from "@/lib/data-schemas";
+import { dockTabPayloadSchema, popupSearchParamsSchema } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -149,6 +151,27 @@ async function runSuite() {
       parsedWip.balance === -50 &&
       parsedMissing.accountNo === "" &&
       parsedMissing.balance === 0,
+  );
+
+  // A popup's tab carries only the draft (no baseline). A new record's baseline is the empty
+  // record, so the draft stays dirty and is not re-read from a core that has nothing.
+  const draft = { fullName: "TEST DRAFT" };
+  const empty = {};
+  const loaded = { fullName: "AS LOADED" };
+  const baselines = {
+    saved: resolveInitialBaseline(loaded, CBS_RECORD_ORIGIN.NEW, draft, empty),
+    newNoBaseline: resolveInitialBaseline(undefined, CBS_RECORD_ORIGIN.NEW, draft, empty),
+    loadedNoBaseline: resolveInitialBaseline(undefined, CBS_RECORD_ORIGIN.LOADED, draft, empty),
+    noOriginNoDraft: resolveInitialBaseline(undefined, null, undefined, empty),
+  };
+  recordTest(
+    "3.3 resolveInitialBaseline keeps a saved baseline; without one, a new entry starts from the empty record (its draft stays dirty) and a loaded record from its draft (until it is read)",
+    { draft, empty, loaded },
+    baselines,
+    baselines.saved === loaded &&
+      baselines.newNoBaseline === empty &&
+      baselines.loadedNoBaseline === draft &&
+      baselines.noOriginNoDraft === empty,
   );
 
   // ── 4. More Actions Resolution & Preset Inheritance ──
@@ -447,8 +470,10 @@ async function runSuite() {
       disabledWhy(liveEdit),
   );
 
-  // ── 10. A tab docked back from a popup carries its record origin ──
-  console.log("\n── 10. Record Origin in a Docked Tab (dockTabPayloadSchema) ──");
+  // ── 10. A record's origin crosses into a popup and back ──
+  console.log(
+    "\n── 10. Record Origin Across a Popup (popupSearchParamsSchema, dockTabPayloadSchema) ──",
+  );
   const dockBase = { screenId: "CUSTOMER", title: "Customer", componentName: "OpsForm" };
   const originCases = {
     new: dockTabPayloadSchema.safeParse({ ...dockBase, recordOrigin: "new" }).success,
@@ -472,6 +497,25 @@ async function runSuite() {
       originCases.openInsert &&
       originCases.openNone &&
       !originCases.openUpdate,
+  );
+
+  const popupOrigin = (origin?: string) =>
+    popupSearchParamsSchema.parse({ tabId: "popup-CUSTOMER_1", ...(origin ? { origin } : {}) })
+      .origin;
+  const popupOriginCases = {
+    new: popupOrigin("new"),
+    loaded: popupOrigin("loaded"),
+    absent: popupOrigin(),
+    other: popupOrigin("draft"),
+  };
+  recordTest(
+    "10.2 popupSearchParamsSchema carries origin new or loaded into a popup (Pop Out); without one, or with any other value, origin is undefined and the popup reads the record as before",
+    ["origin=new", "origin=loaded", "no origin", "origin=draft"],
+    popupOriginCases,
+    popupOriginCases.new === CBS_RECORD_ORIGIN.NEW &&
+      popupOriginCases.loaded === CBS_RECORD_ORIGIN.LOADED &&
+      popupOriginCases.absent === undefined &&
+      popupOriginCases.other === undefined,
   );
 
   // Consolidated Summary

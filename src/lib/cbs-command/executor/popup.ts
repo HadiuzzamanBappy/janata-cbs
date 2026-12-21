@@ -25,6 +25,7 @@ export function spawnDetachedPopupWindow(parsed: ParsedCommand, options?: Execut
   if (mode) params.set("mode", mode);
   if (recordId) params.set("recordId", recordId);
   if (openFunction !== CbsRecordFunction.SEE) params.set("fn", openFunction);
+  if (options?.recordOrigin) params.set("origin", options.recordOrigin);
 
   const inquiry = options?.inquiryState;
   if (inquiry?.step) params.set("step", inquiry.step);

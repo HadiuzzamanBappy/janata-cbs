@@ -8,6 +8,7 @@ import * as React from "react";
 import { evaluateDirty } from "@/lib/cbs-record";
 import type { CbsPersistenceOptions } from "@/lib/cbs-screen";
 import {
+  resolveInitialBaseline,
   resolveInitialFormData,
   resolveInitialRecordId,
   resolveInitialScreenMode,
@@ -108,7 +109,12 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
 
   // Baseline snapshot for deterministic dirty comparison
   const baselineRef = React.useRef<TRecord>(
-    (currentTab?.baseline as TRecord) ?? (currentTab?.formData as TRecord) ?? initialData,
+    resolveInitialBaseline(
+      currentTab?.baseline as TRecord | undefined,
+      currentTab?.recordOrigin,
+      currentTab?.formData as TRecord | undefined,
+      initialData,
+    ),
   );
 
   // Unsaved draft carried in by a remount, pop-out or dock. The first hydrate (the

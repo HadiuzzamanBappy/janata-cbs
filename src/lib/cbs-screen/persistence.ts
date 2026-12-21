@@ -1,5 +1,12 @@
 import type { z } from "zod";
-import { CBS_IDLE_MODE, CBS_SCREEN_MODES, CBS_VIEW_MODE, type CbsScreenMode } from "@/types";
+import {
+  CBS_IDLE_MODE,
+  CBS_RECORD_ORIGIN,
+  CBS_SCREEN_MODES,
+  CBS_VIEW_MODE,
+  type CbsRecordOrigin,
+  type CbsScreenMode,
+} from "@/types";
 
 /**
  * Resolves initial record ID from explicit prop, workbench tab state, or window location search.
@@ -53,6 +60,22 @@ export function resolveInitialScreenMode(
  * unsaved work in progress (commit rules, such as required fields, are checked on Commit), so it
  * is kept as-is rather than replaced with the blank template.
  */
+/**
+ * The baseline a screen's dirty check starts from: the tab's saved baseline, or, when the tab has
+ * none (a popup receives only the draft), the empty record for a new entry, which is a new entry's
+ * baseline, and the draft for a loaded record, until reading the record sets the real baseline.
+ */
+export function resolveInitialBaseline<TRecord>(
+  tabBaseline: TRecord | undefined,
+  recordOrigin: CbsRecordOrigin | null | undefined,
+  tabFormData: TRecord | undefined,
+  initialData: TRecord,
+): TRecord {
+  if (tabBaseline != null) return tabBaseline;
+  if (recordOrigin === CBS_RECORD_ORIGIN.NEW) return initialData;
+  return tabFormData ?? initialData;
+}
+
 export function resolveInitialFormData<TRecord>(
   tabFormData: unknown,
   schema: z.ZodType<TRecord> | undefined,

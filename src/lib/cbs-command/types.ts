@@ -3,6 +3,7 @@ import type {
   CbsCommandLetter,
   CbsOpenFunction,
   CbsRecordFunction,
+  CbsRecordOrigin,
   CbsScreenMode,
   CbsUserSecurityContext,
 } from "@/types";
@@ -42,6 +43,8 @@ export interface ExecutionOptions {
   readonly recordId?: string;
   /** The function the record is opened with; otherwise the typed letter's (`openFunctionOfLetter`) */
   readonly openFunction?: CbsOpenFunction;
+  /** Where the open record came from; a popup of a `new` record keeps its draft instead of re-reading it */
+  readonly recordOrigin?: CbsRecordOrigin;
   /** Seed data for a workspace tab. Popups read a draft staged with `setWorkbenchDraft(tabId)`. */
   readonly formData?: Record<string, unknown>;
   readonly inquiryState?: InquiryTabState;

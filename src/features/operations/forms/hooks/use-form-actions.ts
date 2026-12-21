@@ -115,7 +115,8 @@ export function useFormActions({
 
   // Opened with a record (a typed command, a reopened tab or popup): read it once, with the
   // function it was opened with (a tab saved without one: `I` in EDIT, `S` otherwise). A new
-  // entry with unsaved edits carried in by a remount or dock keeps its draft: the core has nothing.
+  // entry with unsaved edits carried in by a remount, pop-out or dock keeps its draft: the core has
+  // nothing.
   React.useEffect(() => {
     const cleanId = searchRecordId?.trim();
     if (!schema || !cleanId || screenMode === CBS_IDLE_MODE) return;

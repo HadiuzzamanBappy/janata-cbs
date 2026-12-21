@@ -79,6 +79,7 @@ export function TabMenuItems({
       screenMode: tab.screenMode,
       recordId: tab.searchRecordId,
       openFunction: tab.openFunction ?? undefined,
+      recordOrigin: tab.recordOrigin ?? undefined,
       inquiryState: tab.inquiryState,
     });
     removeTab(tab.id);

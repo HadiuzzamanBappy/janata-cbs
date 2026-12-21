@@ -27,6 +27,8 @@ export const popupSearchParamsSchema = z.object({
   recordId: urlValue(z.string()),
   /** The function the record is opened with (`GET` + it); `S` when absent */
   fn: urlValue(z.enum(CBS_OPEN_FUNCTIONS)),
+  /** Where the record came from; a `new` record was never saved, so its draft is not re-read */
+  origin: urlValue(z.enum(CBS_RECORD_ORIGIN)),
   title: urlValue(z.string().min(1)),
   component: urlValue(z.enum(CBS_SCREEN_COMPONENTS)),
   step: urlValue(z.enum(CBS_INQUIRY_STEP)),

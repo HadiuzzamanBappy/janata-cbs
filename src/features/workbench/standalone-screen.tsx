@@ -121,6 +121,7 @@ export function StandaloneScreen({ screenId }: { screenId: string }) {
         screenMode: url.mode || CBS_IDLE_MODE,
         searchRecordId: url.recordId || "",
         openFunction: url.fn ?? null,
+        recordOrigin: url.origin ?? null,
         formData: storageDraft || undefined,
         isDirty: Boolean(storageDraft),
         inquiryState: {

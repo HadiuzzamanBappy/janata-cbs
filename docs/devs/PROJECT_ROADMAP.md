@@ -107,7 +107,7 @@ This is the most important level. Read the files in the order a request travels:
 3. `src/lib/cbs-access/`: the RIDASHL and Four-Eyes rules. The UI uses all of them; the proxy checks rights on every request, and Four-Eyes on every authorize by reading the pending record first. Read the "What the server checks" section of its README.
 4. `src/lib/infra-redis/cache.ts`: read-through cache, and invalidation after a successful mutation.
 5. `src/lib/infra-core/dispatch.ts` → `rest-client.ts`: picks the core or a microservice, builds the REST `{ context, data }` body and flattens the reply. `sendToCore` is the one offline / live switch: the REST core in live mode, the in-memory simulator in static mode.
-6. `src/lib/infra-core/README.md` ("The REST request"): the contract with the Java core, the body each record function sends; `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`) lists the allowed pairs.
+6. `src/lib/infra-core/README.md` ("The REST request"): the contract with the Java core, the body each record function sends; `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`) lists the allowed pairs. Then [Core Contract](CORE_CONTRACT.md): the same contract from the core's side, with the real replies and the places where the frontend doesn't follow the core yet.
 7. `mock/core/` → `database-router.ts` → `mock/db/`: the offline stand-in for the core, with tables named after the real CBS tables.
 
 **Take away:** the browser is never trusted. Every value that matters (user, branch, rights) is checked again on the server, and every reply is flattened once on the server.

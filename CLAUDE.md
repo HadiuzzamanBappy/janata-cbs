@@ -25,4 +25,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - The `node_modules/next/dist/docs/` guides are the Next.js 16 reference — check them instead of recalling older App Router behaviour.
 - The block `next dev` writes at the top of `AGENTS.md` is generated. Leave it in the diff rather than deleting it; deleting only re-creates the uncommitted change.
+- `NEXT_PUBLIC_*` values are compiled into the browser bundle, and the `Dockerfile` build stage forces `DATA_SOURCE=static` only for `pnpm build`. After changing a `NEXT_PUBLIC_*` value, rebuild with `docker compose up -d --build`; a restart keeps the old value (`docs/devs/PRODUCTION_OPERATIONS.md` §8).
 - The AGENTS.md commit rule overrides Claude Code's default: never add a `Co-Authored-By` trailer or a "Generated with Claude Code" line to commits or PRs.

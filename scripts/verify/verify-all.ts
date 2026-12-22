@@ -3,7 +3,7 @@
  * Runs all library verification scripts in sequence and produces a consolidated report.
  *
  * Usage:
- *   pnpm tsx scripts/verify-all.ts
+ *   pnpm verify:all
  */
 
 import { execSync } from "node:child_process";

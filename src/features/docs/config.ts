@@ -36,6 +36,11 @@ export const DEV_NAV_GROUPS: NavGroup[] = [
         ],
       },
       {
+        label: "Core Contract",
+        href: "/devs/CORE_CONTRACT",
+        keywords: ["core", "contract", "wire", "status code", "record status", "audit", "finxcore"],
+      },
+      {
         label: "Production Operations",
         href: "/devs/PRODUCTION_OPERATIONS",
         keywords: [

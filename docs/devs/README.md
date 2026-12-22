@@ -73,6 +73,7 @@ Before you finish any change, run `pnpm lint:fix`, `pnpm typecheck` and `pnpm ve
 - [Project Roadmap](PROJECT_ROADMAP.md) — A guided path through the codebase, from first run to building a screen offline.
 - [Project Tree](PROJECT_TREE.md) — Annotated repository and `src/` layer structure.
 - [Layer-by-Layer Code Review](LAYER_REVIEW.md) — Check the code from L0 up to L6: correctness, scalability and maintainability per layer, with the commands that find problems and the extension tests.
+- [Core Contract](CORE_CONTRACT.md) — What the Workbench needs from FinX Core: endpoints, request and reply shapes, response codes, record statuses, the audit block, and where the frontend differs from the core today.
 - [Production Operations](PRODUCTION_OPERATIONS.md) — Production settings, clearing the cache through `DELETE /api/cache`, Redis outages, unlocking a user, release checks.
 
 > [!NOTE]

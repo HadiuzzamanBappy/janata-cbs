@@ -11,7 +11,7 @@ The React wrapper is `useCbsAccess()` in `src/hooks/use-cbs-access.ts`. It fills
 | File                | Exports                                                                                                                                                                                                                                               |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `record-actions.ts` | `RECORD_ACTIONS`: every button of a form (its state, right, open function, Four-Eyes). `CBS_RECORD_ACTION`, `recordActionRow(action)`, `recordActionRight(row, origin)` (Commit needs `N` for a new record, `U` otherwise).                           |
-| `record-guard.ts`   | `evaluateCbsAccess(context)`: the single evaluator. `isRecordMaker`, `FOUR_EYES_REASON`, `NO_MAKER_REASON`. `resolveRecordStatus(audit, origin)`: the status to show. `isRecordEditable(mode)`: fields are editable only in `EDIT`.                   |
+| `record-guard.ts`   | `evaluateCbsAccess(context)`: the single evaluator. `isRecordMaker`, `FOUR_EYES_REASON`, `NO_MAKER_REASON`. `resolveRecordStatus(stamp, origin)`: the status to show. `isRecordEditable(mode)`: fields are editable only in `EDIT`.                   |
 | `accessibility.ts`  | `verifyUserRecordAccess(user, requestType, recordFunction)`: the server-side rights gate. `verifyZeroAuthAccess(user, requestType, authLevel)`: a level-0 mutation also needs `A`. `isAuthorizeRequest`, `isReverseRequest`, `hasAccessibilityRight`. |
 | `types.ts`          | `CbsAccessContext` (input) and `CbsAccessResult` (output)                                                                                                                                                                                             |
 
@@ -25,31 +25,31 @@ Each record function is its own right: `S` See, `I` Input (open to edit, the mak
 
 A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT; the core locks the record), `A`, `D` or `R` (VIEW, the copy that action works on).
 
-| State  | Button    | Sends                                    | Needs right | Acts on (opened with: status)              | Four-Eyes |
-| ------ | --------- | ---------------------------------------- | ----------- | ------------------------------------------ | --------- |
-| `IDLE` | Amend     | `GET` + `I` → `EDIT`                     | `I`         |                                            |           |
-| `IDLE` | Load      | `GET` + `S` → `VIEW`                     | `S`         |                                            |           |
-| `IDLE` | Manage    | `GET` + `A` → `VIEW` (the pending copy)  | `A`         |                                            |           |
-| `IDLE` | Find      | `GET` + `L`; the pick opens with `I`     | `L`         |                                            |           |
-| `IDLE` | New ID    | `GET` + `ID` → `EDIT`, a new record      | `ID`        |                                            |           |
-| `EDIT` | Commit    | `PUT` + `N` (new) or `U`, whole record   | `N` or `U`  | any                                        |           |
-| `EDIT` | Validate  | nothing (local check)                    | —           | any                                        |           |
-| `EDIT` | Hold      | `PUT` + `H`, the whole draft             | `H`         | any but `AU`                               |           |
-| `VIEW` | Delete    | `DEL` + `D`                              | `D`         | `D`: `UA` or `AU`; `A`: `UA`, by its maker |           |
-| `VIEW` | Authorize | `PUT` + `A`                              | `A`         | `A`: `UA`                                  | ✓         |
-| `VIEW` | Reverse   | `REV` + `R` (a reject on a pending copy) | `R`         | `R`: `AU`; `A`: `UA` (reject)              | ✓         |
-| both   | Return    | nothing (back to `IDLE`)                 | —           | any                                        |           |
+| State  | Button    | Sends                                    | Needs right | Acts on (opened with: status)                    | Four-Eyes |
+| ------ | --------- | ---------------------------------------- | ----------- | ------------------------------------------------ | --------- |
+| `IDLE` | Amend     | `GET` + `I` → `EDIT`                     | `I`         |                                                  |           |
+| `IDLE` | Load      | `GET` + `S` → `VIEW`                     | `S`         |                                                  |           |
+| `IDLE` | Manage    | `GET` + `A` → `VIEW` (the pending copy)  | `A`         |                                                  |           |
+| `IDLE` | Find      | `GET` + `L`; the pick opens with `I`     | `L`         |                                                  |           |
+| `IDLE` | New ID    | `GET` + `ID` → `EDIT`, a new record      | `ID`        |                                                  |           |
+| `EDIT` | Commit    | `PUT` + `N` (new) or `U`, whole record   | `N` or `U`  | any                                              |           |
+| `EDIT` | Validate  | nothing (local check)                    | —           | any                                              |           |
+| `EDIT` | Hold      | `PUT` + `H`, the whole draft             | `H`         | any but `LIVE`                                   |           |
+| `VIEW` | Delete    | `DEL` + `D`                              | `D`         | `D`: `INAU` or `LIVE`; `A`: `INAU`, by its maker |           |
+| `VIEW` | Authorize | `PUT` + `A`                              | `A`         | `A`: `INAU`                                      | ✓         |
+| `VIEW` | Reverse   | `REV` + `R` (a reject on a pending copy) | `R`         | `R`: `LIVE`; `A`: `INAU` (reject)                | ✓         |
+| both   | Return    | nothing (back to `IDLE`)                 | —           | any                                              |           |
 
 `IDLE` shows its own buttons. While a record is open (`VIEW` or `EDIT`) **every `VIEW` and `EDIT` button shows** (`shownStates`), and each is enabled only where its row allows it. `evaluateCbsAccess()` checks, in this order:
 
 1. **Right**: the button's record function (`Missing 'X' capability`).
-2. **Open record**: a row with cases (Delete, Authorize, Reverse) needs a record opened with one of its functions, with one of its statuses. When the core sends no status (`recordStatus` empty), the open function alone decides, because the core returns the copy that function works on (`A` the pending one, `R` the live one). A row's blocked statuses disable it (Hold on `AU`).
+2. **Open record**: a row with cases (Delete, Authorize, Reverse) needs a record opened with one of its functions, with one of its statuses. The status is `auditData.recordStatus` as the core sent it; a missing one is `LIVE` (`""`), as the core reads it. `VERF` (in verification) and `HNAU` (history restored) are in no case yet, so Delete, Authorize and Reverse stay disabled on them. A row's blocked statuses disable it (Hold on `LIVE`).
 3. **State**: Commit, Validate and Hold need `EDIT`; Delete, Authorize and Reverse need `VIEW`. Edit is an `IDLE` button only: to edit a record shown in `VIEW`, return and open it with Edit (`I`).
 4. **Four-Eyes**: Authorize and Reverse are disabled for the record's maker (`FOUR_EYES_REASON`) and for a record that names no maker (`NO_MAKER_REASON`), as the proxy refuses both.
 
 The core still answers whether the action is allowed on that record, and the screen shows its answer. `getDisableReason(action)` returns the sentence for the button's tooltip, or `null` when it is enabled. `isReadOnly` is true unless the form is in `EDIT`.
 
-`resolveRecordStatus(audit, origin)` gives the status to **show** (badge, audit panel): the status the core sent, `NEW` for a record never saved, otherwise `""`.
+`resolveRecordStatus(stamp, origin)` gives the status to **show** (badge, audit panel): `NEW` for a record never saved, otherwise the status the core sent, a missing one `LIVE` (`""`).
 
 ---
 
@@ -62,7 +62,7 @@ The core still answers whether the action is allowed on that record, and the scr
 
 It then calls `verifyZeroAuthAccess(currUser, body.requestType, body.authLevel)`. A mutation sent at `authLevel: 0` (a zero-auth, trailing-comma screen) authorizes the record in the same step, so the user must also hold `A`, or the request gets **403**. The command gateway applies the same rule before a comma screen opens (`validateSecurityPermissions`), so the operator is told at once rather than at save.
 
-**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `PUT` + `A`) and every reverse (`isReverseRequest`: `REV` + `R`; a reject of a pending record or a reversal of a live one), the proxy reads the record first, once, with the action's own function (`GET` + `A` before an authorize, `GET` + `R` before a reverse; the core returns the copy the action works on) and refuses with **403** when `isRecordMaker(session user, recInputter)`. It fails closed: a record it can't read is refused, and one that names no maker gets **409**. Whether the action is allowed on that copy is the core's answer. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
+**Four-Eyes on the server.** For every authorize (`isAuthorizeRequest`: `PUT` + `A`) and every reverse (`isReverseRequest`: `REV` + `R`; a reject of a pending record or a reversal of a live one), the proxy reads the record first, once, with the action's own function (`GET` + `A` before an authorize, `GET` + `R` before a reverse; the core returns the copy the action works on) and refuses with `FOURZ22` (**403**) when `isRecordMaker(session user, auditData.inputter)`. It fails closed: a record it can't read is refused, and so is one that names no maker (`FOURZ22`). Whether the action is allowed on that copy is the core's answer. The check lives in `src/app/api/_lib/record-guards.ts` (`verifyFourEyes`) and uses this unit's `isRecordMaker` and `FOUR_EYES_REASON`, so the screen and the server can't drift apart.
 
 ---
 
@@ -84,11 +84,13 @@ Without React (route handlers, verification scripts):
 
 ```typescript
 import { CBS_RECORD_ACTION, evaluateCbsAccess } from "@/lib/cbs-access";
-import { CBS_VIEW_MODE, CbsRecordFunction } from "@/types";
+import { CBS_VIEW_MODE, CbsRecordFunction, CbsRecordStatus } from "@/types";
 
 const access = evaluateCbsAccess({
   userId: "CHECKER01",
   recordInputter: "MAKER01",
+  openFunction: CbsRecordFunction.AUTHORIZE,
+  recordStatus: CbsRecordStatus.INAU,
   mode: CBS_VIEW_MODE,
   grantedRights: Object.values(CbsRecordFunction),
 });

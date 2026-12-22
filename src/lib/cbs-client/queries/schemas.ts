@@ -5,6 +5,7 @@ import {
   parseInquiryConfig,
   parseMNU,
   parseModelConfigRecord,
+  readCoreRecord,
 } from "@/lib/data-parsers";
 import {
   type FormConfigRecord,
@@ -96,7 +97,7 @@ export const schemaQueries = {
           throw new Error(res.message || "Failed to load navigation menu tree");
         }
         if (!res.data) return [];
-        const parsed = parseMNU(res.data);
+        const parsed = parseMNU(readCoreRecord(res.data)?.record);
         if (!parsed.success) {
           throw new Error(parsed.error || "Failed to parse navigation menu tree");
         }
@@ -121,7 +122,7 @@ export const schemaQueries = {
           { silent: true },
         );
         if (isReplyDone(res) && res.data) {
-          const record = parseModelConfigRecord(res.data);
+          const record = parseModelConfigRecord(readCoreRecord(res.data)?.record);
           if (record) return record;
           throw new Error(
             `${CbsControlTable.MODEL_DEFINITION} "${cleanId}" is stored invalid: fix it at the core`,
@@ -146,16 +147,17 @@ export const schemaQueries = {
       enabled: Boolean(formId),
       staleTime: 5 * 60 * 1000,
       queryFn: async () => {
-        const res = await sendCbsRequest<Record<string, unknown>>(formConfigPayloads.get(formId), {
+        const res = await sendCbsRequest<unknown>(formConfigPayloads.get(formId), {
           silent: true,
         });
         if (isRecordMissing(res)) {
           throw new Error(`No form "${formId}" in CONFIG.FORM. Create it in Form Design (FC).`);
         }
-        if (!isReplyDone(res) || !res.data) {
+        const layout = isReplyDone(res) ? readCoreRecord(res.data)?.record : undefined;
+        if (!layout) {
           throw new Error(res.message || `Failed to load form "${formId}" from CONFIG.FORM`);
         }
-        return res.data;
+        return layout;
       },
     });
   },
@@ -173,7 +175,7 @@ export const schemaQueries = {
         if (!isReplyDone(res) || !res.data) {
           throw new Error(res.message || `Failed to fetch inquiry schema for "${cleanCmd}"`);
         }
-        const parsedRecord = parseInquiryConfig(res.data);
+        const parsedRecord = parseInquiryConfig(readCoreRecord(res.data)?.record);
         if (!parsedRecord.success) throw new Error(parsedRecord.error);
         return parsedRecord.data;
       },

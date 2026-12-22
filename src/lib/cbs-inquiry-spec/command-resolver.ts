@@ -1,4 +1,4 @@
-import { type INQCmd, INQUIRY_ID_TOKENS, type InquiryRow, isRowCommand } from "@/lib/data-schemas";
+import { type CoreRecord, type INQCmd, INQUIRY_ID_TOKENS, isRowCommand } from "@/lib/data-schemas";
 import { type CbsCommandLetter, CbsRecordFunction, isCbsCommandLetter } from "@/types";
 
 /** `SCREEN FUNCTION` lead the template and are never row fields. */
@@ -29,12 +29,14 @@ function tokenValue(value: unknown): string {
   return /\s/.test(text) ? "" : text;
 }
 
-function resolveToken(token: string, row: InquiryRow): string {
-  if (Object.hasOwn(row, token)) return tokenValue(row[token]);
+/** `@ID` / `RECORDID` is the core's record ID; any other token is a column of the record. */
+function resolveToken(token: string, row: CoreRecord): string {
   const upper = token.toUpperCase();
   if (INQUIRY_ID_TOKENS.includes(upper)) return tokenValue(row.recordId);
-  const key = Object.keys(row).find((k) => k.toUpperCase() === upper);
-  return key ? tokenValue(row[key]) : "";
+  const { record } = row;
+  if (Object.hasOwn(record, token)) return tokenValue(record[token]);
+  const key = Object.keys(record).find((k) => k.toUpperCase() === upper);
+  return key ? tokenValue(record[key]) : "";
 }
 
 /**
@@ -43,7 +45,7 @@ function resolveToken(token: string, row: InquiryRow): string {
  * rewrite the command. Fails closed: a template that isn't `SCREEN FUNCTION [field...]`, or a field
  * the row has no single-token value for (missing, blank, a list, a value with spaces), gives "".
  */
-export function resolveCommandTemplate(template: string, row: InquiryRow): string {
+export function resolveCommandTemplate(template: string, row: CoreRecord): string {
   const clean = template.trim();
   if (!isRowCommand(clean)) return "";
   const resolved: string[] = [];
@@ -61,11 +63,11 @@ export function resolveCommandTemplate(template: string, row: InquiryRow): strin
  * `eventAction` list) gives "".
  */
 export function rowCommandOf(
-  row: InquiryRow,
+  row: CoreRecord,
   cmdFromInternal: boolean,
   cmdFieldName: string,
 ): string {
-  const raw = cmdFromInternal && cmdFieldName ? row[cmdFieldName] : undefined;
+  const raw = cmdFromInternal && cmdFieldName ? row.record[cmdFieldName] : undefined;
   return typeof raw === "string" && isRowCommand(raw) ? raw.trim().replace(/\s+/g, " ") : "";
 }
 
@@ -75,7 +77,7 @@ export function rowCommandOf(
  */
 export function resolveRowActions(
   commands: readonly INQCmd[],
-  row: InquiryRow,
+  row: CoreRecord,
   cmdFromInternal: boolean,
   cmdFieldName: string,
 ): InquiryRowAction[] {
@@ -98,7 +100,7 @@ export function resolveRowActions(
  */
 export function primaryRowCommand(
   commands: readonly INQCmd[],
-  row: InquiryRow,
+  row: CoreRecord,
   cmdFromInternal: boolean,
   cmdFieldName: string,
 ): string {

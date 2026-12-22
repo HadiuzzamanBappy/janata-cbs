@@ -112,13 +112,13 @@ console.log("\n── 2. RECORD_ACTIONS Row by Row ──");
 const otherUser = { userId: "CHECKER", recordInputter: "MAKER" };
 const rowCases = RECORD_ACTIONS.map((row) => {
   const right = recordActionRight(row, CBS_RECORD_ORIGIN.LOADED);
-  /** The first open record the row acts on, in its own state */
+  /** The first open record the row acts on, in its own state (a pending one for a row without cases) */
   const onItsRecord = {
     ...otherUser,
     recordOrigin: CBS_RECORD_ORIGIN.LOADED,
     mode: row.state,
     openFunction: row.cases?.[0]?.openedWith,
-    recordStatus: row.cases?.[0]?.statuses[0],
+    recordStatus: row.cases?.[0]?.statuses[0] ?? CbsRecordStatus.INAU,
   };
   const withRight = evaluateCbsAccess({ ...onItsRecord, grantedRights: right ? [right] : [] });
   const without = evaluateCbsAccess({
@@ -227,7 +227,7 @@ const viewAs = (userId: string, recordInputter?: string) =>
     userId,
     recordInputter,
     recordOrigin: CBS_RECORD_ORIGIN.LOADED,
-    recordStatus: CbsRecordStatus.UA,
+    recordStatus: CbsRecordStatus.INAU,
     openFunction: CbsRecordFunction.AUTHORIZE,
     mode: CBS_VIEW_MODE,
     grantedRights: allRights,
@@ -286,7 +286,7 @@ recordTest(
   ).includes("Missing 'A'"),
 );
 
-/** A checker's VIEW of a record opened with `openFunction`, with the status the core sent (or none) */
+/** A checker's VIEW of a record opened with `openFunction`, with the status the core sent (none is LIVE) */
 const opened = (
   openFunction: CbsOpenFunction,
   recordStatus?: string,
@@ -302,32 +302,34 @@ const opened = (
     grantedRights: allRights,
   });
 const { AUTHORIZE: A, REVERSE: R, DELETE: D, SEE: S, INPUT: I } = CbsRecordFunction;
-const { UA, AU, HLD } = CbsRecordStatus;
+const { INAU, LIVE, IHLD, VERF } = CbsRecordStatus;
 const authorizeCases = {
-  aPending: opened(A, UA).can(CBS_RECORD_ACTION.AUTHORIZE),
-  aNoStatus: opened(A).can(CBS_RECORD_ACTION.AUTHORIZE),
-  aLive: opened(A, AU).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
-  seePending: opened(S, UA).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  aPending: opened(A, INAU).can(CBS_RECORD_ACTION.AUTHORIZE),
+  aNoStatus: opened(A).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  aLive: opened(A, LIVE).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  aVerifying: opened(A, VERF).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  seePending: opened(S, INAU).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
 };
 recordTest(
-  "3.4 Authorize only on a record opened with 'A' that is pending 'UA' (or whose status the core didn't send); a sent status that doesn't match is named",
-  "opened with A / S, status UA / none / AU",
+  "3.4 Authorize only on a record opened with 'A' that is pending 'INAU'; a missing status is LIVE, as the core reads it, and a status that doesn't match is named (VERF has no rule yet)",
+  "opened with A / S, status INAU / none / LIVE / VERF",
   authorizeCases,
   authorizeCases.aPending &&
-    authorizeCases.aNoStatus &&
-    (authorizeCases.aLive ?? "").includes("Record status is 'AU'") &&
+    (authorizeCases.aNoStatus ?? "").includes("Record status is 'LIVE'") &&
+    (authorizeCases.aLive ?? "").includes("Record status is 'LIVE'") &&
+    (authorizeCases.aVerifying ?? "").includes("Record status is 'VERF'") &&
     (authorizeCases.seePending ?? "").includes("opened with 'A'"),
 );
 const reverseCases = {
-  rLive: opened(R, AU).can(CBS_RECORD_ACTION.REVERSE),
+  rLive: opened(R, LIVE).can(CBS_RECORD_ACTION.REVERSE),
   rNoStatus: opened(R).can(CBS_RECORD_ACTION.REVERSE),
-  rejectPending: opened(A, UA).can(CBS_RECORD_ACTION.REVERSE),
-  rPending: opened(R, UA).can(CBS_RECORD_ACTION.REVERSE),
-  seeLive: opened(S, AU).can(CBS_RECORD_ACTION.REVERSE),
+  rejectPending: opened(A, INAU).can(CBS_RECORD_ACTION.REVERSE),
+  rPending: opened(R, INAU).can(CBS_RECORD_ACTION.REVERSE),
+  seeLive: opened(S, LIVE).can(CBS_RECORD_ACTION.REVERSE),
 };
 recordTest(
-  "3.5 Reverse on a live 'AU' record opened with 'R', or rejects a pending 'UA' one opened with 'A'; not otherwise",
-  "opened with R / A / S",
+  "3.5 Reverse on a LIVE record opened with 'R' (a missing status is LIVE), or rejects a pending 'INAU' one opened with 'A'; not otherwise",
+  "opened with R (LIVE / none / INAU) / A / S",
   reverseCases,
   reverseCases.rLive &&
     reverseCases.rNoStatus &&
@@ -336,16 +338,16 @@ recordTest(
     !reverseCases.seeLive,
 );
 const deleteCases = {
-  dPending: opened(D, UA).can(CBS_RECORD_ACTION.DELETE),
-  dLive: opened(D, AU).can(CBS_RECORD_ACTION.DELETE),
-  dHeld: opened(D, HLD).can(CBS_RECORD_ACTION.DELETE),
-  seeLive: opened(S, AU).can(CBS_RECORD_ACTION.DELETE),
+  dPending: opened(D, INAU).can(CBS_RECORD_ACTION.DELETE),
+  dLive: opened(D, LIVE).can(CBS_RECORD_ACTION.DELETE),
+  dHeld: opened(D, IHLD).can(CBS_RECORD_ACTION.DELETE),
+  seeLive: opened(S, LIVE).can(CBS_RECORD_ACTION.DELETE),
   makerOnA: maker.can(CBS_RECORD_ACTION.DELETE),
   checkerOnA: checker.can(CBS_RECORD_ACTION.DELETE),
 };
 recordTest(
-  "3.6 Delete on a 'UA' or 'AU' record opened with 'D', or by the maker on their pending record opened with 'A'; not on a record opened with 'S'",
-  "opened with D / S / A",
+  "3.6 Delete on an 'INAU' or LIVE record opened with 'D' (not a held 'IHLD' one), or by the maker on their pending record opened with 'A'; not on a record opened with 'S'",
+  "opened with D (INAU / LIVE / IHLD) / S / A",
   deleteCases,
   deleteCases.dPending &&
     deleteCases.dLive &&
@@ -355,23 +357,23 @@ recordTest(
     !deleteCases.checkerOnA,
 );
 const stateCases = {
-  holdPending: opened(I, UA, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
+  holdPending: opened(I, INAU, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
   holdNoStatus: opened(I, undefined, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
-  holdLive: opened(I, AU, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.HOLD),
-  commitInView: opened(S, AU).getDisableReason(CBS_RECORD_ACTION.COMMIT),
-  deleteInEdit: opened(D, UA, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.DELETE),
-  authorizeInEdit: opened(A, UA, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.AUTHORIZE),
+  holdLive: opened(I, LIVE, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.HOLD),
+  commitInView: opened(S, LIVE).getDisableReason(CBS_RECORD_ACTION.COMMIT),
+  deleteInEdit: opened(D, INAU, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.DELETE),
+  authorizeInEdit: opened(A, INAU, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.AUTHORIZE),
   returnInBoth:
     opened(S).can(CBS_RECORD_ACTION.RETURN) &&
-    opened(I, UA, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.RETURN),
+    opened(I, INAU, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.RETURN),
 };
 recordTest(
-  "3.7 Hold is disabled on an authorized 'AU' record; Commit, Validate and Hold need EDIT, Delete and Authorize need VIEW; Return works in both",
-  "EDIT and VIEW, status UA / none / AU",
+  "3.7 Hold is disabled on a LIVE record (a missing status is LIVE); Commit, Validate and Hold need EDIT, Delete and Authorize need VIEW; Return works in both",
+  "EDIT and VIEW, status INAU / none / LIVE",
   stateCases,
   stateCases.holdPending &&
-    stateCases.holdNoStatus &&
-    (stateCases.holdLive ?? "").includes("'AU'") &&
+    !stateCases.holdNoStatus &&
+    (stateCases.holdLive ?? "").includes("'LIVE'") &&
     (stateCases.commitInView ?? "").includes("editing") &&
     (stateCases.deleteInEdit ?? "").includes("editing") &&
     !stateCases.authorizeInEdit &&
@@ -381,23 +383,23 @@ recordTest(
 // --- 4. The record status the panel shows (resolveRecordStatus) ---
 console.log("\n── 4. Record Status (resolveRecordStatus) ──");
 const statusCases = {
-  sent: resolveRecordStatus({ recStatus: " ua " }, CBS_RECORD_ORIGIN.LOADED),
-  sentOnNew: resolveRecordStatus({ recStatus: "HLD" }, CBS_RECORD_ORIGIN.NEW),
+  sent: resolveRecordStatus({ recordStatus: "INAU" }, CBS_RECORD_ORIGIN.LOADED),
+  sentLive: resolveRecordStatus({ recordStatus: "" }, CBS_RECORD_ORIGIN.LOADED),
+  loadedNoStatus: resolveRecordStatus({ inputter: "U1" }, CBS_RECORD_ORIGIN.LOADED),
+  loadedNoAudit: resolveRecordStatus(undefined, CBS_RECORD_ORIGIN.LOADED),
   newEntry: resolveRecordStatus(undefined, CBS_RECORD_ORIGIN.NEW),
-  emptyNewEntry: resolveRecordStatus({ recStatus: "" }, CBS_RECORD_ORIGIN.NEW),
-  loadedNoStatus: resolveRecordStatus({ recStatus: "" }, CBS_RECORD_ORIGIN.LOADED),
-  noOrigin: resolveRecordStatus(undefined, null),
+  staleOnNew: resolveRecordStatus({ recordStatus: "IHLD" }, CBS_RECORD_ORIGIN.NEW),
 };
 recordTest(
-  "4.1 resolveRecordStatus: a sent status as it is (trimmed, upper case); origin new gives NEW; otherwise unknown",
-  ["' ua ' loaded", "HLD new", "no audit new", "'' new", "'' loaded", "no audit, no origin"],
+  "4.1 resolveRecordStatus: a record never saved is NEW; otherwise the status the core sent, a missing one LIVE as the core reads it",
+  ["INAU loaded", "'' loaded", "no status loaded", "no audit loaded", "no audit new", "IHLD new"],
   statusCases,
-  statusCases.sent === "UA" &&
-    statusCases.sentOnNew === "HLD" &&
+  statusCases.sent === CbsRecordStatus.INAU &&
+    statusCases.sentLive === CbsRecordStatus.LIVE &&
+    statusCases.loadedNoStatus === CbsRecordStatus.LIVE &&
+    statusCases.loadedNoAudit === CbsRecordStatus.LIVE &&
     statusCases.newEntry === CbsRecordStatus.NEW &&
-    statusCases.emptyNewEntry === CbsRecordStatus.NEW &&
-    statusCases.loadedNoStatus === "" &&
-    statusCases.noOrigin === "",
+    statusCases.staleOnNew === CbsRecordStatus.NEW,
 );
 
 // --- 5. Only EDIT unlocks fields ---
@@ -545,12 +547,38 @@ async function verifyServerFourEyes() {
     };
   const NOT_FOUND = CoreStatus.FOURZ13;
   const DENIED = CoreStatus.FOURZ22.name;
-  const madeByTeller = stored({ auditData: { recInputter: " teller01 " } });
+  /** A stored record as the core sends it: its columns, the audit block among them, in `record`. */
+  const asStored = (record: Record<string, unknown>) => ({ recordId: "AC1004", record });
+  const madeByTeller = stored(asStored({ auditData: { inputter: " teller01 " } }));
 
   const results = {
     maker: (await verifyFourEyes(authorize("TELLER01"), madeByTeller))?.status.name ?? "allowed",
     checker: (await verifyFourEyes(authorize("TELLER02"), madeByTeller))?.status.name ?? "allowed",
-    noMaker: (await verifyFourEyes(authorize("TELLER02"), stored({ id: "AC1004" })))?.status.name,
+    noMaker: (await verifyFourEyes(authorize("TELLER02"), stored(asStored({ id: "AC1004" }))))
+      ?.status.name,
+    // An audit block beside the record, or one that isn't the core's object, names no maker
+    besideRecord: (
+      await verifyFourEyes(
+        authorize("TELLER01"),
+        stored({ ...asStored({}), auditData: { inputter: "teller01" } }),
+      )
+    )?.status.name,
+    listAudit: (
+      await verifyFourEyes(
+        authorize("TELLER01"),
+        stored(asStored({ auditData: [{ inputter: "teller01" }] })),
+      )
+    )?.status.name,
+    oldNames: (
+      await verifyFourEyes(
+        authorize("TELLER01"),
+        stored(asStored({ auditData: { recInputter: "teller01" } })),
+      )
+    )?.status.name,
+    // A done read whose data isn't a record is a failure (FIVEZ0), never a done code passed on
+    notARecord: (
+      await verifyFourEyes(authorize("TELLER02"), stored({ auditData: { inputter: "x" } }))
+    )?.status.name,
     notFound: (await verifyFourEyes(authorize("TELLER02"), stored(null, NOT_FOUND)))?.status.name,
     // A token the core refused on the read keeps its code, so the proxy still ends the session
     tokenRefused: (await verifyFourEyes(authorize("TELLER02"), stored(null, CoreStatus.FOURZ4)))
@@ -566,24 +594,28 @@ async function verifyServerFourEyes() {
     )?.status.name,
     // The status the core sends changes nothing: only the maker is refused
     checkerAnyStatus: await Promise.all(
-      ["UA", "HLD", "AU"].map(
-        async (recStatus) =>
+      ["INAU", "IHLD", ""].map(
+        async (recordStatus) =>
           (
             await verifyFourEyes(
               authorize("TELLER02"),
-              stored({ auditData: { recInputter: "teller01", recStatus } }),
+              stored(asStored({ auditData: { inputter: "teller01", recordStatus } })),
             )
           )?.status.name ?? "allowed",
       ),
     ),
   };
   recordTest(
-    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (UA, HLD, AU); a record that names no maker is FOURZ22, one that is missing FOURZ13, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (INAU, IHLD, LIVE); the maker is the inputter of the record's audit object (record.auditData.inputter); a record that names no maker (an audit block beside the record, a list instead of the object, or the old rec* names) is FOURZ22, one that is missing FOURZ13, a done read that isn't a record FIVEZ0, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads },
     results.maker === DENIED &&
       results.checker === "allowed" &&
       results.noMaker === DENIED &&
+      results.besideRecord === DENIED &&
+      results.listAudit === DENIED &&
+      results.oldNames === DENIED &&
+      results.notARecord === CoreStatus.FIVEZ0.name &&
       results.notFound === NOT_FOUND.name &&
       results.tokenRefused === CoreStatus.FOURZ4.name &&
       results.save === "allowed" &&
@@ -591,6 +623,10 @@ async function verifyServerFourEyes() {
       results.checkerAnyStatus.every((status) => status === "allowed") &&
       JSON.stringify(reads) ===
         JSON.stringify([
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
+          "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",
@@ -625,30 +661,30 @@ async function verifyServerFourEyes() {
 
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name
   // someone else as inputter and then pass Four-Eyes on their own record. Only the edited
-  // version (recCurrNumber) may reach the core.
+  // version (currNumber) may reach the core.
   const { withoutClientAudit } = await import("../../src/app/api/_lib/record-guards");
   const forged = {
-    recStatus: "AU",
-    recInputter: "SOMEONE.ELSE",
-    recInputTime: "2026-01-01T00:00:00Z",
-    recAuthorizer: "CHECKER",
-    recAuthTime: "2026-01-01T00:00:00Z",
-    recBranchCode: "999",
-    recCurrNumber: 4,
+    recordStatus: "",
+    inputter: "SOMEONE.ELSE",
+    inputDateTime: "2026-01-01T00:00:00Z",
+    authorizer: "CHECKER",
+    authDateTime: "2026-01-01T00:00:00Z",
+    branchCode: "999",
+    currNumber: 4,
   };
   const stripped = {
     withVersion: withoutClientAudit({ title: "x", auditData: forged }),
-    coreName: withoutClientAudit({ title: "x", auditFields: { recInputter: "SOMEONE.ELSE" } }),
+    notTheObject: withoutClientAudit({ title: "x", auditData: [forged] }),
     noAudit: withoutClientAudit({ title: "x" }),
   };
   recordTest(
-    "12.3 A save's audit block keeps only recCurrNumber (maker, authorizer, times, status and branch never reach the core) and is always sent, empty for a new record (the core NPEs without it)",
-    { auditData: forged, auditFields: { recInputter: "SOMEONE.ELSE" } },
+    "12.3 A save's audit column keeps only its currNumber (maker, authorizer, times, status and branch never reach the core) and is always sent, an empty object for a new record or an audit block that isn't the core's object (the core NPEs without it)",
+    { auditData: forged },
     stripped,
     JSON.stringify(stripped) ===
       JSON.stringify({
-        withVersion: { title: "x", auditData: { recCurrNumber: 4 } },
-        coreName: { title: "x", auditData: {} },
+        withVersion: { title: "x", auditData: { currNumber: 4 } },
+        notTheObject: { title: "x", auditData: {} },
         noAudit: { title: "x", auditData: {} },
       }),
   );

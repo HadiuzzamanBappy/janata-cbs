@@ -4,7 +4,12 @@ import {
   isRecordMaker,
   isReverseRequest,
 } from "@/lib/cbs-access";
-import { extractRecordInputter, parseModelConfigRecord } from "@/lib/data-parsers";
+import {
+  extractRecordInputter,
+  parseModelConfigRecord,
+  readAuditStamp,
+  readCoreRecord,
+} from "@/lib/data-parsers";
 import {
   type CoreEnvelope,
   type CoreReply,
@@ -85,13 +90,14 @@ export async function verifyFourEyes(
   const res = await load(
     readOf(request, isReverse ? CbsRecordFunction.REVERSE : CbsRecordFunction.AUTHORIZE),
   );
-  if (!isReplyDone(res) || !res.data) {
+  const stored = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+  if (!stored) {
     return {
       status: failedReadStatus(res),
       message: `Cannot ${verb} #${request.recordId}: the record could not be loaded to check its maker.`,
     };
   }
-  const inputter = extractRecordInputter(res.data);
+  const inputter = extractRecordInputter(stored);
   if (!inputter) {
     return {
       status: CoreStatus.FOURZ22,
@@ -133,7 +139,7 @@ export async function verifySavedModel(
       message: `Cannot save #${request.recordId}: the saved model could not be loaded to check its columns.`,
     };
   }
-  const saved = parseModelConfigRecord(res.data);
+  const saved = parseModelConfigRecord(readCoreRecord(res.data)?.record);
   if (!saved) {
     return {
       status: CoreStatus.FIVEZ0,
@@ -150,32 +156,18 @@ export async function verifySavedModel(
   };
 }
 
-/** Audit keys a record carries; the core reads its own names as well as the client's. */
-const AUDIT_BLOCK_KEYS = ["auditData", "auditFields"] as const;
-
-/** The only audit field a client may send: the version it edited, for the core's concurrency check. */
-const CLIENT_AUDIT_FIELDS: ReadonlySet<string> = new Set(["recCurrNumber"]);
-
 /**
- * The record a mutation forwards, without the audit fields the core stamps itself: maker,
+ * The record a mutation forwards, without the audit stamps the core makes itself: maker,
  * authorizer, their times, status and branch come from the session and the core, never from the
  * browser. Otherwise a maker could name someone else as inputter and pass Four-Eyes on their own
- * record. Only `recCurrNumber` is kept, under `auditData`. The block is always sent, empty for a
- * new record: the core reads `auditData` on every save and fails (500) when it is missing.
+ * record. Only the version the browser edited (`currNumber`) is kept in `auditData`. The column
+ * is always sent, an empty object for a new record: the core reads `auditData` on every save and
+ * fails (500) when it is missing.
  */
 export function withoutClientAudit(
   data: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
-  const clean: Record<string, unknown> = { ...data };
-  const kept: Record<string, unknown> = {};
-  for (const key of AUDIT_BLOCK_KEYS) {
-    const block = clean[key];
-    delete clean[key];
-    if (!block || typeof block !== "object" || Array.isArray(block)) continue;
-    for (const [field, value] of Object.entries(block)) {
-      if (CLIENT_AUDIT_FIELDS.has(field)) kept[field] = value;
-    }
-  }
-  clean.auditData = kept;
-  return clean;
+  const { auditData, ...clean } = data ?? {};
+  const currNumber = readAuditStamp(auditData)?.currNumber;
+  return { ...clean, auditData: currNumber === undefined ? {} : { currNumber } };
 }

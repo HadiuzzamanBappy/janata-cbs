@@ -1,4 +1,4 @@
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 /**
@@ -36,7 +36,7 @@ export interface UmUserMgtRecord {
   closeApplyDate?: string;
   transferredBranch?: string;
   clearing?: string;
-  auditData?: AuditData;
+  auditData?: AuditStamp;
 }
 
 /**
@@ -73,13 +73,13 @@ export const UM_USER_MGT: Record<string, UmUserMgtRecord> = {
     transferredBranch: "JB0001",
     clearing: "Y",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "ADMIN02",
-      recInputTime: "2026-08-02 09:30:06",
-      recAuthorizer: "SYSADMIN",
-      recAuthTime: "2026-08-02 09:35:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "ADMIN02",
+      inputDateTime: "2026-08-02T09:30:06+06:00",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-08-02T09:35:00+06:00",
+      branchCode: "JB9999",
     },
   },
   UM00002: {
@@ -111,13 +111,13 @@ export const UM_USER_MGT: Record<string, UmUserMgtRecord> = {
     transferredBranch: "JB1001",
     clearing: "N",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "ADMIN02",
-      recInputTime: "2026-09-15 11:20:00",
-      recAuthorizer: "SYSADMIN",
-      recAuthTime: "2026-09-15 11:25:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "ADMIN02",
+      inputDateTime: "2026-09-15T11:20:00+06:00",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-09-15T11:25:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };
@@ -155,13 +155,11 @@ export const UM_USER_MGT_INAU: Record<string, UmUserMgtRecord> = {
     transferredBranch: "JB0002",
     clearing: "Y",
     auditData: {
-      recStatus: "UA",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-07 06:24:49",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      recordStatus: "INAU",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-07T06:24:49+06:00",
+      branchCode: "JB9999",
     },
   },
   UM00004: {
@@ -192,13 +190,11 @@ export const UM_USER_MGT_INAU: Record<string, UmUserMgtRecord> = {
     transferredBranch: "JB0015",
     clearing: "N",
     auditData: {
-      recStatus: "UA",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-08 09:15:30",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      recordStatus: "INAU",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-08T09:15:30+06:00",
+      branchCode: "JB9999",
     },
   },
 };

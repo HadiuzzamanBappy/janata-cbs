@@ -62,7 +62,7 @@ Every unit is imported through its `index.ts` (or `server.ts` for server-only co
 **Take away:**
 
 - **RIDASHL** is the set of record functions and of user rights: **R**everse, **I**nput, **D**elete, **A**uthorize, **S**ee, **H**old, **L**ist.
-- **Record statuses:** `New Draft` → `Pending Approval` (UA) → `Authorized` (AU), plus `Held`, `Reversed` and `Deleted`.
+- **Record statuses** (the core's, in `auditData.recordStatus`): `INAU` (pending approval) → `LIVE` (`""`, authorized; a missing status is `LIVE`), plus `IHLD` (held), `REVE` (reversed), `VERF` (in verification) and `HNAU` (history restored). `NEW` (never saved) and `DEL` are screen-only.
 - **Four-Eyes (maker-checker):** the person who entered or changed a record can never authorize it.
 - Everything crossing a boundary is a Zod schema, and its TypeScript type is derived with `z.infer`.
 
@@ -103,14 +103,14 @@ Every unit is imported through its `index.ts` (or `server.ts` for server-only co
 This is the most important level. Read the files in the order a request travels:
 
 1. `src/lib/cbs-client/` (`payloads/` → `transport/proxy-client.ts`): the browser builds a typed request and `POST`s it to `/api/proxy`. Failures toast exactly once, here.
-2. `src/app/api/proxy/route.ts`: session check (401 / 403) → Zod check of the body → server-side rights check (`verifyUserRecordAccess`, plus `verifyZeroAuthAccess` for level-0 mutations) → envelope built from the session → cache → dispatch → inquiry rows parsed.
+2. `src/app/api/proxy/route.ts`: session check (401 / 403) → Zod check of the body → server-side rights check (`verifyUserRecordAccess`, plus `verifyZeroAuthAccess` for level-0 mutations) → envelope built from the session → cache → dispatch → the core's reply passed on as it came.
 3. `src/lib/cbs-access/`: the RIDASHL and Four-Eyes rules. The UI uses all of them; the proxy checks rights on every request, and Four-Eyes on every authorize by reading the pending record first. Read the "What the server checks" section of its README.
 4. `src/lib/infra-redis/cache.ts`: read-through cache, and invalidation after a successful mutation.
-5. `src/lib/infra-core/dispatch.ts` → `rest-client.ts`: picks the core or a microservice, builds the REST `{ context, data }` body and flattens the reply. `sendToCore` is the one offline / live switch: the REST core in live mode, the in-memory simulator in static mode.
+5. `src/lib/infra-core/dispatch.ts` → `rest-client.ts`: picks the core or a microservice, builds the REST `{ context, data }` body and returns the core's reply as it came. `sendToCore` is the one offline / live switch: the REST core in live mode, the in-memory simulator in static mode.
 6. `src/lib/infra-core/README.md` ("The REST request"): the contract with the Java core, the body each record function sends; `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`) lists the allowed pairs. Then [Core Contract](CORE_CONTRACT.md): the same contract from the core's side, with the real replies and the places where the frontend doesn't follow the core yet.
 7. `mock/core/` → `database-router.ts` → `mock/db/`: the offline stand-in for the core, with tables named after the real CBS tables.
 
-**Take away:** the browser is never trusted. Every value that matters (user, branch, rights) is checked again on the server, and every reply is flattened once on the server.
+**Take away:** the browser is never trusted. Every value that matters (user, branch, rights) is checked again on the server, and every reply reaches the screen in the core's own shape, with nothing reshaped on the way.
 
 **Exercise:** add a `logger.debug` call at each of the seven steps, open `ACCOUNT I 1001` and watch the request travel in the terminal. Remove the logs afterwards.
 

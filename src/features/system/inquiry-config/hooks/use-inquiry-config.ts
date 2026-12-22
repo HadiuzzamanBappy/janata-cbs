@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
-import { parseInquiryConfig } from "@/lib/data-parsers";
+import { parseInquiryConfig, readCoreRecord } from "@/lib/data-parsers";
 import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
@@ -84,7 +84,7 @@ export function useInquiryConfig(tabId?: string) {
           silent: true,
         });
         if (isReplyDone(res) && res.data) {
-          const parsed = parseInquiryConfig(res.data);
+          const parsed = parseInquiryConfig(readCoreRecord(res.data)?.record);
           if (!parsed.success) return { result: "failed", message: parsed.error };
           setRawRecord(res.data);
           hydrate(parsed.data);

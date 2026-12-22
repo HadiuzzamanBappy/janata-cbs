@@ -8,13 +8,13 @@ import type { CbsVersionedTable } from "./types";
 export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   "GET.BRANCH": {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-10-18 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-10-18 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-10-18T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-10-18T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Branch directory and routing information",
@@ -126,12 +126,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.EMP.INFO": {
     auditData: {
-      recCurrNumber: 18,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-01 05:07:05",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 18,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-01T05:07:05+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Get User Request List",
@@ -243,12 +241,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "USER.MGT.NAU.LIST": {
     auditData: {
-      recCurrNumber: 5,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-07 06:24:49",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 5,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-07T06:24:49+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "User Request Unauth List",
@@ -354,12 +350,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USER.MGT.AUTH": {
     auditData: {
-      recCurrNumber: 11,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-08 07:27:44",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 11,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-08T07:27:44+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Get Authorize User Request List",
@@ -471,12 +465,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USER.UNAU.LIST": {
     auditData: {
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-15 05:07:48",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-15T05:07:48+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Authorise/Delete User List",
@@ -574,12 +566,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USR.PASS.RST.UN.LIST": {
     auditData: {
-      recCurrNumber: 2,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-03 10:20:14",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 2,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-03T10:20:14+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Authorise/Delete User Password Reset List",
@@ -631,12 +621,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "INQ.USER.MGT.AUTH.LIST": {
     auditData: {
-      recCurrNumber: 2,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-05 11:36:51",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 2,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-05T11:36:51+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Get Authorized User Mgt List",
@@ -756,12 +744,10 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 
   "GET.USER.LIST": {
     auditData: {
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-15 05:10:46",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-15T05:10:46+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Operator list by sign-on name, employee ID, name and classification",
@@ -912,13 +898,13 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
   "GET.CUSTOMER": {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-10-18 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-10-18 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-10-18T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-10-18T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Customer search by CIF, name, NID, mobile, branch and KYC status",
@@ -1105,13 +1091,13 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
   "GET.ACCOUNT": {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-10-18 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-10-18 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-10-18T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-10-18T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Account search by number, customer, type, currency, branch and status",
@@ -1298,13 +1284,13 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
   "GET.TODAY.ENTRY": {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-10-18 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-10-18 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-10-18T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-10-18T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description:
@@ -1510,13 +1496,13 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
   "GET.TO.TXN": {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSADMIN",
-      recInputTime: "2026-11-22 10:00:00",
-      recAuthorizer: "SUPV01",
-      recAuthTime: "2026-11-22 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-11-22T10:00:00+06:00",
+      authorizer: "SUPV01",
+      authDateTime: "2026-11-22T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     INQInfo: {
       description: "Today's transaction report: authorized funds transfers of one business date",
@@ -1528,7 +1514,7 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
       inqType: "DFT",
       controllerName: "FUNDS.TRANSFER",
       rptControllerName: "RPT.FT.DAILY",
-      fixedSelection: 'auditData.recStatus EQ "AU"',
+      fixedSelection: 'debitCurrency EQ "BDT"',
       inqServicePath: "default",
       cmdFromInternal: false,
       cmdFieldName: "",

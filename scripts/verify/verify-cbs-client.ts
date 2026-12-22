@@ -142,13 +142,13 @@ async function runSuite() {
 
   const listDefault = account.list();
   const listPaged = account.list({ idQuery: " ac1 ", perPage: 50, curPage: 3 });
-  const idSearch = account.searchIds({ recordId: "100" });
+  const idSearch = account.searchIds({ idQuery: "100" });
   recordTest(
     "1.3 list and searchIds are GET L with queryData { listMode, idQuery, perPage, curPage }: all four keys always, perPage defaulting to lookupPageSize",
     [
       "list()",
       'list({ idQuery: " ac1 ", perPage: 50, curPage: 3 })',
-      'searchIds({ recordId: "100" })',
+      'searchIds({ idQuery: "100" })',
     ],
     { listDefault: listDefault.data, listPaged: listPaged.data, idSearch: idSearch.data },
     [listDefault, listPaged, idSearch].every((p) => pairOf(p) === "GET L" && p.recordId === "") &&
@@ -459,7 +459,9 @@ async function runSuite() {
         return { sent, title: undefined, error: err instanceof Error ? err.message : String(err) };
       }
     };
-    const withLayout = buildCoreReply(CoreStatus.TWOZ0, { data: formLayout });
+    const withLayout = buildCoreReply(CoreStatus.TWOZ0, {
+      data: { recordId: "ACCOUNT", record: formLayout },
+    });
 
     const versioned = await runFormQuery("ACCOUNT,1.0.0", withLayout);
     const bare = await runFormQuery("ACCOUNT", withLayout);

@@ -131,8 +131,10 @@ async function startRestServer(): Promise<{
           200,
           cbsReply({
             recordId: "C1",
-            record: { name: "ALI" },
-            auditData: { recStatus: "AU", recCurrNumber: 2, authBy: null },
+            record: {
+              name: "ALI",
+              auditData: { recordStatus: "", currNumber: 2, authorizer: null },
+            },
           }),
         );
       } else if (req.url === "/finxurm/transaction") {
@@ -228,7 +230,7 @@ async function runSuite() {
   // One request per data shape: what the core receives at CORE_URL + /transaction
   const queryData = { listMode: "R", idQuery: "", perPage: 1000, curPage: 1 };
   const search = { inqType: "DFT", perPage: 30, curPage: 1, queryData: [] };
-  const draft = { name: "ALI", auditData: { recCurrNumber: 3, inputBy: "U9" } };
+  const draft = { name: "ALI", auditData: { currNumber: 3 } };
   const shapes: Array<{
     label: string;
     requestType: string;
@@ -369,8 +371,8 @@ async function runSuite() {
 
   const read = await dispatch({ ...baseEnvelope, requestType: "GET", recordFunction: "S" }, "tok");
   recordTest(
-    "2.5 The core's envelope as it came: null idempotencyKey / message / errors read as missing, data flat with null audit fields dropped",
-    "core: { recordId, record: { name }, auditData: { recStatus, recCurrNumber, authBy: null } }, nulls",
+    "2.5 The core's envelope as it came: null idempotencyKey / message / errors read as missing, data exactly as sent (the audit block inside record, its null fields kept)",
+    "core: { recordId, record: { name, auditData: { recordStatus, currNumber, authorizer: null } } }, nulls",
     read,
     read.status === "SUCCESS" &&
       read.statusCode === 200 &&
@@ -380,8 +382,10 @@ async function runSuite() {
       JSON.stringify(read.data) ===
         JSON.stringify({
           recordId: "C1",
-          name: "ALI",
-          auditData: { recStatus: "AU", recCurrNumber: 2 },
+          record: {
+            name: "ALI",
+            auditData: { recordStatus: "", currNumber: 2, authorizer: null },
+          },
         }),
   );
 
@@ -398,7 +402,7 @@ async function runSuite() {
   );
   const toService = rest.received[0];
   recordTest(
-    "2.6 A microservice gets the same request at its base URL + /transaction, servicePath as configured, Bearer token; its list comes back flat",
+    "2.6 A microservice gets the same request at its base URL + /transaction, servicePath as configured, Bearer token; its list comes back as sent",
     { servicePath: "FinXURM", SERVICE_FINXURM_URL: process.env.SERVICE_FINXURM_URL },
     {
       url: toService?.url,
@@ -410,7 +414,7 @@ async function runSuite() {
       toService.auth === "Bearer tok" &&
       (toService.body.context as Record<string, unknown>).servicePath === "FinXURM" &&
       JSON.stringify(viaService.data) ===
-        JSON.stringify({ records: [{ recordId: "UM1", fullName: "RAHIM" }] }),
+        JSON.stringify({ records: [{ recordId: "UM1", record: { fullName: "RAHIM" } }] }),
   );
 
   const failureOf = async (servicePath: string, controlName = "CUSTOMER") => {
@@ -470,7 +474,7 @@ async function runSuite() {
       controllerName: "users",
       description: "Branch users",
       showBranchWise: true,
-      fixedSelection: 'recStatus EQ "AU"',
+      fixedSelection: 'branchType EQ "URBAN"',
       inqServicePath: "finxurm",
       inqType: "DFT",
     },
@@ -488,7 +492,8 @@ async function runSuite() {
   const loaded: Array<Record<string, unknown>> = [];
   const loader = async (target: Record<string, unknown>) => {
     loaded.push(target);
-    return { status: "SUCCESS" as const, statusCode: 200, data: definition, timestamp: "" };
+    const data = { recordId: "GET.USERS", record: definition };
+    return { status: "SUCCESS" as const, statusCode: 200, data, timestamp: "" };
   };
   const inqRequest = (data: Record<string, unknown>, recordId = "get.users") => ({
     servicePath: "default",
@@ -536,7 +541,7 @@ async function runSuite() {
         inquiryPageSize({ perpageItem: "", showPagination: false }) &&
       resolved.envelope.data.curPage === 1 &&
       sentQuery.map((c) => `${c.queryField} ${c.queryOperator} ${c.queryValue}`).join("; ") ===
-        "branchCode eq JB0001; recStatus eq AU; fullName ct ali",
+        "branchCode eq JB0001; branchType eq URBAN; fullName ct ali",
   );
 
   const refusals = await Promise.all(
@@ -548,7 +553,7 @@ async function runSuite() {
       },
       {
         queryString: [
-          { selectFieldName: "recStatus", selectFieldOperator: "EQ", selectFieldValue: "INAU" },
+          { selectFieldName: "branchType", selectFieldOperator: "EQ", selectFieldValue: "RURAL" },
         ],
       },
       {
@@ -569,7 +574,7 @@ async function runSuite() {
     "5.2 Tampering is refused with FOURZ0 (invalid request), never forwarded: branch filter, fixed field, locked operator, unknown field, own paging, non-array query",
     [
       "branchCode NE",
-      "recStatus EQ INAU",
+      "branchType EQ RURAL",
       "userType NE (locked EQ)",
       "salary GT",
       "perPage 1e6",

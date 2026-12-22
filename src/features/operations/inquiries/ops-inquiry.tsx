@@ -5,7 +5,7 @@ import { InquiryFilterBar, InquiryTable, useInquiryRunner } from "@/components/c
 import { CbsErrorState, CbsScreenScaffold } from "@/components/cbs-screen";
 import type { InquirySort } from "@/lib/cbs-inquiry-spec";
 import type { CbsScreenProps } from "@/lib/cbs-screen";
-import type { FilterCriteriaMap, InquiryConfigRecord, InquiryRow } from "@/lib/data-schemas";
+import type { CoreRecord, FilterCriteriaMap, InquiryConfigRecord } from "@/lib/data-schemas";
 import { CBS_INQUIRY_STEP } from "@/types";
 import { InquirySkeleton } from "./components/inquiry-skeleton";
 import { useInquiryActions } from "./hooks/use-inquiry-actions";
@@ -51,7 +51,7 @@ function OpsInquiryBody({ inquiryId, schema, tabId, className }: OpsInquiryBodyP
     tabId,
     schema,
   });
-  const [rows, setRows] = React.useState<InquiryRow[]>([]);
+  const [rows, setRows] = React.useState<CoreRecord[]>([]);
   const [hasMore, setHasMore] = React.useState(false);
   const [sort, setSort] = React.useState<InquirySort | null>(null);
   const { run, running } = useInquiryRunner(inquiryId, schema);

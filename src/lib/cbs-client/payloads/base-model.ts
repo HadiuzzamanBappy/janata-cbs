@@ -44,7 +44,7 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
   /** `GET` + `L`: one page of whole records. */
   list: (options?: ListOptions) => CbsWirePayload;
   /** `GET` + `L`: one page of record IDs only, for the record finder. */
-  searchIds: (options?: ListOptions & { recordId?: string }) => CbsWirePayload;
+  searchIds: (options?: ListOptions) => CbsWirePayload;
   /** `GET` + `ID`: a new record ID; the core accepts, rejects or replaces a typed candidate. */
   getNewId: (options?: ModelOptions & { recordId?: string }) => CbsWirePayload;
   /** `PUT` + `N`: insert a new record (the whole record). */
@@ -120,7 +120,7 @@ export function createModelPayloads<TData = Record<string, unknown>>(
 
     list: (opts) => listOf(CbsListMode.RECORDS, opts?.idQuery ?? "", opts),
 
-    searchIds: (opts) => listOf(CbsListMode.IDS, opts?.recordId ?? opts?.idQuery ?? "", opts),
+    searchIds: (opts) => listOf(CbsListMode.IDS, opts?.idQuery ?? "", opts),
 
     getNewId: (opts) =>
       toPayload(CbsRequestType.GET, CbsRecordFunction.NEW_ID, opts?.recordId, undefined, opts),

@@ -49,7 +49,7 @@ These results come from `cbsCommand.parse()`:
 2. `ScreenLoader` wraps every screen in `CbsAuthLevelProvider` (`@/components/cbs-screen`).
 3. `useIdempotentSend().sendMutation()` stamps that `authLevel` on every mutation, and `CbsFormHeader` shows the warning-coloured `,` marker. Screens never read or pass the level themselves.
 
-The core decides what level 0 means for the request. The offline mock saves straight to `AU`.
+The core decides what level 0 means for the request. The offline mock saves straight to `LIVE` (`""`).
 
 The function codes are case-insensitive. Aliases come from `MASTER_COMMAND_DEFINITIONS` in `registry/catalog.ts`, plus the menu commands registered at runtime (`registerDynamicAliases`).
 

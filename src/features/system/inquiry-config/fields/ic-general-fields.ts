@@ -173,7 +173,7 @@ export const INQUIRY_CONFIG_SECTIONS: FormSection[] = [
         LENGTH: 200,
         WIDTH: "lg",
         ENRICHTEXT:
-          "Mandatory criteria applied to all query executions (e.g. STATUS EQ 'AU' or requestFor EQ 'NEW').",
+          "Mandatory criteria applied to all query executions (e.g. branchType EQ 'URBAN' or requestFor EQ 'NEW').",
       },
       {
         SN: "12",

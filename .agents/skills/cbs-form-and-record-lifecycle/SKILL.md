@@ -45,7 +45,7 @@ This is `useFormMutations` (`src/features/operations/forms/hooks/use-form-mutati
 
 ## 4. Lifecycle
 
-`PUT` + `N` / `U` → `UA` (pending) → `PUT` + `A` → `AU` (live); `PUT` + `H` → `HLD` (held); `DEL` + `D` drops a pending copy or deletes a live record; `REV` + `R` rejects a pending copy or reverses a live one. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
+`PUT` + `N` / `U` → `INAU` (pending) → `PUT` + `A` → `LIVE` (`""`); `PUT` + `H` → `IHLD` (held); `DEL` + `D` drops a pending copy or deletes a live record; `REV` + `R` rejects a pending copy or reverses a live one (`REVE`). The status is the core's `auditData.recordStatus`, a missing one `LIVE`. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
 
 > [!WARNING]
 > Offline (`DATA_SOURCE=static`), the mock writes every mutation straight into `LIVE` and never fills history or the deleted bucket (`mock/db/README.md`). Don't treat offline behaviour as proof of the real lifecycle.

@@ -14,8 +14,11 @@ const CBS_UTC_OFFSET = "+06:00";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
-/** ISO date-time with no offset (what an `<input type="datetime-local">` emits). */
-const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?$/;
+/**
+ * ISO date-time with no offset: what an `<input type="datetime-local">` emits, and the core's
+ * local bank time (up to nine fractional digits, e.g. `2026-12-22T14:38:27.913098882`).
+ */
+const LOCAL_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2}(\.\d{1,9})?)?$/;
 
 const isString = (v: unknown): v is string => typeof v === "string";
 
@@ -51,8 +54,9 @@ export function toIsoDate(value: unknown): unknown {
 }
 
 /**
- * Inbound date-time → ISO with an offset. A browser local input time with no offset gets bank time (+06:00).
- * Valid ISO date-time is preserved. Anything else is returned unchanged.
+ * Inbound date-time → ISO with an offset. A time with no offset (a browser input, or the core's
+ * local time with its fractional seconds) gets bank time (+06:00). Valid ISO date-time is
+ * preserved. Anything else is returned unchanged.
  */
 export function toIsoDateTime(value: unknown): unknown {
   if (!isString(value)) return value;
@@ -102,44 +106,6 @@ export function offsetIsoDate(days: number): string {
 /** Now in bank time, as ISO date-time with the +06:00 offset. */
 export function nowIsoDateTime(): string {
   return toIsoDateTime(isoDateTimeToLocalInput(new Date().toISOString())) as string;
-}
-
-/** Audit timestamps every CBS record carries. */
-const AUDIT_TIME_KEYS = ["recInputTime", "recAuthTime"] as const;
-
-/**
- * Converts the audit timestamps of every `auditData` block in a core response (records, lists,
- * nested rows) to ISO date-times. Returns the same object when nothing changed.
- */
-export function normalizeAuditTimes<T>(value: T): T {
-  if (Array.isArray(value)) {
-    let changed = false;
-    const next = value.map((item) => {
-      const out = normalizeAuditTimes(item);
-      changed ||= out !== item;
-      return out;
-    });
-    return (changed ? next : value) as T;
-  }
-  if (!value || typeof value !== "object") return value;
-
-  const obj = value as Record<string, unknown>;
-  let result: Record<string, unknown> | null = null;
-  for (const [key, child] of Object.entries(obj)) {
-    let next: unknown = normalizeAuditTimes(child);
-    if (key === "auditData" && next && typeof next === "object" && !Array.isArray(next)) {
-      const audit = next as Record<string, unknown>;
-      for (const timeKey of AUDIT_TIME_KEYS) {
-        const iso = toIsoDateTime(audit[timeKey]);
-        if (iso !== audit[timeKey]) next = { ...(next as object), [timeKey]: iso };
-      }
-    }
-    if (next !== child) {
-      result ??= { ...obj };
-      result[key] = next;
-    }
-  }
-  return (result ?? obj) as T;
 }
 
 /** ISO date → display date in the bank's locale (e.g. "01 Jan 2025"). Other values as-is. */

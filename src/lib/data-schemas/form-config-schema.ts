@@ -31,7 +31,7 @@ export const formConfigRecordSchema = z.object({
   authNumber: storedAuthLevelSchema,
   frmRoutine: formRoutineSchema.prefault({}),
   frmElements: formElementsContainerSchema.prefault({}),
-  auditData: auditDataSchema.optional(),
+  auditData: auditDataSchema,
 });
 export type FormConfigRecord = z.infer<typeof formConfigRecordSchema>;
 /** A form config as the core stores it (`frmElements.elements`); read into `FormConfigRecord`. */

@@ -5,14 +5,14 @@
  * when DATA_SOURCE=static. Each case shows its Input and Output:
  * 1. Table resolution (resolveTable: control, physical name, $UNA suffix)
  * 2. Login, logout and the bearer token (/auth/login against SC_USER; FOURZ6 / FOURZ4 refusals)
- * 3. Reads (GET + S / I / A): one record as { recordId, record, auditData }; 413 when missing,
+ * 3. Reads (GET + S / I / A): one record as { recordId, record }, the audit object in record; 413 when missing,
  *    207 for a free ID on GET + I
  * 4. Lists (GET + L): IDS and RECORDS, paged, filtered by idQuery
  * 5. New ID (GET + ID): next free ID, a typed candidate accepted or refused, user-defined IDs
  * 6. Inquiry search (GET + Q): queryData with lowercase operators, $UNA reads unauthorized copies
  * 7. Lifecycle: PUT N / U / H / A, DEL D, REV R, stamped from the request context
  * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table, a body read strictly
- * 9. End to end through dispatch (static): flat replies the screens read, any servicePath
+ * 9. End to end through dispatch (static): the core's record shape the screens read, any servicePath
  * 10. The core's samples (mock/db/.rawResponse/rest/*.json): each request replayed, the reply in
  *     the same envelope (status, code, message, error items, data keys) as the core's
  *
@@ -65,12 +65,16 @@ async function runSuite() {
   const { mockCore } = await import("@mock/core");
   const { resolveTable } = await import("@mock/core/database-router");
   const { SC_USER } = await import("@mock/db");
-  const { parseAuthWirePayload, parseFormConfig, parseMNU, parseModelConfigRecord } = await import(
-    "@/lib/data-parsers"
-  );
+  const {
+    parseAuthWirePayload,
+    parseFormConfig,
+    parseMNU,
+    parseModelConfigRecord,
+    readCoreRecord,
+  } = await import("@/lib/data-parsers");
   const { coreReplySchema } = await import("@/lib/data-schemas");
   const { dispatch } = await import("@/lib/infra-core");
-  const { CbsControlTable, CbsCorePath, CoreStatus } = await import("@/types");
+  const { CbsControlTable, CbsCorePath, CbsRecordStatus, CoreStatus } = await import("@/types");
 
   console.log("\n================================================================================");
   console.log("             CBS OFFLINE REST CORE VERIFICATION (@mock/core & @mock/db)          ");
@@ -104,7 +108,11 @@ async function runSuite() {
       TOKEN,
     ).reply;
   const dataOf = (reply: Reply) => (reply.data ?? {}) as Record<string, unknown>;
-  const auditOf = (reply: Reply) => (dataOf(reply).auditData ?? {}) as Record<string, unknown>;
+  const recordOf = (reply: Reply) => (dataOf(reply).record ?? {}) as Record<string, unknown>;
+  /** The record's `auditData` stamp, one object as the core sends it; `{}` when none. */
+  const stampOf = (record: Record<string, unknown> | undefined) =>
+    (record?.auditData ?? {}) as Record<string, unknown>;
+  const auditOf = (reply: Reply) => stampOf(recordOf(reply));
   const codeOf = (reply: Reply) => `${reply.status} ${reply.statusCode}`;
 
   // ── 1. Table resolution ──
@@ -171,7 +179,7 @@ async function runSuite() {
   const freeId = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
   const freeError = freeId.errors?.[0];
   recordTest(
-    "3. GET + S answers one record as { recordId, record, auditData } (the ID upper-cased); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data",
+    '3. GET + S answers one record as { recordId, record } with the audit object inside record (the ID upper-cased; a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data',
     "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999",
     {
       keys: Object.keys(dataOf(account)),
@@ -179,10 +187,9 @@ async function runSuite() {
       missing: [codeOf(missing), missing.message],
       freeId: [codeOf(freeId), freeId.message, freeId.data, freeError?.code],
     },
-    dataOf(account).recordId === "AC1001" &&
-      typeof dataOf(account).record === "object" &&
-      !("auditData" in (dataOf(account).record as object)) &&
-      auditOf(account).recStatus === "AU" &&
+    JSON.stringify(Object.keys(dataOf(account))) === JSON.stringify(["recordId", "record"]) &&
+      dataOf(account).recordId === "AC1001" &&
+      auditOf(account).recordStatus === CbsRecordStatus.LIVE &&
       Object.values(configs).every((status) => status === "SUCCESS") &&
       codeOf(missing) === "FAILED 413" &&
       codeOf(freeId) === "FAILED 207" &&
@@ -278,7 +285,14 @@ async function runSuite() {
       "PUT",
       "N",
       "ACCOUNT",
-      { recordId: id, record: { accountTitle: "MOCK", recInputter: "FORGED" }, auditData: {} },
+      {
+        recordId: id,
+        record: {
+          accountTitle: "MOCK",
+          auditData: { recordStatus: CbsRecordStatus.LIVE, inputter: "FORGED" },
+        },
+        auditData: {},
+      },
       { idempotencyKey: key },
     ),
     readSee: tx("GET", "S", "ACCOUNT", { recordId: id }),
@@ -295,36 +309,56 @@ async function runSuite() {
   const afterReject = tx("GET", "S", "ACCOUNT", { recordId: id });
   const deleted = tx("DEL", "D", "ACCOUNT", { recordId: id });
   const afterDelete = tx("GET", "S", "ACCOUNT", { recordId: id });
+  const reversedId = "AC8887";
+  const direct = tx(
+    "PUT",
+    "N",
+    "ACCOUNT",
+    { recordId: reversedId, record: { accountTitle: "DIRECT" } },
+    { authLevel: 0 },
+  );
+  const reversed = tx("REV", "R", "ACCOUNT", { recordId: reversedId });
   const table = resolveTable("ACCOUNT");
   recordTest(
-    "7. Lifecycle: N writes a UA copy stamped from the context (maker, branch; never the data) and echoes the key; N again is TWOZ3 (203), U of nothing FOURZ13 (413); H holds; a held copy can't be authorized (TWOZ1, 201); U then A goes live with the checker; R rejects the pending copy; D deletes the live record",
-    "PUT N · GET S · N · U missing · H · A held · U · GET A · A · U · REV R · DEL D",
-    Object.fromEntries(
-      Object.entries({ ...steps, rejected, afterReject, deleted, afterDelete }).map(([step, r]) => [
-        step,
-        [r.statusCode, auditOf(r).recStatus ?? null],
-      ]),
-    ),
+    '7. Lifecycle: N writes an INAU copy stamped from the context (maker, branch; never the data, a sent stamp dropped) and echoes the key; N again is TWOZ3 (203), U of nothing FOURZ13 (413); H holds (IHLD); a held copy can\'t be authorized (TWOZ1, 201); U then A goes live ("") with the checker; R rejects the pending copy; D moves the live record to the DEL bucket unchanged; with authLevel 0, N goes live at once and R stamps it REVE',
+    "PUT N · GET S · N · U missing · H · A held · U · GET A · A · U · REV R · DEL D · N authLevel 0 · REV R",
+    {
+      ...Object.fromEntries(
+        Object.entries({ ...steps, rejected, afterReject, deleted, afterDelete, direct }).map(
+          ([step, r]) => [step, [r.statusCode, auditOf(r).recordStatus ?? null]],
+        ),
+      ),
+      deletedStamp: stampOf(table?.DEL[id]).recordStatus ?? null,
+      reversedStamp: stampOf(table?.DEL[reversedId]).recordStatus ?? null,
+    },
     steps.insert.statusCode === 200 &&
       steps.insert.idempotencyKey === key &&
-      auditOf(steps.insert).recStatus === "UA" &&
-      auditOf(steps.insert).recInputter === "MAKER01" &&
-      auditOf(steps.insert).recBranchCode === "JB0001" &&
+      auditOf(steps.insert).recordStatus === CbsRecordStatus.INAU &&
+      auditOf(steps.insert).inputter === "MAKER01" &&
+      auditOf(steps.insert).branchCode === "JB0001" &&
+      auditOf(steps.insert).currNumber === 1 &&
       steps.readSee.statusCode === 200 &&
       steps.insertAgain.statusCode === 203 &&
       steps.updateMissing.statusCode === 413 &&
-      auditOf(steps.hold).recStatus === "HLD" &&
+      auditOf(steps.hold).recordStatus === CbsRecordStatus.IHLD &&
       steps.authorizeHeld.statusCode === 201 &&
-      auditOf(steps.update).recStatus === "UA" &&
-      (dataOf(steps.readAuthorize).record as Record<string, unknown>).accountTitle === "FINAL" &&
-      auditOf(steps.authorize).recStatus === "AU" &&
-      auditOf(steps.authorize).recAuthorizer === "CHECKER01" &&
-      auditOf(steps.reject).recStatus === "UA" &&
+      auditOf(steps.update).recordStatus === CbsRecordStatus.INAU &&
+      recordOf(steps.readAuthorize).accountTitle === "FINAL" &&
+      auditOf(steps.authorize).recordStatus === CbsRecordStatus.LIVE &&
+      auditOf(steps.authorize).authorizer === "CHECKER01" &&
+      auditOf(steps.reject).recordStatus === CbsRecordStatus.INAU &&
+      auditOf(steps.reject).currNumber === 2 &&
       rejected.statusCode === 200 &&
-      auditOf(afterReject).recStatus === "AU" &&
+      auditOf(afterReject).recordStatus === CbsRecordStatus.LIVE &&
+      recordOf(afterReject).accountTitle === "FINAL" &&
       deleted.statusCode === 200 &&
       afterDelete.statusCode === 413 &&
-      auditOf({ ...deleted, data: table?.DEL[id] ?? {} }).recStatus === "DEL",
+      stampOf(table?.DEL[id]).recordStatus === CbsRecordStatus.LIVE &&
+      auditOf(direct).recordStatus === CbsRecordStatus.LIVE &&
+      auditOf(direct).authorizer === "MAKER01" &&
+      reversed.statusCode === 200 &&
+      !table?.LIVE[reversedId] &&
+      stampOf(table?.DEL[reversedId]).recordStatus === CbsRecordStatus.REVE,
   );
 
   // ── 8. Refusals ──
@@ -377,23 +411,21 @@ async function runSuite() {
   const model = await dispatch(envelope(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), TOKEN);
   const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), TOKEN);
   const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), TOKEN);
-  const parsedMenu = parseMNU(menu.data);
-  const accountModel = parseModelConfigRecord(model.data);
+  const parsedMenu = parseMNU(readCoreRecord(menu.data)?.record);
+  const accountModel = parseModelConfigRecord(readCoreRecord(model.data)?.record);
   const parsedForm = accountModel
-    ? parseFormConfig(accountModel, form.data)
+    ? parseFormConfig(accountModel, readCoreRecord(form.data)?.record)
     : { success: false as const, error: "model fails its schema" };
+  const serviceRecord = readCoreRecord(viaService.data);
   recordTest(
-    "9. Through dispatch the replies come back flat: the menu tree (its `menuTree` nodes, not the record) and the ACCOUNT form parse; a microservice's request is answered offline too",
+    "9. Through dispatch the replies come back as the core sends them ({ recordId, record }): the menu tree (its `menuTree` nodes) and the ACCOUNT form parse from record; a microservice's request is answered offline too",
     "dispatch GET S MENU.TREE · MODEL.DEFINITION + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
     {
       menu: parsedMenu.success
         ? parsedMenu.data.map((node) => [node.label, node.children.length])
         : parsedMenu.error,
       form: parsedForm.success ? { layout: parsedForm.data.form !== null } : parsedForm.error,
-      viaService: [
-        viaService.status,
-        (viaService.data as Record<string, unknown> | undefined)?.recordId,
-      ],
+      viaService: [viaService.status, serviceRecord?.recordId],
     },
     parsedMenu.success &&
       parsedMenu.data[0]?.label === "Operational" &&
@@ -401,8 +433,8 @@ async function runSuite() {
       parsedForm.success &&
       parsedForm.data.form !== null &&
       viaService.status === "SUCCESS" &&
-      (viaService.data as Record<string, unknown>).recordId === "AC1001" &&
-      "accountTitle" in (viaService.data as object),
+      serviceRecord?.recordId === "AC1001" &&
+      "accountTitle" in serviceRecord.record,
   );
 
   // ── 10. The core's samples, replayed ──

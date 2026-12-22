@@ -37,6 +37,7 @@ import {
   sortInquiryRows,
 } from "@/lib/cbs-inquiry-spec";
 import {
+  type CoreRecord,
   type INQCmd,
   type INQDef,
   type INQSelectField,
@@ -44,7 +45,6 @@ import {
   type InquiryConfigRecord,
   type InquiryOperatorCriterion,
   type InquiryQueryCriterion,
-  type InquiryRow,
   inquiryConfigRecordSchema,
   parseFixedSelection,
 } from "@/lib/data-schemas";
@@ -152,14 +152,14 @@ async function runSuite() {
       emptyStmt.criteria.length === 0 && emptyStmt.invalid.length === 0,
     );
 
-    const quoted = parseFixedSelection('remarks EQ "a,b"; recStatus XX AU; broken');
+    const quoted = parseFixedSelection('remarks EQ "a,b"; branchType XX URBAN; broken');
     recordTest(
       "1.4 Quoted commas stay in the value; bad statements are reported, never dropped",
-      'remarks EQ "a,b"; recStatus XX AU; broken',
+      'remarks EQ "a,b"; branchType XX URBAN; broken',
       quoted,
       quoted.criteria.length === 1 &&
         quoted.criteria[0].selectFieldValue === "a,b" &&
-        JSON.stringify(quoted.invalid) === JSON.stringify(["recStatus XX AU", "broken"]),
+        JSON.stringify(quoted.invalid) === JSON.stringify(["branchType XX URBAN", "broken"]),
     );
 
     const open = parseFixedSelection('remarks EQ "a, STATUS EQ AU');
@@ -170,15 +170,18 @@ async function runSuite() {
       open.criteria.length === 0 && open.invalid.length === 1,
     );
 
-    const apostrophe = parseFixedSelection("name NE O'Brien; recStatus EQ AU");
-    const quotedName = parseFixedSelection(`name EQ "O'Brien"; recStatus EQ AU`);
+    const apostrophe = parseFixedSelection("name NE O'Brien; branchType EQ URBAN");
+    const quotedName = parseFixedSelection(`name EQ "O'Brien"; branchType EQ URBAN`);
     recordTest(
       "1.6 A bare apostrophe can't widen the inquiry; quoting the value keeps both conditions",
-      { bare: "name NE O'Brien; recStatus EQ AU", quoted: `name EQ "O'Brien"; recStatus EQ AU` },
+      {
+        bare: "name NE O'Brien; branchType EQ URBAN",
+        quoted: `name EQ "O'Brien"; branchType EQ URBAN`,
+      },
       { bare: apostrophe, quoted: quotedName.criteria },
       apostrophe.invalid.length > 0 &&
         !apostrophe.criteria.some((c) => c.selectFieldName === "name") &&
-        wire(quotedName.criteria) === "name EQ O'Brien; recStatus EQ AU",
+        wire(quotedName.criteria) === "name EQ O'Brien; branchType EQ URBAN",
     );
 
     const semi = parseFixedSelection(" ; remarks EQ 'x;y'; STATUS eq AU ;;");
@@ -332,7 +335,7 @@ async function runSuite() {
       ),
       requiredMissing: composeInquiryQuery(branchWise, [], "JB0012"),
       invalidFixed: composeInquiryQuery(
-        inquiry({ fixedSelection: 'recStatus EQ "AU' }, fields),
+        inquiry({ fixedSelection: 'branchType EQ "URBAN' }, fields),
         required,
         "JB0012",
       ),
@@ -425,14 +428,16 @@ async function runSuite() {
 
   // ── 6. Command Template Interpolation ──
   console.log("\n── 6. Command Template Interpolation (resolveCommandTemplate) ──");
-  const sampleRow: InquiryRow = {
+  const sampleRow: CoreRecord = {
     recordId: "REC-9001",
-    ACCOUNT_NUMBER: "1002345001",
-    BRANCH_CODE: "0012",
-    AMOUNT: 2500,
-    NAME: "Abdul Karim",
-    TAGS: ["A", "B"],
-    BLANK: "  ",
+    record: {
+      ACCOUNT_NUMBER: "1002345001",
+      BRANCH_CODE: "0012",
+      AMOUNT: 2500,
+      NAME: "Abdul Karim",
+      TAGS: ["A", "B"],
+      BLANK: "  ",
+    },
   };
   {
     const templates = {
@@ -455,12 +460,11 @@ async function runSuite() {
 
     const headSafe = resolveCommandTemplate("USERS I recordId", {
       ...sampleRow,
-      USERS: "HIJACK",
-      I: "X",
+      record: { ...sampleRow.record, USERS: "HIJACK", I: "X", recordId: "COLUMN-ID" },
     });
     recordTest(
-      "6.2 Screen and function tokens are never replaced by same-named row columns",
-      { template: "USERS I recordId", row: { USERS: "HIJACK", I: "X" } },
+      "6.2 Screen and function tokens are never replaced by same-named row columns, nor the core's recordId by a recordId column",
+      { template: "USERS I recordId", record: { USERS: "HIJACK", I: "X", recordId: "COLUMN-ID" } },
       headSafe,
       headSafe === "USERS I REC-9001",
     );
@@ -471,7 +475,7 @@ async function runSuite() {
       blank: resolveCommandTemplate("ACCOUNT S BLANK", sampleRow),
       spaces: resolveCommandTemplate("CUSTOMER S NAME", sampleRow),
       list: resolveCommandTemplate("ACCOUNT S TAGS", sampleRow),
-      noKey: resolveCommandTemplate("ACCOUNT S @ID", { recordId: "" }),
+      noKey: resolveCommandTemplate("ACCOUNT S @ID", { recordId: " ", record: {} }),
       malformed: resolveCommandTemplate("ACCOUNT VIEW @ID", sampleRow),
     };
     recordTest(
@@ -485,7 +489,10 @@ async function runSuite() {
   // ── 7. Row Actions & Primary Command ──
   console.log("\n── 7. Row Actions & Primary Command (resolveRowActions, primaryRowCommand) ──");
   {
-    const row: InquiryRow = { recordId: "ACC-5001", TXN_CMD: "USER.MGT,AUTH  A ACC-5001" };
+    const row: CoreRecord = {
+      recordId: "ACC-5001",
+      record: { TXN_CMD: "USER.MGT,AUTH  A ACC-5001" },
+    };
     const commands: INQCmd[] = [
       { cmdButton: "Edit", cmdFor: "ACCOUNT I @ID" },
       { cmdButton: "View", cmdFor: "ACCOUNT S @ID" },
@@ -516,7 +523,12 @@ async function runSuite() {
     );
 
     const openOnly = resolveRowActions([], row, true, "TXN_CMD");
-    const none = resolveRowActions([], { ...row, TXN_CMD: "not a command" }, true, "TXN_CMD");
+    const none = resolveRowActions(
+      [],
+      { ...row, record: { TXN_CMD: "not a command" } },
+      true,
+      "TXN_CMD",
+    );
     recordTest(
       "7.4 Without buttons the row command is a single Open action; a malformed row command offers nothing",
       { buttons: [], rowCommand: ["USER.MGT,AUTH A ACC-5001", "not a command"] },
@@ -527,13 +539,13 @@ async function runSuite() {
         none.length === 0,
     );
 
-    const listRow = {
+    const listRow: CoreRecord = {
       ...row,
-      eventAction: [{ cmdFor: "BRANCH I recordId", cmdButton: "EDIT" }],
-    } as InquiryRow;
+      record: { eventAction: [{ cmdFor: "BRANCH I recordId", cmdButton: "EDIT" }] },
+    };
     recordTest(
       "7.5 A dynamic row command field that isn't text (the core's eventAction list) is never run",
-      { cmdFieldName: "eventAction", value: listRow.eventAction },
+      { cmdFieldName: "eventAction", value: listRow.record.eventAction },
       {
         rowCommand: rowCommandOf(listRow, true, "eventAction"),
         primary: primaryRowCommand(commands, listRow, true, "eventAction"),
@@ -551,31 +563,33 @@ async function runSuite() {
       deriveInquiryColumnMeta(column({ fieldName: "NAME" })),
       deriveInquiryColumnMeta(column({ fieldName: "OPENED", fieldFunc: "DATE.CONVERT" })),
     ];
-    const rows: InquiryRow[] = ["10.25", "-5.00", "1,234.50", "", "999.00", "10.5", "3"].map(
+    const rows: CoreRecord[] = ["10.25", "-5.00", "1,234.50", "", "999.00", "10.5", "3"].map(
       (AMT, i) => ({
         recordId: `R${i}`,
-        AMT,
-        NAME: ["b", "A", "a", "c", "B", "x", "y"][i],
-        OPENED: [
-          "2026-01-10",
-          "2026-01-03",
-          "2025-12-31",
-          "2026-02-01",
-          "2026-01-03",
-          "",
-          "2024-06-30",
-        ][i],
+        record: {
+          AMT,
+          NAME: ["b", "A", "a", "c", "B", "x", "y"][i],
+          OPENED: [
+            "2026-01-10",
+            "2026-01-03",
+            "2025-12-31",
+            "2026-02-01",
+            "2026-01-03",
+            "",
+            "2024-06-30",
+          ][i],
+        },
       }),
     );
     const byAmount = sortInquiryRows(rows, { column: "AMT", direction: "asc" }, metas).map(
-      (r) => r.AMT,
+      (r) => r.record.AMT,
     );
     const byAmountDesc = sortInquiryRows(rows, { column: "AMT", direction: "desc" }, metas).map(
-      (r) => r.AMT,
+      (r) => r.record.AMT,
     );
     recordTest(
       "8.1 Amounts sort as numbers (thousands separators, decimals, negatives); empty cells last both ways",
-      rows.map((r) => r.AMT),
+      rows.map((r) => r.record.AMT),
       { asc: byAmount, desc: byAmountDesc },
       byAmount.join("|") === "-5.00|3|10.25|10.5|999.00|1,234.50|" &&
         byAmountDesc.join("|") === "1,234.50|999.00|10.5|10.25|3|-5.00|",
@@ -585,11 +599,11 @@ async function runSuite() {
       (r) => r.recordId,
     );
     const byDate = sortInquiryRows(rows, { column: "OPENED", direction: "asc" }, metas).map(
-      (r) => r.OPENED,
+      (r) => r.record.OPENED,
     );
     recordTest(
       "8.2 Text ignores case and keeps equal rows in order (stable); ISO dates sort chronologically",
-      { names: rows.map((r) => r.NAME), dates: rows.map((r) => r.OPENED) },
+      { names: rows.map((r) => r.record.NAME), dates: rows.map((r) => r.record.OPENED) },
       { byName, byDate },
       byName.slice(0, 4).join() === "R1,R2,R0,R4" &&
         byDate.join("|") === "2024-06-30|2025-12-31|2026-01-03|2026-01-03|2026-01-10|2026-02-01|",

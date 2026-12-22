@@ -2,7 +2,7 @@
 
 A pure, server-only gateway connecting the **Janata Core Banking Workbench (BFF)** to the Java core and its microservices over REST. It only talks to the core: what the BFF does with a reply (sessions, cache, guards) lives in the API routes and `src/app/api/_lib/`.
 
-It enforces a strict security boundary (`import "server-only"`), sends every request as a REST `{ context, data }` body, forwards attempt-scoped idempotency keys on writes, and always answers in the core's reply envelope (`CoreReply`), with its `data` flattened to the record shape the app reads.
+It enforces a strict security boundary (`import "server-only"`), sends every request as a REST `{ context, data }` body, forwards attempt-scoped idempotency keys on writes, and always answers in the core's reply envelope (`CoreReply`), its `data` exactly as the core sent it.
 
 ---
 
@@ -10,7 +10,7 @@ It enforces a strict security boundary (`import "server-only"`), sends every req
 
 ```text
 src/lib/infra-core/
-├── dispatch.ts     # dispatch: routes by servicePath, sends the transaction, checks and flattens the reply
+├── dispatch.ts     # dispatch: routes by servicePath, sends the transaction, logs a failed reply
 ├── rest-client.ts  # isStaticMode, sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body)
 └── index.ts        # Server-only barrel: dispatch, restLogin, restLogout
 ```
@@ -43,8 +43,8 @@ Client Request via /api/proxy (HTTP JSON)
      No reply → FIVEZ3 · bare HTTP 401 → FOURZ4 · bare 403 → FOURZ22 · anything else → FIVEZ0
                  │
                  ▼
-     [ 5. Flatten ] (dispatch.ts)
-     data through flattenCoreData(); status, statusCode and message as the core sent them
+     [ 5. Log ] (dispatch.ts)
+     a failure logged with its request (never the record's data); the reply returned as the core sent it
                  │
                  ▼
      CoreReply (status, statusCode, idempotencyKey, message, data, errors, timestamp)

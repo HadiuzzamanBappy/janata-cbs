@@ -10,35 +10,42 @@ import { isReply, recordExists, recordIdRequired, recordNotFound, tableOf } from
 
 type StoredRecord = Record<string, unknown>;
 
-const auditOf = (stored?: StoredRecord): StoredRecord =>
-  (stored?.auditData as StoredRecord | undefined) ?? {};
+/** A stored record's `auditData` stamp, one object as the core keeps it; `{}` when none. */
+const stampOf = (stored?: StoredRecord): StoredRecord => {
+  const stamp = stored?.auditData;
+  return stamp && typeof stamp === "object" && !Array.isArray(stamp) ? (stamp as StoredRecord) : {};
+};
+
+/** The record with `stamp` as its `auditData`. */
+const stamped = (stored: StoredRecord, stamp: StoredRecord): StoredRecord => ({
+  ...stored,
+  auditData: stamp,
+});
 
 /**
  * The new unauthorized copy of a save or hold: the whole record sent, stamped like the core does
- * (maker and branch from the request context, never from the data). With `authLevel` 0 a save
- * is authorized in the same step and goes live.
+ * (maker and branch from the request context, never from the data; any `auditData` sent is
+ * dropped). With `authLevel` 0 a save is authorized in the same step and goes live.
  */
 function writeCopy(
   table: ResolvedTable,
   request: MockTransaction,
   recordId: string,
-  status: typeof CbsRecordStatus.UA | typeof CbsRecordStatus.HLD,
+  status: typeof CbsRecordStatus.INAU | typeof CbsRecordStatus.IHLD,
 ): CoreWireReply {
   const { context, data } = request;
   const live = table.LIVE[recordId];
   const now = nowIsoDateTime();
-  const zeroAuth = context.authLevel === 0 && status === CbsRecordStatus.UA;
-  const stored: StoredRecord = {
-    ...((data.record as StoredRecord | undefined) ?? {}),
-    auditData: {
-      recStatus: zeroAuth ? CbsRecordStatus.AU : status,
-      recCurrNumber: Number(auditOf(live).recCurrNumber ?? 0) + 1,
-      recInputter: context.userId,
-      recInputTime: now,
-      recBranchCode: context.branchCode,
-      ...(zeroAuth ? { recAuthorizer: context.userId, recAuthTime: now } : {}),
-    },
-  };
+  const zeroAuth = context.authLevel === 0 && status === CbsRecordStatus.INAU;
+  const { auditData: _sent, ...record } = (data.record as StoredRecord | undefined) ?? {};
+  const stored = stamped(record, {
+    recordStatus: zeroAuth ? CbsRecordStatus.LIVE : status,
+    currNumber: Number(stampOf(live).currNumber ?? 0) + 1,
+    inputter: context.userId,
+    inputDateTime: now,
+    branchCode: context.branchCode,
+    ...(zeroAuth ? { authorizer: context.userId, authDateTime: now } : {}),
+  });
   if (zeroAuth) {
     table.LIVE[recordId] = stored;
     delete table.INAU[recordId];
@@ -59,18 +66,15 @@ function authorize(
 ): CoreWireReply {
   const pending = table.INAU[recordId];
   if (!pending) return coreFail(CoreStatus.FOURZ13, `No pending copy of ${recordId}`);
-  if (auditOf(pending).recStatus === CbsRecordStatus.HLD) {
+  if (stampOf(pending).recordStatus === CbsRecordStatus.IHLD) {
     return coreFail(CoreStatus.TWOZ1, `${recordId} is held: commit it before authorizing`);
   }
-  const stored: StoredRecord = {
-    ...pending,
-    auditData: {
-      ...auditOf(pending),
-      recStatus: CbsRecordStatus.AU,
-      recAuthorizer: request.context.userId,
-      recAuthTime: nowIsoDateTime(),
-    },
-  };
+  const stored = stamped(pending, {
+    ...stampOf(pending),
+    recordStatus: CbsRecordStatus.LIVE,
+    authorizer: request.context.userId,
+    authDateTime: nowIsoDateTime(),
+  });
   table.LIVE[recordId] = stored;
   delete table.INAU[recordId];
   return coreSuccess(toCoreRecord(recordId, stored), DONE_MESSAGE, request.context.idempotencyKey);
@@ -78,19 +82,18 @@ function authorize(
 
 /**
  * `DEL` + `D` and `REV` + `R`: an unauthorized copy is dropped (a delete, or a reject); otherwise
- * the live record leaves with the status, kept in the `DEL` bucket.
+ * the live record leaves for the `DEL` bucket, a reversal stamped `REVE` (the core has no deleted
+ * status, so a deleted record keeps its own).
  */
-function remove(
-  table: ResolvedTable,
-  request: MockTransaction,
-  recordId: string,
-  status: typeof CbsRecordStatus.DEL | typeof CbsRecordStatus.REV,
-): CoreWireReply {
+function remove(table: ResolvedTable, request: MockTransaction, recordId: string): CoreWireReply {
   if (table.INAU[recordId]) {
     delete table.INAU[recordId];
   } else if (table.LIVE[recordId]) {
     const live = table.LIVE[recordId];
-    table.DEL[recordId] = { ...live, auditData: { ...auditOf(live), recStatus: status } };
+    const isReversal = request.context.recordFunction === CbsRecordFunction.REVERSE;
+    table.DEL[recordId] = isReversal
+      ? stamped(live, { ...stampOf(live), recordStatus: CbsRecordStatus.REVE })
+      : live;
     delete table.LIVE[recordId];
   } else {
     return recordNotFound(recordId, table);
@@ -114,21 +117,20 @@ export function handleWrite(request: MockTransaction): CoreWireReply {
     case CbsRecordFunction.INSERT_ONLY:
       return exists
         ? recordExists(recordId, table)
-        : writeCopy(table, request, recordId, CbsRecordStatus.UA);
+        : writeCopy(table, request, recordId, CbsRecordStatus.INAU);
     case CbsRecordFunction.UPDATE:
       return exists
-        ? writeCopy(table, request, recordId, CbsRecordStatus.UA)
+        ? writeCopy(table, request, recordId, CbsRecordStatus.INAU)
         : recordNotFound(recordId, table);
     case CbsRecordFunction.UPSERT:
-      return writeCopy(table, request, recordId, CbsRecordStatus.UA);
+      return writeCopy(table, request, recordId, CbsRecordStatus.INAU);
     case CbsRecordFunction.HOLD:
-      return writeCopy(table, request, recordId, CbsRecordStatus.HLD);
+      return writeCopy(table, request, recordId, CbsRecordStatus.IHLD);
     case CbsRecordFunction.AUTHORIZE:
       return authorize(table, request, recordId);
     case CbsRecordFunction.DELETE:
-      return remove(table, request, recordId, CbsRecordStatus.DEL);
     case CbsRecordFunction.REVERSE:
-      return remove(table, request, recordId, CbsRecordStatus.REV);
+      return remove(table, request, recordId);
     default:
       return coreFail(
         CoreStatus.FOURZ0,

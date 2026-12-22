@@ -1,4 +1,11 @@
-import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, CbsRecordStatus, type CbsScreenMode } from "@/types";
+import { type AuditStamp, recordStatusOf } from "@/lib/data-schemas";
+import {
+  CBS_EDIT_MODE,
+  CBS_RECORD_ORIGIN,
+  CbsRecordStatus,
+  type CbsScreenMode,
+  recordStatusName,
+} from "@/types";
 import {
   type CbsRecordAction,
   type RecordActionCase,
@@ -20,7 +27,7 @@ export const FOUR_EYES_REASON = "The maker can't authorize or reverse their own 
 export const NO_MAKER_REASON = "The record names no maker.";
 
 /**
- * Four-Eyes: true when `userId` is the record's maker (`recInputter`), compared without case or
+ * Four-Eyes: true when `userId` is the record's maker (`inputter`), compared without case or
  * spaces. The screen uses it to disable Authorize and Reverse, and `/api/proxy` to refuse them.
  */
 export function isRecordMaker(userId?: string | null, recordInputter?: string | null): boolean {
@@ -29,30 +36,22 @@ export function isRecordMaker(userId?: string | null, recordInputter?: string | 
   );
 }
 
-/** The audit field a record's status is shown from. */
-export interface RecordStatusSource {
-  readonly recStatus?: string | null;
-}
-
 /**
- * The record status to show (the status badge, the audit panel); never a rule for a button.
- * A status the core sent is shown as it is; a new record, never saved, is `NEW`; otherwise ""
- * (unknown).
+ * The record status to show (the audit panel): a new record, never saved, is `NEW`; otherwise the
+ * status the core sent, a missing one read as `LIVE` as the core reads it.
  */
 export function resolveRecordStatus(
-  audit: RecordStatusSource | null | undefined,
+  stamp: AuditStamp | undefined,
   origin?: CbsAccessContext["recordOrigin"],
-): string {
-  const sent = (audit?.recStatus ?? "").trim().toUpperCase();
-  if (sent) return sent;
-  return origin === CBS_RECORD_ORIGIN.NEW ? CbsRecordStatus.NEW : "";
+): CbsRecordStatus {
+  return origin === CBS_RECORD_ORIGIN.NEW ? CbsRecordStatus.NEW : recordStatusOf(stamp);
 }
 
-/** `'A' ('UA'), or 'R' ('AU')`: the open records a row's cases name, for its disable reason. */
+/** `'A' ('INAU'), or 'R' ('LIVE')`: the open records a row's cases name, for its disable reason. */
 function describeCases(cases: readonly RecordActionCase[]): string {
   return cases
     .map(({ openedWith, statuses, makerOnly }) => {
-      const list = statuses.map((status) => `'${status}'`).join(" or ");
+      const list = statuses.map((status) => `'${recordStatusName(status)}'`).join(" or ");
       return `'${openedWith}' (${list}${makerOnly ? ", by its maker" : ""})`;
     })
     .join(", or ");
@@ -60,8 +59,8 @@ function describeCases(cases: readonly RecordActionCase[]): string {
 
 /**
  * Why a row's open-record rules refuse this record, or null: the record must match one of its
- * cases (opened with that function, with one of its statuses; a status the core didn't send counts
- * by the open function alone) and must not have a blocked status.
+ * cases (opened with that function, with one of its statuses) and must not have a blocked status.
+ * A status the core didn't send is `LIVE`, as the core reads it.
  */
 function openRecordReason(
   row: RecordActionRow,
@@ -72,21 +71,20 @@ function openRecordReason(
     const matches = row.cases.some(
       (c) =>
         c.openedWith === openFunction &&
-        (!status || (c.statuses as readonly string[]).includes(status)) &&
+        (c.statuses as readonly string[]).includes(status) &&
         (!c.makerOnly || isMaker),
     );
     if (!matches) {
       const ownCases = row.cases.filter((c) => c.openedWith === openFunction);
       const wrongStatus =
-        status &&
         ownCases.length > 0 &&
         !ownCases.some((c) => (c.statuses as readonly string[]).includes(status));
-      const prefix = wrongStatus ? `Record status is '${status}'. ` : "";
+      const prefix = wrongStatus ? `Record status is '${recordStatusName(status)}'. ` : "";
       return `${prefix}Only on a record opened with ${describeCases(row.cases)}.`;
     }
   }
-  if (status && (row.blockedStatuses as readonly string[] | undefined)?.includes(status)) {
-    return `Not on a record with status '${status}'.`;
+  if ((row.blockedStatuses as readonly string[] | undefined)?.includes(status)) {
+    return `Not on a record with status '${recordStatusName(status)}'.`;
   }
   return null;
 }

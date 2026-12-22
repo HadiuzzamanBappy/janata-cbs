@@ -63,6 +63,6 @@ export const menuTreeRecordSchema = z.object({
   treeDescription: z.string().trim().min(1, "Tree Description is required"),
   isActive: z.boolean().optional(),
   menuTree: z.array(menuItemSchema).default([]),
-  auditData: auditDataSchema.optional(),
+  auditData: auditDataSchema,
 });
 export type MenuTreeRecord = z.infer<typeof menuTreeRecordSchema>;

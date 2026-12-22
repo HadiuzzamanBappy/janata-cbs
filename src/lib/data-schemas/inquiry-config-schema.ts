@@ -41,7 +41,7 @@ export function isOperandAllowed(type: InquiryFieldType, operand: SelectionOpera
   return type === "text" || !TEXT_ONLY_OPERANDS.has(operand);
 }
 
-/** Filter and column names the core accepts: letters, digits, `_` and `.` (e.g. `auditData.recStatus`). */
+/** Filter and column names the core accepts: letters, digits, `_` and `.` (e.g. `auditData.recordStatus`). */
 export const INQUIRY_FIELD_NAME_PATTERN = /^[A-Za-z0-9_.]+$/;
 
 /**
@@ -122,7 +122,7 @@ export const inquiryConfigRecordSchema = z.object({
   INQSelectField: z.array(inqSelectFieldSchema).default([]),
   INQDef: z.array(inqDefSchema).default([]),
   INQCmds: z.array(inqCmdSchema).default([]),
-  auditData: auditDataSchema.optional(),
+  auditData: auditDataSchema,
 });
 
 export type InquiryConfigRecord = z.infer<typeof inquiryConfigRecordSchema>;
@@ -184,17 +184,3 @@ export const inquiryTabStateSchema = z.object({
   currentPage: z.number().int().positive().optional(),
 });
 export type InquiryTabState = z.infer<typeof inquiryTabStateSchema>;
-
-/** A result row. `recordId` is the core's key, or "" when the row has none (no key is invented). */
-const inquiryRowSchema = z.looseObject({ recordId: z.string() });
-export type InquiryRow = z.infer<typeof inquiryRowSchema>;
-
-/**
- * Inquiry search result as `/api/proxy` returns it: rows parsed once on the server (one page), and
- * `hasMore`, true when a full page came back (the core sends no total count).
- */
-export const inquiryResultSchema = z.object({
-  rows: z.array(inquiryRowSchema),
-  hasMore: z.boolean(),
-});
-export type InquiryResult = z.infer<typeof inquiryResultSchema>;

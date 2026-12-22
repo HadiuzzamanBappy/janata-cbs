@@ -61,12 +61,12 @@ A `$` suffix on the name is ignored. `@mock/core` reads tables through `resolveT
 
 `handleWrite()` in `mock/core/handlers/mutation-handlers.ts` keeps one live copy (`LIVE`) and at most one unauthorized copy (`INAU`) per record:
 
-| Request                  | Written                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `PUT` + `N` / `U` / `M`  | The whole record as the `UA` copy in `INAU` (`recCurrNumber` = live + 1); with `authLevel` 0, live as `AU` |
-| `PUT` + `H`              | The whole draft as the `HLD` copy in `INAU`                                                                |
-| `PUT` + `A`              | The `UA` copy moves to `LIVE` as `AU`, with the authorizer                                                 |
-| `DEL` + `D`, `REV` + `R` | The `INAU` copy is dropped; without one, the live record moves to `DEL` as `DEL` / `REV`                   |
+| Request                  | Written                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT` + `N` / `U` / `M`  | The whole record as the `INAU` copy in `INAU`, its `auditData` stamp (`currNumber` = live + 1); with `authLevel` 0, live (`""`) |
+| `PUT` + `H`              | The whole draft as the `IHLD` copy in `INAU`                                                                                    |
+| `PUT` + `A`              | The `INAU` copy moves to `LIVE` as `""` (live), with the authorizer                                                             |
+| `DEL` + `D`, `REV` + `R` | The `INAU` copy is dropped; without one, the live record moves to `DEL`, a reversal stamped `REVE`                              |
 
 So offline, as against the core, a saved change is only an unauthorized copy until a checker authorizes it: `GET` + `S` keeps showing the live copy, `GET` + `I` / `A` the pending one. `HIS` is never written: history screens show only the seeded history. Four-Eyes is checked by the proxy before a request reaches the mock.
 

@@ -6,7 +6,7 @@ import {
   resolveRowActions,
 } from "@/lib/cbs-inquiry-spec";
 import { cn } from "@/lib/core-utils";
-import type { INQCmd, InquiryRow } from "@/lib/data-schemas";
+import type { CoreRecord, INQCmd } from "@/lib/data-schemas";
 import type { CbsUserSecurityContext } from "@/types";
 import { InquiryRowActions } from "../inquiry-row-actions";
 import type { InquiryTableLayout } from "../inquiry-table";
@@ -15,7 +15,7 @@ import { ALIGN_CLASS } from "./inquiry-table-header";
 
 interface InquiryCellProps {
   col: DerivedColumnMeta;
-  row: InquiryRow;
+  row: CoreRecord;
   primaryCommand: string;
   colSpan?: number;
   /** Second and later lines of a multi-line record show the column label inline. */
@@ -55,7 +55,7 @@ function InquiryCell({ col, row, primaryCommand, colSpan, showLabel }: InquiryCe
         <span className="text-3xs font-medium text-muted-foreground/60 mr-1">{col.label}:</span>
       )}
       <CellFormatter
-        value={row[col.id]}
+        value={row.record[col.id]}
         format={col.format}
         isMono={col.isMono}
         routine={col.routine}
@@ -65,7 +65,7 @@ function InquiryCell({ col, row, primaryCommand, colSpan, showLabel }: InquiryCe
 }
 
 interface InquiryRecordProps {
-  row: InquiryRow;
+  row: CoreRecord;
   serial: number;
   striped: boolean;
   layout: InquiryTableLayout;
@@ -158,7 +158,7 @@ const InquiryRecord = React.memo(function InquiryRecord({
 });
 
 export interface InquiryTableBodyProps {
-  rows: readonly InquiryRow[];
+  rows: readonly CoreRecord[];
   /** Index of the first row in the whole result, for serial numbers. */
   offset: number;
   layout: InquiryTableLayout;

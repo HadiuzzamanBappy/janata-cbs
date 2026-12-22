@@ -59,7 +59,6 @@ export function IcGeneralTab({
           disabled={isReadOnly}
           mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
           showAuditSection={true}
-          auditData={formData.auditData}
           auditVariant="card"
         />
       </div>

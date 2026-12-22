@@ -14,12 +14,14 @@ The browser never talks to the core, Redis or a database. Every banking request 
 
 ```typescript
 import { cbs, cbsQueries } from "@/lib/cbs-client";
+import { readCoreRecord } from "@/lib/data-parsers";
 import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 
 // One-off read: every reply is the core's envelope; decide by its statusCode
 const res = await cbs.send(cbs.model("ACCOUNT").get("1001"), { silent: true });
-if (isReplyDone(res)) {
-  // res.data: already decoded by /api/proxy
+const found = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+if (found) {
+  // res.data as the core sent it: found.recordId, found.record (the columns, auditData among them)
 } else if (isRecordMissing(res)) {
   // 413, or 207 on GET + I: no such record
 }

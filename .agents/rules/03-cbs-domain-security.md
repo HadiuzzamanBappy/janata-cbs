@@ -20,7 +20,7 @@ Each record function is its own right, 1:1 (`CbsRecordFunction`):
 - **`N`** Insert only, **`U`** Update, **`M`** Upsert, **`H`** Hold
 - **`A`** Authorize (the checker), **`D`** Delete, **`R`** Reverse (a reject on a pending copy, a reversal on a live record)
 
-A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, the open records it acts on, blocked statuses, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. While a record is open every `VIEW` and `EDIT` button shows, disabled with its reason where its row doesn't allow it. Authorize needs a record opened with `A` (`UA`), Reverse one opened with `R` (`AU`) or `A` (`UA`, a reject), Delete one opened with `D` (`UA` or `AU`) or the maker's own opened with `A`, and Hold is off on `AU`. When the core sends no status, the open function decides. The core still answers whether the action is allowed.
+A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, the open records it acts on, blocked statuses, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. While a record is open every `VIEW` and `EDIT` button shows, disabled with its reason where its row doesn't allow it. Authorize needs a record opened with `A` (`INAU`), Reverse one opened with `R` (`LIVE`) or `A` (`INAU`, a reject), Delete one opened with `D` (`INAU` or `LIVE`) or the maker's own opened with `A`, and Hold is off on `LIVE`. The status is the core's `auditData.recordStatus`; a missing one is `LIVE`, as the core reads it. The core still answers whether the action is allowed.
 
 ## 3. Four-Eyes (maker ≠ checker)
 

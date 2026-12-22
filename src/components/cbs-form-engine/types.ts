@@ -10,14 +10,14 @@
 
 import type { ReactNode } from "react";
 import type {
-  AuditData,
+  AuditStamp,
   FormDensity,
   FormElement,
   FormElementsContainer,
   FormLayout,
   FormSection,
 } from "@/lib/data-schemas";
-import type { CbsScreenMode } from "@/types";
+import type { CbsRecordStatus, CbsScreenMode } from "@/types";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Widget Contracts
@@ -96,7 +96,10 @@ export interface FormRendererProps {
   errors?: Record<string, string>;
   disabled?: boolean;
   mode?: CbsScreenMode;
-  auditData?: AuditData | null;
+  /** The audit stamp to show; by default the one in `values.auditData` */
+  audit?: AuditStamp;
+  /** The status to show instead of the stamp's (`NEW` for a record not saved yet) */
+  auditStatus?: CbsRecordStatus;
   showAuditSection?: boolean;
   auditVariant?: "inline" | "card";
   hideHeader?: boolean;

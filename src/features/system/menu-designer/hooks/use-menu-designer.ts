@@ -5,7 +5,7 @@ import { type RecordReadResult, useRecordOpener } from "@/components/cbs-screen"
 import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
-import { parseMenuTreeRecord } from "@/lib/data-parsers";
+import { parseMenuTreeRecord, readCoreRecord } from "@/lib/data-parsers";
 import {
   isRecordMissing,
   isReplyDone,
@@ -91,7 +91,7 @@ export function useMenuDesigner(tabId?: string) {
           silent: true,
         });
         if (isReplyDone(json) && json.data) {
-          const res = parseMenuTreeRecord(json.data);
+          const res = parseMenuTreeRecord(readCoreRecord(json.data)?.record);
           if (!res.success) return { result: "failed", message: `Tree ${id} could not be read.` };
           setRawRecord(json.data);
           hydrate(res.data);

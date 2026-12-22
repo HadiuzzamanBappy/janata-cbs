@@ -157,7 +157,7 @@ export const modelConfigRecordSchema = z.object({
   SERVICEPATH: z.string().min(1, "Service Path is required"),
   IDDEF: z.preprocess((val) => val ?? {}, idDefSchema),
   PROPERTIES: z.array(modelPropertySchema).default([]),
-  auditData: auditDataSchema.optional(),
+  auditData: auditDataSchema,
 });
 
 export type ModelConfigRecord = z.infer<typeof modelConfigRecordSchema>;

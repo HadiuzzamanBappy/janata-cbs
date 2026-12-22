@@ -2,7 +2,6 @@ import "server-only";
 
 import { resolveService, serviceNameOf } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
-import { flattenCoreData } from "@/lib/data-parsers";
 import {
   buildCoreReply,
   type CoreEnvelope,
@@ -18,9 +17,9 @@ const coreLogger = logger.withContext("CORE");
 /**
  * Dispatches a CBS envelope to the service named by `servicePath` (`default` = the core) as a REST
  * `{ context, data }` request to its base URL + `/transaction`, with the core login token. The reply
- * is the core's envelope with its `data` flat (`flattenCoreData`); its `statusCode` is kept as the
- * core sent it. An unregistered service is `FIVEZ3` and is never sent to the core. Offline
- * (`DATA_SOURCE=static`) the mock core answers for every service.
+ * is the core's envelope, its `data` and `statusCode` as the core sent them. An unregistered
+ * service is `FIVEZ3` and is never sent to the core. Offline (`DATA_SOURCE=static`) the mock core
+ * answers for every service.
  */
 export async function dispatch(envelope: CoreEnvelope, token: string): Promise<CoreReply> {
   const service = isStaticMode()
@@ -51,5 +50,5 @@ export async function dispatch(envelope: CoreEnvelope, token: string): Promise<C
       errors: reply.errors,
     });
   }
-  return reply.data === undefined ? reply : { ...reply, data: flattenCoreData(reply.data) };
+  return reply;
 }

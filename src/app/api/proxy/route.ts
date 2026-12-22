@@ -2,8 +2,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { verifyUserRecordAccess, verifyZeroAuthAccess } from "@/lib/cbs-access";
 import { logger } from "@/lib/core-logger";
-import { normalizeAuditTimes } from "@/lib/core-utils";
-import { parseInquiryRecords, toStoredFormConfig } from "@/lib/data-parsers";
+import { toStoredFormConfig } from "@/lib/data-parsers";
 import {
   type CbsWirePayload,
   type CoreEnvelope,
@@ -11,7 +10,6 @@ import {
   cbsWirePayloadSchema,
   formConfigRecordSchema,
   formConfigSaveSchema,
-  type InquiryResult,
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
   isReplyDone,
@@ -95,26 +93,6 @@ const isInquirySearch = (envelope: CoreEnvelope): boolean =>
   envelope.recordFunction === CbsRecordFunction.QUERY;
 
 /**
- * Single decode point for core payloads, which the transport already returns flat. An inquiry
- * search (`GET` + `Q`) becomes an `InquiryResult`: the page's rows, and `hasMore`
- * when a full page came back (the core sends no total). Cached entries hold the decoded form,
- * so cache hits skip this step.
- */
-function decodeResponse(target: CoreEnvelope, res: CoreReply): CoreReply {
-  if (!isReplyDone(res)) return res;
-  // Dates are ISO inside the system: audit timestamps are converted once, here
-  const decoded = res.data ? normalizeAuditTimes(res.data) : undefined;
-  if (!isInquirySearch(target)) return decoded === undefined ? res : { ...res, data: decoded };
-  const rows = parseInquiryRecords(decoded);
-  const perPage = typeof target.data.perPage === "number" ? target.data.perPage : 0;
-  const result: InquiryResult = {
-    rows,
-    hasMore: perPage > 0 && rows.length >= perPage,
-  };
-  return { ...res, data: result };
-}
-
-/**
  * Every answer leaves through here. When the session has ended (`SESSION_ENDED`: the core refused
  * its token, here or on a read a guard made) the session ends too, or the login page would send
  * the operator straight back with a dead token.
@@ -194,9 +172,8 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
       getClientIp(req),
     );
 
-    // 4. Dispatch with Read-Through Redis Caching (responses are decoded exactly once)
-    const dispatchFresh: StoredRecordLoader = async (target) =>
-      decodeResponse(target, await dispatch(target, token));
+    // 4. Dispatch with read-through caching; replies pass on exactly as the core sent them
+    const dispatchFresh: StoredRecordLoader = (target) => dispatch(target, token);
     // One dispatch per miss: concurrent callers share its result; failures and pending copies
     // are never cached.
     const dispatchCached = (target: CoreEnvelope): Promise<CoreReply> => {

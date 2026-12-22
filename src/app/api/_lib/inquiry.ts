@@ -1,5 +1,5 @@
 import { composeInquiryQuery, inquiryPageSize } from "@/lib/cbs-inquiry-spec";
-import { parseInquiryConfig } from "@/lib/data-parsers";
+import { parseInquiryConfig, readCoreRecord } from "@/lib/data-parsers";
 import {
   type CoreEnvelope,
   type CoreReply,
@@ -53,10 +53,11 @@ export async function resolveInquiryEnvelope(
     idempotencyKey: undefined,
     data: {},
   });
-  if (!isReplyDone(res) || !res.data) {
+  const stored = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+  if (!stored) {
     return refuse(failedReadStatus(res), res.message || `Inquiry "${inquiryId}" not found`);
   }
-  const definition = parseInquiryConfig(res.data);
+  const definition = parseInquiryConfig(stored.record);
   if (!definition.success) {
     return refuse(CoreStatus.FOURZ37, `Inquiry "${inquiryId}" has an invalid definition`);
   }

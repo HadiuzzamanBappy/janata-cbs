@@ -1,14 +1,15 @@
 import {
-  type CoreRecordData,
-  coreRecordDataSchema,
+  type AuditStamp,
+  auditDataSchema,
+  type CoreRecord,
   coreRecordIdsDataSchema,
-  coreRecordListDataSchema,
-  type InquiryRow,
+  coreRecordSchema,
+  recordStatusOf,
 } from "@/lib/data-schemas";
-import { CbsRecordStatus } from "@/types";
+import { PENDING_RECORD_STATUSES } from "@/types";
 
 /* -------------------------------------------------------------------------- */
-/* REST Core Record Flattener                                                 */
+/* Readers of the core's `data`, as it came                                   */
 /* -------------------------------------------------------------------------- */
 
 type FieldMap = Record<string, unknown>;
@@ -17,72 +18,56 @@ const asFieldMap = (v: unknown): FieldMap | undefined =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as FieldMap) : undefined;
 
 /**
- * Audit data, cleaned up once: `null` and `""` fields are dropped, and a block with nothing left
- * (missing, `null`, `{}`) is no audit (`undefined`). Nothing above this ever checks for `null`.
+ * The record of a one-record reply (`GET` + an open function, or a write): `{ recordId, record }`,
+ * the audit block inside `record`; `undefined` for any other `data` (`null` on a 207, the
+ * `{ recordId }` of a new ID).
  */
-function cleanAuditData(audit: unknown): FieldMap | undefined {
-  const block = asFieldMap(audit);
-  if (!block) return undefined;
-  const kept = Object.entries(block).filter(([, value]) => value !== null && value !== "");
-  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+export function readCoreRecord(data: unknown): CoreRecord | undefined {
+  const parsed = coreRecordSchema.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
- * One core record in the flat shape every parser and screen reads; the core's `recordId` wins
- * over a field of the same name. Audit data is read beside `record`, then inside it, until a core
- * reply that carries audit data shows which one the core uses.
+ * The records of a list (`GET` + `L`, `RECORDS`) or search (`GET` + `Q`) reply, `{ records: [...] }`,
+ * each `{ recordId, record }`; a row that isn't one is left out, and any other `data` reads `[]`.
  */
-function flattenRecord({ recordId, record, auditData }: CoreRecordData): FieldMap {
-  const { recordId: _fieldId, auditData: nestedAudit, ...fields } = record;
-  const audit = cleanAuditData(auditData) ?? cleanAuditData(nestedAudit);
-  return { recordId, ...fields, ...(audit ? { auditData: audit } : {}) };
+export function readCoreRecords(data: unknown): CoreRecord[] {
+  const rows = asFieldMap(data)?.records;
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row) => {
+    const parsed = coreRecordSchema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** The IDs of a `GET` + `L` (`IDS`) reply, `{ recordIds: [...] }`; `[]` for any other `data`. */
+export function readCoreRecordIds(data: unknown): string[] {
+  const parsed = coreRecordIdsDataSchema.safeParse(data);
+  return parsed.success ? parsed.data.recordIds : [];
 }
 
 /**
- * Flattens the `data` of a REST core reply into the shape the app reads:
- * - one record `{ recordId, record, auditData? }` → `{ recordId, ...record, auditData? }`
- * - a list `{ records: [...] }` → `{ records: [flat, ...] }`
- * - IDs `{ recordIds: [...] }` → `{ records: [{ recordId }, ...] }`, as the record finder reads
- * - anything else (for example `{ recordId }` from `GET` + `ID`) unchanged
+ * The audit stamp of an `auditData` column as it came (a record's, or a form's values); undefined
+ * when there is none or the column isn't the core's audit object.
  */
-export function flattenCoreData(data: unknown): unknown {
-  const one = coreRecordDataSchema.safeParse(data);
-  if (one.success) return flattenRecord(one.data);
-  const list = coreRecordListDataSchema.safeParse(data);
-  if (list.success) return { records: list.data.records.map(flattenRecord) };
-  const ids = coreRecordIdsDataSchema.safeParse(data);
-  if (ids.success) return { records: ids.data.recordIds.map((recordId) => ({ recordId })) };
-  return data;
+export function readAuditStamp(auditData: unknown): AuditStamp | undefined {
+  const parsed = auditDataSchema.safeParse(auditData);
+  return parsed.success ? parsed.data : undefined;
 }
 
-/** The records of a flattened list reply (`{ records: [...] }`), plain objects only; `[]` for anything else. */
-export function unwrapRecordsPayload(data: unknown): FieldMap[] {
-  const records = asFieldMap(data)?.records;
-  return Array.isArray(records)
-    ? records.filter((item): item is FieldMap => asFieldMap(item) !== undefined)
-    : [];
+/** The maker (`auditData.inputter`) of a record; undefined when none is recorded. */
+export function extractRecordInputter(record: CoreRecord | undefined): string | undefined {
+  const inputter = readAuditStamp(record?.record.auditData)?.inputter?.trim();
+  return inputter || undefined;
 }
 
 /**
- * The rows of a flattened inquiry search (`GET` + `Q`) reply, keyed by the core's `recordId` (the
- * key a row button's `@ID` opens), or "" when a row has none: a key is never taken from a column.
- * Runs once, in the BFF proxy; clients receive the rows and only validate them.
+ * True when a record may be an unauthorized copy: its status is one of the core's pending ones, or
+ * its audit block can't be read (never taken for live). No audit block reads as `LIVE`.
  */
-export function parseInquiryRecords(data: unknown): InquiryRow[] {
-  return unwrapRecordsPayload(data).map((row) => ({
-    ...row,
-    recordId: typeof row.recordId === "string" ? row.recordId : "",
-  }));
-}
-
-/** The maker (`auditData.recInputter`) of a flat record; undefined when none is recorded. */
-export function extractRecordInputter(data: unknown): string | undefined {
-  const inputter = asFieldMap(asFieldMap(data)?.auditData)?.recInputter;
-  return typeof inputter === "string" && inputter.trim() ? inputter.trim() : undefined;
-}
-
-/** True when a flat record is an unauthorized copy (pending `UA` or held `HLD`) by the status the core sent. */
-export function isPendingCopy(record: unknown): boolean {
-  const status = asFieldMap(asFieldMap(record)?.auditData)?.recStatus;
-  return status === CbsRecordStatus.UA || status === CbsRecordStatus.HLD;
+export function isPendingCopy(record: CoreRecord | undefined): boolean {
+  if (!record) return false;
+  const audit = auditDataSchema.safeParse(record.record.auditData);
+  if (!audit.success) return true;
+  return PENDING_RECORD_STATUSES.includes(recordStatusOf(audit.data));
 }

@@ -989,8 +989,8 @@ async function runSuite() {
   // Regression: a lookup condition in an unsupported form was skipped, so the dropdown showed every
   // option (inactive ones included). A readable condition filters; an unreadable one shows none.
   const lookupRows = [
-    { id: "BR1", name: "Motijheel", status: "ACTIVE" },
-    { id: "BR2", name: "Closed Branch", status: "CLOSED" },
+    { recordId: "BR1", record: { name: "Motijheel", status: "ACTIVE" } },
+    { recordId: "BR2", record: { name: "Closed Branch", status: "CLOSED" } },
   ];
   const branchLookup = { type: "M" as const, modelName: "BRANCH", data: [] };
   const lookupCases = {
@@ -1010,6 +1010,42 @@ async function runSuite() {
     lookupCases,
     JSON.stringify(lookupCases) ===
       JSON.stringify({ noCondition: ["BR1", "BR2"], readable: ["BR1"], unreadable: [] }),
+  );
+
+  // Rows are core records: an array lookup finds its record by the core's recordId (case aside),
+  // never by a column, and reads the list from that record's columns.
+  const arrayRows = [
+    { recordId: "TITLE", record: { itemArray: [{ itemCode: "MR", itemLabel: "Mr" }] } },
+    {
+      recordId: "GENDER",
+      record: {
+        id: "TITLE",
+        itemArray: [
+          { itemCode: "M", itemLabel: "MALE" },
+          { itemCode: "F", itemLabel: "FEMALE" },
+        ],
+      },
+    },
+  ];
+  const arrayLookup = { type: "A" as const, modelName: "LOOKUP", data: [] };
+  const arrayCases = {
+    byId: resolveLookupOptions(arrayRows, { ...arrayLookup, recordId: "gender" }),
+    noId: resolveLookupOptions(arrayRows, arrayLookup).map((o) => o.code),
+    unknownId: resolveLookupOptions(arrayRows, { ...arrayLookup, recordId: "X" }).length,
+  };
+  recordTest(
+    "9.6 Array lookup: the record is found by its core recordId (not a column), else the first; an unknown ID shows no options",
+    { recordIds: ["gender", "(none)", "X"] },
+    arrayCases,
+    JSON.stringify(arrayCases) ===
+      JSON.stringify({
+        byId: [
+          { code: "M", label: "MALE" },
+          { code: "F", label: "FEMALE" },
+        ],
+        noId: ["MR"],
+        unknownId: 0,
+      }),
   );
 
   // ── 10. Designer Settings Honoured by the Engine (FORM.CONFIG 1:1) ──

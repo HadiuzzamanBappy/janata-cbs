@@ -30,7 +30,7 @@ export const MODEL_CONFIG_SECTIONS: FormSection[] = [
         WIDTH: "md",
         TRANSFORM: "uppercase",
         DISABLED_WHEN: {
-          field: "auditData.recStatus",
+          field: "auditData.inputter",
           operator: "truthy",
         },
         ENRICHTEXT:
@@ -46,7 +46,7 @@ export const MODEL_CONFIG_SECTIONS: FormSection[] = [
         WIDTH: "xs",
         TRANSFORM: "uppercase",
         DISABLED_WHEN: {
-          field: "auditData.recStatus",
+          field: "auditData.inputter",
           operator: "truthy",
         },
         ENRICHTEXT: "CBS module prefix, up to 4 letters (e.g. SC, AC, CU; locked once created).",

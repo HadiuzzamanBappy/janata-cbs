@@ -47,7 +47,7 @@ import {
   todayIso,
 } from "@/lib/core-utils";
 
-// Inbound only, once, at the boundary (proxy audit times, form record load, inquiry rows)
+// Inbound only, once, at the boundary (the audit panel's times, form record load, inquiry rows)
 toIsoDate("2025-01-01"); // "2025-01-01"
 toIsoDateTime("2026-10-27T11:22:52+06:00"); // "2026-10-27T11:22:52+06:00"
 

@@ -7,7 +7,7 @@
 
 import type * as React from "react";
 import type { z } from "zod";
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type {
   CbsInquiryStep,
   CbsOpenFunction,
@@ -67,7 +67,8 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   /** The function the open record was read with: Authorize, Reverse and Delete act on it */
   openFunction?: CbsOpenFunction | null;
   isDirty?: boolean;
-  auditContext?: AuditData;
+  /** The open record's audit stamp (`auditData`): its maker and status decide the buttons */
+  auditContext?: AuditStamp;
   onRecordIdChange?: (id: string) => void;
   /**
    * Opens a record with a function (`GET` + it). The scaffold calls it for every button and

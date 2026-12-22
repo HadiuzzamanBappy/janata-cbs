@@ -7,7 +7,8 @@
 
 import { z } from "zod";
 import {
-  CBS_RECORD_STATUSES,
+  CbsRecordStatus,
+  CORE_RECORD_STATUSES,
   CoreOutcome,
   CoreResponseStatus,
   type CoreStatus,
@@ -145,9 +146,15 @@ export interface CoreReply<T = unknown> {
   readonly timestamp: string;
 }
 
-/** A value the core sends as `null` or leaves out: read as missing, so nothing above checks `null`. */
+/**
+ * A value the core sends as `null` or leaves out: read as missing (an optional key), so nothing
+ * above checks `null`.
+ */
 const missingWhenNull = <T extends z.ZodType>(schema: T) =>
-  schema.nullish().transform((value) => value ?? undefined);
+  schema
+    .nullish()
+    .transform((value) => value ?? undefined)
+    .optional();
 
 const coreErrorSchema = z.object({
   code: z.string(),
@@ -228,36 +235,44 @@ export function buildCoreReply<T = unknown>(
 }
 
 /**
- * `data` of a one-record reply: the fields under `record`. The audit block is taken as it comes
- * (missing, `null`, `{}`, `null` fields); `flattenCoreData` cleans it in one place.
+ * One record as the core sends it: `data` of a one-record reply (`GET` + an open function, or a
+ * write), and each row of a list (`GET` + `L`, `RECORDS`) or search (`GET` + `Q`). `record` holds
+ * the model's columns, the audit block (`auditData`) among them. Screens read this shape as it
+ * came: nothing reshapes it on the way. A record without an ID isn't one.
  */
-export const coreRecordDataSchema = z.object({
-  recordId: z.string(),
+export const coreRecordSchema = z.object({
+  recordId: z.string().regex(/\S/),
   record: z.record(z.string(), z.unknown()),
-  auditData: z.unknown().optional(),
 });
-export type CoreRecordData = z.infer<typeof coreRecordDataSchema>;
+export type CoreRecord = z.infer<typeof coreRecordSchema>;
 
 /**
- * The audit stamps on a record: status, revision, inputter, authorizer and branch. All optional
- * (a new record has none); extra keys are dropped. It types an audit block already cleaned of
- * `null` and `""` fields (`flattenCoreData`), never the core's raw block.
+ * A record's audit stamp, in the core's names (`AuditDataField`): status, version, maker, checker
+ * and branch, the fields the app reads. Each may be missing or `null` (read as missing); the core's
+ * other audit fields (channels, verifiers, auditor, department) are dropped. Times are as the core
+ * sent them, with or without an offset (`toIsoDateTime` reads both).
  */
-export const auditDataSchema = z.object({
-  recStatus: z.enum(CBS_RECORD_STATUSES).optional(),
-  recCurrNumber: z.number().int().nonnegative().optional(),
-  recInputter: z.string().optional(),
-  recInputTime: z.string().optional(),
-  recAuthorizer: z.string().optional(),
-  recAuthTime: z.string().optional(),
-  recBranchCode: z.string().optional(),
+export const auditStampSchema = z.object({
+  recordStatus: missingWhenNull(z.enum(CORE_RECORD_STATUSES)),
+  currNumber: missingWhenNull(z.number().int().nonnegative()),
+  inputter: missingWhenNull(z.string()),
+  inputDateTime: missingWhenNull(z.string()),
+  authorizer: missingWhenNull(z.string()),
+  authDateTime: missingWhenNull(z.string()),
+  branchCode: missingWhenNull(z.string()),
 });
-export type AuditData = z.infer<typeof auditDataSchema>;
+export type AuditStamp = z.infer<typeof auditStampSchema>;
 
-/** `data` of a `GET` + `L` (`RECORDS`) or `GET` + `Q` reply. */
-export const coreRecordListDataSchema = z.object({
-  records: z.array(coreRecordDataSchema),
-});
+/**
+ * A record's `auditData` column as the core stores it: one object, the stamp (missing for a record
+ * never saved; `null` reads as missing). Anything else, a list included, isn't an audit block.
+ */
+export const auditDataSchema = missingWhenNull(auditStampSchema);
+
+/** A stamp's status as the core reads it: a missing one is `LIVE`. */
+export function recordStatusOf(stamp: AuditStamp | undefined): CbsRecordStatus {
+  return stamp?.recordStatus ?? CbsRecordStatus.LIVE;
+}
 
 /** `data` of a `GET` + `L` (`IDS`) reply. */
 export const coreRecordIdsDataSchema = z.object({

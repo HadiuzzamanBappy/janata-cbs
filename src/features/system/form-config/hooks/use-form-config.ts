@@ -136,7 +136,7 @@ export function useFormConfig(tabId?: string) {
       if (!read.ok) return { result: "failed", message: read.message };
       const { model, form } = read.parsed;
       setTargetModelRecord(model);
-      setRawRecord(read.layout);
+      setRawRecord(read.raw);
       setValidationErrors([]);
       if (!form) return { result: "missing" };
       hydrate(form);

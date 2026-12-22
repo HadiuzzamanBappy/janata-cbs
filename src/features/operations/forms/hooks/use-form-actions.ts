@@ -7,6 +7,7 @@ import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { reopenFunction } from "@/lib/cbs-record";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
+import { readCoreRecord } from "@/lib/data-parsers";
 import { type FormConfigRecord, isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
@@ -67,12 +68,13 @@ export function useFormActions({
       if (!schema || !modelCode) return { result: "failed" };
       lastLoadedKeyRef.current = keyOf(recordId);
       try {
-        const res = await cbs.send<Record<string, unknown>>(
+        const res = await cbs.send<unknown>(
           cbs.model(modelCode).get(recordId, { recordFunction }),
           { silent: true },
         );
-        if (isReplyDone(res) && res.data) {
-          hydrate(normalizeRecordDates(schema, res.data));
+        const found = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+        if (found) {
+          hydrate(normalizeRecordDates(schema, found.record));
           if (recordId !== searchRecordId) setSearchRecordId(recordId);
           return { result: "found" };
         }

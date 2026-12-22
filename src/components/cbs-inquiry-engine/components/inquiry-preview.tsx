@@ -5,7 +5,7 @@ import * as React from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
 import { buildDefaultCriteria, type InquirySort } from "@/lib/cbs-inquiry-spec";
-import type { FilterCriteriaMap, InquiryConfigRecord, InquiryRow } from "@/lib/data-schemas";
+import type { CoreRecord, FilterCriteriaMap, InquiryConfigRecord } from "@/lib/data-schemas";
 import { CBS_INQUIRY_STEP, type CbsInquiryStep } from "@/types";
 import { useInquiryRunner } from "../hooks/use-inquiry-runner";
 import { InquiryFilterBar } from "./inquiry-filter-bar";
@@ -32,7 +32,7 @@ export function InquiryPreview({ inquiryId, config, draftDiffers }: InquiryPrevi
   const [criteria, setCriteria] = React.useState<FilterCriteriaMap>(() =>
     buildDefaultCriteria(fields),
   );
-  const [rows, setRows] = React.useState<InquiryRow[]>([]);
+  const [rows, setRows] = React.useState<CoreRecord[]>([]);
   const [hasMore, setHasMore] = React.useState(false);
   const [page, setPage] = React.useState(1);
   const [sort, setSort] = React.useState<InquirySort | null>(null);

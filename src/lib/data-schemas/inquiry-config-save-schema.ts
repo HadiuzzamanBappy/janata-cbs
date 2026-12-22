@@ -21,7 +21,7 @@ const QUOTED_VALUE_PATTERN = /^(["'])(.*)\1$/;
 /**
  * Splits on `,` `;` or newline outside quotes, so `remarks EQ "a,b"` stays one statement. A quote
  * that never closes is returned as `unterminated`: it would otherwise swallow every statement
- * after it (`name NE O'Brien; recStatus EQ AU` would lose the `recStatus` condition).
+ * after it (`name NE O'Brien; branchType EQ BR` would lose the `branchType` condition).
  */
 function splitFixedStatements(input: string): { statements: string[]; unterminated: string } {
   const statements: string[] = [];
@@ -60,7 +60,7 @@ interface ParsedFixedSelection {
 }
 
 /**
- * Parses `INQInfo.fixedSelection` (e.g. `recStatus EQ "AU"; branchType NE RURAL`). A statement that
+ * Parses `INQInfo.fixedSelection` (e.g. `userType EQ "STAFF"; branchType NE RURAL`). A statement that
  * doesn't parse is reported in `invalid`, never dropped silently: a lost condition would widen the
  * inquiry. The save schema rejects invalid statements and `/api/proxy` refuses to run them.
  */

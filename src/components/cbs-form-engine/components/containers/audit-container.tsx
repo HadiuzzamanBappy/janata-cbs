@@ -8,13 +8,16 @@
 
 "use client";
 
-import { cn, formatDateTime, formatNameToLabel } from "@/lib/core-utils";
-import type { AuditData } from "@/lib/data-schemas";
-import { CBS_RECORD_STATUS_DEFINITIONS, CbsRecordStatus } from "@/types";
+import { cn, formatDateTime, toIsoDateTime } from "@/lib/core-utils";
+import { type AuditStamp, recordStatusOf } from "@/lib/data-schemas";
+import { CBS_RECORD_STATUS_DEFINITIONS, CbsRecordStatus, recordStatusName } from "@/types";
 import { FieldRow } from "../fields/field-row";
 
 export interface AuditContainerProps {
-  auditData?: AuditData | null;
+  /** The record's audit stamp as the core sent it (`auditData`) */
+  audit?: AuditStamp | null;
+  /** The status to show instead of the stamp's (`NEW` for a record not saved yet) */
+  status?: CbsRecordStatus;
   className?: string;
   variant?: "inline" | "card";
 }
@@ -24,74 +27,86 @@ export interface AuditContainerProps {
  * trail that invents a status, branch or maker misleads the operator about a real record.
  */
 interface AuditFieldSpec {
-  key: keyof AuditData;
-  label?: string;
+  key: keyof AuditStamp;
+  label: string;
   enrichText: string;
 }
 
 const RECORD_STATUS_LEGEND = Object.values(CBS_RECORD_STATUS_DEFINITIONS)
   .filter((def) => def.code !== CbsRecordStatus.NEW)
-  .map((def) => `${def.code} = ${def.label}`)
+  .map((def) => `${def.name} = ${def.label}`)
   .join(", ");
 
 const AUDIT_FIELD_SPECS: readonly AuditFieldSpec[] = [
   {
-    key: "recStatus",
+    key: "recordStatus",
     label: "Record Status",
     enrichText: `Lifecycle status of this record (${RECORD_STATUS_LEGEND}).`,
   },
   {
-    key: "recCurrNumber",
+    key: "currNumber",
     label: "Revision No",
     enrichText: "Sequential version counter incremented on every record amendment.",
   },
   {
-    key: "recBranchCode",
+    key: "branchCode",
     label: "Branch Code",
     enrichText: "Originating bank branch code where this record was booked.",
   },
   {
-    key: "recInputter",
+    key: "inputter",
     label: "Inputter",
     enrichText:
       "User ID of the maker who created or last modified this record under Four-Eyes control.",
   },
   {
-    key: "recInputTime",
+    key: "inputDateTime",
     label: "Input Time",
     enrichText: "Server timestamp when the maker submitted the record.",
   },
   {
-    key: "recAuthorizer",
+    key: "authorizer",
     label: "Authorizer",
     enrichText: "User ID of the supervisor who verified and approved the record (Checker).",
   },
   {
-    key: "recAuthTime",
+    key: "authDateTime",
     label: "Authorizer Time",
     enrichText: "Server timestamp when the checker authorized the record.",
   },
 ] as const;
 
-const TIME_KEYS: ReadonlySet<string> = new Set(["recInputTime", "recAuthTime"]);
+const TIME_KEYS: ReadonlySet<keyof AuditStamp> = new Set(["inputDateTime", "authDateTime"]);
+
+/** A row's text: the status by its name, a time in bank time (with or without an offset), else as sent. */
+function auditText(key: keyof AuditStamp, audit: AuditStamp, status?: CbsRecordStatus): string {
+  if (key === "recordStatus") return status === undefined ? "" : recordStatusName(status);
+  const raw = audit[key];
+  const text = raw !== undefined && raw !== null ? String(raw).trim() : "";
+  if (!TIME_KEYS.has(key)) return text;
+  const iso = toIsoDateTime(text);
+  return formatDateTime(typeof iso === "string" ? iso : text);
+}
 
 /**
  * AuditContainer: Fixed banking audit trailer container.
  * Displays maker-checker, authorization, timestamps, and revision details.
  * Supports "card" (enclosed card with header matching CBS form cards) and "inline" (default border-top).
  */
-export function AuditContainer({ auditData, className, variant = "card" }: AuditContainerProps) {
-  const audit = auditData ?? {};
+export function AuditContainer({
+  audit,
+  status,
+  className,
+  variant = "card",
+}: AuditContainerProps) {
+  const stamp = audit ?? {};
+  // No stamp and no status given: nothing to show, never a status made up
+  const shownStatus = status ?? (audit ? recordStatusOf(audit) : undefined);
 
   const rows = (
     <div className="flex flex-col gap-2 text-xs">
-      {AUDIT_FIELD_SPECS.map(({ key, label: customLabel, enrichText }) => {
-        const label = customLabel || formatNameToLabel(key.replace(/^rec/, ""));
-        const rawVal = audit[key];
-        const text = rawVal !== undefined && rawVal !== null ? String(rawVal).trim() : "";
-        // Audit times arrive as ISO (converted at the proxy); show them in bank time
-        const shown = TIME_KEYS.has(key) ? formatDateTime(text) : text;
-        const displayValue = shown || "—";
+      {AUDIT_FIELD_SPECS.map(({ key, label, enrichText }) => {
+        const displayValue = auditText(key, stamp, shownStatus) || "—";
 
         return (
           <FieldRow

@@ -1,4 +1,4 @@
-import type { InquiryRow } from "@/lib/data-schemas";
+import type { CoreRecord } from "@/lib/data-schemas";
 import type { DerivedColumnMeta } from "./column-compiler";
 
 export interface InquirySort {
@@ -30,17 +30,17 @@ export function nextInquirySort(current: InquirySort | null, column: string): In
  * last in both directions, and equal rows keep their order. Each cell is read once (O(n log n)).
  */
 export function sortInquiryRows(
-  rows: readonly InquiryRow[],
+  rows: readonly CoreRecord[],
   sort: InquirySort | null,
   columns: readonly DerivedColumnMeta[],
-): InquiryRow[] {
+): CoreRecord[] {
   if (!sort) return [...rows];
   const format = columns.find((c) => c.id === sort.column)?.format;
   const numeric = format === "currency" || format === "number";
   const factor = sort.direction === "asc" ? 1 : -1;
 
   const keyed = rows.map((row, index) => {
-    const raw = row[sort.column];
+    const raw = row.record[sort.column];
     const empty = raw === undefined || raw === null || raw === "";
     return { row, index, empty, num: numeric ? numericKey(raw) : null, text: String(raw ?? "") };
   });

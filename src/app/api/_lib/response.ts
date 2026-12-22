@@ -66,11 +66,14 @@ export function sendFailed(
 /**
  * The code a request is refused with when a read it needs failed: `FOURZ13` when the record is
  * missing, else the core's own code (`FIVEZ3` when it isn't a row), so a token the core refused
- * still ends the session.
+ * still ends the session. A read that went through without a readable record is `FIVEZ0`: a
+ * refusal never carries a code that reads as done.
  */
 export function failedReadStatus(reply: CoreReply): CoreStatus {
   if (isRecordMissing(reply)) return CoreStatus.FOURZ13;
-  return coreStatusOf(reply.statusCode) ?? CoreStatus.FIVEZ3;
+  const status = coreStatusOf(reply.statusCode);
+  if (!status) return CoreStatus.FIVEZ3;
+  return WENT_THROUGH.has(coreOutcome(status.code)) ? CoreStatus.FIVEZ0 : status;
 }
 
 export type ParsedBody<T> =

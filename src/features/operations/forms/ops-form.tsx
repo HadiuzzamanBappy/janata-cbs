@@ -9,7 +9,7 @@ import {
   createCopyPasteActions,
   getDefaultMoreActions,
 } from "@/lib/cbs-screen";
-import type { AuditData } from "@/lib/data-schemas";
+import { readAuditStamp } from "@/lib/data-parsers";
 import { CBS_EDIT_MODE } from "@/types";
 import { FormSkeleton } from "./components/form-skeleton";
 import { useFormActions } from "./hooks/use-form-actions";
@@ -67,13 +67,8 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     validate,
   });
 
-  // The record's audit as the core sent it; its status is the core's, or NEW for a new record
-  const loadedAudit = values.auditData as AuditData | undefined;
-  const recordStatus = resolveRecordStatus(loadedAudit, recordOrigin);
-  const shownAudit: AuditData = {
-    ...loadedAudit,
-    recStatus: (recordStatus || undefined) as AuditData["recStatus"],
-  };
+  // The record's audit stamp as the core sent it; its status is the core's, or NEW for a new record
+  const audit = readAuditStamp(values.auditData);
 
   // 4. Record actions (Commit, Hold, Delete, Authorize, Reverse), each followed by a re-read
   const mutations = useFormMutations({
@@ -122,7 +117,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       openFunction={openFunction}
       recordId={searchRecordId}
       isDirty={isDirty}
-      auditContext={loadedAudit}
+      auditContext={audit}
       onRecordIdChange={setSearchRecordId}
       onOpen={actions.openRecord}
       onCreateNew={actions.handleCreateNew}
@@ -158,7 +153,8 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
         errors={errors}
         disabled={mutations.submitting || !isRecordEditable(screenMode)}
         mode={screenMode}
-        auditData={shownAudit}
+        audit={audit}
+        auditStatus={resolveRecordStatus(audit, recordOrigin)}
         showAuditSection
       />
     </CbsScreenScaffold>

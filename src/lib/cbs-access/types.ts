@@ -15,13 +15,13 @@ export interface CbsAccessContext {
   readonly userId?: string;
   /** Rights, one per record function (defaults to `user.accessibility`) */
   readonly grantedRights?: readonly string[];
-  /** User ID of the record's maker (`recInputter`), for Four-Eyes */
+  /** User ID of the record's maker (`auditData.inputter`), for Four-Eyes */
   readonly recordInputter?: string;
   /** Where the open record came from: Commit needs `N` for a new record, `U` for a loaded one */
   readonly recordOrigin?: CbsRecordOrigin | null;
   /** Current form state */
   readonly mode?: CbsScreenMode;
-  /** The record's status as the core sent it (`auditData.recStatus`); empty when it sent none */
+  /** The record's status as the core sent it (`auditData.recordStatus`); none is `LIVE` (`""`) */
   readonly recordStatus?: string;
   /** The function the open record was read with (`GET` + it); null with no record */
   readonly openFunction?: CbsOpenFunction | null;

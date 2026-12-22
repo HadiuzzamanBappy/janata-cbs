@@ -5,7 +5,12 @@
  */
 
 import { logger } from "@/lib/core-logger";
-import { type FormFieldParameter, isArrayLookup, parseLookupCondition } from "@/lib/data-schemas";
+import {
+  type CoreRecord,
+  type FormFieldParameter,
+  isArrayLookup,
+  parseLookupCondition,
+} from "@/lib/data-schemas";
 
 export interface LookupOption {
   code: string;
@@ -31,37 +36,30 @@ const firstOf = (rec: Record<string, unknown>, keys: readonly string[]): unknown
   keys.map((k) => rec[k]).find((v) => v !== undefined && v !== null);
 
 /**
- * Maps a lookup model's rows to options:
- * 1. An array lookup keeps record `recordId` and reads its `arrayField` (default `itemArray`).
+ * Maps a lookup model's records (`{ recordId, record }`, as the core sent them) to options:
+ * 1. An array lookup takes the record whose ID is the PARAMETER `recordId` (else the first) and
+ *    reads its `arrayField` (default `itemArray`). A flat lookup reads each record's columns, its
+ *    ID under `recordId`.
  * 2. `condition` (`field == 'value'`) filters the rows. A condition that can't be read shows no
  *    options, never every option, and is logged (the save rules refuse it).
  * 3. Code and label come from `codeField` / `displayField`, else from the fallback keys.
  */
 export function resolveLookupOptions(
-  rows: readonly unknown[] | undefined,
+  rows: readonly CoreRecord[] | undefined,
   param: FormFieldParameter | undefined,
 ): LookupOption[] {
   if (!rows || !param) return [];
   const isArrayMode = isArrayLookup(param);
 
-  let items: readonly unknown[] = rows;
+  let items: readonly unknown[];
   if (isArrayMode) {
     const targetId = param.recordId?.trim().toLowerCase();
-    const record = (
-      targetId
-        ? rows.find((item) => {
-            const rec = item as Record<string, unknown>;
-            return (
-              String(rec.id ?? rec.recordId ?? rec.category ?? "")
-                .trim()
-                .toLowerCase() === targetId
-            );
-          })
-        : rows[0]
-    ) as Record<string, unknown> | undefined;
+    const row = targetId ? rows.find((r) => r.recordId.trim().toLowerCase() === targetId) : rows[0];
     const arrayKey = param.arrayField?.trim() || DEFAULT_ARRAY_FIELD;
-    const nested = record ? readKey(record, arrayKey) : undefined;
+    const nested = row ? readKey(row.record, arrayKey) : undefined;
     items = Array.isArray(nested) ? nested : [];
+  } else {
+    items = rows.map((r) => ({ ...r.record, recordId: r.recordId }));
   }
 
   const condition = parseLookupCondition(param.condition);

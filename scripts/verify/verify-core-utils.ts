@@ -31,7 +31,6 @@ import {
   isIsoDate,
   isIsoDateTime,
   isoDateTimeToLocalInput,
-  normalizeAuditTimes,
   parseJsonWith,
   readJsonDrag,
   todayIso,
@@ -146,14 +145,13 @@ async function runSuite() {
       !checks.noOffset,
   );
 
-  const audit = normalizeAuditTimes({
-    records: [
-      {
-        recordId: "A1",
-        auditData: { recInputTime: "2026-10-27T11:22:52+06:00", recAuthTime: "" },
-      },
-    ],
-  });
+  // The core's audit times: up to nine fractional digits, with or without an offset
+  const audit = {
+    withOffset: formatDateTime(toIsoDateTime("2026-12-22T14:38:27.913098882+06:00") as string),
+    noOffset: toIsoDateTime("2026-12-22T14:38:27.913098882"),
+    noOffsetShown: formatDateTime(toIsoDateTime("2026-12-22T14:38:27.913098882") as string),
+    empty: toIsoDateTime(""),
+  };
   const display = {
     date: formatDate("2025-01-01"),
     dateTime: formatDateTime("2026-10-27T05:22:52Z"),
@@ -161,11 +159,13 @@ async function runSuite() {
     today: todayIso(),
   };
   recordTest(
-    "3.3 Audit times preserved in place; display and inputs use bank time (Asia/Dhaka)",
-    { audit: "2026-10-27T11:22:52+06:00", utc: "2026-10-27T05:22:52Z" },
-    { audit: audit.records[0].auditData, display },
-    audit.records[0].auditData.recInputTime === "2026-10-27T11:22:52+06:00" &&
-      audit.records[0].auditData.recAuthTime === "" &&
+    "3.3 The core's audit times (nine fractional digits) read with or without an offset (none is bank time); display and inputs use bank time (Asia/Dhaka)",
+    { audit: "2026-12-22T14:38:27.913098882[+06:00]", utc: "2026-10-27T05:22:52Z" },
+    { audit, display },
+    audit.withOffset === "22 Dec 2026 14:38:27" &&
+      audit.noOffset === "2026-12-22T14:38:27.913098882+06:00" &&
+      audit.noOffsetShown === "22 Dec 2026 14:38:27" &&
+      audit.empty === "" &&
       display.date === "01 Jan 2025" &&
       display.dateTime === "27 Oct 2026 11:22:52" &&
       display.localInput === "2026-10-27T11:22:52" &&

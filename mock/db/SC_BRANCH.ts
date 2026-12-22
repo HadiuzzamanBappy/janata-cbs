@@ -1,4 +1,4 @@
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 export interface BranchRecord {
@@ -22,7 +22,7 @@ export interface BranchRecord {
   routingNumber?: string;
   swiftCode?: string;
   parentBranch?: string;
-  auditData?: AuditData;
+  auditData?: AuditStamp;
 }
 
 /**
@@ -32,13 +32,13 @@ export interface BranchRecord {
 export const SC_BRANCH: Record<string, BranchRecord> = {
   JB0001: {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2025-01-01 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2025-01-01 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2025-01-01T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2025-01-01T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     branchTitle: "IMAMGONJ CORPORATE  ",
     branchType: "BR",
@@ -62,13 +62,13 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
   },
   JB0002: {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2025-01-01 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2025-01-01 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2025-01-01T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2025-01-01T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     branchTitle: "LALDIGHI EAST CORP. ",
     branchType: "BR",
@@ -92,13 +92,13 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
   },
   JB0003: {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2025-01-01 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2025-01-01 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2025-01-01T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2025-01-01T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     branchTitle: "NETAIGONJ CORP.  ",
     branchType: "BR",
@@ -122,13 +122,13 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
   },
   JB0004: {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2025-01-01 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2025-01-01 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2025-01-01T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2025-01-01T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     branchTitle: "KHULNA CORP. ",
     branchType: "BR",
@@ -152,13 +152,13 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
   },
   JB0005: {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2025-01-01 10:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2025-01-01 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2025-01-01T10:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2025-01-01T10:05:00+06:00",
+      branchCode: "JB9999",
     },
     branchTitle: "RAMNA CORP.  ",
     branchType: "BR",

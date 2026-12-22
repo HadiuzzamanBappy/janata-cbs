@@ -61,8 +61,8 @@ function route(path: CbsCorePath, body: unknown, token: string): CoreWireReply {
 /**
  * The offline core (`DATA_SOURCE=static`): answers the same paths, REST bodies and bearer token as
  * the core at `CORE_URL`, from the tables in `@mock/db`, with the core's codes (`CoreStatus`) and
- * their HTTP statuses. `sendToCore` calls it instead of `fetch`, so the request builder, the reply
- * check and `flattenCoreData` run offline exactly as they do live.
+ * their HTTP statuses. `sendToCore` calls it instead of `fetch`, so the request builder and the
+ * reply check run offline exactly as they do live.
  */
 export function mockCore(path: CbsCorePath, body: unknown, token: string): MockAnswer {
   const reply = route(path, body, token);

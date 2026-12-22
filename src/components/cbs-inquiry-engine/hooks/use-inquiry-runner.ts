@@ -3,12 +3,12 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { logger } from "@/lib/core-logger";
-import type { FilterCriteriaMap, InquiryConfigRecord, InquiryResult } from "@/lib/data-schemas";
-import { runInquiry } from "../run-inquiry";
+import type { FilterCriteriaMap, InquiryConfigRecord } from "@/lib/data-schemas";
+import { type InquiryPage, runInquiry } from "../run-inquiry";
 
 /** A run's outcome; `aborted` means a newer run or an unmount superseded it (nothing was shown). */
 export type InquiryRunOutcome =
-  | { readonly status: "ok"; readonly result: InquiryResult }
+  | { readonly status: "ok"; readonly result: InquiryPage }
   | { readonly status: "failed" | "aborted" };
 
 export interface InquiryRunner {
@@ -20,7 +20,7 @@ export interface InquiryRunner {
  * The one toast of a run: the page shown ("No more records" past the last one), or, for an
  * inquiry without paging, the match count, warning when more records exist than one page holds.
  */
-function runToast(result: InquiryResult, curPage: number, paged: boolean) {
+function runToast(result: InquiryPage, curPage: number, paged: boolean) {
   const count = result.rows.length;
   if (!paged && result.hasMore) {
     return {

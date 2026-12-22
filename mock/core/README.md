@@ -8,7 +8,7 @@ It is server-only (`import "server-only"`). The browser never imports it: client
 
 ## 🔎 Where it's called
 
-`sendToCore()` in `src/lib/infra-core/rest-client.ts` is the one offline / live switch. With `isStaticMode()` it calls `mockCore(path, body, token)` instead of `fetch`, and copies the reply as if it came over the wire. Everything around it runs as it does live: `toCoreRequest` builds the body, `coreReplySchema` reads the reply, the error details are dropped, `flattenCoreData` flattens it.
+`sendToCore()` in `src/lib/infra-core/rest-client.ts` is the one offline / live switch. With `isStaticMode()` it calls `mockCore(path, body, token)` instead of `fetch`, and copies the reply as if it came over the wire. Everything around it runs as it does live: `toCoreRequest` builds the body, `coreReplySchema` reads the reply and the error details are dropped; `data` goes on as the mock sent it.
 
 Like the core, it reads every request strictly and refuses with a code:
 
@@ -24,22 +24,22 @@ Like the core, it reads every request strictly and refuses with a code:
 
 ## 🎯 `/transaction` routing (`mockCore`)
 
-| Request                    | Handler       | File                   | Behaviour                                                                                                                                                |
-| -------------------------- | ------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET` + `S`                | `handleRead`  | `query-handlers.ts`    | `{ recordId, record, auditData }`: the live copy, else the unauthorized one (a record never authorized); none is `FOURZ13` (413)                         |
-| `GET` + `I`, `A`, `D`, `R` | `handleRead`  | `query-handlers.ts`    | The unauthorized copy first (the copy to edit, authorize, delete or reject), else the live one; none is `FOURZ13`, or `TWOZ7` (207, New ID) on `I`       |
-| `GET` + `L`                | `handleList`  | `query-handlers.ts`    | One page of `{ recordIds }` (`IDS`) or `{ records }` (`RECORDS`), filtered by `idQuery`                                                                  |
-| `GET` + `ID`               | `handleNewId` | `query-handlers.ts`    | `{ recordId }`: a free typed candidate, `TWOZ3` for a taken one, `FOURZ18` without one on a user-defined-ID table, else the next free ID with the prefix |
-| `GET` + `Q`                | `handleQuery` | `inquiry-handlers.ts`  | The proxy's search: `controlName` is the controller's table (`$UNA` reads unauthorized copies), `queryData` filters it (lowercase operators)             |
-| `PUT` + `N` / `U` / `M`    | `handleWrite` | `mutation-handlers.ts` | A `UA` copy of the whole record. `N` only for an ID no record has (`TWOZ3`), `U` only for one that exists (`FOURZ13`). `authLevel` 0 goes live as `AU`   |
-| `PUT` + `H`                | `handleWrite` | `mutation-handlers.ts` | Holds the whole draft as the `HLD` copy                                                                                                                  |
-| `PUT` + `A`                | `handleWrite` | `mutation-handlers.ts` | The pending copy goes live as `AU` with the checker's stamp; a held copy can't (`TWOZ1`), and no pending copy is `FOURZ13`                               |
-| `DEL` + `D`, `REV` + `R`   | `handleWrite` | `mutation-handlers.ts` | Drops the unauthorized copy (a delete, or a reject); otherwise the live record moves to the `DEL` bucket as `DEL` / `REV`                                |
+| Request                    | Handler       | File                   | Behaviour                                                                                                                                                     |
+| -------------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET` + `S`                | `handleRead`  | `query-handlers.ts`    | `{ recordId, record }` (audit inside): the live copy, else the unauthorized one (a record never authorized); none is `FOURZ13` (413)                          |
+| `GET` + `I`, `A`, `D`, `R` | `handleRead`  | `query-handlers.ts`    | The unauthorized copy first (the copy to edit, authorize, delete or reject), else the live one; none is `FOURZ13`, or `TWOZ7` (207, New ID) on `I`            |
+| `GET` + `L`                | `handleList`  | `query-handlers.ts`    | One page of `{ recordIds }` (`IDS`) or `{ records }` (`RECORDS`), filtered by `idQuery`                                                                       |
+| `GET` + `ID`               | `handleNewId` | `query-handlers.ts`    | `{ recordId }`: a free typed candidate, `TWOZ3` for a taken one, `FOURZ18` without one on a user-defined-ID table, else the next free ID with the prefix      |
+| `GET` + `Q`                | `handleQuery` | `inquiry-handlers.ts`  | The proxy's search: `controlName` is the controller's table (`$UNA` reads unauthorized copies), `queryData` filters it (lowercase operators)                  |
+| `PUT` + `N` / `U` / `M`    | `handleWrite` | `mutation-handlers.ts` | An `INAU` copy of the whole record. `N` only for an ID no record has (`TWOZ3`), `U` only for one that exists (`FOURZ13`). `authLevel` 0 goes live (`""`)      |
+| `PUT` + `H`                | `handleWrite` | `mutation-handlers.ts` | Holds the whole draft as the `IHLD` copy                                                                                                                      |
+| `PUT` + `A`                | `handleWrite` | `mutation-handlers.ts` | The pending copy goes live (`""`) with the checker's stamp; a held copy can't (`TWOZ1`), and no pending copy is `FOURZ13`                                     |
+| `DEL` + `D`, `REV` + `R`   | `handleWrite` | `mutation-handlers.ts` | Drops the unauthorized copy (a delete, or a reject); otherwise the live record moves to the `DEL` bucket, unchanged on a delete, stamped `REVE` on a reversal |
 
 A table holds a record's live copy (`LIVE`) and at most one unauthorized copy (`INAU`), held or pending, as the plan's "Waiting on the core" assumes.
 
 > [!IMPORTANT]
-> Like the core, the mock stamps `recInputter`, `recAuthorizer` and `recBranchCode` from the request `context` (the session user and branch), never from the request data. The mock itself doesn't check Four-Eyes: `/api/proxy` does, before the request reaches it, so offline a maker's own authorize is refused (`FOURZ22`, HTTP 403) as it is against the core.
+> Like the core, the mock writes a record's `auditData` object itself: `inputter`, `authorizer` and `branchCode` come from the request `context` (the session user and branch), never from the request data, and any stamp sent is dropped. The mock itself doesn't check Four-Eyes: `/api/proxy` does, before the request reaches it, so offline a maker's own authorize is refused (`FOURZ22`, HTTP 403) as it is against the core.
 
 ---
 
@@ -71,4 +71,4 @@ mock/core/
 pnpm verify:mock
 ```
 
-It checks table resolution, login, logout and the token, reads, lists, new IDs, the inquiry search, the whole lifecycle (`N`, `U`, `H`, `A`, `D`, `R`), refusals and the strict body, the flat replies through `dispatch`, and replays the core's samples (`rest/*.json`): each reply must match the core's status, code, message, idempotency echo, error items and data keys.
+It checks table resolution, login, logout and the token, reads, lists, new IDs, the inquiry search, the whole lifecycle (`N`, `U`, `H`, `A`, `D`, `R`), refusals and the strict body, the core's record shape through `dispatch`, and replays the core's samples (`rest/*.json`): each reply must match the core's status, code, message, idempotency echo, error items and data keys.

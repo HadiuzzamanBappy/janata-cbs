@@ -135,7 +135,7 @@ export function restLogout(token: string): Promise<CoreReply> {
  * - `L`: the payload's `queryData` (`listMode`, `idQuery`, `perPage`, `curPage`)
  * - `Q`: the search the proxy built, as it is
  * - `N`, `U`, `M` (save) and `H` (hold): the whole record, with `auditData` beside it, always
- *   sent (`{}` for a new record; the proxy keeps only `recCurrNumber` in it)
+ *   sent (`{}` for a new record; the proxy keeps only its `currNumber`)
  * - `S`, `I`, `A`, `D`, `R` and `ID`: `{ recordId }` (`""` on a new ID with no candidate typed)
  */
 function coreDataOf({ recordFunction, recordId, data }: CoreEnvelope): Record<string, unknown> {

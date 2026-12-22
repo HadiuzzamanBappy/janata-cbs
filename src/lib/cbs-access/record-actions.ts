@@ -25,15 +25,15 @@ export const CBS_RECORD_ACTION = {
   FIND: "find",
   /** IDLE: a new ID (`GET` + `ID`), then `EDIT` with a new record. */
   NEW_ID: "newId",
-  /** VIEW, opened with `A` on a pending (`UA`) record: `PUT` + `A`. */
+  /** VIEW, opened with `A` on a pending (`INAU`) record: `PUT` + `A`. */
   AUTHORIZE: "authorize",
-  /** VIEW: `REV` + `R`; opened with `R` on a live (`AU`) record, or a reject opened with `A` on `UA`. */
+  /** VIEW: `REV` + `R`; opened with `R` on a live (`LIVE`) record, or a reject opened with `A` on `INAU`. */
   REVERSE: "reverse",
-  /** VIEW: `DEL` + `D`; opened with `D` on `UA` or `AU`, or by the maker opened with `A` on their `UA`. */
+  /** VIEW: `DEL` + `D`; opened with `D` on `INAU` or `LIVE`, or by the maker opened with `A` on their `INAU`. */
   DELETE: "delete",
   /** EDIT: `PUT` + `N` for a new record, `U` for a loaded one. */
   COMMIT: "commit",
-  /** EDIT: `PUT` + `H`, the whole draft; not on an authorized (`AU`) record. */
+  /** EDIT: `PUT` + `H`, the whole draft; not on a live (`LIVE`) record. */
   HOLD: "hold",
   /** EDIT: check the screen's rules locally. */
   VALIDATE: "validate",
@@ -43,9 +43,9 @@ export const CBS_RECORD_ACTION = {
 export type CbsRecordAction = (typeof CBS_RECORD_ACTION)[keyof typeof CBS_RECORD_ACTION];
 
 /**
- * One kind of open record a button acts on: opened with this function, with one of these statuses.
- * A record whose status the core didn't send counts by its open function alone (the core returns
- * the copy that function works on: `A` the pending one, `R` the live one, `D` the one to delete).
+ * One kind of open record a button acts on: opened with this function (the core returns the copy
+ * that function works on: `A` the pending one, `R` the live one, `D` the one to delete), with one
+ * of these statuses. A status the core didn't send is `LIVE`.
  */
 export interface RecordActionCase {
   readonly openedWith: CbsOpenFunction;
@@ -123,15 +123,22 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     state: CBS_EDIT_MODE,
     action: CBS_RECORD_ACTION.HOLD,
     right: CbsRecordFunction.HOLD,
-    blockedStatuses: [CbsRecordStatus.AU],
+    blockedStatuses: [CbsRecordStatus.LIVE],
   },
   {
     state: CBS_VIEW_MODE,
     action: CBS_RECORD_ACTION.DELETE,
     right: CbsRecordFunction.DELETE,
     cases: [
-      { openedWith: CbsRecordFunction.DELETE, statuses: [CbsRecordStatus.UA, CbsRecordStatus.AU] },
-      { openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.UA], makerOnly: true },
+      {
+        openedWith: CbsRecordFunction.DELETE,
+        statuses: [CbsRecordStatus.INAU, CbsRecordStatus.LIVE],
+      },
+      {
+        openedWith: CbsRecordFunction.AUTHORIZE,
+        statuses: [CbsRecordStatus.INAU],
+        makerOnly: true,
+      },
     ],
   },
   {
@@ -139,7 +146,7 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     action: CBS_RECORD_ACTION.AUTHORIZE,
     right: CbsRecordFunction.AUTHORIZE,
     fourEyes: true,
-    cases: [{ openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.UA] }],
+    cases: [{ openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.INAU] }],
   },
   {
     state: CBS_VIEW_MODE,
@@ -147,8 +154,8 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     right: CbsRecordFunction.REVERSE,
     fourEyes: true,
     cases: [
-      { openedWith: CbsRecordFunction.REVERSE, statuses: [CbsRecordStatus.AU] },
-      { openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.UA] },
+      { openedWith: CbsRecordFunction.REVERSE, statuses: [CbsRecordStatus.LIVE] },
+      { openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.INAU] },
     ],
   },
   { state: CBS_VIEW_MODE, action: CBS_RECORD_ACTION.RETURN, right: null },

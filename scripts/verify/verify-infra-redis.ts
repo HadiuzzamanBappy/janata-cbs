@@ -282,26 +282,61 @@ async function runSuite() {
     Object.values(runtimeReads).every((desc) => desc === null),
   );
 
-  const reply = (recStatus?: string, status = "SUCCESS") =>
+  const reply = (recordStatus?: string, status = "SUCCESS") =>
     ({
       status,
       statusCode: status === "SUCCESS" ? 200 : 500,
       message: "",
-      data: recStatus ? { formId: "ACCOUNT", auditData: { recStatus } } : { formId: "ACCOUNT" },
+      data: {
+        recordId: "ACCOUNT",
+        record:
+          recordStatus === undefined
+            ? { formId: "ACCOUNT" }
+            : { formId: "ACCOUNT", auditData: { recordStatus } },
+      },
     }) as Parameters<typeof isCacheableReply>[0];
   const cacheable = {
-    live: isCacheableReply(reply("AU")),
+    live: isCacheableReply(reply("")),
     noAudit: isCacheableReply(reply()),
-    pending: isCacheableReply(reply("UA")),
-    held: isCacheableReply(reply("HLD")),
-    failed: isCacheableReply(reply("AU", "ERROR")),
+    pending: isCacheableReply(reply("INAU")),
+    held: isCacheableReply(reply("IHLD")),
+    verifying: isCacheableReply(reply("VERF")),
+    restored: isCacheableReply(reply("HNAU")),
+    unreadable: isCacheableReply(reply("UA")),
+    failed: isCacheableReply(reply("", "ERROR")),
+    noRecord: isCacheableReply({ ...reply(""), data: undefined }),
+    notARecord: isCacheableReply({ ...reply(""), data: { formId: "ACCOUNT" } }),
   };
   recordTest(
-    "10. isCacheableReply: a live success is kept; a pending (UA) or held (HLD) copy and a failure never are",
-    { recStatus: ["AU", "none", "UA", "HLD", "AU + ERROR"] },
+    "10. isCacheableReply: a live record (LIVE or no audit) is kept; a pending copy (INAU, IHLD, VERF, HNAU), an audit block that can't be read, a failure, and a done reply without a record never are",
+    {
+      recordStatus: [
+        "''",
+        "none",
+        "INAU",
+        "IHLD",
+        "VERF",
+        "HNAU",
+        "UA",
+        "'' + ERROR",
+        "no data",
+        "flat data",
+      ],
+    },
     cacheable,
     JSON.stringify(cacheable) ===
-      JSON.stringify({ live: true, noAudit: true, pending: false, held: false, failed: false }),
+      JSON.stringify({
+        live: true,
+        noAudit: true,
+        pending: false,
+        held: false,
+        verifying: false,
+        restored: false,
+        unreadable: false,
+        failed: false,
+        noRecord: false,
+        notARecord: false,
+      }),
   );
 
   const missingIdDesc = resolveCacheDescriptor(

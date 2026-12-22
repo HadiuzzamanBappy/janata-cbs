@@ -4,7 +4,7 @@ import * as React from "react";
 import { cbs } from "@/lib/cbs-client";
 import type { RecordLookupItem } from "@/lib/cbs-screen";
 import { logger } from "@/lib/core-logger";
-import { unwrapRecordsPayload } from "@/lib/data-parsers";
+import { readCoreRecordIds } from "@/lib/data-parsers";
 import { isReplyDone } from "@/lib/data-schemas";
 
 /**
@@ -44,33 +44,15 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
       setLoading(true);
 
       try {
-        const payload = cbs.model(cleanControl).searchIds({ recordId: query?.trim() });
+        const payload = cbs.model(cleanControl).searchIds({ idQuery: query?.trim() });
         const res = await cbs.send<unknown>(payload, { silent: true });
-
-        if (isReplyDone(res) && res.data) {
-          const raw = unwrapRecordsPayload(res.data);
-          const list =
-            Array.isArray(raw) && raw.length > 0 ? raw : Array.isArray(res.data) ? res.data : [];
-
-          const mapped: RecordLookupItem[] = list
-            .map((item) =>
-              typeof item === "string"
-                ? item.trim()
-                : typeof item === "object" && item
-                  ? String(
-                      (item as Record<string, unknown>).id ||
-                        (item as Record<string, unknown>).recordId ||
-                        "",
-                    ).trim()
-                  : "",
-            )
-            .filter(Boolean)
-            .map((id) => ({ id }));
-
-          setItems(mapped.length > 0 ? mapped : (staticItems ?? []));
-        } else {
-          setItems(staticItems ?? []);
-        }
+        const mapped: RecordLookupItem[] = isReplyDone(res)
+          ? readCoreRecordIds(res.data)
+              .map((id) => id.trim())
+              .filter(Boolean)
+              .map((id) => ({ id }))
+          : [];
+        setItems(mapped.length > 0 ? mapped : (staticItems ?? []));
       } catch (err: unknown) {
         logger
           .withContext("RECORD_LOOKUP")

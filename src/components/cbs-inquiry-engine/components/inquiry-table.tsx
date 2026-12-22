@@ -11,7 +11,7 @@ import {
   sortInquiryRows,
 } from "@/lib/cbs-inquiry-spec";
 import { cn } from "@/lib/core-utils";
-import type { INQCmd, INQDef, INQInfo, InquiryRow } from "@/lib/data-schemas";
+import type { CoreRecord, INQCmd, INQDef, INQInfo } from "@/lib/data-schemas";
 import { useSessionStore } from "@/store";
 import { InquiryPagination } from "./table/inquiry-pagination";
 import { InquiryTableBody } from "./table/inquiry-table-body";
@@ -49,7 +49,7 @@ export type InquiryTableInfo = Pick<
 
 export interface InquiryTableProps {
   columns: readonly INQDef[];
-  rows: readonly InquiryRow[];
+  rows: readonly CoreRecord[];
   commands: readonly INQCmd[];
   info: InquiryTableInfo;
   /** 1-based page of `rows`, owned by the screen (persisted with the tab). */

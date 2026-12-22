@@ -60,7 +60,7 @@ Built once per request by `toCoreRequest` (`src/lib/infra-core/rest-client.ts`).
 | `N`, `U`, `M`, `H`            | `{ recordId, record }`                                                                                  | `putInsert`, `putUpdate`, `putUpsert` |
 
 > [!NOTE]
-> On a write the frontend also sends `auditData` beside `record` (only the version it edited, empty for a new record). The core's write samples carry no `auditData`. Which one the core expects is an open question (section 12).
+> On a write the frontend also sends `auditData` beside `record`: `{ currNumber }`, the version it edited, or `{}` for a new record (`withoutClientAudit`); anything else the browser put in it is dropped. The core's write samples carry no `auditData`. Which one the core expects is an open question (section 12).
 
 ---
 
@@ -173,24 +173,24 @@ The other codes (405 method not allowed, 407, 408, 410 to 412, 414, 415, 420 to 
 | `GET` + `ID`                                     | `{ recordId }`                        | `getNewId`            |
 | `GET` + `I` on a free ID                         | `null` (code 207)                     | `getInsert`           |
 
-`flattenCoreData` (`src/lib/data-parsers/core-record-parser.ts`) turns these into the flat shape the screens read, once, in the proxy. List rows can hold `null` values for fields the record never set.
+The frontend reads these shapes as they come, with nothing reshaped on the way: `readCoreRecord`, `readCoreRecords` and `readCoreRecordIds` (`src/lib/data-parsers/core-record-parser.ts`) check them, a screen reads columns from `record` and the key from `recordId`, and a JSON tab shows `data` as it came. A row that isn't `{ recordId, record }` (no record, a blank or non-text ID) is left out. List rows can hold `null` values for fields the record never set.
 
 ---
 
 ## 8. Record statuses
 
-`RecordStatus` is stored in the record's `auditData.recordStatus`:
+`RecordStatus` is stored in the record's `auditData.recordStatus`. The frontend's `CbsRecordStatus` (`src/types/status.ts`) uses the same values:
 
-| Value  | Core name | Meaning (from the core)                               | Frontend today |
-| ------ | --------- | ----------------------------------------------------- | -------------- |
-| `INAU` | `INAU`    | Awaiting authorisation                                | `UA`           |
-| `VERF` | `VERF`    | Undergoing one or more verification steps             | none           |
-| `IHLD` | `IHLD`    | Held, can't go through normal processing              | `HLD`          |
-| `HNAU` | `HNAU`    | A historical record restored for lifecycle processing | none           |
-| `REVE` | `REVE`    | Reversal                                              | `REV`          |
-| `""`   | `LIVE`    | Fully authorised, the live record                     | `AU`           |
+| Value  | Core name | Meaning (from the core)                               | Frontend buttons (`RECORD_ACTIONS`)                  |
+| ------ | --------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| `INAU` | `INAU`    | Awaiting authorisation                                | Authorize, reject; Delete (also by its maker on `A`) |
+| `VERF` | `VERF`    | Undergoing one or more verification steps             | None yet (section 12)                                |
+| `IHLD` | `IHLD`    | Held, can't go through normal processing              | Commit or hold again; not Authorize                  |
+| `HNAU` | `HNAU`    | A historical record restored for lifecycle processing | None yet (section 12)                                |
+| `REVE` | `REVE`    | Reversal                                              | None                                                 |
+| `""`   | `LIVE`    | Fully authorised, the live record                     | Delete, Reverse; not Hold                            |
 
-The core reads a `null`, blank or missing status as `LIVE` (`RecordStatus.fromValue`). `INAU`, `VERF`, `IHLD` and `HNAU` are the core's pending (unauthorized) statuses. The core has no deleted status; the frontend's `DEL` and `NEW` are its own (`NEW` is a record not saved yet).
+The core reads a `null`, blank or missing status as `LIVE` (`RecordStatus.fromValue`), and so does the frontend (`recordStatusOf`). `INAU`, `VERF`, `IHLD` and `HNAU` are the core's pending (unauthorized) statuses: the proxy never caches a copy in one of them, or one whose audit it can't read (`isPendingCopy`). The core has no deleted status; the frontend's `DEL` and `NEW` are screen-only (`NEW` is a record not saved yet).
 
 ---
 
@@ -198,39 +198,37 @@ The core reads a `null`, blank or missing status as `LIVE` (`RecordStatus.fromVa
 
 Every model carries a column `auditData` (`SN` `"0"`, `TYPE` `Array`) whose sub-columns are the core's `AuditDataField`. The core stamps every value; the browser never sends them, except the version it edited (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`).
 
-In the table, `auditData` is a **list with one item**:
+In the table, `auditData` is **one object** (the column's `TYPE` is `Array` only because the model has no object type):
 
 ```json
-"auditData": [
-  {
-    "recordStatus": "",
-    "currNumber": 2,
-    "inputter": "MA0329900",
-    "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
-    "inputChannel": "postman",
-    "authorizer": "MA0329900",
-    "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
-    "authChannel": "postman",
-    "verifiers": [],
-    "branchCode": "JB9999"
-  }
-]
+"auditData": {
+  "recordStatus": "",
+  "currNumber": 2,
+  "inputter": "MA0329900",
+  "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
+  "inputChannel": "postman",
+  "authorizer": "MA0329900",
+  "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
+  "authChannel": "postman",
+  "verifiers": [],
+  "branchCode": "JB9999"
+}
 ```
 
-| Field (`SN`)                                                                                                                                                              | Frontend use                                             | Frontend name today |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------- |
-| `recordStatus` (`0_1`)                                                                                                                                                    | Status badge, button rules, never caching a pending copy | `recStatus`         |
-| `currNumber` (`0_2`)                                                                                                                                                      | The version sent back on a save                          | `recCurrNumber`     |
-| `inputter` (`0_3`)                                                                                                                                                        | **Four-Eyes**: the maker                                 | `recInputter`       |
-| `inputDateTime` (`0_4`)                                                                                                                                                   | Audit panel                                              | `recInputTime`      |
-| `authorizer` (`0_6`)                                                                                                                                                      | Audit panel                                              | `recAuthorizer`     |
-| `authDateTime` (`0_7`)                                                                                                                                                    | Audit panel                                              | `recAuthTime`       |
-| `branchCode` (`0_13`)                                                                                                                                                     | Audit panel                                              | `recBranchCode`     |
-| `inputChannel`, `authChannel`, `verifiers[]` (`verifier`, `verifiedDateTime`, `verificationChannel`), `auditor`, `auditDateTime`, `auditChannel`, `department`, `orgUnit` | Not used                                                 | none                |
+| Field (`SN`)                                                                                                                                                              | Frontend use                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `recordStatus` (`0_1`)                                                                                                                                                    | Status badge, button rules, never caching a pending copy |
+| `currNumber` (`0_2`)                                                                                                                                                      | The version sent back on a save                          |
+| `inputter` (`0_3`)                                                                                                                                                        | **Four-Eyes**: the maker                                 |
+| `inputDateTime` (`0_4`)                                                                                                                                                   | Audit panel                                              |
+| `authorizer` (`0_6`)                                                                                                                                                      | Audit panel                                              |
+| `authDateTime` (`0_7`)                                                                                                                                                    | Audit panel                                              |
+| `branchCode` (`0_13`)                                                                                                                                                     | Audit panel                                              |
+| `inputChannel`, `authChannel`, `verifiers[]` (`verifier`, `verifiedDateTime`, `verificationChannel`), `auditor`, `auditDateTime`, `auditChannel`, `department`, `orgUnit` | Not used (dropped when read)                             |
 
-Dates are local bank time with up to nine fractional digits and no offset (`2026-12-22T14:38:27.913098882`).
+Dates are bank time with up to nine fractional digits, with an offset (`2026-12-22T14:38:27.913098882+06:00`) or without one. The frontend reads both, a time with no offset as bank time (`toIsoDateTime`), and converts them only to show them in the audit panel.
 
-No reply sample carries an audit block yet, so where it sits in a reply (inside `record`, as the model declares, or beside it) is still open. `flattenRecord` reads both places.
+No reply sample carries an audit block yet. The frontend reads it where the model declares it, inside `record`, as the list above (`auditDataSchema`, `readAuditStamp`). An audit block beside `record`, an object instead of a list, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
 
 ---
 
@@ -238,36 +236,33 @@ No reply sample carries an audit block yet, so where it sits in a reply (inside 
 
 Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. Each action, the core's answer, and what the frontend does with it today:
 
-| Action                              | Request                            | Core answers                          | Frontend today                                                 |
-| ----------------------------------- | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
-| View a model                        | `GET` + `S` `{ recordId }`         | 200 `{ recordId, record }` (`getSee`) | Works                                                          |
-| ----------------------------------- | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
-| New model: type the ID, press Enter | `GET` + `I` `{ recordId }`         | 207 `TWOZ7` `FAILED`, `data: null`    | Works: a new record opens in EDIT with the typed ID            |
-| A model that doesn't exist (View)   | `GET` + `S`                        | 413 `FOURZ13` (expected)              | Works: stays IDLE with "Record not found"                      |
-| Save a new model                    | `PUT` + `N` `{ recordId, record }` | 200 `{ recordId, record }`            | Sends `auditData: {}` too (section 12)                         |
-| Save an edited model                | `PUT` + `U` `{ recordId, record }` | 200                                   | Sends `auditData` with the version; it is empty today (item 2) |
-| A refused save                      | any write                          | `FAILED` with error objects           | Works: the core's message, one toast by the code's outcome     |
+| Action                              | Request                            | Core answers                          | Frontend today                                                        |
+| ----------------------------------- | ---------------------------------- | ------------------------------------- | --------------------------------------------------------------------- |
+| View a model                        | `GET` + `S` `{ recordId }`         | 200 `{ recordId, record }` (`getSee`) | Works                                                                 |
+| New model: type the ID, press Enter | `GET` + `I` `{ recordId }`         | 207 `TWOZ7` `FAILED`, `data: null`    | Works: a new record opens in EDIT with the typed ID                   |
+| A model that doesn't exist (View)   | `GET` + `S`                        | 413 `FOURZ13` (expected)              | Works: stays IDLE with "Record not found"                             |
+| Save a new model                    | `PUT` + `N` `{ recordId, record }` | 200 `{ recordId, record }`            | Sends `auditData: {}` too (section 12)                                |
+| Save an edited model                | `PUT` + `U` `{ recordId, record }` | 200                                   | Sends `auditData: { currNumber }`, the version it edited (section 12) |
+| A refused save                      | any write                          | `FAILED` with error objects           | Works: the core's message, one toast by the code's outcome            |
 
 ---
 
 ## 11. Where the frontend differs from the core today
 
-| #   | Difference                                                                                          | Where                                                       | Effect                                                                                          |
-| --- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| 1   | Record statuses are `UA`, `AU`, `HLD`, `REV`, `DEL`                                                 | `CbsRecordStatus` (`src/types/status.ts`), `RECORD_ACTIONS` | The core's statuses aren't recognised                                                           |
-| 2   | Audit fields use `rec*` names and must be an object; the core uses `AuditDataField` names in a list | `auditDataSchema`, `cleanAuditData`                         | The audit block is dropped: no maker (Four-Eyes refuses every authorize), no version, no status |
-| 3   | Audit dates with fractional seconds and no offset aren't recognised                                 | `toIsoDateTime` (`src/lib/core-utils/date.ts`)              | Shown as raw text                                                                               |
-| 4   | A write always sends `auditData`; the core's samples send none                                      | `coreDataOf` (`rest-client.ts`), `withoutClientAudit`       | Open question (section 12)                                                                      |
+| #   | Difference                                                                                                           | Where                                                 | Effect                     |
+| --- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------- |
+| 1   | A write sends `auditData` beside `record` (`{ currNumber }`, or `{}` for a new record); the core's samples send none | `coreDataOf` (`rest-client.ts`), `withoutClientAudit` | Open question (section 12) |
 
 ---
 
 ## 12. Open questions for the core team
 
 1. **Request pairs.** Is Hold `GET` + `H` or `PUT` + `H`? Does the core take Authorize as `PUT` + `A` and Reverse as `REV` + `R`? (The core's transaction handlers would settle it.)
-2. **The audit block in a reply.** Inside `record` or beside it, and a list or an object?
+2. **The audit block in a reply.** Inside `record` or beside it? It is one object (the owner, from the core); the frontend reads it inside `record`, as the model declares it.
 3. **The audit block in a write.** Does the core want `auditData` (with `currNumber`) on `PUT` + `U`, and where? Must a new record send an empty one, or none?
 4. **207.** `TWOZ7` is missing from `Status.java` on the branch. Which HTTP status and category does it answer with? (The frontend assumes 500 and `TRANSACTION` for now.) The same for 416, 418 and 437, listed together as "400 / 422": the frontend assumes 400, 400 and 422.
 5. **`GET` + `I` on an unknown ID of a model without typed IDs** (`USERDEFINEID: false`). Is the answer 413?
 6. **`PUT` + `N` on an ID that exists.** Which code? (The frontend assumes 203 `TWOZ3`, duplicate key error, answered with HTTP 200 in the `TRANSACTION` category.)
 7. **`TWOZ2` (a repeated idempotency key that already succeeded).** Does the reply carry the original `data`?
 8. **Stack traces.** Can `errors[].message` carry a short readable message instead of a stack trace?
+9. **`VERF` and `HNAU`.** Which actions does the core allow on a record in verification, or on a restored historical record? The frontend shows both statuses but enables no Delete, Authorize or Reverse on them.

@@ -20,6 +20,7 @@ import {
   cbsWirePayloadSchema,
   changePasswordSchema,
   coreLoginDataSchema,
+  coreRecordSchema,
   coreReplySchema,
   currentUserSchema,
   describeReply,
@@ -29,7 +30,6 @@ import {
   formElementSchema,
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
-  inquiryResultSchema,
   inquiryRunDataSchema,
   isRecordMissing,
   isReplyDone,
@@ -332,7 +332,8 @@ async function runSuite() {
         return live;
       },
     );
-  const liveOk = buildCoreReply(CoreStatus.TWOZ0, { data: savedModel });
+  const stored = (record: unknown) => ({ recordId: "BRANCH", record });
+  const liveOk = buildCoreReply(CoreStatus.TWOZ0, { data: stored(savedModel) });
   const liveMissing = buildCoreReply(CoreStatus.FOURZ13, { message: "Record not found" });
   const liveDown = buildCoreReply(CoreStatus.FIVEZ3, { message: "down" });
   const shrunk = structuredClone(savedModel);
@@ -345,12 +346,13 @@ async function runSuite() {
     newRecord: (await modelSave(shrunk, liveOk, "N"))?.status.name,
     hold: (await modelSave(shrunk, liveOk, "H"))?.status.name ?? "not checked",
     storedInvalid: (
-      await modelSave(savedModel, { ...liveOk, data: { ...savedModel, ACCESS: "X" } })
+      await modelSave(savedModel, { ...liveOk, data: stored({ ...savedModel, ACCESS: "X" }) })
     )?.status.name,
     emptyReply: (await modelSave(shrunk, { ...liveOk, data: undefined }))?.status.name ?? "allowed",
+    notARecord: (await modelSave(savedModel, { ...liveOk, data: savedModel }))?.status.name,
   };
   recordTest(
-    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M) with FOURZ37, and any save it can't check (core down: the core's code; a stored model that fails its schema: FIVEZ0), reading the live model with GET + S; a missing record (413) or an empty reply is a new model; a hold (H) is not checked",
+    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M) with FOURZ37, and any save it can't check (core down: the core's code; a stored model that fails its schema, or data that isn't a record: FIVEZ0), reading the live model with GET + S; a missing record (413) or an empty reply is a new model; a hold (H) is not checked",
     { saved: "BRANCH: code(String 10), lines[txt], flag" },
     { ...savedCases, proxyCases, guardReads: [...new Set(guardReads)] },
     savedCases.unchanged.length === 0 &&
@@ -364,6 +366,7 @@ async function runSuite() {
       proxyCases.hold === "not checked" &&
       proxyCases.storedInvalid === CoreStatus.FIVEZ0.name &&
       proxyCases.emptyReply === "allowed" &&
+      proxyCases.notARecord === CoreStatus.FIVEZ0.name &&
       guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_DEFINITION}`),
   );
 
@@ -974,13 +977,8 @@ async function runSuite() {
       ],
     },
   ].map((data) => inquiryRunDataSchema.safeParse(data).success);
-  const result = inquiryResultSchema.safeParse({
-    rows: [{ recordId: "", NAME: "A" }],
-    hasMore: true,
-  });
-  const resultWithTotal = inquiryResultSchema.safeParse({ rows: [], total: 7 });
   recordTest(
-    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, no extra key); results carry rows and hasMore (no total)",
+    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, no extra key)",
     {
       ok: ["accountNumber EQ 1001"],
       bad: [
@@ -993,18 +991,32 @@ async function runSuite() {
         "extra key accountNumber: 1001",
       ],
     },
-    {
-      ok: runOk.data,
-      bad: runBad,
-      result: result.success,
-      resultWithTotal: resultWithTotal.success,
-    },
+    { ok: runOk.data, bad: runBad },
     runOk.success &&
       runOk.data.queryString[0].selectFieldName === "accountNumber" &&
-      runBad.every((passed) => !passed) &&
-      result.success &&
-      result.data.hasMore &&
-      !resultWithTotal.success,
+      runBad.every((passed) => !passed),
+  );
+
+  // A core record, as every one-record reply and every list or search row carries it
+  const recordCases = {
+    ok: coreRecordSchema.safeParse({ recordId: "C1", record: { name: "A", auditData: {} } }),
+    bad: [
+      { recordId: "N0001" },
+      { recordId: "", record: {} },
+      { recordId: "  ", record: {} },
+      { recordId: 7, record: {} },
+      { recordId: "C1", record: [] },
+      { recordId: "C1", record: null },
+    ].map((data) => coreRecordSchema.safeParse(data).success),
+  };
+  recordTest(
+    "10e. Core record: { recordId, record } with an ID that isn't blank and a record that is an object; the ID is kept as sent",
+    { ok: "C1", bad: ["no record", "empty ID", "blank ID", "number ID", "list", "null"] },
+    { ok: recordCases.ok.success, bad: recordCases.bad },
+    recordCases.ok.success &&
+      recordCases.ok.data.recordId === "C1" &&
+      recordCases.ok.data.record.name === "A" &&
+      recordCases.bad.every((passed) => !passed),
   );
 
   // Popup URL parameters: a trust boundary. Valid values pass; a tampered value is dropped alone

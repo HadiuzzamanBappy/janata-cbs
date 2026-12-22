@@ -52,10 +52,11 @@ export function resolveTable(controlName: string): ResolvedTable | null {
 }
 
 /**
- * A stored record in the core's REST shape: `{ recordId, record, auditData? }`. The ID is the
- * table key; `recordId` and `auditData` are taken out of the fields.
+ * A stored record in the core's REST shape: `{ recordId, record }`. The ID is the table key and is
+ * taken out of the columns; the audit block stays inside `record`, as the model's `auditData`
+ * column.
  */
 export function toCoreRecord(recordId: string, stored: StoredRecord) {
-  const { recordId: _id, auditData, ...record } = stored;
-  return { recordId, record, ...(auditData ? { auditData } : {}) };
+  const { recordId: _id, ...record } = stored;
+  return { recordId, record };
 }

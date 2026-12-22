@@ -1,6 +1,6 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
-import { parseBranchDirectory } from "@/lib/data-parsers";
+import { readCoreRecord, toBranchItem } from "@/lib/data-parsers";
 import { type CoreReply, isReplyDone, updateBranchSessionSchema } from "@/lib/data-schemas";
 import { dispatch } from "@/lib/infra-core";
 import {
@@ -34,9 +34,9 @@ export async function GET(): Promise<NextResponse<CoreReply>> {
 
 /**
  * Checks the branch at the core: `GET` + `S` on `BRANCH` with the code. Success means the branch
- * exists. Returns its name as the branch list reads it (`parseBranchDirectory`), `""` when the
- * record gives none, or `null` when the core doesn't have the branch, so the session never holds
- * a branch the core doesn't know.
+ * exists. Returns its name as the branch list reads it (`toBranchItem`), `""` when the record
+ * gives none, or `null` when the core doesn't have the branch, so the session never holds a
+ * branch the core doesn't know.
  */
 async function resolveBranchName(
   session: SessionData,
@@ -54,8 +54,8 @@ async function resolveBranchName(
     clientIp,
   );
   const res = await dispatch(envelope, session.token);
-  if (!isReplyDone(res) || !res.data) return null;
-  return parseBranchDirectory([res.data])[0]?.name ?? "";
+  const branch = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+  return branch ? toBranchItem(branch).name : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 export interface LookupItem {
@@ -9,7 +9,7 @@ export interface LookupItem {
 
 export interface LookupRecord {
   itemArray: LookupItem[];
-  auditData?: AuditData;
+  auditData?: AuditStamp;
 }
 
 /**
@@ -19,13 +19,13 @@ export interface LookupRecord {
 export const SC_LOOKUP: Record<string, LookupRecord> = {
   GENDER: {
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 2,
-      recInputter: "SYSADMIN",
-      recInputTime: "2026-11-23 08:17:17",
-      recAuthorizer: "SYSADMIN",
-      recAuthTime: "2026-11-23 08:17:42",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 2,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-11-23T08:17:17+06:00",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-11-23T08:17:42+06:00",
+      branchCode: "JB9999",
     },
     itemArray: [
       {

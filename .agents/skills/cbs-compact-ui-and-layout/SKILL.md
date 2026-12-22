@@ -21,7 +21,7 @@ Never use standard consumer web dimensions (e.g., `h-11`, `p-6`, `text-base`). A
 | **Buttons (Primary/Secondary)** | `h-8 px-3 text-xs font-medium rounded-md`                    | Standard touch/click target for banking workflows.    |
 | **Icon CTA / Action Buttons**   | `size-7 sm:size-8 rounded-md shrink-0`                       | Icon size inside: `size-3.5` or `size-4`.             |
 | **Table Rows & Cells**          | `h-8 px-2.5 py-1 text-xs`                                    | High row density for multi-record accounting lists.   |
-| **Status Badges**               | `h-5 px-1.5 text-3xs font-semibold tracking-wider font-mono` | E.g., `AU`, `UA`, `REV`, `DEL`, `HLD`.                |
+| **Status Badges**               | `h-5 px-1.5 text-3xs font-semibold tracking-wider font-mono` | E.g., `LIVE`, `INAU`, `IHLD`, `REVE`, `DEL`.          |
 | **Form Card Sections**          | `p-3 sm:p-4 gap-3`                                           | Tight card padding with bounded vertical flow.        |
 
 **Type scale:** below `text-xs` (12px) use only the theme tokens `text-2xs` (11px) and `text-3xs` (10px), defined in `globals.css` `@theme`. Never write arbitrary sizes such as `text-[9px]`: anything smaller than 10px is not legible on 1366×768 branch terminals. Exception: `src/components/ui/` holds the vendored shadcn primitives and is never edited by hand (re-add them with `pnpm ui:add`), so its own classes stay as shadcn ships them.

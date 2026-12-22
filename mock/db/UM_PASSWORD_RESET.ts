@@ -1,4 +1,4 @@
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 export interface PasswordResetItem {
@@ -17,7 +17,7 @@ export interface PasswordResetItem {
 export interface UmPasswordResetRecord {
   userId?: string; // Convenience root accessor for tabular inquiries
   passReset: PasswordResetItem[];
-  auditData?: AuditData;
+  auditData?: AuditStamp;
 }
 
 /**
@@ -39,13 +39,13 @@ export const UM_PASSWORD_RESET: Record<string, UmPasswordResetRecord> = {
       },
     ],
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-03 06:26:28",
-      recAuthorizer: "IA0245820",
-      recAuthTime: "2026-11-03 06:26:46",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-03T06:26:28+06:00",
+      authorizer: "IA0245820",
+      authDateTime: "2026-11-03T06:26:46+06:00",
+      branchCode: "JB9999",
     },
   },
   PR00002: {
@@ -62,13 +62,13 @@ export const UM_PASSWORD_RESET: Record<string, UmPasswordResetRecord> = {
       },
     ],
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-03 08:15:10",
-      recAuthorizer: "IA0245820",
-      recAuthTime: "2026-11-03 08:20:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-03T08:15:10+06:00",
+      authorizer: "IA0245820",
+      authDateTime: "2026-11-03T08:20:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };
@@ -92,13 +92,11 @@ export const UM_PASSWORD_RESET_INAU: Record<string, UmPasswordResetRecord> = {
       },
     ],
     auditData: {
-      recStatus: "UA",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-03 10:20:14",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      recordStatus: "INAU",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-03T10:20:14+06:00",
+      branchCode: "JB9999",
     },
   },
   PR00004: {
@@ -115,13 +113,11 @@ export const UM_PASSWORD_RESET_INAU: Record<string, UmPasswordResetRecord> = {
       },
     ],
     auditData: {
-      recStatus: "UA",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-11-03 11:45:00",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      recordStatus: "INAU",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-11-03T11:45:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };

@@ -22,7 +22,8 @@ import {
   setFieldValue,
 } from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
-import { type AuditData, DEFAULT_FORM_DENSITY, DEFAULT_FORM_LAYOUT } from "@/lib/data-schemas";
+import { readAuditStamp } from "@/lib/data-parsers";
+import { DEFAULT_FORM_DENSITY, DEFAULT_FORM_LAYOUT } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE } from "@/types";
 import type { FormRendererProps } from "../types";
 import { AuditContainer } from "./containers/audit-container";
@@ -44,7 +45,8 @@ export function FormRenderer({
   errors = {},
   disabled = false,
   mode = CBS_EDIT_MODE,
-  auditData,
+  audit,
+  auditStatus,
   showAuditSection = false,
   auditVariant = "inline",
   hideHeader = false,
@@ -203,7 +205,8 @@ export function FormRenderer({
           {showAuditSection && (
             <div className={hasFillBlock ? "shrink-0" : undefined}>
               <AuditContainer
-                auditData={auditData ?? (values.auditData as AuditData)}
+                audit={audit ?? readAuditStamp(values.auditData)}
+                status={auditStatus}
                 variant={auditVariant}
               />
             </div>

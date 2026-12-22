@@ -43,8 +43,8 @@ function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
 /**
  * The designer's model as the core stores it, for a save, a hold, the preview and the JSON tab:
  * typed text trimmed, every key written (empty values too), and every column cleaned. A cleared
- * auth level is the designer's `""` and reads as `DEFAULT_AUTH_LEVEL`. `auditData` is kept: it
- * carries `recCurrNumber`, the version the core checks on a save.
+ * auth level is the designer's `""` and reads as `DEFAULT_AUTH_LEVEL`. `auditData` is kept: its
+ * stamp carries `currNumber`, the version the core checks on a save.
  */
 export function sanitizeModelConfigRecord(record: ModelConfigRecord): ModelConfigRecord {
   const { IDDEF } = record;

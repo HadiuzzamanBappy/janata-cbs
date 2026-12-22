@@ -35,7 +35,7 @@ Everything else returns `null` and goes straight to the core:
 - mutations (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`, holds included)
 - every read but `S`: lists (`L`), new IDs (`ID`) and inquiry searches (`Q`) are runtime data, and the cache key doesn't include the record function
 
-A cacheable read is still stored only when `isCacheableReply(reply)`: a success that isn't a pending (`UA`) or held (`HLD`) copy (`isPendingCopy`). One designer's unauthorized change is never served to every operator, whatever copy the core returns for `GET` + `S`.
+A cacheable read is still stored only when `isCacheableReply(reply)`: a success carrying a record that isn't a pending copy (`isPendingCopy`: `INAU`, `VERF`, `IHLD`, `HNAU`, or an audit block it can't read). One designer's unauthorized change is never served to every operator, whatever copy the core returns for `GET` + `S`.
 
 ---
 
@@ -77,7 +77,7 @@ import {
   resolveCacheDescriptor,
 } from "@/lib/infra-redis";
 
-const dispatchFresh = async () => decodeResponse(envelope, await dispatch(envelope, token));
+const dispatchFresh = () => dispatch(envelope, token); // the reply exactly as the core sent it
 const cacheDesc = resolveCacheDescriptor(envelope); // null when the request must not be cached
 const response = cacheDesc
   ? await getOrSet(cacheDesc.key, dispatchFresh, cacheDesc.ttl, isCacheableReply) // failures and pending copies are never cached

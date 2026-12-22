@@ -1,4 +1,4 @@
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 /**
@@ -16,7 +16,7 @@ export interface UserRecord {
   initLogin?: boolean;
   userStatus: number;
   password?: string;
-  auditData?: AuditData;
+  auditData?: AuditStamp;
 }
 
 /**
@@ -37,13 +37,13 @@ export const SC_USER: Record<string, UserRecord> = {
     userStatus: 1,
     password: "password123",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   CK028459: {
@@ -58,13 +58,13 @@ export const SC_USER: Record<string, UserRecord> = {
     userStatus: 1,
     password: "password123",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   AD028459: {
@@ -79,13 +79,13 @@ export const SC_USER: Record<string, UserRecord> = {
     userStatus: 1,
     password: "password123",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   ST028459: {
@@ -100,13 +100,13 @@ export const SC_USER: Record<string, UserRecord> = {
     userStatus: 1,
     password: "password123",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };

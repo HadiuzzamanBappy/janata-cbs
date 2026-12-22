@@ -442,11 +442,11 @@ async function runSuite() {
 
   const pendingView = barFor(CBS_VIEW_MODE, allRights, CBS_RECORD_ORIGIN.LOADED, "REC001", {
     openFunction: CbsRecordFunction.AUTHORIZE,
-    recordStatus: CbsRecordStatus.UA,
+    recordStatus: CbsRecordStatus.INAU,
   });
   const liveEdit = barFor(CBS_EDIT_MODE, allRights, CBS_RECORD_ORIGIN.LOADED, "REC001", {
     openFunction: CbsRecordFunction.INPUT,
-    recordStatus: CbsRecordStatus.AU,
+    recordStatus: CbsRecordStatus.LIVE,
   });
   const disabledWhy = (items: ReturnType<typeof barFor>) =>
     items.every((item) => item.enabled || Boolean(item.reason));

@@ -101,9 +101,14 @@ async function runSuite() {
     "@/lib/data-schemas"
   );
   const { CoreOutcome, coreOutcome } = await import("@/types");
-  const { parseAuthWirePayload, parseBranchDirectory, parseMNU } = await import(
-    "@/lib/data-parsers"
-  );
+  const {
+    parseAuthWirePayload,
+    parseBranchDirectory,
+    parseMNU,
+    readCoreRecord,
+    readCoreRecordIds,
+    readCoreRecords,
+  } = await import("@/lib/data-parsers");
   const { dispatch } = await import("@/lib/infra-core");
   const { restLogin, restLogout } = await import("@/lib/infra-core/rest-client");
   const { buildCoreEnvelope } = await import("../../src/app/api/_lib/envelope");
@@ -147,7 +152,7 @@ async function runSuite() {
   const now = Date.now();
   const session = { userId: currUser.userId, token, currUser, createdAt: now, lastActiveAt: now };
 
-  /** Sends one payload as the proxy would; returns the flat reply data, or undefined on failure. */
+  /** Sends one payload as the proxy would; returns the reply's data as sent, or undefined on failure. */
   async function send(title: string, payload: Payload, check: (data: unknown) => unknown) {
     const wire = cbsWirePayloadSchema.safeParse(payload);
     if (!wire.success) {
@@ -165,8 +170,7 @@ async function runSuite() {
     );
     return isReplyDone(reply) ? reply.data : undefined;
   }
-  const recordsOf = (data: unknown) =>
-    (data as { records?: unknown[] } | null)?.records?.length ?? 0;
+  const recordsOf = (data: unknown) => readCoreRecords(data).length;
 
   // ── 2. Main menu ──
   console.log("\n── 2. Main Menu (GET + S on MENU.TREE) ──");
@@ -174,7 +178,7 @@ async function runSuite() {
     "2.1 The main menu MENU.ONE parses into its menuTree nodes",
     cbs.menuTree.get(),
     (data) => {
-      const menu = parseMNU(data);
+      const menu = parseMNU(readCoreRecord(data)?.record);
       const real = menu.success && menu.data.some((n) => n.children.length > 0 || n.command);
       return real ? { groups: menu.data.length, first: menu.data[0]?.label } : null;
     },
@@ -183,9 +187,10 @@ async function runSuite() {
   // ── 3. Lists ──
   console.log("\n── 3. Lists (GET + L) ──");
   const users = cbs.model("USERS");
-  await send("3.1 USERS IDs: one page of record IDs", users.searchIds({ perPage: 10 }), (data) =>
-    recordsOf(data) > 0 ? { ids: recordsOf(data) } : null,
-  );
+  await send("3.1 USERS IDs: one page of record IDs", users.searchIds({ perPage: 10 }), (data) => {
+    const ids = readCoreRecordIds(data);
+    return ids.length > 0 ? { ids: ids.length } : null;
+  });
   await send("3.2 USERS records: one page of whole records", users.list({ perPage: 10 }), (data) =>
     recordsOf(data) > 0 ? { records: recordsOf(data) } : null,
   );
@@ -214,21 +219,18 @@ async function runSuite() {
     const model = await send(
       `5.1 MODEL.DEFINITION ${screen} is read`,
       cbs.modelConfig.get(screen),
-      (d) => (d ? { read: true } : null),
+      (d) => (readCoreRecord(d) ? { read: true } : null),
     );
     const form = await send(`5.2 CONFIG.FORM ${screen} is read`, cbs.formConfig.get(screen), (d) =>
-      d ? { read: true } : null,
+      readCoreRecord(d) ? { read: true } : null,
     );
     // The browser's own path: parseFormConfig, then compileFormSpec (buildOperationalForm)
     let compiled: { sections: number } | { error: string } = { error: "model or form not read" };
-    const modelRecord = modelConfigRecordSchema.safeParse(model);
-    if (modelRecord.success && form) {
+    const modelRecord = modelConfigRecordSchema.safeParse(readCoreRecord(model)?.record);
+    const formRecord = readCoreRecord(form)?.record;
+    if (modelRecord.success && formRecord) {
       try {
-        const spec = buildOperationalForm(
-          screen,
-          modelRecord.data,
-          form as Record<string, unknown>,
-        );
+        const spec = buildOperationalForm(screen, modelRecord.data, formRecord);
         compiled = { sections: spec.frmElements.sections.length };
       } catch (err: unknown) {
         compiled = { error: err instanceof Error ? err.message : String(err) };

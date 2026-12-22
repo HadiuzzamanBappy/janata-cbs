@@ -3,15 +3,15 @@
  *
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * parser capability exposed by `@/lib/data-parsers` with explicit Input and Output visualization:
- * 1. Record List Unwrapping (unwrapRecordsPayload: the records of a flattened list reply)
- * 2. Record Maker (extractRecordInputter: auditData.recInputter of a flat record)
+ * 1. Core Record Readers (readCoreRecord / readCoreRecords / readCoreRecordIds: `data` as sent)
+ * 2. Audit Stamp and Maker (readAuditStamp, extractRecordInputter: record.auditData.inputter)
  * 3. Operator Auth Response Parsing (parseAuthWirePayload: the REST login reply to the session user)
  * 4. Form Parsing from its two records (parseFormConfig: model + CONFIG.FORM layout, none = new)
  * 5. Form Config Spec Sanitization (sanitizeFormConfigRecord: cleans sparse database wire layout)
  * 6. Model Config Spec Sanitization (sanitizeModelConfigRecord: cleans table metadata)
- * 7. Inquiry Result Rows (parseInquiryRecords: the rows of a flattened GET + Q reply, keyed by recordId)
+ * 7. Inquiry Result Rows (readCoreRecords: the rows of a GET + Q reply, keyed by the core's recordId)
  * 8. Navigation Menu Serialization (sanitizeMenuTreeRecord: transforms tree to database wire JSON)
- * 9. REST Core Record Flattening (flattenCoreData: one record, list, IDs; audit data cleaned once)
+ * 9. No Reshaping (a reader keeps the record and its audit block as the core sent them)
  * 10. Unauthorized Copy Detection (isPendingCopy: UA / HLD)
  * 11. Config Records Without Audit (Form, Model, Inquiry, Menu record schemas)
  * 12. Branch Directory (parseBranchDirectory: code, name and type of each listed branch)
@@ -23,23 +23,25 @@
 import { buildRenderBlocks } from "@/lib/cbs-form-spec";
 import {
   extractRecordInputter,
-  flattenCoreData,
   isPendingCopy,
   LoginRefusedError,
   parseAuthWirePayload,
   parseBranchDirectory,
   parseFormConfig,
   parseInquiryConfig,
-  parseInquiryRecords,
   parseModelConfigRecord,
+  readAuditStamp,
+  readCoreRecord,
+  readCoreRecordIds,
+  readCoreRecords,
   sanitizeFormConfigRecord,
   sanitizeInquiryConfigRecord,
   sanitizeMenuTreeRecord,
   serializeFormConfigRecord,
   toStoredFormConfig,
-  unwrapRecordsPayload,
 } from "@/lib/data-parsers";
 import {
+  type CoreRecord,
   type FormConfigRecord,
   formConfigRecordSchema,
   inquiryConfigRecordSchema,
@@ -80,49 +82,107 @@ async function runSuite() {
   console.log("       CBS DATA PARSERS & SERIALIZERS VERIFICATION (@/lib/data-parsers)         ");
   console.log("================================================================================");
 
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
   // ----------------------------------------------------------------------------
-  // 1. Record List Unwrapper (the flattened `{ records: [...] }` reply)
+  // 1. Core record readers (the `data` of a reply, read as the core sent it)
   // ----------------------------------------------------------------------------
+  const fields = { NAME: { LABEL: "Name" } };
   const listInput = {
     records: [
-      { recordId: "REC_01", fields: { NAME: { LABEL: "Name" } } },
-      { recordId: "REC_02", title: "Second Item" },
+      { recordId: "REC_01", record: { fields } },
+      { recordId: "REC_02", record: { title: "Second Item" } },
+      { recordId: "REC_03" },
+      { recordId: "  ", record: {} },
+      { recordId: 4, record: {} },
     ],
   };
-  const unwrapped = unwrapRecordsPayload(listInput);
-  const notLists = [{ recordId: "ONE" }, [{ recordId: "ARR" }], null, { records: "x" }].map(
-    (input) => unwrapRecordsPayload(input).length,
-  );
-
-  recordTest(
-    "1. Record List Unwrapping: returns the records of { records } untouched (a `fields` key included); [] for a single record, an array, null or a non-array",
-    listInput,
-    { count: unwrapped.length, firstId: unwrapped[0]?.recordId, notLists },
-    unwrapped.length === 2 &&
-      unwrapped[0]?.recordId === "REC_01" &&
-      unwrapped[0]?.fields === listInput.records[0]?.fields &&
-      notLists.every((n) => n === 0),
-  );
-
-  // ----------------------------------------------------------------------------
-  // 2. Record Maker (auditData.recInputter of a flat record)
-  // ----------------------------------------------------------------------------
-  const makers = {
-    flat: extractRecordInputter({ recordId: "C1", auditData: { recInputter: " MA0329900 " } }),
-    blank: extractRecordInputter({ recordId: "C1", auditData: { recInputter: "  " } }),
-    noAudit: extractRecordInputter({ recordId: "C1" }),
-    auditFields: extractRecordInputter({ recordId: "C1", auditFields: { recInputter: "X" } }),
-    nested: extractRecordInputter({ data: { auditData: { recInputter: "X" } } }),
+  const listed = readCoreRecords(listInput);
+  const notLists = [
+    { recordId: "ONE", record: {} },
+    [listInput.records[0]],
+    null,
+    { records: "x" },
+  ];
+  const readers = {
+    listedIds: listed.map((r) => r.recordId),
+    notLists: notLists.map((input) => readCoreRecords(input).length),
+    one: readCoreRecord({ recordId: "C1", record: { name: "ALI" } }),
+    newId: readCoreRecord({ recordId: "N0001" }),
+    blankId: readCoreRecord({ recordId: " ", record: {} }),
+    arrayRecord: readCoreRecord({ recordId: "C1", record: [] }),
+    none: readCoreRecord(null),
+    ids: readCoreRecordIds({ recordIds: ["C1", "C2"] }),
+    idsOfList: readCoreRecordIds(listInput),
   };
   recordTest(
-    "2. Record Maker: auditData.recInputter (trimmed) of the flat record; none when blank, missing, under auditFields or nested",
-    "flat / blank / no audit / auditFields / nested",
-    makers,
-    makers.flat === "MA0329900" &&
-      makers.blank === undefined &&
-      makers.noAudit === undefined &&
-      makers.auditFields === undefined &&
-      makers.nested === undefined,
+    "1. Core Record Readers: { recordId, record } as sent (one or a list; a row without a record or an ID left out); IDs from { recordIds }; anything else reads as none",
+    listInput,
+    readers,
+    same(readers.listedIds, ["REC_01", "REC_02"]) &&
+      listed[0]?.record.fields === fields &&
+      readers.notLists.every((n) => n === 0) &&
+      same(readers.one, { recordId: "C1", record: { name: "ALI" } }) &&
+      [readers.newId, readers.blankId, readers.arrayRecord, readers.none].every(
+        (r) => r === undefined,
+      ) &&
+      same(readers.ids, ["C1", "C2"]) &&
+      readers.idsOfList.length === 0,
+  );
+
+  // ----------------------------------------------------------------------------
+  // 2. Audit stamp and maker (record.auditData, one object in the core's names)
+  // ----------------------------------------------------------------------------
+  const withAudit = (auditData: unknown): CoreRecord => ({
+    recordId: "C1",
+    record: { name: "ALI", auditData },
+  });
+  const coreStamp = {
+    recordStatus: "",
+    currNumber: 2,
+    inputter: "MA0329900",
+    inputDateTime: "2026-12-22T14:38:27.913098882+06:00",
+    inputChannel: "postman",
+    authorizer: null,
+    verifiers: [],
+    branchCode: "JB9999",
+  };
+  const stamps = {
+    core: readAuditStamp(coreStamp),
+    none: readAuditStamp(null),
+    list: readAuditStamp([coreStamp]),
+    text: readAuditStamp("INAU"),
+    unknownStatus: readAuditStamp({ ...coreStamp, recordStatus: "AU" }),
+  };
+  const makers = {
+    inRecord: extractRecordInputter(withAudit({ inputter: " MA0329900 " })),
+    blank: extractRecordInputter(withAudit({ inputter: "  " })),
+    noAudit: extractRecordInputter({ recordId: "C1", record: {} }),
+    oldNames: extractRecordInputter(withAudit({ recInputter: "X" })),
+    besideRecord: extractRecordInputter(
+      readCoreRecord({ recordId: "C1", record: {}, auditData: { inputter: "X" } }),
+    ),
+    noRecord: extractRecordInputter(undefined),
+  };
+  recordTest(
+    "2. Audit Stamp and Maker: the auditData object in the core's names (null fields read as missing, unused fields dropped); none for null, a list, text or an unknown status; the maker is its inputter (trimmed), none when blank, missing, under an old name, beside the record or without a record",
+    "stamp: core / null / list / text / status AU · maker: in record / blank / no audit / recInputter / beside / none",
+    { stamps, makers },
+    same(stamps.core, {
+      recordStatus: "",
+      currNumber: 2,
+      inputter: "MA0329900",
+      inputDateTime: "2026-12-22T14:38:27.913098882+06:00",
+      branchCode: "JB9999",
+    }) &&
+      stamps.core?.authorizer === undefined &&
+      [stamps.none, stamps.list, stamps.text, stamps.unknownStatus].every(
+        (stamp) => stamp === undefined,
+      ) &&
+      makers.inRecord === "MA0329900" &&
+      [makers.blank, makers.noAudit, makers.oldNames, makers.besideRecord, makers.noRecord].every(
+        (maker) => maker === undefined,
+      ),
   );
 
   // ----------------------------------------------------------------------------
@@ -415,26 +475,27 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 7. Tabular Inquiry Row Parser
+  // 7. Inquiry rows (the records of a GET + Q reply)
   // ----------------------------------------------------------------------------
-  // The flattened GET + Q reply (`flattenCoreData`), as the proxy decodes it
   const rawInquiryWire = {
     records: [
-      { recordId: "TXN101", AMOUNT: 5000, STATUS: "POSTED" },
-      { recordId: "TXN102", id: "X", AMOUNT: 12000, STATUS: "PENDING" },
-      { recordId: 2003, id: "TXN103", accountNumber: "1001", STATUS: "NO KEY" },
+      { recordId: "TXN101", record: { AMOUNT: 5000, STATUS: "POSTED" } },
+      { recordId: "TXN102", record: { id: "X", AMOUNT: 12000, STATUS: "PENDING" } },
+      { recordId: 2003, record: { id: "TXN103", accountNumber: "1001", STATUS: "NO KEY" } },
     ],
   };
-  const parsedInquiry = parseInquiryRecords(rawInquiryWire);
+  const parsedInquiry = readCoreRecords(rawInquiryWire);
 
   recordTest(
-    "7. Inquiry Records Parser: recordId is the core's key as sent, or empty: never taken from a column such as id",
+    "7. Inquiry Rows: each row keyed by the core's recordId as sent, its columns in record; a row whose key isn't text is left out, never keyed from a column such as id",
     rawInquiryWire.records,
     parsedInquiry.map((r) => r.recordId),
-    JSON.stringify(parsedInquiry.map((r) => r.recordId)) ===
-      JSON.stringify(["TXN101", "TXN102", ""]) &&
-      parsedInquiry[2]?.accountNumber === "1001" &&
-      JSON.stringify(parseInquiryRecords(null)) === "[]",
+    same(
+      parsedInquiry.map((r) => r.recordId),
+      ["TXN101", "TXN102"],
+    ) &&
+      parsedInquiry[1]?.record.id === "X" &&
+      readCoreRecords(null).length === 0,
   );
 
   // ----------------------------------------------------------------------------
@@ -559,82 +620,41 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 9. REST Core Record Flattener (flattenCoreData: the `data` of every core reply)
+  // 9. No reshaping: the audit block stays inside record, its fields as the core sent them
   // ----------------------------------------------------------------------------
-  const flatOf = (auditData: unknown) =>
-    flattenCoreData({ recordId: "C1", record: { name: "ALI" }, auditData });
-  const flatCases = {
-    beside: flattenCoreData({
-      recordId: "C1",
-      record: { name: "ALI" },
-      auditData: { recStatus: "AU", recInputter: "U1", recAuthorizer: null, recAuthTime: "" },
-    }),
-    inside: flattenCoreData({
-      recordId: "C1",
-      record: { name: "ALI", auditData: { recStatus: "UA", recInputter: "U1" } },
-    }),
-    missing: flattenCoreData({ recordId: "C1", record: { name: "ALI" } }),
-    nullAudit: flatOf(null),
-    emptyAudit: flatOf({}),
-    nullFields: flatOf({ recStatus: null, recInputter: "" }),
-    list: flattenCoreData({
-      records: [
-        { recordId: "C1", record: { name: "ALI" }, auditData: { recStatus: "AU" } },
-        { recordId: "C2", record: { name: "RAHIM" }, auditData: null },
-      ],
-    }),
-    ids: flattenCoreData({ recordIds: ["C1", "C2"] }),
-    newId: flattenCoreData({ recordId: "N0001" }),
-    none: flattenCoreData(null),
-  };
-  const noAudit = { recordId: "C1", name: "ALI" };
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const audit = { recordStatus: "", inputter: "U1", authorizer: null, authDateTime: null };
+  const asSent = { recordId: "C1", record: { name: "ALI", auditData: audit } };
+  const kept = readCoreRecord(asSent);
   recordTest(
-    "9. Core Record Flattener: one record, audit beside or inside record, a list, record IDs; a missing, null or empty audit block and null or empty fields give no auditData; anything else unchanged",
-    Object.keys(flatCases),
-    flatCases,
-    same(flatCases.beside, {
-      recordId: "C1",
-      name: "ALI",
-      auditData: { recStatus: "AU", recInputter: "U1" },
-    }) &&
-      same(flatCases.inside, {
-        recordId: "C1",
-        name: "ALI",
-        auditData: { recStatus: "UA", recInputter: "U1" },
-      }) &&
-      [flatCases.missing, flatCases.nullAudit, flatCases.emptyAudit, flatCases.nullFields].every(
-        (flat) => same(flat, noAudit),
-      ) &&
-      same(flatCases.list, {
-        records: [
-          { recordId: "C1", name: "ALI", auditData: { recStatus: "AU" } },
-          { recordId: "C2", name: "RAHIM" },
-        ],
-      }) &&
-      same(flatCases.ids, { records: [{ recordId: "C1" }, { recordId: "C2" }] }) &&
-      same(flatCases.newId, { recordId: "N0001" }) &&
-      flatCases.none === null,
+    "9. No Reshaping: the record keeps its columns and its auditData column (null and empty fields included); nothing is moved or dropped",
+    asSent,
+    kept,
+    same(kept, asSent) && kept?.record.auditData === audit,
   );
 
   // ----------------------------------------------------------------------------
   // 10. Unauthorized copy (isPendingCopy: never cached, by the status the core sent)
   // ----------------------------------------------------------------------------
+  const pendingOf = (recordStatus: string) => isPendingCopy(withAudit({ recordStatus }));
   const pendingCases = {
-    UA: isPendingCopy(flatOf({ recStatus: "UA" })),
-    HLD: isPendingCopy(flatOf({ recStatus: "HLD" })),
-    AU: isPendingCopy(flatOf({ recStatus: "AU" })),
-    noAudit: isPendingCopy(flatOf(null)),
-    notARecord: isPendingCopy(null),
+    pending: ["INAU", "VERF", "IHLD", "HNAU"].map(pendingOf),
+    live: pendingOf(""),
+    reversed: pendingOf("REVE"),
+    noStatus: isPendingCopy(withAudit({ inputter: "U1" })),
+    noAudit: isPendingCopy(withAudit(null)),
+    unreadable: isPendingCopy(withAudit([{ recordStatus: "" }])),
+    notARecord: isPendingCopy(undefined),
   };
   recordTest(
-    "10. isPendingCopy: a UA or HLD copy is pending; AU, no audit and no record are not",
-    ["UA", "HLD", "AU", "no audit", "null"],
+    "10. isPendingCopy: the core's pending statuses (INAU, VERF, IHLD, HNAU) and an audit block that can't be read are pending; LIVE, REVE, no status, no audit and no record are not",
+    ["INAU", "VERF", "IHLD", "HNAU", "''", "REVE", "no status", "no audit", "a list", "no record"],
     pendingCases,
-    pendingCases.UA &&
-      pendingCases.HLD &&
-      !pendingCases.AU &&
+    pendingCases.pending.every(Boolean) &&
+      !pendingCases.live &&
+      !pendingCases.reversed &&
+      !pendingCases.noStatus &&
       !pendingCases.noAudit &&
+      pendingCases.unreadable &&
       !pendingCases.notARecord,
   );
 
@@ -642,7 +662,7 @@ async function runSuite() {
   // 11. Config records with no audit still parse (audit data is optional)
   // ----------------------------------------------------------------------------
   const unaudited = (record: Record<string, unknown>) =>
-    flattenCoreData({ recordId: "X1", record, auditData: null });
+    readCoreRecord({ recordId: "X1", record: { ...record, auditData: null } })?.record;
   const configCases = {
     form: formConfigRecordSchema.safeParse(
       unaudited({ title: "Customer", frmElements: { sections: [] } }),
@@ -660,8 +680,8 @@ async function runSuite() {
       .success,
   };
   recordTest(
-    "11. The Form, Model, Inquiry and Menu record schemas parse a flat record with no audit data",
-    "flattenCoreData({ recordId, record, auditData: null }) per config",
+    "11. The Form, Model, Inquiry and Menu record schemas parse a record whose auditData is null (read as none)",
+    "readCoreRecord({ recordId, record: { ..., auditData: null } }).record per config",
     configCases,
     Object.values(configCases).every(Boolean),
   );
@@ -669,14 +689,14 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   // 12. Branch directory (parseBranchDirectory: the switcher's list and the branch-switch check)
   // ----------------------------------------------------------------------------
-  const branchList = flattenCoreData({
+  const branchList = {
     records: [
       { recordId: " JB0001 ", record: { branchTitle: "IMAMGONJ CORPORATE  ", branchType: "BR" } },
       { recordId: "JB0002", record: { branchTitle: { en: "X" } } },
     ],
-  });
+  };
   const branches = parseBranchDirectory(branchList);
-  const noCode = parseBranchDirectory({ records: [{ branchTitle: "NO CODE" }] });
+  const noCode = parseBranchDirectory({ records: [{ record: { branchTitle: "NO CODE" } }] });
   recordTest(
     "12. Branch Directory: rows in order, text trimmed, a title or type that isn't text reads as empty (never the code), a row with no code dropped",
     branchList,

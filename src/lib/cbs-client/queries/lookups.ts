@@ -4,10 +4,11 @@ import { logger } from "@/lib/core-logger";
 import {
   type BranchDirectoryItem,
   parseBranchDirectory,
-  unwrapRecordsPayload,
+  readCoreRecords,
 } from "@/lib/data-parsers";
 import {
   type ControlCommand,
+  type CoreRecord,
   isReplyDone,
   type MenuAction,
   type MenuCatalogActionItem,
@@ -56,7 +57,7 @@ export const lookupQueries = {
   /** One page of the referenced model's rows (`GET` + `L`); a failed or empty list yields no options. */
   modelLookup: (controlName: CbsControlTable | string) => {
     const cleanModel = (controlName || "").trim().toUpperCase();
-    return queryOptions<unknown[]>({
+    return queryOptions<CoreRecord[]>({
       queryKey: ["cbs", "model-lookup", cleanModel] as const,
       enabled: Boolean(cleanModel),
       staleTime: 2 * 60 * 1000,
@@ -67,7 +68,7 @@ export const lookupQueries = {
         if (!isReplyDone(res)) {
           throw new Error(res.message || `Failed to load ${cleanModel} lookup`);
         }
-        return warnIfCutOff(unwrapRecordsPayload(res.data), cleanModel);
+        return warnIfCutOff(readCoreRecords(res.data), cleanModel);
       },
     });
   },
@@ -81,18 +82,13 @@ export const lookupQueries = {
         if (!isReplyDone(res)) {
           throw new Error(res.message || "Failed to load MENU catalog");
         }
-        if (!res.data) return [];
-
-        const rawList = warnIfCutOff(unwrapRecordsPayload(res.data), "MENU");
-        return (rawList as Record<string, unknown>[])
-          .filter((r) => Boolean(r.recordId || r.id))
-          .map((r) => ({
-            id: String(r.recordId || r.id),
-            label: String(r.label || r.recordId || r.id),
-            command: String(r.command || ""),
-            menuType: (r.menuType ? String(r.menuType) : "FORM") as MenuType,
-            menuAction: (r.menuAction ? String(r.menuAction) : "SCREEN") as MenuAction,
-          }));
+        return warnIfCutOff(readCoreRecords(res.data), "MENU").map(({ recordId, record }) => ({
+          id: recordId,
+          label: String(record.label || recordId),
+          command: String(record.command || ""),
+          menuType: (record.menuType ? String(record.menuType) : "FORM") as MenuType,
+          menuAction: (record.menuAction ? String(record.menuAction) : "SCREEN") as MenuAction,
+        }));
       },
     }),
 
@@ -105,37 +101,30 @@ export const lookupQueries = {
         if (!isReplyDone(res)) {
           return [];
         }
-        if (!res.data) return [];
+        return warnIfCutOff(readCoreRecords(res.data), "CONTROL").map(({ recordId, record }) => {
+          const id = recordId.trim().toUpperCase();
+          const command = String(record.command || id)
+            .trim()
+            .toUpperCase();
+          const rawAliases = Array.isArray(record.aliases) ? record.aliases : [];
+          const aliases = rawAliases.map((a) => String(a).trim().toUpperCase()).filter(Boolean);
 
-        const rawList = warnIfCutOff(unwrapRecordsPayload(res.data), "CONTROL");
-        return (rawList as Record<string, unknown>[])
-          .filter((r) => Boolean(r.command || r.controlName || r.recordId || r.id))
-          .map((r) => {
-            const canonicalCommand = String(r.controlName || r.command || r.recordId || r.id)
-              .trim()
-              .toUpperCase();
-            const recordId = String(r.recordId || r.id || "")
-              .trim()
-              .toUpperCase();
-            const rawAliases = Array.isArray(r.aliases) ? r.aliases : [];
-            const aliases = rawAliases.map((a) => String(a).trim().toUpperCase()).filter(Boolean);
+          if (id !== command && !aliases.includes(id)) {
+            aliases.push(id);
+          }
 
-            if (recordId && recordId !== canonicalCommand && !aliases.includes(recordId)) {
-              aliases.push(recordId);
-            }
-
-            return {
-              command: canonicalCommand,
-              title: String(r.title || r.description || canonicalCommand),
-              aliases,
-              controlAction: (r.controlAction
-                ? String(r.controlAction)
-                : "SCREEN") as ControlCommand["controlAction"],
-              controlType: (r.controlType
-                ? String(r.controlType)
-                : "FORM") as ControlCommand["controlType"],
-            };
-          });
+          return {
+            command,
+            title: String(record.title || command),
+            aliases,
+            controlAction: (record.controlAction
+              ? String(record.controlAction)
+              : "SCREEN") as ControlCommand["controlAction"],
+            controlType: (record.controlType
+              ? String(record.controlType)
+              : "FORM") as ControlCommand["controlType"],
+          };
+        });
       },
     }),
 };

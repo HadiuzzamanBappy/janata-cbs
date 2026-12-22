@@ -84,9 +84,9 @@ export function CbsScreenScaffold<TTab extends string = string>({
   // 1. ACCESS GATE (each button's right, state, open record, and Four-Eyes)
   // ===========================================================================
   const access = useCbsAccess({
-    recordInputter: auditContext?.recInputter,
+    recordInputter: auditContext?.inputter,
     recordOrigin,
-    recordStatus: auditContext?.recStatus,
+    recordStatus: auditContext?.recordStatus,
     openFunction,
     mode,
   });

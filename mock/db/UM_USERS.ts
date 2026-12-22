@@ -1,4 +1,4 @@
-import type { AuditData } from "@/lib/data-schemas";
+import type { AuditStamp } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 /**
@@ -41,7 +41,7 @@ export interface UmUsersRecord {
   empBankId?: string;
   mobileNumber?: string;
   email?: string;
-  auditData?: AuditData;
+  auditData?: AuditStamp;
 }
 
 /**
@@ -66,13 +66,13 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     mobileNumber: "01711000000",
     email: "bappy@janatabank.gov.bd",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSADMIN",
-      recInputTime: "2026-01-19 10:00:00",
-      recAuthorizer: "SYSADMIN",
-      recAuthTime: "2026-01-19 10:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-01-19T10:00:00+06:00",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-01-19T10:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   AD0284590: {
@@ -92,13 +92,13 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     mobileNumber: "01819000000",
     email: "sysadmin@janatabank.gov.bd",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   AH0028140: {
@@ -116,13 +116,13 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     empBankId: "002814",
     mobileNumber: "01313037872",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSUSER",
-      recInputTime: "2026-10-15 06:27:34",
-      recAuthorizer: "SYSUSER",
-      recAuthTime: "2026-10-15 06:27:55",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSUSER",
+      inputDateTime: "2026-10-15T06:27:34+06:00",
+      authorizer: "SYSUSER",
+      authDateTime: "2026-10-15T06:27:55+06:00",
+      branchCode: "JB9999",
     },
   },
   AH0035920: {
@@ -147,13 +147,13 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     mobileNumber: "01712349876",
     email: "sharmin.akter@janatabank.gov.bd",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSUSER",
-      recInputTime: "2026-10-16 08:30:10",
-      recAuthorizer: "SYSUSER",
-      recAuthTime: "2026-10-16 08:35:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSUSER",
+      inputDateTime: "2026-10-16T08:30:10+06:00",
+      authorizer: "SYSUSER",
+      authDateTime: "2026-10-16T08:35:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };
@@ -181,13 +181,11 @@ export const UM_USERS_INAU: Record<string, UmUsersRecord> = {
     mobileNumber: "01911998877",
     email: "kamal.hossain@janatabank.gov.bd",
     auditData: {
-      recStatus: "UA",
-      recCurrNumber: 1,
-      recInputter: "IA0245820",
-      recInputTime: "2026-10-20 11:15:00",
-      recAuthorizer: "",
-      recAuthTime: "",
-      recBranchCode: "JB9999",
+      recordStatus: "INAU",
+      currNumber: 1,
+      inputter: "IA0245820",
+      inputDateTime: "2026-10-20T11:15:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };

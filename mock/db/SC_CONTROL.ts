@@ -1,8 +1,8 @@
-import type { AuditData, ControlCommand } from "@/lib/data-schemas";
+import type { AuditStamp, ControlCommand } from "@/lib/data-schemas";
 import type { CbsVersionedTable } from "./types";
 
 export type RawControlRecord = ControlCommand & {
-  auditData: AuditData;
+  auditData: AuditStamp;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -20,13 +20,13 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     controlAction: "SCREEN",
     controlType: "FORM",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   BRANCH: {
@@ -36,13 +36,13 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     controlAction: "SCREEN",
     controlType: "FORM",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   CONTROL: {
@@ -52,13 +52,13 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     controlAction: "SCREEN",
     controlType: "FORM",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   CUSTOMER: {
@@ -68,13 +68,13 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     controlAction: "SCREEN",
     controlType: "FORM",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   "FUNDS.TRANSFER": {
@@ -84,13 +84,13 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     controlAction: "SCREEN",
     controlType: "FORM",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
   USER: {
@@ -100,13 +100,13 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     controlAction: "SCREEN",
     controlType: "FORM",
     auditData: {
-      recStatus: "AU",
-      recCurrNumber: 1,
-      recInputter: "SYSTEM",
-      recInputTime: "2026-01-01 00:00:00",
-      recAuthorizer: "SYSTEM",
-      recAuthTime: "2026-01-01 00:05:00",
-      recBranchCode: "JB9999",
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-01-01T00:00:00+06:00",
+      authorizer: "SYSTEM",
+      authDateTime: "2026-01-01T00:05:00+06:00",
+      branchCode: "JB9999",
     },
   },
 };

@@ -12,15 +12,17 @@ Every decision about what a user may do with a record comes from **one** evaluat
 
 ## 1. RIDASHL
 
-| Code | Label (`CBS_FUNCTION_DEFINITIONS` in `@/types`) | Allowed when                                       |
-| :--: | ----------------------------------------------- | -------------------------------------------------- |
-| `R`  | Reverse                                         | record is `AU`                                     |
-| `I`  | Insert / Update                                 | always (the form is read-only without it)          |
-| `D`  | Delete                                          | record is `UA`, `NEW` or has no status yet         |
-| `A`  | Authorize                                       | record is `UA` **and** the user isn't its inputter |
-| `S`  | See / View                                      | always                                             |
-| `H`  | Hold / Park                                     | record isn't `AU` (needs `H` **or** `I`)           |
-| `L`  | List / Directory                                | always                                             |
+| Code | Label (`CBS_FUNCTION_DEFINITIONS` in `@/types`) | Button enabled on (opened with: status)                            |
+| :--: | ----------------------------------------------- | ------------------------------------------------------------------ |
+| `R`  | Reverse                                         | `R`: `LIVE` (a reversal); `A`: `INAU` (a reject)                   |
+| `I`  | Input                                           | opens the record to edit (Amend); the form is read-only without it |
+| `D`  | Delete                                          | `D`: `INAU` or `LIVE`; `A`: `INAU`, by its maker                   |
+| `A`  | Authorize                                       | `A`: `INAU`, **and** the user isn't its inputter                   |
+| `S`  | See / View                                      | always                                                             |
+| `H`  | Hold                                            | any status but `LIVE`                                              |
+| `L`  | List                                            | always                                                             |
+
+The status is the core's `auditData.recordStatus`: `""` (`LIVE`), `INAU`, `IHLD`, `REVE`, `VERF` or `HNAU`, and a missing one is `LIVE`, as the core reads it. `NEW` and `DEL` are screen-only. `VERF` and `HNAU` are in no rule yet, so Delete, Authorize and Reverse stay disabled on them.
 
 `D`, `H`, `A` and `R` are never available in `IDLE` mode. The user's rights are `user.accessibility` (an array of codes) from the session.
 
@@ -30,17 +32,20 @@ Every decision about what a user may do with a record comes from **one** evaluat
 
 ```tsx
 import { useCbsAccess } from "@/hooks";
-import { CbsRecordFunction } from "@/types";
+import { CBS_RECORD_ACTION } from "@/lib/cbs-access";
+import { readAuditStamp } from "@/lib/data-parsers";
 
+const stamp = readAuditStamp(record?.auditData); // the core's audit object
 const access = useCbsAccess({
-  recordStatus: record?.auditData?.recStatus, // CbsRecordStatus.UA, AU, …
-  recordInputter: record?.auditData?.recInputter,
+  recordStatus: stamp?.recordStatus, // CbsRecordStatus.INAU, LIVE (""), …
+  recordInputter: stamp?.inputter,
+  openFunction, // the function the record was read with
   mode, // CbsScreenMode
 });
 
 <ActionBtn
-  enabled={access.canAuthorize}
-  reason={access.getDisableReason(CbsRecordFunction.AUTHORIZE) ?? undefined}
+  enabled={access.can(CBS_RECORD_ACTION.AUTHORIZE)}
+  reason={access.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) ?? undefined}
   defaultTooltip="Authorize Record (✓✓)"
   onClick={onAuthorize}
 >
@@ -48,10 +53,10 @@ const access = useCbsAccess({
 </ActionBtn>;
 ```
 
-- On a normal screen you don't call the hook yourself: `CbsScreenScaffold` evaluates access from its `auditContext` prop (`recStatus`, `recInputter`) and the current `mode`. Pass the record's `auditData` as `auditContext`.
+- On a normal screen you don't call the hook yourself: `CbsScreenScaffold` evaluates access from its `auditContext` prop (the record's audit stamp: `recordStatus`, `inputter`) and the current `mode`. Pass `readAuditStamp(record.auditData)` as `auditContext`.
 - The user comes from the session store automatically; pass `user` only in tests or server code.
 - Screen header buttons get their state from `resolveCbsActionBar()` in `@/lib/cbs-screen`, which already consumes `access`. Use it instead of re-deriving button states.
-- Use `access.isReadOnly` to lock the form and `access.isViewOnly` (modes `S`, `A`) for Commit / Validate / Hold. Never recompute either inline.
+- Use `access.isReadOnly` to lock the form and `access.can(...)` for each button. Never recompute either inline.
 
 ---
 
@@ -59,8 +64,8 @@ const access = useCbsAccess({
 
 > **The record's inputter can NEVER authorize that same record.**
 
-- `isRecordMaker(userId, recordInputter)` compares the two trimmed and case-insensitive, and a match forces `canAuthorize = false`.
-- Keep the Authorize button **visible but disabled**, with `getDisableReason(CbsRecordFunction.AUTHORIZE)` as its tooltip. The text is `FOUR_EYES_REASON`: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_ Hide the button only when the user lacks `A`.
+- `isRecordMaker(userId, recordInputter)` compares the two trimmed and case-insensitive, and a match disables Authorize and Reverse.
+- Keep the Authorize button **visible but disabled**, with `getDisableReason(CBS_RECORD_ACTION.AUTHORIZE)` as its tooltip. The text is `FOUR_EYES_REASON`: _"Four-Eyes Compliance: The Maker/Inputter cannot authorize their own transaction."_ Hide the button only when the user lacks `A`.
 - **Enforced in the UI and on the server.** Before every authorize (`isAuthorizeRequest`: `PUT` + `A`), `/api/proxy` reads the pending record (`GET` with `A`) and `verifyFourEyes` refuses with `FOURZ22` (HTTP 403) when the session user is its maker. It fails closed: a record it can't read is refused with the read's code (`FOURZ13` missing, an outage `FIVEZ3`), and one that names no maker with `FOURZ22`. Never remove or weaken either check.
 
 ---
@@ -68,8 +73,8 @@ const access = useCbsAccess({
 ## 4. Rules
 
 - Never compare user and inputter, or compute read-only state, outside `@/lib/cbs-access`.
-- Never use raw codes (`"A"`, `"UA"`): use `CbsRecordFunction` and `CbsRecordStatus` from `@/types`.
-- A new right or status rule belongs in `record-guard.ts`, with a case in `scripts/verify/verify-cbs-access.ts`.
+- Never use raw codes (`"A"`, `"INAU"`): use `CbsRecordFunction` and `CbsRecordStatus` from `@/types`.
+- A new right or status rule belongs in `RECORD_ACTIONS` (`record-actions.ts`), with a case in `scripts/verify/verify-cbs-access.ts`.
 
 ---
 

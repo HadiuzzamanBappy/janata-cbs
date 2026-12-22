@@ -5,7 +5,7 @@
       "servicePath": "default",
       "requestType": "GET",
       "recordFunction": "L",
-      "userId": "MA0329900",
+      "userId": "KN0281120",
       "branchCode": "JB9999",
       "authLevel": 1,
       "channel": "web-client",
@@ -29,6 +29,7 @@
     "data": {
       "recordIds": [
         "AH0028140",
+        "KN0281120",
         "MA0329900",
         "MA032991",
         "NU0173590",
@@ -37,6 +38,6 @@
         "ZZ0284590"
       ]
     },
-    "timestamp": "2026-12-10T09:50:09.124602065Z"
+    "timestamp": "2026-12-22T11:49:13.670440295Z"
   }
 ]

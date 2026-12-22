@@ -1,7 +1,7 @@
 [
   {
-    "username": "MA032990",
-    "password": "****"
+    "username": "KN028112",
+    "password": "*****"
   },
   {
     "status": "SUCCESS",
@@ -9,24 +9,27 @@
     "idempotencyKey": null,
     "message": "",
     "data": {
-      "userId": "MA0329900",
+      "userId": "KN0281120",
       "user": {
-        "userName": "MD. MARUF HOSSAIN",
-        "signOnName": "MA032990",
+        "userName": "MITHUN KUMER GHOSE",
+        "signOnName": "KN028112",
         "branchCode": "JB9999",
-        "txnDate": "2026-01-07",
-        "departmentCode": 1.0,
-        "startDateProfile": "2026-01-07",
-        "endDateProfile": "2028-11-14",
-        "startTime": "00:00",
-        "endTime": "23:59",
-        "timeOutMinutes": 10.0,
-        "maxAttempts": 5.0,
-        "roleId": "DEVELOPER",
-        "dateFormat": "",
-        "empBankId": "032990",
-        "mobileNumber": "",
-        "email": ""
+        "departmentCode": "9103",
+        "startDateProfile": "2026-12-14",
+        "endDateProfile": "2029-12-14",
+        "startTime": "00:00:00",
+        "endTime": "23:59:00",
+        "timeOutMinutes": 5.0,
+        "maxAttempts": 3.0,
+        "roleId": "DEPT.USER",
+        "orgUnitId": "OU00006",
+        "userPermission": [
+          {}
+        ],
+        "empBankId": "028112",
+        "mobileNumber": "01632182206",
+        "email": "dgmit@janatabank-bd.com",
+        "userMgt": "UM26347000AB"
       },
       "userActivity": {
         "roleId": "DEVELOPER",
@@ -40,8 +43,23 @@
         "isActive": true
       },
       "authenticated": true,
-      "jwtToken": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJNQTAzMjk5MDAiLCJ1c2VybmFtZSI6Ik1BMDMyOTkwIiwiaXNzIjoiZmlueGNvcmUifQ.masked"
+      "jwtToken": "eyJhbGciOiJIUzUxMiJ9.eyJqdGkiOiJmMzg0ZjliMC02MDExLTQ1YzgtODFhNy1jYTM5NmZlMDkyMjAiLCJzdWIiOiJLTjAyODExMjAiLCJ1c2VybmFtZSI6IktOMDI4MTEyIiwiaXNzIjoiZmlueGNvcmUiLCJpYXQiOjE3OTc5Mzk5NDcsImV4cCI6MTc5ODAyNjM0N30.SCHUCnbjUx1Em538zpK2C9iPaXNydz80G2ZThvKjBA8_o1Yu0AnibswH2--kUGisPcgiz-aR5nHVAe4lZElEKQ"
     },
-    "timestamp": "Mon, 07 Dec 2026 10:44:56 GMT+06:00"
+    "timestamp": "2026-12-22T11:45:47.352047238Z"
+  },
+  {
+    "status": "FAILED",
+    "statusCode": 401,
+    "idempotencyKey": null,
+    "message": "Username or Password doesn't match!",
+    "data": null,
+    "errors": [
+      {
+        "code": "FOURZ1",
+        "field": null,
+        "message": "com.jb.finx.exception.AuthenticationException: Username or Password doesn't match!\n\tat com.jb.finx.auth.LoginService.login(LoginService.java:111)\n\tat com.jb.finx.servlet.LoginServlet.doPost(LoginServlet.java:101)\n\tat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:653)\n\tat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:723)\n\tat org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:130)\n\tat com.jb.finx.security.FinXAuthenticationFilter.doFilter(FinXAuthenticationFilter.java:115)\n\tat com.jb.finx.security.FinXAuthenticationFilter$Proxy$_$$_WeldClientProxy.doFilter(Unknown Source)\n\tat org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:109)\n\tat org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167)\n\tat org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:79)\n\tat org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483)\n\tat org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116)\n\tat org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)\n\tat org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)\n\tat org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:343)\n\tat org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:396)\n\tat org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)\n\tat org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903)\n\tat org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1780)\n\tat org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)\n\tat org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:948)\n\tat org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:482)\n\tat org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:57)\n\tat java.base/java.lang.Thread.run(Thread.java:1583)\n"
+      }
+    ],
+    "timestamp": "2026-12-22T11:46:37.289691718Z"
   }
 ]

@@ -5,11 +5,11 @@
       "servicePath": "default",
       "requestType": "GET",
       "recordFunction": "L",
-      "userId": "MA0329900",
-      "branchCode": "JB9999",
+      "userId": "KN0281120",
+      "branchCode": "001",
       "authLevel": 1,
-      "channel": "web-client",
-      "dateTime": "2026-12-10T06:52:40.053082181Z",
+      "channel": "URM-CLIENT",
+      "dateTime": "2026-11-12T13:25:00+06:00",
       "ip": "192.168.169.61"
     },
     "data": {
@@ -75,6 +75,30 @@
             "mobileNumber": null,
             "email": null,
             "userMgt": null
+          }
+        },
+        {
+          "recordId": "KN0281120",
+          "record": {
+            "userName": "MITHUN KUMER GHOSE",
+            "signOnName": "KN028112",
+            "branchCode": "JB9999",
+            "departmentCode": "9103",
+            "startDateProfile": "2026-12-14",
+            "endDateProfile": "2029-12-14",
+            "startTime": "00:00:00",
+            "endTime": "23:59:00",
+            "timeOutMinutes": 5.0,
+            "maxAttempts": 3.0,
+            "roleId": "DEPT.USER",
+            "orgUnitId": "OU00006",
+            "userPermission": [
+              {}
+            ],
+            "empBankId": "028112",
+            "mobileNumber": "01632182206",
+            "email": "dgmit@janatabank-bd.com",
+            "userMgt": "UM26347000AB"
           }
         },
         {
@@ -356,6 +380,6 @@
         }
       ]
     },
-    "timestamp": "2026-12-10T06:49:33.334979212Z"
+    "timestamp": "2026-12-22T11:48:18.613685849Z"
   }
 ]

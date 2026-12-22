@@ -101,5 +101,37 @@
             }
         },
         "timestamp": "2026-12-10T06:58:34.267463300Z"
+    },
+    {
+        "context": {
+            "controlName": "MODEL.DEFINITION",
+            "servicePath": "default",
+            "requestType": "GET",
+            "recordFunction": "I",
+            "userId": "KN0281120",
+            "branchCode": "JB9999",
+            "authLevel": 1,
+            "channel": "web-client",
+            "dateTime": "2026-12-10T06:52:40.053082181Z",
+            "ip": "192.168.169.61"
+        },
+        "data": {
+            "recordId": "MODEL.TEST"
+        }
+    },
+    {
+        "status": "FAILED",
+        "statusCode": 207,
+        "idempotencyKey": null,
+        "message": "New ID Provided MODEL.TEST",
+        "data": null,
+        "errors": [
+            {
+                "code": "TWOZ7",
+                "field": null,
+                "message": "com.jb.finx.exception.TransactionServiceException: Transaction service execution failed for TransactionOperation[requestType=GET, recordFunction=INSERT]\n\tat com.jb.finx.engine.ServiceDelegator.execute(ServiceDelegator.java:105)\n\tat com.jb.finx.engine.ServiceDelegator$Proxy$_$$_WeldClientProxy.execute(Unknown Source)\n\tat com.jb.finx.servlet.TransactionServlet.doPost(TransactionServlet.java:91)\n\tat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:653)\n\tat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:723)\n\tat org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:130)\n\tat com.jb.finx.security.FinXAuthenticationFilter.doFilter(FinXAuthenticationFilter.java:286)\n\tat com.jb.finx.security.FinXAuthenticationFilter$Proxy$_$$_WeldClientProxy.doFilter(Unknown Source)\n\tat org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:109)\n\tat org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167)\n\tat org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:79)\n\tat org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483)\n\tat org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116)\n\tat org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)\n\tat org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)\n\tat org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:343)\n\tat org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:396)\n\tat org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)\n\tat org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903)\n\tat org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1780)\n\tat org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)\n\tat org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:948)\n\tat org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:482)\n\tat org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:57)\n\tat java.base/java.lang.Thread.run(Thread.java:1583)\nCaused by: com.jb.finx.exception.RecordNotFoundException: New ID Provided MODEL.TEST\n\tat com.jb.finx.handler.GetTransactionHandler.executeGetInsert(GetTransactionHandler.java:413)\n\tat com.jb.finx.handler.GetTransactionHandler.execute(GetTransactionHandler.java:186)\n\tat com.jb.finx.handler.GetTransactionHandler$Proxy$_$$_WeldClientProxy.execute(Unknown Source)\n\tat com.jb.finx.engine.ServiceDelegator.execute(ServiceDelegator.java:97)\n\t... 24 more\n"
+            }
+        ],
+        "timestamp": "2026-12-22T11:49:42.235695916Z"
     }
 ]

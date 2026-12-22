@@ -24,9 +24,7 @@ const coreLogger = logger.withContext("CORE");
  */
 export async function dispatch(request: CoreRequest, token: string): Promise<CoreReply> {
   const { context } = request;
-  const service = isStaticMode()
-    ? resolveService(DEFAULT_SERVICE)
-    : resolveService(context.servicePath);
+  const service = resolveService(isStaticMode() ? DEFAULT_SERVICE : context.servicePath);
   const label = `${context.requestType} ${context.recordFunction} ${context.controlName}`;
   if (!service) {
     const name = serviceNameOf(context.servicePath);

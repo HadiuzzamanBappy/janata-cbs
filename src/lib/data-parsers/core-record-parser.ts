@@ -2,8 +2,11 @@ import {
   type AuditStamp,
   auditDataSchema,
   type CoreRecord,
+  type CoreReply,
   coreRecordIdsDataSchema,
   coreRecordSchema,
+  coreRecordsDataSchema,
+  isReplyDone,
   recordStatusOf,
 } from "@/lib/data-schemas";
 import { PENDING_RECORD_STATUSES } from "@/types";
@@ -11,11 +14,6 @@ import { PENDING_RECORD_STATUSES } from "@/types";
 /* -------------------------------------------------------------------------- */
 /* Readers of the core's `data`, as it came                                   */
 /* -------------------------------------------------------------------------- */
-
-type FieldMap = Record<string, unknown>;
-
-const asFieldMap = (v: unknown): FieldMap | undefined =>
-  v && typeof v === "object" && !Array.isArray(v) ? (v as FieldMap) : undefined;
 
 /**
  * The record of a one-record reply (`GET` + an open function, or a write): `{ recordId, record }`,
@@ -28,16 +26,21 @@ export function readCoreRecord(data: unknown): CoreRecord | undefined {
 }
 
 /**
+ * The record of a done reply (`isReplyDone`, as `readCoreRecord` reads its `data`); `undefined` for
+ * a refusal, so a failed reply never reads as a record.
+ */
+export function readReplyRecord(reply: CoreReply): CoreRecord | undefined {
+  return isReplyDone(reply) ? readCoreRecord(reply.data) : undefined;
+}
+
+/**
  * The records of a list (`GET` + `L`, `RECORDS`) or search (`GET` + `Q`) reply, `{ records: [...] }`,
  * each `{ recordId, record }`; a row that isn't one is left out, and any other `data` reads `[]`.
  */
 export function readCoreRecords(data: unknown): CoreRecord[] {
-  const rows = asFieldMap(data)?.records;
-  if (!Array.isArray(rows)) return [];
-  return rows.flatMap((row) => {
-    const parsed = coreRecordSchema.safeParse(row);
-    return parsed.success ? [parsed.data] : [];
-  });
+  const parsed = coreRecordsDataSchema.safeParse(data);
+  if (!parsed.success) return [];
+  return parsed.data.records.flatMap((row) => readCoreRecord(row) ?? []);
 }
 
 /** The IDs of a `GET` + `L` (`IDS`) reply, `{ recordIds: [...] }`; `[]` for any other `data`. */

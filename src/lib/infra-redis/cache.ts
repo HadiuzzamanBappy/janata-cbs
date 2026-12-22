@@ -1,12 +1,11 @@
 import "server-only";
 
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
-import { isPendingCopy, readCoreRecord } from "@/lib/data-parsers";
+import { isPendingCopy, readReplyRecord } from "@/lib/data-parsers";
 import {
   type CoreReply,
   type CoreRequest,
   DEFAULT_SERVICE,
-  isReplyDone,
   requestRecordId,
 } from "@/lib/data-schemas";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
@@ -107,8 +106,7 @@ export async function autoInvalidateOnMutation(target: CoreRequest): Promise<num
  * app, so this rule holds whatever copy the core returns.
  */
 export function isCacheableReply(reply: CoreReply): boolean {
-  if (!isReplyDone(reply)) return false;
-  const record = readCoreRecord(reply.data);
+  const record = readReplyRecord(reply);
   return record !== undefined && !isPendingCopy(record);
 }
 

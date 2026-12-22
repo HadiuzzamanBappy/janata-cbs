@@ -9,8 +9,9 @@ import { CbsListMode, CbsRecordFunction, isAllowedPair, isCbsMutationRequest } f
 import { authLevelSchema, SERVICE_NAME_PATTERN } from "./common-schema";
 import { inquiryRunDataSchema } from "./inquiry-config-schema";
 
-/** A record ID as the core reads it: trimmed and upper-cased here, the one place that does it. */
-const recordIdSchema = z.string().trim().toUpperCase();
+/** A code or ID as the core reads it: trimmed and upper-cased here, the one place that does it. */
+const upperCodeSchema = z.string().trim().toUpperCase();
+const recordIdSchema = upperCodeSchema;
 const requiredRecordIdSchema = recordIdSchema.min(1, "recordId is required");
 const pageNumberSchema = z.number().int().positive();
 
@@ -59,15 +60,15 @@ const CORE_DATA_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
  */
 const cbsWireContextSchema = z.strictObject({
   /** Missing only on an inquiry search (`GET` + `Q`): the proxy takes the saved inquiry's table. */
-  controlName: z.string().trim().toUpperCase().optional(),
+  controlName: upperCodeSchema.optional(),
   /** Missing means the core (`DEFAULT_SERVICE`). */
   servicePath: z
     .string()
     .trim()
     .regex(SERVICE_NAME_PATTERN, "Service path must be a service name")
     .optional(),
-  requestType: z.string().trim().toUpperCase(),
-  recordFunction: z.string().trim().toUpperCase(),
+  requestType: upperCodeSchema,
+  recordFunction: upperCodeSchema,
   authLevel: authLevelSchema.optional(),
   /** Writes only (`PUT`, `DEL`, `REV`), where it is required */
   idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),

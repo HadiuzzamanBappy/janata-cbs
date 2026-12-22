@@ -1,7 +1,7 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
-import { readCoreRecord, toBranchItem } from "@/lib/data-parsers";
-import { type CoreReply, isReplyDone, updateBranchSessionSchema } from "@/lib/data-schemas";
+import { readReplyRecord, toBranchItem } from "@/lib/data-parsers";
+import { type CoreReply, updateBranchSessionSchema } from "@/lib/data-schemas";
 import { dispatch } from "@/lib/infra-core";
 import {
   getFromSession,
@@ -56,7 +56,7 @@ async function resolveBranchName(
     clientIp,
   );
   const res = await dispatch(request, session.token);
-  const branch = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+  const branch = readReplyRecord(res);
   return branch ? toBranchItem(branch).name : null;
 }
 

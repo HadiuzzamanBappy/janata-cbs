@@ -7,8 +7,8 @@ import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { reopenFunction } from "@/lib/cbs-record";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
-import { readCoreRecord } from "@/lib/data-parsers";
-import { type FormConfigRecord, isRecordMissing, isReplyDone } from "@/lib/data-schemas";
+import { readReplyRecord } from "@/lib/data-parsers";
+import { type FormConfigRecord, isRecordMissing } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -72,7 +72,7 @@ export function useFormActions({
           cbs.model(modelCode).get(recordId, { recordFunction }),
           { silent: true },
         );
-        const found = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+        const found = readReplyRecord(res);
         if (found) {
           hydrate(normalizeRecordDates(schema, found.record));
           if (recordId !== searchRecordId) setSearchRecordId(recordId);

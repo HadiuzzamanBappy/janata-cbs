@@ -5,16 +5,14 @@ import type { CoreWireReply } from "@/lib/data-schemas";
 import { CbsRecordFunction, CbsRecordStatus, CoreStatus } from "@/types";
 import { type ResolvedTable, toCoreRecord } from "../database-router";
 import { coreFail, coreSuccess, DONE_MESSAGE } from "../response-factory";
-import { type MockTransaction, recordIdOf } from "../transaction";
+import { isObject, type MockTransaction, recordIdOf } from "../transaction";
 import { isReply, recordExists, recordIdRequired, recordNotFound, tableOf } from "./query-handlers";
 
 type StoredRecord = Record<string, unknown>;
 
 /** A stored record's `auditData` stamp, one object as the core keeps it; `{}` when none. */
-const stampOf = (stored?: StoredRecord): StoredRecord => {
-  const stamp = stored?.auditData;
-  return stamp && typeof stamp === "object" && !Array.isArray(stamp) ? (stamp as StoredRecord) : {};
-};
+const stampOf = (stored?: StoredRecord): StoredRecord =>
+  isObject(stored?.auditData) ? stored.auditData : {};
 
 /** The record with `stamp` as its `auditData`. */
 const stamped = (stored: StoredRecord, stamp: StoredRecord): StoredRecord => ({

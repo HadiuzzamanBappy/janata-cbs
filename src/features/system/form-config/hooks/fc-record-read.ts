@@ -6,7 +6,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
-import { type ParsedFormConfig, parseFormConfig, readCoreRecord } from "@/lib/data-parsers";
+import { type ParsedFormConfig, parseFormConfig, readReplyRecord } from "@/lib/data-parsers";
 import { isRecordMissing, isReplyDone, type ModelConfigRecord } from "@/lib/data-schemas";
 import { CbsControlTable, type CbsOpenFunction } from "@/types";
 
@@ -46,7 +46,7 @@ export async function readFormRecords(
     const res = await cbs.send<unknown>(cbs.formConfig.get(formId, { recordFunction }), {
       silent: true,
     });
-    const stored = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+    const stored = readReplyRecord(res);
     if (stored) {
       layout = stored.record;
       raw = res.data;

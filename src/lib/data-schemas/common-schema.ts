@@ -194,3 +194,8 @@ export function recordStatusOf(stamp: AuditStamp | undefined): CbsRecordStatus {
 export const coreRecordIdsDataSchema = z.object({
   recordIds: z.array(z.string()),
 });
+
+/** The `data` of a list (`RECORDS`) or search reply: `{ records: [...] }`, each row read on its own. */
+export const coreRecordsDataSchema = z.object({
+  records: z.array(z.unknown()),
+});

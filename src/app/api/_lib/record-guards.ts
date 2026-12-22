@@ -4,7 +4,12 @@ import {
   isRecordMaker,
   isReverseRequest,
 } from "@/lib/cbs-access";
-import { extractRecordInputter, parseModelConfigRecord, readCoreRecord } from "@/lib/data-parsers";
+import {
+  extractRecordInputter,
+  parseModelConfigRecord,
+  readCoreRecord,
+  readReplyRecord,
+} from "@/lib/data-parsers";
 import {
   type CoreReply,
   type CoreRequest,
@@ -74,7 +79,7 @@ export async function verifyFourEyes(
   const res = await load(
     readOf(request, isReverse ? CbsRecordFunction.REVERSE : CbsRecordFunction.AUTHORIZE),
   );
-  const stored = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+  const stored = readReplyRecord(res);
   if (!stored) {
     return {
       status: failedReadStatus(res),

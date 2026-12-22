@@ -13,7 +13,7 @@ It is server-only (`import "server-only"`). The browser never imports it: client
 Like the core, it reads every request strictly and refuses with a code:
 
 - **Token** (every path but the login): none is `FOURZ6`; one the login didn't issue (`mock-token-<userId>`) is `FOURZ4`, so the proxy ends the session.
-- **Body**: no `context` and `data` objects is `FOURZ16`; an empty `controlName`, `requestType`, `recordFunction`, `userId` or `branchCode`, or a non-numeric `authLevel`, is `FOURZ18`, naming each. Fields are read as sent, never trimmed or upper-cased: the proxy's wire schema has already done that to control names and record IDs.
+- **Body**: no `context` and `data` objects is `FOURZ16`; an empty `controlName`, `requestType`, `recordFunction`, `userId` or `branchCode`, or a non-numeric `authLevel`, is `FOURZ18`, naming each. Fields are trimmed but never upper-cased: the proxy's wire schema has already upper-cased control names and record IDs.
 - **Refusals** look like the core's: `FAILED`, `data: null`, one error `{ code, field: null, message }` whose message is an exception text, as the core's stack traces are. Offline, `dispatch()` sends every service (any `servicePath`) to the mock.
 
 | Path           | Handler        | File               | Answers                                                                                                                          |

@@ -34,7 +34,7 @@ const MANDATORY_CONTEXT = [
 ] as const;
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 /**

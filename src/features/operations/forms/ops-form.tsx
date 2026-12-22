@@ -67,8 +67,9 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     validate,
   });
 
-  // The record's audit stamp as the core sent it; its status is the core's, or NEW for a new record
-  const audit = readAuditStamp(values.auditData);
+  // The record's audit stamp as the core sent it; its status is the core's, or NEW for a new record.
+  // Parsed once per loaded record: typing changes `values`, never its `auditData`.
+  const audit = React.useMemo(() => readAuditStamp(values.auditData), [values.auditData]);
 
   // 4. Record actions (Commit, Hold, Delete, Authorize, Reverse), each followed by a re-read
   const mutations = useFormMutations({

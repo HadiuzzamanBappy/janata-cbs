@@ -1,11 +1,10 @@
 import { composeInquiryQuery, inquiryPageSize } from "@/lib/cbs-inquiry-spec";
-import { parseInquiryConfig, readCoreRecord } from "@/lib/data-parsers";
+import { parseInquiryConfig, readReplyRecord } from "@/lib/data-parsers";
 import {
   type CoreReply,
   type CoreRequest,
   DEFAULT_SERVICE,
   inquiryRunDataSchema,
-  isReplyDone,
   SERVICE_NAME_PATTERN,
 } from "@/lib/data-schemas";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, CoreStatus } from "@/types";
@@ -53,7 +52,7 @@ export async function resolveInquiryRequest(
     },
     data: { recordId: inquiryId },
   });
-  const stored = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
+  const stored = readReplyRecord(res);
   if (!stored) {
     return refuse(failedReadStatus(res), res.message || `Inquiry "${inquiryId}" not found`);
   }

@@ -44,7 +44,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
       setLoading(true);
 
       try {
-        const payload = cbs.model(cleanControl).searchIds({ idQuery: query?.trim() });
+        const payload = cbs.model(cleanControl).searchIds({ idQuery: query });
         const res = await cbs.send<unknown>(payload, { silent: true });
         const mapped: RecordLookupItem[] = isReplyDone(res)
           ? readCoreRecordIds(res.data)
@@ -73,12 +73,12 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
    */
   const fetchNewRecordId = React.useCallback(
     async (candidateId?: string): Promise<string> => {
-      const cleanCandidate = (candidateId || "").trim().toUpperCase();
       if (!cleanControl) return "";
 
       setGeneratingId(true);
       try {
-        const payload = cbs.model(cleanControl).getNewId({ recordId: cleanCandidate || undefined });
+        // The wire schema trims and upper-cases the candidate; a blank one asks for the next free ID
+        const payload = cbs.model(cleanControl).getNewId({ recordId: candidateId });
         const res = await cbs.send<{ recordId?: string }>(payload);
         return isReplyDone(res) ? String(res.data?.recordId ?? "").trim() : "";
       } catch (err: unknown) {

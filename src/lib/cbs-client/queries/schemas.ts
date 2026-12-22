@@ -6,6 +6,7 @@ import {
   parseMNU,
   parseModelConfigRecord,
   readCoreRecord,
+  readReplyRecord,
 } from "@/lib/data-parsers";
 import {
   type FormConfigRecord,
@@ -153,7 +154,7 @@ export const schemaQueries = {
         if (isRecordMissing(res)) {
           throw new Error(`No form "${formId}" in CONFIG.FORM. Create it in Form Design (FC).`);
         }
-        const layout = isReplyDone(res) ? readCoreRecord(res.data)?.record : undefined;
+        const layout = readReplyRecord(res)?.record;
         if (!layout) {
           throw new Error(res.message || `Failed to load form "${formId}" from CONFIG.FORM`);
         }

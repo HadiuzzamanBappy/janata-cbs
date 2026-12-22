@@ -79,7 +79,7 @@ janata-cbs/
     │       ├── session/route.ts               # Active session & branch context resolver
     │       ├── change-password/route.ts       # Authenticated password update endpoint
     │       ├── cache/route.ts                 # Token-guarded cache invalidation (DELETE)
-    │       └── _lib/                          # Shared route helpers (buildCoreEnvelope, response helpers)
+    │       └── _lib/                          # Shared route helpers (buildCoreRequest, record guards, response helpers)
     │
     ├── components/                            # Reusable UI Primitives & CBS Scaffolding
     │   ├── cbs-command/                       # Global Command Gateway Bar (Ctrl+K, grammar parser, navigation modal)

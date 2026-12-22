@@ -62,40 +62,40 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
 }
 
 /**
- * Creates standard CBS Wire Payloads for any model.
+ * The requests for one table, each the core's `{ context, data }` minus what the proxy adds from
+ * the session (user, branch, channel, time, address). `cbsWirePayloadSchema` trims and upper-cases
+ * the IDs once, so nothing here does.
  */
 export function createModelPayloads<TData = Record<string, unknown>>(
   controlName: CbsControlTable | string,
   defaultOptions?: ModelOptions,
 ): CbsModelPayloadFactory<TData> {
-  const control = (controlName || "").trim().toUpperCase();
   const servicePath = defaultOptions?.servicePath?.trim() || undefined;
 
   const toPayload = (
     requestType: string,
     recordFunction: CbsRecordFunction,
-    recordId = "",
-    data?: Record<string, unknown>,
+    data: Record<string, unknown>,
     opts?: ModelOptions,
   ): CbsWirePayload => ({
-    servicePath: opts?.servicePath?.trim() || servicePath,
-    requestType,
-    controlName: control,
-    recordFunction,
-    recordId: recordId ? recordId.trim().toUpperCase() : "",
-    idempotencyKey: opts?.idempotencyKey,
+    context: {
+      controlName,
+      servicePath: opts?.servicePath?.trim() || servicePath,
+      requestType,
+      recordFunction,
+      idempotencyKey: opts?.idempotencyKey,
+    },
     data,
   });
 
-  const listOf = (listMode: CbsListMode, idQuery: string, opts?: ListOptions): CbsWirePayload =>
+  const listOf = (listMode: CbsListMode, opts?: ListOptions): CbsWirePayload =>
     toPayload(
       CbsRequestType.GET,
       CbsRecordFunction.LIST,
-      "",
       {
         queryData: {
           listMode,
-          idQuery: idQuery.trim().toUpperCase(),
+          idQuery: opts?.idQuery ?? "",
           perPage: opts?.perPage ?? clientConfig.lookupPageSize,
           curPage: opts?.curPage ?? 1,
         },
@@ -103,50 +103,57 @@ export function createModelPayloads<TData = Record<string, unknown>>(
       opts,
     );
 
-  const record = (data: TData) => data as Record<string, unknown>;
+  /** A save or hold: the whole record under its ID */
+  const saved = (recordId: string, data: TData) => ({
+    recordId,
+    record: data as Record<string, unknown>,
+  });
 
   return {
-    controlName: control,
+    controlName,
     servicePath,
 
     get: (id, opts) =>
       toPayload(
         CbsRequestType.GET,
         opts?.recordFunction ?? CbsRecordFunction.SEE,
-        id,
-        undefined,
+        { recordId: id },
         opts,
       ),
 
-    list: (opts) => listOf(CbsListMode.RECORDS, opts?.idQuery ?? "", opts),
+    list: (opts) => listOf(CbsListMode.RECORDS, opts),
 
-    searchIds: (opts) => listOf(CbsListMode.IDS, opts?.idQuery ?? "", opts),
+    searchIds: (opts) => listOf(CbsListMode.IDS, opts),
 
     getNewId: (opts) =>
-      toPayload(CbsRequestType.GET, CbsRecordFunction.NEW_ID, opts?.recordId, undefined, opts),
+      toPayload(
+        CbsRequestType.GET,
+        CbsRecordFunction.NEW_ID,
+        { recordId: opts?.recordId ?? "" },
+        opts,
+      ),
 
     insert: (data, opts) =>
       toPayload(
         CbsRequestType.PUT,
         CbsRecordFunction.INSERT_ONLY,
-        opts.recordId,
-        record(data),
+        saved(opts.recordId, data),
         opts,
       ),
 
     update: (data, opts) =>
-      toPayload(CbsRequestType.PUT, CbsRecordFunction.UPDATE, opts.recordId, record(data), opts),
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.UPDATE, saved(opts.recordId, data), opts),
 
     hold: (id, data, opts) =>
-      toPayload(CbsRequestType.PUT, CbsRecordFunction.HOLD, id, record(data), opts),
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.HOLD, saved(id, data), opts),
 
     authorize: (id, opts) =>
-      toPayload(CbsRequestType.PUT, CbsRecordFunction.AUTHORIZE, id, undefined, opts),
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.AUTHORIZE, { recordId: id }, opts),
 
     delete: (id, opts) =>
-      toPayload(CbsRequestType.DEL, CbsRecordFunction.DELETE, id, undefined, opts),
+      toPayload(CbsRequestType.DEL, CbsRecordFunction.DELETE, { recordId: id }, opts),
 
     reverse: (id, opts) =>
-      toPayload(CbsRequestType.REV, CbsRecordFunction.REVERSE, id, undefined, opts),
+      toPayload(CbsRequestType.REV, CbsRecordFunction.REVERSE, { recordId: id }, opts),
   };
 }

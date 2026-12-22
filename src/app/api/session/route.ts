@@ -10,7 +10,7 @@ import {
   updateBranchCodeAndName,
 } from "@/lib/infra-redis";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, CoreStatus } from "@/types";
-import { buildCoreEnvelope } from "../_lib/envelope";
+import { buildCoreRequest } from "../_lib/core-request";
 import { getClientIp, parseJsonBody, sendDone, sendFailed } from "../_lib/response";
 
 export const runtime = "nodejs";
@@ -43,17 +43,19 @@ async function resolveBranchName(
   branchCode: string,
   clientIp: string,
 ): Promise<string | null> {
-  const envelope = buildCoreEnvelope(
+  const request = buildCoreRequest(
     session,
     {
-      requestType: CbsRequestType.GET,
-      controlName: CbsControlTable.BRANCH,
-      recordFunction: CbsRecordFunction.SEE,
-      recordId: branchCode,
+      context: {
+        requestType: CbsRequestType.GET,
+        controlName: CbsControlTable.BRANCH,
+        recordFunction: CbsRecordFunction.SEE,
+      },
+      data: { recordId: branchCode },
     },
     clientIp,
   );
-  const res = await dispatch(envelope, session.token);
+  const res = await dispatch(request, session.token);
   const branch = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
   return branch ? toBranchItem(branch).name : null;
 }

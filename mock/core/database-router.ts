@@ -24,10 +24,11 @@ export interface ResolvedTable {
 
 /**
  * Resolves a control name (`ACCOUNT`), model key or physical name (`AC_ACCOUNT`) to its mock
- * table. A `$UNA` / `$NAU` suffix names the same table (the caller reads its `INAU` bucket).
+ * table, as named (the BFF sends it upper-cased). A `$UNA` suffix names the same table (the
+ * caller reads its `INAU` bucket).
  */
 export function resolveTable(controlName: string): ResolvedTable | null {
-  const clean = controlName.trim().toUpperCase().split("$")[0] ?? "";
+  const clean = controlName.split("$")[0] ?? "";
   if (!clean) return null;
   const table = getVersionedTable<StoredRecord>(clean);
   if (!table?.LIVE) return null;

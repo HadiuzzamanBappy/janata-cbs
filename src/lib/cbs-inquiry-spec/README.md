@@ -9,7 +9,7 @@ Rendering lives one layer up in [`@/components/cbs-inquiry-engine`](../../compon
 ## Where it sits in an inquiry
 
 ```text
-browser                                         /api/proxy (resolveInquiryEnvelope)                 core
+browser                                         /api/proxy (resolveInquiryRequest)                  core
 INQSelectField[] ─► buildDefaultCriteria()
 operator input ──► serializeCriteriaToWire() ─► GET + Q { recordId: <inquiry ID>, queryString } ─►
                                                  loads the saved inquiry (GET INQUIRY, spec cache)
@@ -50,4 +50,4 @@ INQCmd[] + row ──► resolveRowActions() / primaryRowCommand() ─► cbsCom
 pnpm verify:inquiry
 ```
 
-The suite lives in `scripts/verify/verify-cbs-inquiry-spec.ts`. The proxy's resolution (`resolveInquiryEnvelope`) is covered in `verify:core`, the wire and save schemas in `verify:schemas`, and the mock's filtering in `verify:mock`. Add a case when you change any of these rules.
+The suite lives in `scripts/verify/verify-cbs-inquiry-spec.ts`. The proxy's resolution (`resolveInquiryRequest`) is covered in `verify:core`, the wire and save schemas in `verify:schemas`, and the mock's filtering in `verify:mock`. Add a case when you change any of these rules.

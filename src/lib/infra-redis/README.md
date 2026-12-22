@@ -41,12 +41,12 @@ A cacheable read is still stored only when `isCacheableReply(reply)`: a success 
 
 ## 🔁 Invalidation
 
-After every request that succeeds, `/api/proxy` calls `autoInvalidateOnMutation(envelope)`. It does nothing unless **both** of these are true:
+After every request that succeeds, `/api/proxy` calls `autoInvalidateOnMutation(request)`. It does nothing unless **both** of these are true:
 
 1. the control is one of the cached configs above, and
 2. the request is a mutation (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`). A `GET` is never a mutation, so a new-ID read (`GET` + `ID`) is ignored.
 
-It then clears the record ID and, for a model, its `TABLENAME` too (the two can differ: model `USER.MGT` has `USER_MGT`): `invalidateCache(id)` deletes the form, model, inquiry and menu keys that start with that ID. The next screen that opens gets the new spec.
+It then clears the record ID and, for a model, its `TABLENAME` too (from the saved record, `data.record`) (the two can differ: model `USER.MGT` has `USER_MGT`): `invalidateCache(id)` deletes the form, model, inquiry and menu keys that start with that ID. The next screen that opens gets the new spec.
 
 You can also invalidate by hand: `DELETE /api/cache` (header `x-cache-token`; the endpoint is **disabled** unless `CACHE_INVALIDATE_TOKEN` is set, and the token is compared in constant time), or `pnpm cache:clear` from a terminal. "Clear all" deletes only `spec:*` and `menu:*` (`SPEC_CACHE_PATTERNS`), never sessions or rate-limit counters, so it never signs anyone out. `pnpm cache:inspect` lists the cached keys.
 
@@ -77,13 +77,13 @@ import {
   resolveCacheDescriptor,
 } from "@/lib/infra-redis";
 
-const dispatchFresh = () => dispatch(envelope, token); // the reply exactly as the core sent it
-const cacheDesc = resolveCacheDescriptor(envelope); // null when the request must not be cached
+const dispatchFresh = () => dispatch(request, token); // the reply exactly as the core sent it
+const cacheDesc = resolveCacheDescriptor(request); // null when the request must not be cached
 const response = cacheDesc
   ? await getOrSet(cacheDesc.key, dispatchFresh, cacheDesc.ttl, isCacheableReply) // failures and pending copies are never cached
   : await dispatchFresh();
 
-if (isReplyDone(response)) await autoInvalidateOnMutation(envelope);
+if (isReplyDone(response)) await autoInvalidateOnMutation(request);
 ```
 
 Reading the session in a route or server component:

@@ -36,7 +36,7 @@ A login reply carries `data: { userId, user, userActivity, authenticated, jwtTok
 
 ### `context`
 
-Built once per request by `toCoreRequest` (`src/lib/infra-core/rest-client.ts`). The user, branch and channel come from the server session, never from the browser.
+The browser sends the request in this shape, `{ context, data }`, without the session fields. `/api/proxy` checks it (`cbsWirePayloadSchema`, `src/lib/data-schemas/request-schema.ts`: both objects strict, `data` by record function, record IDs and control names trimmed and upper-cased), adds the user, branch, channel, time and address from the server session and config (`buildCoreRequest`, `src/app/api/_lib/core-request.ts`), never from the browser, and posts it as it is.
 
 | Field                  | Value                                                             |
 | ---------------------- | ----------------------------------------------------------------- |
@@ -60,7 +60,7 @@ Built once per request by `toCoreRequest` (`src/lib/infra-core/rest-client.ts`).
 | `N`, `U`, `M`, `H`            | `{ recordId, record }`                                                                                  | `putInsert`, `putUpdate`, `putUpsert` |
 
 > [!NOTE]
-> On a write the frontend also sends `auditData` beside `record`: `{ currNumber }`, the version it edited, or `{}` for a new record (`withoutClientAudit`); anything else the browser put in it is dropped. The core's write samples carry no `auditData`. Which one the core expects is an open question (section 12).
+> A write carries no `auditData`, as in the core's write samples: the proxy drops whatever the browser left in the record's audit block (`withoutClientAudit`), so the core stamps all of it. An inquiry search (`Q`) is the one request the browser doesn't send in the core's shape. It sends `{ recordId, queryString, curPage }`, the saved inquiry's ID and the operator's filters, and the proxy builds the search above from the saved inquiry (`resolveInquiryRequest`), so a tampered request can't pick another table or branch.
 
 ---
 
@@ -196,7 +196,7 @@ The core reads a `null`, blank or missing status as `LIVE` (`RecordStatus.fromVa
 
 ## 9. The audit block
 
-Every model carries a column `auditData` (`SN` `"0"`, `TYPE` `Array`) whose sub-columns are the core's `AuditDataField`. The core stamps every value; the browser never sends them, except the version it edited (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`).
+Every model carries a column `auditData` (`SN` `"0"`, `TYPE` `Array`) whose sub-columns are the core's `AuditDataField`. The core stamps every value; none of them reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`).
 
 In the table, `auditData` is **one object** (the column's `TYPE` is `Array` only because the model has no object type):
 
@@ -218,7 +218,7 @@ In the table, `auditData` is **one object** (the column's `TYPE` is `Array` only
 | Field (`SN`)                                                                                                                                                              | Frontend use                                             |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | `recordStatus` (`0_1`)                                                                                                                                                    | Status badge, button rules, never caching a pending copy |
-| `currNumber` (`0_2`)                                                                                                                                                      | The version sent back on a save                          |
+| `currNumber` (`0_2`)                                                                                                                                                      | Audit panel (revision number)                            |
 | `inputter` (`0_3`)                                                                                                                                                        | **Four-Eyes**: the maker                                 |
 | `inputDateTime` (`0_4`)                                                                                                                                                   | Audit panel                                              |
 | `authorizer` (`0_6`)                                                                                                                                                      | Audit panel                                              |
@@ -228,7 +228,7 @@ In the table, `auditData` is **one object** (the column's `TYPE` is `Array` only
 
 Dates are bank time with up to nine fractional digits, with an offset (`2026-12-22T14:38:27.913098882+06:00`) or without one. The frontend reads both, a time with no offset as bank time (`toIsoDateTime`), and converts them only to show them in the audit panel.
 
-No reply sample carries an audit block yet. The frontend reads it where the model declares it, inside `record`, as the list above (`auditDataSchema`, `readAuditStamp`). An audit block beside `record`, an object instead of a list, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
+No reply sample carries an audit block yet. The frontend reads it where the model declares it, inside `record`, as the object above (`auditDataSchema`, `readAuditStamp`). An audit block beside `record`, a list instead of the object, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
 
 ---
 
@@ -236,22 +236,20 @@ No reply sample carries an audit block yet. The frontend reads it where the mode
 
 Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. Each action, the core's answer, and what the frontend does with it today:
 
-| Action                              | Request                            | Core answers                          | Frontend today                                                        |
-| ----------------------------------- | ---------------------------------- | ------------------------------------- | --------------------------------------------------------------------- |
-| View a model                        | `GET` + `S` `{ recordId }`         | 200 `{ recordId, record }` (`getSee`) | Works                                                                 |
-| New model: type the ID, press Enter | `GET` + `I` `{ recordId }`         | 207 `TWOZ7` `FAILED`, `data: null`    | Works: a new record opens in EDIT with the typed ID                   |
-| A model that doesn't exist (View)   | `GET` + `S`                        | 413 `FOURZ13` (expected)              | Works: stays IDLE with "Record not found"                             |
-| Save a new model                    | `PUT` + `N` `{ recordId, record }` | 200 `{ recordId, record }`            | Sends `auditData: {}` too (section 12)                                |
-| Save an edited model                | `PUT` + `U` `{ recordId, record }` | 200                                   | Sends `auditData: { currNumber }`, the version it edited (section 12) |
-| A refused save                      | any write                          | `FAILED` with error objects           | Works: the core's message, one toast by the code's outcome            |
+| Action                              | Request                            | Core answers                          | Frontend today                                             |
+| ----------------------------------- | ---------------------------------- | ------------------------------------- | ---------------------------------------------------------- |
+| View a model                        | `GET` + `S` `{ recordId }`         | 200 `{ recordId, record }` (`getSee`) | Works                                                      |
+| New model: type the ID, press Enter | `GET` + `I` `{ recordId }`         | 207 `TWOZ7` `FAILED`, `data: null`    | Works: a new record opens in EDIT with the typed ID        |
+| A model that doesn't exist (View)   | `GET` + `S`                        | 413 `FOURZ13` (expected)              | Works: stays IDLE with "Record not found"                  |
+| Save a new model                    | `PUT` + `N` `{ recordId, record }` | 200 `{ recordId, record }`            | Sends the sample's request, no `auditData` (section 12)    |
+| Save an edited model                | `PUT` + `U` `{ recordId, record }` | 200                                   | Sends the sample's request, no `auditData` (section 12)    |
+| A refused save                      | any write                          | `FAILED` with error objects           | Works: the core's message, one toast by the code's outcome |
 
 ---
 
 ## 11. Where the frontend differs from the core today
 
-| #   | Difference                                                                                                           | Where                                                 | Effect                     |
-| --- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------- |
-| 1   | A write sends `auditData` beside `record` (`{ currNumber }`, or `{}` for a new record); the core's samples send none | `coreDataOf` (`rest-client.ts`), `withoutClientAudit` | Open question (section 12) |
+None known: the request, the reply, the response codes and the audit block follow the core's samples. Section 12 lists what the samples don't settle.
 
 ---
 
@@ -259,10 +257,11 @@ Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. E
 
 1. **Request pairs.** Is Hold `GET` + `H` or `PUT` + `H`? Does the core take Authorize as `PUT` + `A` and Reverse as `REV` + `R`? (The core's transaction handlers would settle it.)
 2. **The audit block in a reply.** Inside `record` or beside it? It is one object (the owner, from the core); the frontend reads it inside `record`, as the model declares it.
-3. **The audit block in a write.** Does the core want `auditData` (with `currNumber`) on `PUT` + `U`, and where? Must a new record send an empty one, or none?
+3. **The audit block in a write.** The frontend sends none, as the samples do (`putInsert`, `putUpdate`, `putUpsert`). An older core answered 500 without one: does any write still need it, or `currNumber` to refuse a save of a stale version, and where?
 4. **207.** `TWOZ7` is missing from `Status.java` on the branch. Which HTTP status and category does it answer with? (The frontend assumes 500 and `TRANSACTION` for now.) The same for 416, 418 and 437, listed together as "400 / 422": the frontend assumes 400, 400 and 422.
 5. **`GET` + `I` on an unknown ID of a model without typed IDs** (`USERDEFINEID: false`). Is the answer 413?
 6. **`PUT` + `N` on an ID that exists.** Which code? (The frontend assumes 203 `TWOZ3`, duplicate key error, answered with HTTP 200 in the `TRANSACTION` category.)
 7. **`TWOZ2` (a repeated idempotency key that already succeeded).** Does the reply carry the original `data`?
 8. **Stack traces.** Can `errors[].message` carry a short readable message instead of a stack trace?
 9. **`VERF` and `HNAU`.** Which actions does the core allow on a record in verification, or on a restored historical record? The frontend shows both statuses but enables no Delete, Authorize or Reverse on them.
+10. **Case.** Are control names and record IDs case-sensitive? The frontend sends both trimmed and upper-cased (`ACCOUNT`, `AC1001`), and the mock matches them exactly.

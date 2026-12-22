@@ -1,8 +1,8 @@
 import { composeInquiryQuery, inquiryPageSize } from "@/lib/cbs-inquiry-spec";
 import { parseInquiryConfig, readCoreRecord } from "@/lib/data-parsers";
 import {
-  type CoreEnvelope,
   type CoreReply,
+  type CoreRequest,
   DEFAULT_SERVICE,
   inquiryRunDataSchema,
   isReplyDone,
@@ -12,11 +12,11 @@ import { CbsControlTable, CbsRecordFunction, CbsRequestType, CoreStatus } from "
 import { failedReadStatus } from "./response";
 
 export type InquiryResolution =
-  | { readonly ok: true; readonly envelope: CoreEnvelope }
+  | { readonly ok: true; readonly request: CoreRequest }
   | { readonly ok: false; readonly status: CoreStatus; readonly message: string };
 
 /** Reads the saved inquiry (`GET INQUIRY S <id>`) through the proxy's cached dispatch. */
-export type InquiryDefinitionLoader = (envelope: CoreEnvelope) => Promise<CoreReply>;
+export type InquiryDefinitionLoader = (request: CoreRequest) => Promise<CoreReply>;
 
 const refuse = (status: CoreStatus, message: string): InquiryResolution => ({
   ok: false,
@@ -25,33 +25,33 @@ const refuse = (status: CoreStatus, message: string): InquiryResolution => ({
 });
 
 /**
- * Turns the browser's inquiry run (`GET` + `Q`, the inquiry ID in `recordId`, the operator's
- * filters in `data.queryString`) into the search for the core, `GET` + `Q` on the inquiry's
- * controller with `data { inqType, perPage, curPage, queryData }`, built only from the saved
- * inquiry (read with `GET` + `S`): its controller and service, its fixed selection, the session
- * branch for a branch-wise inquiry (`composeInquiryQuery`), and the page size. Nothing the
- * browser sends can pick another table, drop a fixed condition or read another branch.
+ * Turns the browser's inquiry run (`GET` + `Q`, `data { recordId, queryString, curPage }`: the
+ * saved inquiry's ID, the operator's filters and the page) into the search for the core, `GET` +
+ * `Q` on the inquiry's controller with `data { inqType, perPage, curPage, queryData }`, built only
+ * from the saved inquiry (read with `GET` + `S`): its controller and service, its fixed selection,
+ * the session branch for a branch-wise inquiry (`composeInquiryQuery`), and the page size. Nothing
+ * the browser sends can pick another table, drop a fixed condition or read another branch.
  */
-export async function resolveInquiryEnvelope(
-  request: CoreEnvelope,
+export async function resolveInquiryRequest(
+  request: CoreRequest,
   load: InquiryDefinitionLoader,
 ): Promise<InquiryResolution> {
-  const inquiryId = request.recordId.trim().toUpperCase();
-  if (!inquiryId) return refuse(CoreStatus.FOURZ18, "Inquiry ID (recordId) is required");
-  const filters = inquiryRunDataSchema.safeParse(request.data);
-  if (!filters.success) {
-    return refuse(CoreStatus.FOURZ0, filters.error.issues[0]?.message || "Invalid inquiry filters");
+  const run = inquiryRunDataSchema.safeParse(request.data);
+  if (!run.success) {
+    return refuse(CoreStatus.FOURZ0, run.error.issues[0]?.message || "Invalid inquiry run");
   }
+  const { recordId: inquiryId, queryString, curPage } = run.data;
+  const { idempotencyKey: _key, ...context } = request.context;
 
   const res = await load({
-    ...request,
-    servicePath: DEFAULT_SERVICE,
-    requestType: CbsRequestType.GET,
-    controlName: CbsControlTable.INQUIRY_CONFIG,
-    recordFunction: CbsRecordFunction.SEE,
-    recordId: inquiryId,
-    idempotencyKey: undefined,
-    data: {},
+    context: {
+      ...context,
+      servicePath: DEFAULT_SERVICE,
+      requestType: CbsRequestType.GET,
+      controlName: CbsControlTable.INQUIRY_CONFIG,
+      recordFunction: CbsRecordFunction.SEE,
+    },
+    data: { recordId: inquiryId },
   });
   const stored = isReplyDone(res) ? readCoreRecord(res.data) : undefined;
   if (!stored) {
@@ -72,22 +72,23 @@ export async function resolveInquiryEnvelope(
     return refuse(CoreStatus.FOURZ37, `Inquiry "${inquiryId}" has an invalid service path`);
   }
 
-  const query = composeInquiryQuery(definition.data, filters.data.queryString, request.branchCode);
+  const query = composeInquiryQuery(definition.data, queryString, context.branchCode);
   if (!query.ok) return refuse(CoreStatus.FOURZ0, query.error);
 
   return {
     ok: true,
-    envelope: {
-      ...request,
-      servicePath,
-      controlName: controller,
-      requestType: CbsRequestType.GET,
-      recordFunction: CbsRecordFunction.QUERY,
-      recordId: "",
+    request: {
+      context: {
+        ...context,
+        servicePath,
+        controlName: controller,
+        requestType: CbsRequestType.GET,
+        recordFunction: CbsRecordFunction.QUERY,
+      },
       data: {
         inqType: info.inqType,
         perPage: inquiryPageSize(info),
-        curPage: filters.data.curPage ?? 1,
+        curPage,
         queryData: query.queryData,
       },
     },

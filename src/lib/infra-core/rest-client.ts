@@ -5,13 +5,12 @@ import { serverConfig } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
 import {
   buildCoreReply,
-  type CoreEnvelope,
   type CoreReply,
   coreReplySchema,
   DEFAULT_SERVICE,
   type LoginInput,
 } from "@/lib/data-schemas";
-import { CbsCorePath, CbsRecordFunction, CoreStatus, isCbsMutationRequest } from "@/types";
+import { CbsCorePath, CoreStatus } from "@/types";
 
 const transportLogger = logger.withContext("CORE");
 
@@ -128,56 +127,4 @@ export function restLogin({ username, password }: LoginInput): Promise<CoreReply
 /** Signs out at the core: `/auth/logout` with an empty body and the session's bearer token. */
 export function restLogout(token: string): Promise<CoreReply> {
   return sendToCore(CbsCorePath.LOGOUT, {}, token);
-}
-
-/**
- * The REST body's `data` for the record function sent:
- * - `L`: the payload's `queryData` (`listMode`, `idQuery`, `perPage`, `curPage`)
- * - `Q`: the search the proxy built, as it is
- * - `N`, `U`, `M` (save) and `H` (hold): the whole record, with `auditData` beside it, always
- *   sent (`{}` for a new record; the proxy keeps only its `currNumber`)
- * - `S`, `I`, `A`, `D`, `R` and `ID`: `{ recordId }` (`""` on a new ID with no candidate typed)
- */
-function coreDataOf({ recordFunction, recordId, data }: CoreEnvelope): Record<string, unknown> {
-  switch (recordFunction) {
-    case CbsRecordFunction.LIST:
-      return { queryData: data.queryData };
-    case CbsRecordFunction.QUERY:
-      return data;
-    case CbsRecordFunction.INSERT_ONLY:
-    case CbsRecordFunction.UPDATE:
-    case CbsRecordFunction.UPSERT:
-    case CbsRecordFunction.HOLD: {
-      const { auditData, ...record } = data;
-      return { recordId, record, auditData: auditData ?? {} };
-    }
-    default:
-      return { recordId };
-  }
-}
-
-/**
- * The REST request body, `{ context, data }`: the one place that knows its shape. `context` is
- * the same for every request; the idempotency key goes only on a write (`PUT`, `DEL`, `REV`).
- */
-export function toCoreRequest(envelope: CoreEnvelope) {
-  const idempotencyKey = isCbsMutationRequest(envelope.requestType)
-    ? envelope.idempotencyKey
-    : undefined;
-  return {
-    context: {
-      controlName: envelope.controlName,
-      servicePath: envelope.servicePath,
-      requestType: envelope.requestType,
-      recordFunction: envelope.recordFunction,
-      userId: envelope.userId,
-      branchCode: envelope.branchCode,
-      authLevel: envelope.authLevel,
-      channel: envelope.channel,
-      dateTime: envelope.dateTime,
-      ip: envelope.clientIp,
-      ...(idempotencyKey ? { idempotencyKey } : {}),
-    },
-    data: coreDataOf(envelope),
-  };
 }

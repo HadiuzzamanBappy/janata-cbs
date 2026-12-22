@@ -4,7 +4,8 @@
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * capability exposed by the canonical `cbs` facade with explicit Input and Output visualization:
  * 1. cbs.model(control) - one method per request pair (get, list, searchIds, getNewId, insert,
- *    update, hold, authorize, delete, reverse); lists send queryData with lookupPageSize
+ *    update, hold, authorize, delete, reverse), each the core's { context, data }; lists send
+ *    queryData with lookupPageSize; IDs go as given and the wire schema upper-cases them once
  * 2. cbs.branch, cbs.control, cbs.menu, cbs.menuTree (the main menu is MENU.ONE)
  * 3. cbs.modelConfig, cbs.formConfig, cbs.inquiryConfig - the same verbs on the config tables
  * 4. cbs.inquiry - Runtime inquiry search (GET + Q)
@@ -20,7 +21,13 @@ import { z } from "zod";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { registerCommandAdapter } from "@/lib/cbs-command";
 import { clientConfig } from "@/lib/core-config";
-import { buildCoreReply, type CbsWirePayload, type CoreReply } from "@/lib/data-schemas";
+import {
+  buildCoreReply,
+  type CbsWirePayload,
+  type CoreReply,
+  cbsWirePayloadSchema,
+  requestRecordId,
+} from "@/lib/data-schemas";
 import {
   CBS_MAIN_MENU_ID,
   CBS_OPEN_FUNCTIONS,
@@ -72,8 +79,12 @@ async function runSuite() {
   const account = cbs.model("ACCOUNT");
   const sampleIdemUuid = "550e8400-e29b-41d4-a716-446655440000";
   const draft = { title: "Savings A/C" };
-  const pairOf = (p: CbsWirePayload) => `${p.requestType} ${p.recordFunction}`;
-  const inPairs = (p: CbsWirePayload) => isAllowedPair(p.requestType, p.recordFunction);
+  const pairOf = ({ context }: CbsWirePayload) =>
+    `${context.requestType} ${context.recordFunction}`;
+  const inPairs = ({ context }: CbsWirePayload) =>
+    isAllowedPair(context.requestType, context.recordFunction);
+  /** What `cbs.send` sends: the payload after the wire schema, the one place IDs are normalized */
+  const wire = (p: CbsWirePayload) => cbsWirePayloadSchema.parse(p);
 
   const methods = {
     get: account.get(" 10001 "),
@@ -87,7 +98,7 @@ async function runSuite() {
   };
   const sent = Object.fromEntries(Object.entries(methods).map(([name, p]) => [name, pairOf(p)]));
   recordTest(
-    "1.1 Each factory method sends its pair from CBS_REQUEST_PAIRS: get GET S, getNewId GET ID, insert PUT N, update PUT U, hold PUT H, authorize PUT A, delete DEL D, reverse REV R",
+    "1.1 Each factory method sends its pair from CBS_REQUEST_PAIRS: get GET S, getNewId GET ID, insert PUT N, update PUT U, hold PUT H, authorize PUT A, delete DEL D, reverse REV R; the ID goes as given and the wire schema trims and upper-cases it once",
     Object.keys(methods),
     sent,
     Object.values(methods).every(inPairs) &&
@@ -102,7 +113,9 @@ async function runSuite() {
           delete: "DEL D",
           reverse: "REV R",
         }) &&
-      methods.get.recordId === "10001" &&
+      methods.get.data.recordId === " 10001 " &&
+      requestRecordId(wire(methods.get)) === "10001" &&
+      Object.values(methods).every((p) => p.context.controlName === "ACCOUNT") &&
       !("save" in account) &&
       !("upsert" in account),
   );
@@ -118,26 +131,29 @@ async function runSuite() {
     Object.values(opened).every(inPairs) &&
       JSON.stringify(openedPairs) ===
         JSON.stringify({ S: "GET S", I: "GET I", A: "GET A", D: "GET D", R: "GET R" }) &&
-      cbs.menuTree.get("TREE.OPS", { recordFunction: CbsRecordFunction.INPUT }).recordFunction ===
-        CbsRecordFunction.INPUT,
+      cbs.menuTree.get("TREE.OPS", { recordFunction: CbsRecordFunction.INPUT }).context
+        .recordFunction === CbsRecordFunction.INPUT,
   );
 
+  const keysOf = (p: CbsWirePayload) => JSON.stringify(Object.keys(p.data));
   recordTest(
-    "1.2 Saves and holds send the whole record they were given, with the caller's idempotency key; reads and ID actions send no data",
-    "insert / update / hold vs get / authorize / delete / reverse",
+    "1.2 Saves and holds send { recordId, record } with the whole record they were given and the caller's idempotency key in context; reads, ID actions and a new ID send { recordId } only",
+    "insert / update / hold vs get / authorize / delete / reverse / getNewId",
     {
       insert: methods.insert.data,
-      update: methods.update.data,
       hold: methods.hold.data,
-      key: methods.update.idempotencyKey,
+      key: methods.update.context.idempotencyKey,
+      get: methods.get.data,
+      getNewId: methods.getNewId.data,
     },
-    methods.insert.data === draft &&
-      methods.update.data === draft &&
-      methods.hold.data === draft &&
-      methods.update.idempotencyKey === sampleIdemUuid &&
-      [methods.get, methods.authorize, methods.delete, methods.reverse].every(
-        (p) => p.data === undefined,
-      ),
+    [methods.insert, methods.update, methods.hold].every(
+      (p) => keysOf(p) === '["recordId","record"]' && p.data.record === draft,
+    ) &&
+      methods.update.context.idempotencyKey === sampleIdemUuid &&
+      [methods.get, methods.authorize, methods.delete, methods.reverse, methods.getNewId].every(
+        (p) => keysOf(p) === '["recordId"]',
+      ) &&
+      methods.getNewId.data.recordId === "",
   );
 
   const listDefault = account.list();
@@ -150,8 +166,10 @@ async function runSuite() {
       'list({ idQuery: " ac1 ", perPage: 50, curPage: 3 })',
       'searchIds({ idQuery: "100" })',
     ],
-    { listDefault: listDefault.data, listPaged: listPaged.data, idSearch: idSearch.data },
-    [listDefault, listPaged, idSearch].every((p) => pairOf(p) === "GET L" && p.recordId === "") &&
+    { listDefault: listDefault.data, listPaged: wire(listPaged).data, idSearch: idSearch.data },
+    [listDefault, listPaged, idSearch].every(
+      (p) => pairOf(p) === "GET L" && keysOf(p) === '["queryData"]',
+    ) &&
       JSON.stringify(listDefault.data) ===
         JSON.stringify({
           queryData: {
@@ -161,7 +179,7 @@ async function runSuite() {
             curPage: 1,
           },
         }) &&
-      JSON.stringify(listPaged.data) ===
+      JSON.stringify(wire(listPaged).data) ===
         JSON.stringify({
           queryData: { listMode: CbsListMode.RECORDS, idQuery: "AC1", perPage: 50, curPage: 3 },
         }) &&
@@ -182,13 +200,13 @@ async function runSuite() {
     "2.1 cbs.branch, cbs.control, cbs.menu: pre-bound to their tables",
     "controlName of each",
     {
-      branch: cbs.branch.list().controlName,
+      branch: cbs.branch.list().context.controlName,
       control: cbs.control.controlName,
-      menu: cbs.menu.list().controlName,
+      menu: cbs.menu.list().context.controlName,
     },
-    cbs.branch.list().controlName === CbsControlTable.BRANCH &&
+    cbs.branch.list().context.controlName === CbsControlTable.BRANCH &&
       cbs.control.controlName === CbsControlTable.CONTROL &&
-      cbs.menu.list().controlName === CbsControlTable.MENU,
+      cbs.menu.list().context.controlName === CbsControlTable.MENU,
   );
 
   const mainMenu = cbs.menuTree.get();
@@ -196,11 +214,14 @@ async function runSuite() {
   recordTest(
     "2.2 cbs.menuTree: GET S on MENU.TREE; everyone reads the main menu MENU.ONE, the designer reads the tree it names",
     'cbs.menuTree.get() · cbs.menuTree.get(" tree.ops ")',
-    { mainMenu: [pairOf(mainMenu), mainMenu.recordId], namedTree: namedTree.recordId },
+    {
+      mainMenu: [pairOf(mainMenu), requestRecordId(mainMenu)],
+      namedTree: requestRecordId(wire(namedTree)),
+    },
     pairOf(mainMenu) === "GET S" &&
-      mainMenu.controlName === CbsControlTable.MENU_TREE &&
-      mainMenu.recordId === CBS_MAIN_MENU_ID &&
-      namedTree.recordId === "TREE.OPS",
+      mainMenu.context.controlName === CbsControlTable.MENU_TREE &&
+      requestRecordId(mainMenu) === CBS_MAIN_MENU_ID &&
+      requestRecordId(wire(namedTree)) === "TREE.OPS",
   );
 
   // --- 3. Config tables use the same verbs ---
@@ -217,17 +238,20 @@ async function runSuite() {
     "3.1 MODEL.DEFINITION, CONFIG.FORM and INQUIRY are plain model factories: GET S reads, PUT U saves, PUT H holds the draft",
     Object.keys(configs),
     Object.fromEntries(
-      Object.entries(configs).map(([name, p]) => [name, [p.controlName, pairOf(p), p.recordId]]),
+      Object.entries(configs).map(([name, p]) => [
+        name,
+        [p.context.controlName, pairOf(p), requestRecordId(p)],
+      ]),
     ),
-    configs.modelGet.controlName === CbsControlTable.MODEL_DEFINITION &&
+    configs.modelGet.context.controlName === CbsControlTable.MODEL_DEFINITION &&
       pairOf(configs.modelGet) === "GET S" &&
-      configs.modelGet.recordId === "BRANCH" &&
+      requestRecordId(wire(configs.modelGet)) === "BRANCH" &&
       pairOf(configs.modelHold) === "PUT H" &&
-      configs.modelHold.data === heldModel &&
-      configs.formGet.controlName === CbsControlTable.FORM_CONFIG &&
+      configs.modelHold.data.record === heldModel &&
+      configs.formGet.context.controlName === CbsControlTable.FORM_CONFIG &&
       pairOf(configs.formGet) === "GET S" &&
       pairOf(configs.formUpdate) === "PUT U" &&
-      configs.inquiryGet.controlName === CbsControlTable.INQUIRY_CONFIG &&
+      configs.inquiryGet.context.controlName === CbsControlTable.INQUIRY_CONFIG &&
       pairOf(configs.inquiryGet) === "GET S",
   );
 
@@ -237,17 +261,16 @@ async function runSuite() {
     { selectFieldName: "CURRENCY", selectFieldOperator: "EQ", selectFieldValue: "BDT" },
   ]);
   recordTest(
-    "4.1 cbs.inquiry.executeQuery: GET Q naming the saved inquiry (recordId), with filters and curPage only",
+    "4.1 cbs.inquiry.executeQuery: GET Q with no table or service; data names the saved inquiry (recordId, upper-cased by the wire schema) with the filters and curPage only",
     'cbs.inquiry.executeQuery(" get.txns ", [CURRENCY EQ BDT])',
     inqRun,
     pairOf(inqRun) === "GET Q" &&
-      inqRun.recordId === "GET.TXNS" &&
-      inqRun.controlName === undefined &&
-      inqRun.servicePath === undefined &&
-      JSON.stringify(Object.keys(inqRun.data ?? {})) ===
-        JSON.stringify(["queryString", "curPage"]) &&
-      inqRun.data?.curPage === 1 &&
-      Array.isArray(inqRun.data?.queryString),
+      inqRun.context.controlName === undefined &&
+      inqRun.context.servicePath === undefined &&
+      keysOf(inqRun) === '["recordId","queryString","curPage"]' &&
+      requestRecordId(wire(inqRun)) === "GET.TXNS" &&
+      inqRun.data.curPage === 1 &&
+      Array.isArray(inqRun.data.queryString),
   );
 
   // --- 6. Universal Transport Dispatcher (cbs.send) ---
@@ -304,13 +327,13 @@ async function runSuite() {
       "6.2 cbs.send: Dispatches reads without fake keys and forwards mutation UUIDv4 idempotencyKey",
       'cbs.send(account.get("101")) & cbs.send(account.update(..., { idempotencyKey }))',
       {
-        idempotencyKey: capturedBody.idempotencyKey,
+        idempotencyKey: (capturedBody.context as Record<string, unknown>)?.idempotencyKey,
         readStatus: readRes.status,
         mutStatus: mutRes.status,
       },
       readRes.statusCode === 200 &&
         mutRes.statusCode === 200 &&
-        capturedBody.idempotencyKey === sampleIdemUuid,
+        (capturedBody.context as Record<string, unknown>)?.idempotencyKey === sampleIdemUuid,
     );
 
     // B. Response Schema Validation
@@ -472,22 +495,23 @@ async function runSuite() {
     );
     const oneLayoutRead = (r: { sent: CbsWirePayload[] }) =>
       r.sent.length === 1 &&
-      r.sent[0].requestType === CbsRequestType.GET &&
-      r.sent[0].recordFunction === CbsRecordFunction.SEE &&
-      r.sent[0].controlName === CbsControlTable.FORM_CONFIG;
+      r.sent[0].context.requestType === CbsRequestType.GET &&
+      r.sent[0].context.recordFunction === CbsRecordFunction.SEE &&
+      r.sent[0].context.controlName === CbsControlTable.FORM_CONFIG;
+    const idOf = (r: { sent: CbsWirePayload[] }) => (r.sent[0] ? requestRecordId(r.sent[0]) : "");
     recordTest(
       "6.7 cbsQueries.formConfig.schema: one GET S on CONFIG.FORM per form, keyed by the form ID; no record fails (no model-only form)",
       ["ACCOUNT,1.0.0", "ACCOUNT", "ACCOUNT,", "NOPE (not found)"],
       {
-        versioned: [versioned.sent[0]?.recordId, versioned.title],
-        bare: [bare.sent[0]?.recordId, bare.title],
-        trailingComma: trailingComma.sent[0]?.recordId,
+        versioned: [idOf(versioned), versioned.title],
+        bare: [idOf(bare), bare.title],
+        trailingComma: idOf(trailingComma),
         notFound: notFound.error,
       },
       [versioned, bare, trailingComma, notFound].every(oneLayoutRead) &&
-        versioned.sent[0].recordId === "ACCOUNT,1.0.0" &&
-        bare.sent[0].recordId === "ACCOUNT" &&
-        trailingComma.sent[0].recordId === "ACCOUNT" &&
+        idOf(versioned) === "ACCOUNT,1.0.0" &&
+        idOf(bare) === "ACCOUNT" &&
+        idOf(trailingComma) === "ACCOUNT" &&
         versioned.title === "Account Maintenance" &&
         bare.title === "Account Maintenance" &&
         notFound.error === 'No form "NOPE" in CONFIG.FORM. Create it in Form Design (FC).',

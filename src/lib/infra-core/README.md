@@ -11,7 +11,7 @@ It enforces a strict security boundary (`import "server-only"`), sends every req
 ```text
 src/lib/infra-core/
 ├── dispatch.ts     # dispatch: routes by servicePath, sends the transaction, logs a failed reply
-├── rest-client.ts  # isStaticMode, sendToCore (every call; the mock core in static mode), restLogin, restLogout, toCoreRequest (the REST body)
+├── rest-client.ts  # isStaticMode, sendToCore (every call; the mock core in static mode), restLogin, restLogout
 └── index.ts        # Server-only barrel: dispatch, restLogin, restLogout
 ```
 
@@ -31,19 +31,14 @@ Client Request via /api/proxy (HTTP JSON)
      (DATA_SOURCE=static: every service goes to the mock core)
                  │
                  ▼
-     [ 3. toCoreRequest() ] (rest-client.ts)
-     { context, data }: context from the envelope, data by record function,
-     idempotencyKey only on PUT / DEL / REV
-                 │
-                 ▼
-     [ 4. sendToCore() ] (rest-client.ts)
+     [ 3. sendToCore() ] (rest-client.ts)
      POST {base URL}/transaction, Bearer <core token>, CORE_TIMEOUT_MS;
      the reply read with coreReplySchema (null → missing), each error's message
      (the core's stack trace) logged at debug and dropped
      No reply → FIVEZ3 · bare HTTP 401 → FOURZ4 · bare 403 → FOURZ22 · anything else → FIVEZ0
                  │
                  ▼
-     [ 5. Log ] (dispatch.ts)
+     [ 4. Log ] (dispatch.ts)
      a failure logged with its request (never the record's data); the reply returned as the core sent it
                  │
                  ▼
@@ -54,15 +49,15 @@ Client Request via /api/proxy (HTTP JSON)
 
 ## 📨 The REST request
 
-`toCoreRequest(envelope)` is the one place that knows the body. `context` carries `controlName`, `servicePath` (`default` for the core), `requestType`, `recordFunction`, `userId`, `branchCode`, `authLevel`, `channel` (`CLIENT_ID`), `dateTime` and `ip`, plus `idempotencyKey` on a write. `buildCoreEnvelope()` (`src/app/api/_lib/envelope.ts`) fills `userId`, `branchCode`, `channel`, `clientIp` and `dateTime` on the server, so the browser can't supply them. `data` depends on the record function:
+`dispatch(request, token)` posts the request as it is: the core's REST body, `{ context, data }` (CORE_CONTRACT §3). The browser sends it in that shape, checked by `cbsWirePayloadSchema` (its `data` per record function), and `buildCoreRequest()` (`src/app/api/_lib/core-request.ts`) adds `userId`, `branchCode`, `authLevel` (when missing), `channel` (`CLIENT_ID`), `dateTime` and `ip` on the server, so the browser can't supply them. `data` depends on the record function:
 
-| Record function                  | `data`                                                     |
-| -------------------------------- | ---------------------------------------------------------- |
-| `S`, `I`, `A`, `D`, `R`          | `{ recordId }`                                             |
-| `L`                              | `{ queryData }` from the payload                           |
-| `ID`                             | `{ recordId }`: the typed candidate, or `""`               |
-| `Q`                              | the search the proxy built, as it is                       |
-| `N`, `U`, `M` (save), `H` (hold) | `{ recordId, record, auditData }`, `auditData` always sent |
+| Record function                  | `data`                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| `S`, `I`, `A`, `D`, `R`          | `{ recordId }`                                                           |
+| `L`                              | `{ queryData: { listMode, idQuery, perPage, curPage } }`                 |
+| `ID`                             | `{ recordId }`: the typed candidate, or `""`                             |
+| `Q`                              | the search the proxy built from the saved inquiry                        |
+| `N`, `U`, `M` (save), `H` (hold) | `{ recordId, record }`; the record's `auditData` is dropped by the proxy |
 
 **Idempotency keys (UUIDv4):** generated at the UI origin by `useIdempotentSend()` (reused across retries after a network failure, an outage (`SYSTEM` codes) or a `204` still in progress; rotated on any other answer or a payload change), enforced on mutations by `cbsWirePayloadSchema` and `/api/proxy`, and forwarded untouched on `PUT`, `DEL` and `REV`. Reads carry none.
 
@@ -72,20 +67,20 @@ Client Request via /api/proxy (HTTP JSON)
 
 ### 1. Dispatching a Banking Transaction via `dispatch()`
 
-Used inside Next.js API routes (e.g. `/api/proxy`). Never build the envelope by hand:
+Used inside Next.js API routes (e.g. `/api/proxy`). Never build the request's session fields by hand:
 
 ```typescript
 import { dispatch } from "@/lib/infra-core";
 import { getClientIp } from "../_lib/response";
-import { buildCoreEnvelope } from "../_lib/envelope";
+import { buildCoreRequest } from "../_lib/core-request";
 
-const envelope = buildCoreEnvelope(session, body, getClientIp(req)); // body: the validated cbsWirePayload
-const response = await dispatch(envelope, session.token);
+const request = buildCoreRequest(session, body, getClientIp(req)); // body: the validated cbsWirePayload
+const response = await dispatch(request, session.token);
 ```
 
 ### 2. Service Routing via `servicePath`
 
-`dispatch()` resolves `envelope.servicePath` (any case; `buildCoreEnvelope` fills `default` when the browser sends none) with `resolveService()` in `src/lib/core-config/server.ts`:
+`dispatch()` resolves `context.servicePath` (any case; `buildCoreRequest` fills `default` when the browser sends none) with `resolveService()` in `src/lib/core-config/server.ts`:
 
 - `default` is the core, at `CORE_URL`.
 - Any other name comes from `SERVICE_<NAME>_URL`, the service's http(s) base URL. Every service gets the same REST body at base URL + `/transaction`, with `Authorization: Bearer <core token>`.

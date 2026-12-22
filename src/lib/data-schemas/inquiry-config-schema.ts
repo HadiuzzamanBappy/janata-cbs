@@ -154,11 +154,13 @@ const inquiryOperatorCriterionSchema = z.strictObject({
 export type InquiryOperatorCriterion = z.infer<typeof inquiryOperatorCriterionSchema>;
 
 /**
- * `data` of an inquiry search (GET + Q). The browser sends the inquiry ID (`recordId`) and the operator's
- * filters only: `/api/proxy` resolves the controller, service, fixed selection, branch and row
- * cap from the saved inquiry, so none of them can be chosen by the browser.
+ * The browser's `data` of an inquiry search (`GET` + `Q`): the saved inquiry's ID (`recordId`), the
+ * operator's filters and the page, nothing else. `/api/proxy` builds the core's search from the
+ * saved inquiry (controller, service, fixed selection, branch, page size), so none of them can be
+ * chosen by the browser.
  */
 export const inquiryRunDataSchema = z.strictObject({
+  recordId: z.string().trim().toUpperCase().min(1, "Inquiry ID (recordId) is required"),
   queryString: z.array(inquiryOperatorCriterionSchema).max(100),
   curPage: z.number().int().positive().default(1),
 });

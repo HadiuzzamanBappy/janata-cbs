@@ -69,10 +69,7 @@ export function handleList(request: MockTransaction): CoreWireReply {
   const table = tableOf(request.context.controlName);
   if (isReply(table)) return table;
   const query = (request.data.queryData ?? {}) as Record<string, unknown>;
-  const pattern = String(query.idQuery ?? "")
-    .replace(/\.+/g, "")
-    .trim()
-    .toUpperCase();
+  const pattern = String(query.idQuery ?? "").replace(/\.+/g, "");
   const matched = allRecords(table).filter(([id]) => !pattern || id.includes(pattern));
   const page = pageOf(matched, query);
   const data =

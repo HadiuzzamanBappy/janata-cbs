@@ -7,6 +7,7 @@ import {
   type CoreReply,
   cbsWirePayloadSchema,
   isReplyDone,
+  requestRecordId,
 } from "@/lib/data-schemas";
 import { announceReply, readReply } from "./response-handler";
 
@@ -82,7 +83,7 @@ export async function sendCbsRequest<T = unknown>(
       }
     }
 
-    announceReply(reply, options, payload.recordId);
+    announceReply(reply, options, requestRecordId(payload));
     return reply;
   } catch (err: unknown) {
     // Aborts are silent; UNAUTHORIZED and schema errors were already notified above.

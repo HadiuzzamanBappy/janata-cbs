@@ -8,12 +8,12 @@ It is server-only (`import "server-only"`). The browser never imports it: client
 
 ## 🔎 Where it's called
 
-`sendToCore()` in `src/lib/infra-core/rest-client.ts` is the one offline / live switch. With `isStaticMode()` it calls `mockCore(path, body, token)` instead of `fetch`, and copies the reply as if it came over the wire. Everything around it runs as it does live: `toCoreRequest` builds the body, `coreReplySchema` reads the reply and the error details are dropped; `data` goes on as the mock sent it.
+`sendToCore()` in `src/lib/infra-core/rest-client.ts` is the one offline / live switch. With `isStaticMode()` it calls `mockCore(path, body, token)` instead of `fetch`, and copies the reply as if it came over the wire. Everything around it runs as it does live: the body is the request the proxy built (`buildCoreRequest`), `coreReplySchema` reads the reply and the error details are dropped; `data` goes on as the mock sent it.
 
 Like the core, it reads every request strictly and refuses with a code:
 
 - **Token** (every path but the login): none is `FOURZ6`; one the login didn't issue (`mock-token-<userId>`) is `FOURZ4`, so the proxy ends the session.
-- **Body**: no `context` and `data` objects is `FOURZ16`; an empty `controlName`, `requestType`, `recordFunction`, `userId` or `branchCode`, or a non-numeric `authLevel`, is `FOURZ18`, naming each.
+- **Body**: no `context` and `data` objects is `FOURZ16`; an empty `controlName`, `requestType`, `recordFunction`, `userId` or `branchCode`, or a non-numeric `authLevel`, is `FOURZ18`, naming each. Fields are read as sent, never trimmed or upper-cased: the proxy's wire schema has already done that to control names and record IDs.
 - **Refusals** look like the core's: `FAILED`, `data: null`, one error `{ code, field: null, message }` whose message is an exception text, as the core's stack traces are. Offline, `dispatch()` sends every service (any `servicePath`) to the mock.
 
 | Path           | Handler        | File               | Answers                                                                                                                          |
@@ -54,7 +54,7 @@ mock/core/
 └── handlers/              # auth, inquiry, mutation and query handlers (+ index.ts)
 ```
 
-`resolveTable()` finds a table by control name, model key or `PREFIX_TABLENAME` (a `$UNA` / `$NAU` suffix names the same table) and returns its `LIVE`, `INAU` and `DEL` buckets, `entries(version)` and the table's model.
+`resolveTable()` finds a table by control name, model key or `PREFIX_TABLENAME` (a `$UNA` suffix names the same table) and returns its `LIVE`, `INAU` and `DEL` buckets, `entries(version)` and the table's model.
 
 ---
 

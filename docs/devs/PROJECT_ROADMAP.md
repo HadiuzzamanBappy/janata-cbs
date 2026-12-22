@@ -102,11 +102,11 @@ Every unit is imported through its `index.ts` (or `server.ts` for server-only co
 
 This is the most important level. Read the files in the order a request travels:
 
-1. `src/lib/cbs-client/` (`payloads/` → `transport/proxy-client.ts`): the browser builds a typed request and `POST`s it to `/api/proxy`. Failures toast exactly once, here.
-2. `src/app/api/proxy/route.ts`: session check (401 / 403) → Zod check of the body → server-side rights check (`verifyUserRecordAccess`, plus `verifyZeroAuthAccess` for level-0 mutations) → envelope built from the session → cache → dispatch → the core's reply passed on as it came.
+1. `src/lib/cbs-client/` (`payloads/` → `transport/proxy-client.ts`): the browser builds the core's REST body, `{ context, data }`, and `POST`s it to `/api/proxy`. Failures toast exactly once, here.
+2. `src/app/api/proxy/route.ts`: session check (401 / 403) → Zod check of the body → server-side rights check (`verifyUserRecordAccess`, plus `verifyZeroAuthAccess` for level-0 mutations) → the session fields added (`buildCoreRequest`, `src/app/api/_lib/core-request.ts`) → cache → dispatch → the core's reply passed on as it came.
 3. `src/lib/cbs-access/`: the RIDASHL and Four-Eyes rules. The UI uses all of them; the proxy checks rights on every request, and Four-Eyes on every authorize by reading the pending record first. Read the "What the server checks" section of its README.
 4. `src/lib/infra-redis/cache.ts`: read-through cache, and invalidation after a successful mutation.
-5. `src/lib/infra-core/dispatch.ts` → `rest-client.ts`: picks the core or a microservice, builds the REST `{ context, data }` body and returns the core's reply as it came. `sendToCore` is the one offline / live switch: the REST core in live mode, the in-memory simulator in static mode.
+5. `src/lib/infra-core/dispatch.ts` → `rest-client.ts`: picks the core or a microservice, posts the request as the proxy built it and returns the core's reply as it came. `sendToCore` is the one offline / live switch: the REST core in live mode, the in-memory simulator in static mode.
 6. `src/lib/infra-core/README.md` ("The REST request"): the contract with the Java core, the body each record function sends; `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`) lists the allowed pairs. Then [Core Contract](CORE_CONTRACT.md): the same contract from the core's side, with the real replies and the places where the frontend doesn't follow the core yet.
 7. `mock/core/` → `database-router.ts` → `mock/db/`: the offline stand-in for the core, with tables named after the real CBS tables.
 

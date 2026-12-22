@@ -29,7 +29,7 @@ flowchart LR
   Dispatch -->|"DATA_SOURCE=static"| Mock["In-memory simulator<br/>(mock/)"]
 ```
 
-The proxy takes the user and branch from the server session, checks the request body and the user's rights, and flattens the core's reply once before it reaches the browser. Level 5 of the [Project Roadmap](PROJECT_ROADMAP.md) walks through each step in the code.
+The proxy takes the user and branch from the server session, checks the request body (the core's own `{ context, data }`) and the user's rights, and passes the core's reply on to the browser as the core sent it. Level 5 of the [Project Roadmap](PROJECT_ROADMAP.md) walks through each step in the code.
 
 ---
 

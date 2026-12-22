@@ -8,7 +8,7 @@ import { isReply, pageOf, tableOf } from "./query-handlers";
 
 type Row = Record<string, unknown>;
 
-/** One condition of the search the proxy built (`resolveInquiryEnvelope`). */
+/** One condition of the search the proxy built (`resolveInquiryRequest`). */
 interface QueryCondition {
   queryField: string;
   queryOperator: string;
@@ -82,7 +82,7 @@ export function handleQuery(request: MockTransaction): CoreWireReply {
   const conditions = Array.isArray(request.data.queryData)
     ? (request.data.queryData as QueryCondition[])
     : [];
-  const unauthorized = controlName.includes("$UNA") || controlName.includes("$NAU");
+  const unauthorized = controlName.endsWith("$UNA");
   const matched = table
     .entries(unauthorized ? "INAU" : "LIVE")
     .filter(([id, stored]) => conditions.every((c) => matches({ recordId: id, ...stored }, c)));

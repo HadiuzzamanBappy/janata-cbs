@@ -5,8 +5,8 @@ import { logger } from "@/lib/core-logger";
 import { toStoredFormConfig } from "@/lib/data-parsers";
 import {
   type CbsWirePayload,
-  type CoreEnvelope,
   type CoreReply,
+  type CoreRequest,
   cbsWirePayloadSchema,
   formConfigRecordSchema,
   formConfigSaveSchema,
@@ -17,6 +17,7 @@ import {
   menuTreeSaveSchema,
   modelConfigRecordSchema,
   modelConfigSaveSchema,
+  requestRecordId,
 } from "@/lib/data-schemas";
 import { dispatch } from "@/lib/infra-core";
 import {
@@ -34,12 +35,10 @@ import {
   CoreOutcome,
   CoreStatus,
   coreOutcome,
-  isCbsMutationRequest,
 } from "@/types";
-import { buildCoreEnvelope } from "../_lib/envelope";
-import { resolveInquiryEnvelope } from "../_lib/inquiry";
+import { buildCoreRequest } from "../_lib/core-request";
+import { resolveInquiryRequest } from "../_lib/inquiry";
 import {
-  actsOnStoredRecord,
   SAVE_FUNCTIONS,
   type StoredRecordLoader,
   verifyFourEyes,
@@ -58,8 +57,8 @@ const formConfigSave = formConfigSaveSchema.transform(toStoredFormConfig);
 const formConfigHold = formConfigRecordSchema.transform(toStoredFormConfig);
 
 /**
- * Config saves whose `data` is checked here too, so a direct API call can't skip the screen's
- * rules: a save (`PUT` + `N` / `U` / `M`) gets the save schema of its control.
+ * Config saves whose record (`data.record`) is checked here too, so a direct API call can't skip
+ * the screen's rules: a save (`PUT` + `N` / `U` / `M`) gets the save schema of its control.
  */
 const SAVE_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
   [CbsControlTable.MODEL_DEFINITION]: modelConfigSaveSchema,
@@ -79,18 +78,17 @@ const HOLD_SCHEMAS: Readonly<Partial<Record<string, ZodType>>> = {
   [CbsControlTable.MENU_TREE]: menuTreeRecordSchema,
 };
 
-/** The schema a save or hold's `data` must pass; nothing for any other request. */
-function saveDataSchemaFor(body: CbsWirePayload): ZodType | undefined {
-  if (body.requestType !== CbsRequestType.PUT) return;
-  const control = (body.controlName ?? "").trim().toUpperCase();
-  if (body.recordFunction === CbsRecordFunction.HOLD) return HOLD_SCHEMAS[control];
-  if (SAVE_FUNCTIONS.has(body.recordFunction ?? "")) return SAVE_SCHEMAS[control];
+/** The schema a save or hold's record must pass; nothing for any other request. */
+function savedRecordSchemaFor({ context }: CbsWirePayload): ZodType | undefined {
+  if (context.requestType !== CbsRequestType.PUT) return;
+  const control = context.controlName ?? "";
+  if (context.recordFunction === CbsRecordFunction.HOLD) return HOLD_SCHEMAS[control];
+  if (SAVE_FUNCTIONS.has(context.recordFunction)) return SAVE_SCHEMAS[control];
 }
 
 /** An inquiry search: `GET` + `Q`. */
-const isInquirySearch = (envelope: CoreEnvelope): boolean =>
-  envelope.requestType === CbsRequestType.GET &&
-  envelope.recordFunction === CbsRecordFunction.QUERY;
+const isInquirySearch = ({ context }: CoreRequest): boolean =>
+  context.requestType === CbsRequestType.GET && context.recordFunction === CbsRecordFunction.QUERY;
 
 /**
  * Every answer leaves through here. When the session has ended (`SESSION_ENDED`: the core refused
@@ -124,15 +122,17 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
 
     const { token, currUser } = session;
     const body = parsed.data;
+    const { context } = body;
+    const recordId = requestRecordId(body);
 
     // 1. Domain Access Verification Gate (RIDASHL, plus 'A' for a zero-auth mutation)
     const accessViolation =
-      verifyUserRecordAccess(currUser, body.requestType, body.recordFunction) ??
-      verifyZeroAuthAccess(currUser, body.requestType, body.authLevel);
+      verifyUserRecordAccess(currUser, context.requestType, context.recordFunction) ??
+      verifyZeroAuthAccess(currUser, context.requestType, context.authLevel);
     if (accessViolation) {
       proxyLogger.warn(`Access Denied: ${accessViolation.message}`, {
-        controlName: body.controlName,
-        recordId: body.recordId,
+        controlName: context.controlName,
+        recordId,
         userId: currUser.userId,
       });
       return refuse(CoreStatus.FOURZ22, accessViolation.message, [
@@ -142,32 +142,32 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
       ]);
     }
 
-    // 2. Config save rules (the same schema the designer screen checks before sending; a hold
-    // gets the lenient read schema)
-    const dataCheck = saveDataSchemaFor(body)?.safeParse(body.data);
-    if (dataCheck && !dataCheck.success) {
+    // 2. Config save rules on the record (the same schema the designer screen checks before
+    // sending; a hold gets the lenient read schema)
+    const record = body.data.record as Record<string, unknown> | undefined;
+    const recordCheck = savedRecordSchemaFor(body)?.safeParse(record);
+    if (recordCheck && !recordCheck.success) {
       return refuse(
         CoreStatus.FOURZ37,
-        dataCheck.error.issues[0]?.message || "Invalid configuration record",
-        dataCheck.error.issues.map((i) => i.message),
+        recordCheck.error.issues[0]?.message || "Invalid configuration record",
+        recordCheck.error.issues.map((i) => i.message),
       );
     }
 
-    // 3. Canonical CoreEnvelope Assembly (branch and user come from the session). A checked
-    // config save forwards the parsed record, so keys the schema strips never reach the core;
-    // Authorize, Delete and Reverse forward no data at all, so a crafted call can't slip an
-    // unchecked record through them. A mutation never forwards the audit fields the core
-    // stamps (maker, authorizer, status), only the version it edited.
-    const checkedData = dataCheck ? (dataCheck.data as Record<string, unknown>) : body.data;
-    const requested = buildCoreEnvelope(
+    // 3. The request for the core: the browser's call, with user, branch, channel, time and
+    // address from the session. The wire schema let through only the core's `data` for the
+    // function (authorize, delete and reverse carry `{ recordId }` alone, so a crafted call can't
+    // slip a record through them). A save or hold forwards its record without `auditData`, which
+    // the core stamps itself, and a checked config record as parsed, so keys its schema strips
+    // never reach the core.
+    const checkedRecord = recordCheck ? (recordCheck.data as Record<string, unknown>) : record;
+    const requested = buildCoreRequest(
       session,
       {
-        ...body,
-        data: actsOnStoredRecord(body.recordFunction)
-          ? undefined
-          : isCbsMutationRequest(body.requestType)
-            ? withoutClientAudit(checkedData)
-            : checkedData,
+        context,
+        data: checkedRecord
+          ? { ...body.data, record: withoutClientAudit(checkedRecord) }
+          : body.data,
       },
       getClientIp(req),
     );
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
     const dispatchFresh: StoredRecordLoader = (target) => dispatch(target, token);
     // One dispatch per miss: concurrent callers share its result; failures and pending copies
     // are never cached.
-    const dispatchCached = (target: CoreEnvelope): Promise<CoreReply> => {
+    const dispatchCached = (target: CoreRequest): Promise<CoreReply> => {
       const cacheDesc = resolveCacheDescriptor(target);
       return cacheDesc
         ? getOrSet(cacheDesc.key, () => dispatchFresh(target), cacheDesc.ttl, isCacheableReply)
@@ -190,30 +190,30 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
       (await verifySavedModel(requested, dispatchFresh));
     if (refusal) {
       proxyLogger.warn(`Request refused: ${refusal.message}`, {
-        requestType: requested.requestType,
-        controlName: requested.controlName,
-        recordId: requested.recordId,
+        requestType: context.requestType,
+        controlName: context.controlName,
+        recordId,
         userId: currUser.userId,
       });
       return refuse(refusal.status, refusal.message, refusal.details);
     }
 
     // An inquiry runs only as its saved definition says (controller, fixed selection, branch)
-    let envelope = requested;
+    let outgoing = requested;
     if (isInquirySearch(requested)) {
-      const resolved = await resolveInquiryEnvelope(requested, dispatchCached);
+      const resolved = await resolveInquiryRequest(requested, dispatchCached);
       if (!resolved.ok) {
         proxyLogger.warn(`Inquiry refused: ${resolved.message}`, {
-          recordId: requested.recordId,
+          recordId,
           userId: currUser.userId,
         });
         return refuse(resolved.status, resolved.message);
       }
-      envelope = resolved.envelope;
+      outgoing = resolved.request;
     }
 
-    const reply = await dispatchCached(envelope);
-    if (isReplyDone(reply)) await autoInvalidateOnMutation(envelope);
+    const reply = await dispatchCached(outgoing);
+    if (isReplyDone(reply)) await autoInvalidateOnMutation(outgoing);
     return answer(reply);
   } catch (err: unknown) {
     proxyLogger.error("Internal Proxy Dispatch Error", err);

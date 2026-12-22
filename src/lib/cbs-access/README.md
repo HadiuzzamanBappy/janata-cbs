@@ -105,7 +105,7 @@ const access = evaluateCbsAccess({
 
 1. Add it to `CbsRecordFunction` (`src/types/access.ts`).
 2. Add it to its request type in `CBS_REQUEST_PAIRS` (`src/types/protocol.ts`); the wire schema and `verifyUserRecordAccess` read that table.
-3. Add a factory method in `src/lib/cbs-client/payloads/base-model.ts` and its `data` in `toCoreRequest` (`src/lib/infra-core/rest-client.ts`).
+3. Add a factory method in `src/lib/cbs-client/payloads/base-model.ts` and its `data` schema in `CORE_DATA_SCHEMAS` (`src/lib/data-schemas/request-schema.ts`).
 4. If a button sends it, add a row to `RECORD_ACTIONS`.
 
 Its right exists by itself, 1:1: nothing else to map.

@@ -4,19 +4,15 @@ import {
   isRecordMaker,
   isReverseRequest,
 } from "@/lib/cbs-access";
+import { extractRecordInputter, parseModelConfigRecord, readCoreRecord } from "@/lib/data-parsers";
 import {
-  extractRecordInputter,
-  parseModelConfigRecord,
-  readAuditStamp,
-  readCoreRecord,
-} from "@/lib/data-parsers";
-import {
-  type CoreEnvelope,
   type CoreReply,
+  type CoreRequest,
   DEFAULT_SERVICE,
   isRecordMissing,
   isReplyDone,
   type ModelConfigRecord,
+  requestRecordId,
   savedModelIssues,
 } from "@/lib/data-schemas";
 import {
@@ -35,34 +31,20 @@ export interface GuardRefusal {
   readonly details?: string[];
 }
 
-/** Reads one stored record through the proxy's dispatch, decoded and never cached. */
-export type StoredRecordLoader = (envelope: CoreEnvelope) => Promise<CoreReply>;
-
-/** Authorize, Delete and Reverse act on the stored record and carry no definition. */
-const NO_DEFINITION_FUNCTIONS: ReadonlySet<string> = new Set([
-  CbsRecordFunction.AUTHORIZE,
-  CbsRecordFunction.DELETE,
-  CbsRecordFunction.REVERSE,
-]);
-
-export function actsOnStoredRecord(recordFunction?: string | null): boolean {
-  return NO_DEFINITION_FUNCTIONS.has((recordFunction ?? "").trim().toUpperCase());
-}
-
-const isModelConfig = (request: CoreEnvelope): boolean =>
-  request.controlName.trim().toUpperCase() === CbsControlTable.MODEL_DEFINITION;
+/** Reads one stored record through the proxy's dispatch, never cached. */
+export type StoredRecordLoader = (request: CoreRequest) => Promise<CoreReply>;
 
 /**
- * The same record, read with `GET` + a function (no key, no data): the copy the core returns
+ * The same record, read with `GET` + a function (no key, only its ID): the copy the core returns
  * for that function (`S` the copy to view, `A` the copy to authorize, `R` the copy to reverse).
  */
-const readOf = (request: CoreEnvelope, recordFunction: CbsOpenFunction): CoreEnvelope => ({
-  ...request,
-  requestType: CbsRequestType.GET,
-  recordFunction,
-  idempotencyKey: undefined,
-  data: {},
-});
+const readOf = (request: CoreRequest, recordFunction: CbsOpenFunction): CoreRequest => {
+  const { idempotencyKey: _key, ...context } = request.context;
+  return {
+    context: { ...context, requestType: CbsRequestType.GET, recordFunction },
+    data: { recordId: requestRecordId(request) },
+  };
+};
 
 /** A save of the whole record: `PUT` + `N` / `U` / `M`. */
 export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
@@ -80,12 +62,14 @@ export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
  * names no maker, nobody can authorize or reverse it; the maker is refused with `FOURZ22`.
  */
 export async function verifyFourEyes(
-  request: CoreEnvelope,
+  request: CoreRequest,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
-  const isReverse = isReverseRequest(request.requestType, request.recordFunction);
-  if (!isReverse && !isAuthorizeRequest(request.requestType, request.recordFunction)) return null;
+  const { requestType, recordFunction } = request.context;
+  const isReverse = isReverseRequest(requestType, recordFunction);
+  if (!isReverse && !isAuthorizeRequest(requestType, recordFunction)) return null;
   const verb = isReverse ? "reverse" : "authorize";
+  const recordId = requestRecordId(request);
 
   const res = await load(
     readOf(request, isReverse ? CbsRecordFunction.REVERSE : CbsRecordFunction.AUTHORIZE),
@@ -94,17 +78,17 @@ export async function verifyFourEyes(
   if (!stored) {
     return {
       status: failedReadStatus(res),
-      message: `Cannot ${verb} #${request.recordId}: the record could not be loaded to check its maker.`,
+      message: `Cannot ${verb} #${recordId}: the record could not be loaded to check its maker.`,
     };
   }
   const inputter = extractRecordInputter(stored);
   if (!inputter) {
     return {
       status: CoreStatus.FOURZ22,
-      message: `Cannot ${verb} #${request.recordId}: the record names no maker.`,
+      message: `Cannot ${verb} #${recordId}: the record names no maker.`,
     };
   }
-  if (isRecordMaker(request.userId, inputter)) {
+  if (isRecordMaker(request.context.userId, inputter)) {
     return { status: CoreStatus.FOURZ22, message: FOUR_EYES_REASON };
   }
   return null;
@@ -118,36 +102,36 @@ export async function verifyFourEyes(
  * checked. A save that drops a saved table or column is `FOURZ37` (invalid data).
  */
 export async function verifySavedModel(
-  request: CoreEnvelope,
+  request: CoreRequest,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
+  const { requestType, recordFunction, controlName } = request.context;
   const isModelSave =
-    request.requestType === CbsRequestType.PUT &&
-    SAVE_FUNCTIONS.has(request.recordFunction) &&
-    isModelConfig(request);
+    requestType === CbsRequestType.PUT &&
+    SAVE_FUNCTIONS.has(recordFunction) &&
+    controlName === CbsControlTable.MODEL_DEFINITION;
   if (!isModelSave) return null;
+  const recordId = requestRecordId(request);
 
   // Always the saved model on the core (`GET` + `S`), whatever service the save names
-  const res = await load({
-    ...readOf({ ...request, controlName: CbsControlTable.MODEL_DEFINITION }, CbsRecordFunction.SEE),
-    servicePath: DEFAULT_SERVICE,
-  });
+  const read = readOf(request, CbsRecordFunction.SEE);
+  const res = await load({ ...read, context: { ...read.context, servicePath: DEFAULT_SERVICE } });
   if (isRecordMissing(res)) return null;
   if (!isReplyDone(res)) {
     return {
       status: failedReadStatus(res),
-      message: `Cannot save #${request.recordId}: the saved model could not be loaded to check its columns.`,
+      message: `Cannot save #${recordId}: the saved model could not be loaded to check its columns.`,
     };
   }
   const saved = parseModelConfigRecord(readCoreRecord(res.data)?.record);
   if (!saved) {
     return {
       status: CoreStatus.FIVEZ0,
-      message: `Cannot save #${request.recordId}: the saved model fails its schema, so its columns can't be checked.`,
+      message: `Cannot save #${recordId}: the saved model fails its schema, so its columns can't be checked.`,
     };
   }
 
-  const issues = savedModelIssues(request.data as ModelConfigRecord, saved);
+  const issues = savedModelIssues(request.data.record as ModelConfigRecord, saved);
   if (issues.length === 0) return null;
   return {
     status: CoreStatus.FOURZ37,
@@ -157,17 +141,12 @@ export async function verifySavedModel(
 }
 
 /**
- * The record a mutation forwards, without the audit stamps the core makes itself: maker,
- * authorizer, their times, status and branch come from the session and the core, never from the
- * browser. Otherwise a maker could name someone else as inputter and pass Four-Eyes on their own
- * record. Only the version the browser edited (`currNumber`) is kept in `auditData`. The column
- * is always sent, an empty object for a new record: the core reads `auditData` on every save and
- * fails (500) when it is missing.
+ * The record a save or hold forwards, without its `auditData`: the core stamps the maker, checker,
+ * times, status, branch and version itself, and takes a write without them (the REST samples).
+ * Nothing the browser puts there reaches the core, so a maker can't name someone else as inputter
+ * and pass Four-Eyes on their own record.
  */
-export function withoutClientAudit(
-  data: Record<string, unknown> | undefined,
-): Record<string, unknown> {
-  const { auditData, ...clean } = data ?? {};
-  const currNumber = readAuditStamp(auditData)?.currNumber;
-  return { ...clean, auditData: currNumber === undefined ? {} : { currNumber } };
+export function withoutClientAudit(record: Record<string, unknown>): Record<string, unknown> {
+  const { auditData: _audit, ...clean } = record;
+  return clean;
 }

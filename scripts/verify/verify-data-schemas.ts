@@ -314,21 +314,22 @@ async function runSuite() {
   const modelSave = (data: unknown, live: CoreReply, recordFunction = "U") =>
     verifySavedModel(
       {
-        servicePath: "default",
-        requestType: "PUT",
-        controlName: CbsControlTable.MODEL_DEFINITION,
-        branchCode: "001",
-        recordFunction,
-        recordId: "BRANCH",
-        authLevel: 1,
-        userId: "DESIGNER",
-        channel: "verify",
-        clientIp: "127.0.0.1",
-        dateTime: "2026-12-17T10:00:00+06:00",
-        data: data as Record<string, unknown>,
+        context: {
+          servicePath: "default",
+          requestType: "PUT",
+          controlName: CbsControlTable.MODEL_DEFINITION,
+          branchCode: "001",
+          recordFunction,
+          authLevel: 1,
+          userId: "DESIGNER",
+          channel: "verify",
+          ip: "127.0.0.1",
+          dateTime: "2026-12-17T10:00:00+06:00",
+        },
+        data: { recordId: "BRANCH", record: data as Record<string, unknown> },
       },
-      async (read) => {
-        guardReads.push(`${read.requestType}/${read.recordFunction}/${read.controlName}`);
+      async ({ context }) => {
+        guardReads.push(`${context.requestType}/${context.recordFunction}/${context.controlName}`);
         return live;
       },
     );
@@ -626,27 +627,24 @@ async function runSuite() {
     menuSchemaResult.success === true,
   );
 
-  // 7. Universal Wire & API Response Contracts
+  // 7. Universal Wire & API Response Contracts: the browser sends the core's { context, data }
+  const SAMPLE_KEY = "550e8400-e29b-41d4-a716-446655440000";
   const validMutationWire = {
-    idempotencyKey: "550e8400-e29b-41d4-a716-446655440000",
-    requestType: "PUT",
-    controlName: "ACCOUNT",
-    recordFunction: "U",
-    recordId: "10001",
-    data: { title: "Savings" },
+    context: {
+      idempotencyKey: SAMPLE_KEY,
+      requestType: "PUT",
+      controlName: "ACCOUNT",
+      recordFunction: "U",
+    },
+    data: { recordId: "10001", record: { title: "Savings" } },
   };
   const missingKeyMutation = {
-    requestType: "PUT",
-    controlName: "ACCOUNT",
-    recordFunction: "U",
-    recordId: "10001",
-    data: { title: "Savings" },
+    context: { requestType: "PUT", controlName: "ACCOUNT", recordFunction: "U" },
+    data: { recordId: "10001", record: { title: "Savings" } },
   };
   const readWire = {
-    requestType: "GET",
-    controlName: "ACCOUNT",
-    recordFunction: "S",
-    recordId: "10001",
+    context: { requestType: "GET", controlName: "ACCOUNT", recordFunction: "S" },
+    data: { recordId: "10001" },
   };
   const wireResult = cbsWirePayloadSchema.safeParse(validMutationWire);
   const missingKeyResult = cbsWirePayloadSchema.safeParse(missingKeyMutation);
@@ -654,7 +652,7 @@ async function runSuite() {
 
   recordTest(
     "7. Wire Schema: Enforces UUIDv4 idempotencyKey on mutations, optional on reads",
-    { mutationWithKey: validMutationWire.requestType, readWithoutKey: readWire.requestType },
+    { mutationWithKey: validMutationWire.context, readWithoutKey: readWire.context },
     {
       mutationWithKeyValid: wireResult.success,
       mutationMissingKeyRejected: !missingKeyResult.success,
@@ -667,14 +665,31 @@ async function runSuite() {
 
   // 7b. Allowed pairs only: every pair in CBS_REQUEST_PAIRS passes; anything else, including the
   // old request types, never reaches the proxy's rights, save rules or the core
+  /** The core's `data` for a record function, so only the pair decides */
+  const dataFor = (recordFunction?: string): Record<string, unknown> => {
+    switch (recordFunction) {
+      case "L":
+        return { queryData: { listMode: "IDS", idQuery: "", perPage: 10, curPage: 1 } };
+      case "Q":
+        return { recordId: "INQ.ONE", queryString: [] };
+      case "N":
+      case "U":
+      case "M":
+      case "H":
+        return { recordId: "10001", record: {} };
+      default:
+        return { recordId: "10001" };
+    }
+  };
   const wireOf = (requestType: string, recordFunction?: string) =>
     cbsWirePayloadSchema.safeParse({
-      ...validMutationWire,
-      requestType,
-      recordFunction,
-      idempotencyKey: isCbsMutationRequest(requestType)
-        ? validMutationWire.idempotencyKey
-        : undefined,
+      context: {
+        controlName: "ACCOUNT",
+        requestType,
+        recordFunction,
+        idempotencyKey: isCbsMutationRequest(requestType) ? SAMPLE_KEY : undefined,
+      },
+      data: dataFor(recordFunction),
     }).success;
   const allowedPairs = Object.entries(CBS_REQUEST_PAIRS).flatMap(([type, functions]) =>
     functions.map((fn) => `${type} ${fn}`),
@@ -700,8 +715,7 @@ async function runSuite() {
   const refusedAccepted = refusedPairs.map(([type, fn]) => wireOf(type, fn));
   const lowerGet = cbsWirePayloadSchema.safeParse({
     ...readWire,
-    requestType: " get ",
-    recordFunction: " s ",
+    context: { ...readWire.context, requestType: " get ", recordFunction: " s " },
   });
   recordTest(
     "7b. Wire Schema: accepts every pair in CBS_REQUEST_PAIRS and nothing else (old request types, GET + H / U, PUT + D / I / no function, DEL + R, REV + A); both are trimmed and uppercased",
@@ -709,14 +723,67 @@ async function runSuite() {
     {
       allowedAccepted,
       refusedAccepted,
-      lowerGet: lowerGet.success && `${lowerGet.data.requestType} ${lowerGet.data.recordFunction}`,
+      lowerGet:
+        lowerGet.success &&
+        `${lowerGet.data.context.requestType} ${lowerGet.data.context.recordFunction}`,
     },
     allowedPairs.length === 15 &&
       allowedAccepted.every(Boolean) &&
       refusedAccepted.every((ok) => !ok) &&
       lowerGet.success &&
-      lowerGet.data.requestType === "GET" &&
-      lowerGet.data.recordFunction === "S",
+      lowerGet.data.context.requestType === "GET" &&
+      lowerGet.data.context.recordFunction === "S",
+  );
+
+  // 7c. `data` is the core's shape for the record function, strict; `context` names no session
+  // field; IDs are trimmed and upper-cased here, once
+  const wire = (context: Record<string, unknown>, data: unknown) =>
+    cbsWirePayloadSchema.safeParse({ context: { controlName: "ACCOUNT", ...context }, data });
+  const read = { requestType: "GET", recordFunction: "S" };
+  const write = (recordFunction: string) => ({
+    requestType: recordFunction === "D" ? "DEL" : recordFunction === "R" ? "REV" : "PUT",
+    recordFunction,
+    idempotencyKey: SAMPLE_KEY,
+  });
+  const normalized = wire(read, { recordId: " ac1001 " });
+  const listIdQuery = wire(
+    { requestType: "GET", recordFunction: "L" },
+    { queryData: { listMode: "IDS", idQuery: " ac1 ", perPage: 10, curPage: 1 } },
+  );
+  const shapeRefused = {
+    readWithRecord: wire(read, { recordId: "AC1001", record: { title: "x" } }).success,
+    readNoId: wire(read, {}).success,
+    readBlankId: wire(read, { recordId: "  " }).success,
+    authorizeWithRecord: wire(write("A"), { recordId: "AC1001", record: { inputter: "x" } })
+      .success,
+    deleteWithAudit: wire(write("D"), { recordId: "AC1001", auditData: {} }).success,
+    saveNoRecord: wire(write("U"), { recordId: "AC1001" }).success,
+    saveFlat: wire(write("U"), { recordId: "AC1001", title: "x" }).success,
+    listBadMode: wire(
+      { requestType: "GET", recordFunction: "L" },
+      { queryData: { listMode: "R", idQuery: "", perPage: 10, curPage: 1 } },
+    ).success,
+    searchNoInquiry: wire({ requestType: "GET", recordFunction: "Q" }, { queryString: [] }).success,
+    sessionField: wire({ ...read, userId: "SOMEONE" }, { recordId: "AC1001" }).success,
+    oldFlatShape: cbsWirePayloadSchema.safeParse({ ...readWire.context, recordId: "AC1001" })
+      .success,
+  };
+  const newId = wire({ requestType: "GET", recordFunction: "ID" }, { recordId: "" });
+  recordTest(
+    "7c. Wire Schema: data is the core's shape for the record function ({ recordId } to read, authorize, delete or reverse; { recordId, record } to save; { queryData } to list; the inquiry ID and filters to search), strict; context names no session field; the ID and idQuery are trimmed and upper-cased once; a new ID may be blank",
+    { normalized: " ac1001 ", refused: Object.keys(shapeRefused) },
+    {
+      normalized: normalized.success && normalized.data.data,
+      idQuery: listIdQuery.success && listIdQuery.data.data,
+      newId: newId.success,
+      shapeRefused,
+    },
+    normalized.success &&
+      normalized.data.data.recordId === "AC1001" &&
+      listIdQuery.success &&
+      (listIdQuery.data.data.queryData as { idQuery: string }).idQuery === "AC1" &&
+      newId.success &&
+      Object.values(shapeRefused).every((ok) => !ok),
   );
 
   // 8. Metamodel Inheritance Defense: FormElement inherits baseFieldSchema + presentation overrides
@@ -945,17 +1012,29 @@ async function runSuite() {
 
   // 10d. INQ request data: the browser sends filter values only, in a strict shape
   const runOk = inquiryRunDataSchema.safeParse({
+    recordId: " get.txns ",
     queryString: [
       { selectFieldName: " accountNumber ", selectFieldOperator: "EQ", selectFieldValue: "1001" },
     ],
   });
   const runBad = [
-    { queryString: [], perPage: 1000000 },
-    { queryString: "branchCode EQ JB0002" },
-    { queryString: [{ selectFieldName: "a;b", selectFieldOperator: "EQ", selectFieldValue: "1" }] },
-    { queryString: [{ selectFieldName: "x", selectFieldOperator: "XX", selectFieldValue: "1" }] },
-    { queryString: [{ selectFieldName: "x", selectFieldOperator: "EQ", selectFieldValue: "  " }] },
+    { queryString: [] },
+    { recordId: "INQ1", queryString: [], perPage: 1000000 },
+    { recordId: "INQ1", queryString: "branchCode EQ JB0002" },
     {
+      recordId: "INQ1",
+      queryString: [{ selectFieldName: "a;b", selectFieldOperator: "EQ", selectFieldValue: "1" }],
+    },
+    {
+      recordId: "INQ1",
+      queryString: [{ selectFieldName: "x", selectFieldOperator: "XX", selectFieldValue: "1" }],
+    },
+    {
+      recordId: "INQ1",
+      queryString: [{ selectFieldName: "x", selectFieldOperator: "EQ", selectFieldValue: "  " }],
+    },
+    {
+      recordId: "INQ1",
       queryString: [
         {
           selectFieldName: "x",
@@ -967,6 +1046,7 @@ async function runSuite() {
     },
     // No extra key, not even one named like the field
     {
+      recordId: "INQ1",
       queryString: [
         {
           selectFieldName: "accountNumber",
@@ -978,10 +1058,11 @@ async function runSuite() {
     },
   ].map((data) => inquiryRunDataSchema.safeParse(data).success);
   recordTest(
-    "10d. INQ data is strict (filters only: no paging, no type, known operands, clean names, a value, no extra key)",
+    "10d. INQ data is strict (the inquiry ID, trimmed and upper-cased, and filters only: no paging, no type, known operands, clean names, a value, no extra key; no inquiry ID is refused)",
     {
-      ok: ["accountNumber EQ 1001"],
+      ok: [" get.txns ", "accountNumber EQ 1001"],
       bad: [
+        "no inquiry ID",
         "perPage",
         "string query",
         "a;b",
@@ -993,6 +1074,7 @@ async function runSuite() {
     },
     { ok: runOk.data, bad: runBad },
     runOk.success &&
+      runOk.data.recordId === "GET.TXNS" &&
       runOk.data.queryString[0].selectFieldName === "accountNumber" &&
       runBad.every((passed) => !passed),
   );

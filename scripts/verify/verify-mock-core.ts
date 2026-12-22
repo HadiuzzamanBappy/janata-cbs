@@ -168,7 +168,7 @@ async function runSuite() {
   );
 
   // ── 3. Reads ──
-  const account = tx("GET", "S", "ACCOUNT", { recordId: "ac1001" });
+  const account = tx("GET", "S", "ACCOUNT", { recordId: "AC1001" });
   const configs = {
     menu: tx("GET", "S", "MENU.TREE", { recordId: "MENU.ONE" }).status,
     model: tx("GET", "S", CbsControlTable.MODEL_DEFINITION, { recordId: "ACCOUNT" }).status,
@@ -179,8 +179,8 @@ async function runSuite() {
   const freeId = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
   const freeError = freeId.errors?.[0];
   recordTest(
-    '3. GET + S answers one record as { recordId, record } with the audit object inside record (the ID upper-cased; a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data',
-    "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999",
+    '3. GET + S answers one record as { recordId, record } with the audit object inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data',
+    "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999",
     {
       keys: Object.keys(dataOf(account)),
       configs,
@@ -393,24 +393,25 @@ async function runSuite() {
   );
 
   // ── 9. End to end through dispatch (DATA_SOURCE=static) ──
-  const envelope = (controlName: string, recordId: string, servicePath = "default") => ({
-    servicePath,
-    requestType: "GET",
-    controlName,
-    recordFunction: "S",
-    recordId,
-    branchCode: "JB0001",
-    authLevel: 1,
-    userId: "MAKER01",
-    channel: "web-client",
-    clientIp: "10.0.0.7",
-    dateTime: "2026-12-10T10:00:00+06:00",
-    data: {},
+  const read = (controlName: string, recordId: string, servicePath = "default") => ({
+    context: {
+      servicePath,
+      requestType: "GET",
+      controlName,
+      recordFunction: "S",
+      branchCode: "JB0001",
+      authLevel: 1,
+      userId: "MAKER01",
+      channel: "web-client",
+      ip: "10.0.0.7",
+      dateTime: "2026-12-10T10:00:00+06:00",
+    },
+    data: { recordId },
   });
-  const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), TOKEN);
-  const model = await dispatch(envelope(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), TOKEN);
-  const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), TOKEN);
-  const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), TOKEN);
+  const menu = await dispatch(read("MENU.TREE", "MENU.ONE"), TOKEN);
+  const model = await dispatch(read(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), TOKEN);
+  const form = await dispatch(read("CONFIG.FORM", "ACCOUNT"), TOKEN);
+  const viaService = await dispatch(read("ACCOUNT", "AC1001", "finxurm"), TOKEN);
   const parsedMenu = parseMNU(readCoreRecord(menu.data)?.record);
   const accountModel = parseModelConfigRecord(readCoreRecord(model.data)?.record);
   const parsedForm = accountModel

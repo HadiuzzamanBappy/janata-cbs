@@ -4,7 +4,8 @@
  * Deterministic & Transparent: Tests all capabilities exposed by `@/lib/infra-redis`:
  * 1. Cache Key Namespacing & Circuit Breaker (cacheKey, tripCircuit, circuitOpen, resetCircuit)
  * 2. Declarative Spec Cache Policies (resolveCacheDescriptor for Form, Model, Inquiry, Menu)
- * 3. Non-Cacheable Rejection Guard (mutations, GET + Q / L / ID, holds; pending UA / HLD copies)
+ * 3. Non-Cacheable Rejection Guard (mutations, GET + Q / L / ID, holds; pending INAU / IHLD / VERF /
+ *    HNAU copies)
  * 4. Spec Auto-Invalidation on Mutation (FORM_CONFIG, MODEL_DEFINITION, MENU_TREE)
  * 5. Read-Sequence Protection (GET + ID does NOT trigger cache eviction)
  * 6. Single-Flight Concurrency Deduplication (Collapses duplicate in-flight promises)
@@ -13,6 +14,8 @@
  * Usage:
  *   pnpm tsx scripts/verify/verify-infra-redis.ts
  */
+
+import type { CoreRequest } from "@/lib/data-schemas";
 
 // Pre-empt server-only in require.cache for standalone Node / tsx execution
 try {
@@ -29,8 +32,6 @@ try {
 } catch {
   // Ignore if not resolvable
 }
-
-export {};
 
 interface TestCase {
   title: string;
@@ -82,14 +83,29 @@ async function runSuite() {
   const { CbsControlTable, CbsRecordFunction, CbsRequestType } = await import("@/types");
   const { serverConfig } = await import("@/lib/core-config/server");
   const { currentUserSchema, DEFAULT_SERVICE } = await import("@/lib/data-schemas");
-  /** The envelope fields the proxy passes to the cache: the core, no table and no ID unless set. */
-  const envelope = <T extends { requestType: string }>(fields: T) => ({
-    servicePath: DEFAULT_SERVICE,
-    controlName: "",
-    recordFunction: "",
-    recordId: "",
-    data: {},
-    ...fields,
+  /** A request as the proxy passes it to the cache: the core, no table and no ID unless set. */
+  const request = ({
+    recordId,
+    ...context
+  }: {
+    requestType: string;
+    recordFunction: string;
+    controlName?: string;
+    servicePath?: string;
+    recordId?: string;
+  }): CoreRequest => ({
+    context: {
+      servicePath: DEFAULT_SERVICE,
+      controlName: "",
+      userId: "U1",
+      branchCode: "JB0001",
+      authLevel: 1,
+      channel: "verify",
+      dateTime: "2026-12-10T10:00:00+06:00",
+      ip: "127.0.0.1",
+      ...context,
+    },
+    data: recordId === undefined ? {} : { recordId },
   });
 
   console.log("================================================================================");
@@ -125,7 +141,7 @@ async function runSuite() {
   // 2. Declarative Spec Cache Policies (Read Operations)
   // ---------------------------------------------------------------------------
   const formDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.FORM_CONFIG,
       recordFunction: CbsRecordFunction.SEE,
@@ -141,7 +157,7 @@ async function runSuite() {
   );
 
   const missingControlDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       recordFunction: CbsRecordFunction.SEE,
       recordId: "ACCOUNT",
@@ -155,7 +171,7 @@ async function runSuite() {
   );
 
   const microserviceDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.FORM_CONFIG,
       recordFunction: CbsRecordFunction.SEE,
@@ -171,7 +187,7 @@ async function runSuite() {
   );
 
   const modelDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.MODEL_DEFINITION,
       recordFunction: CbsRecordFunction.SEE,
@@ -186,7 +202,7 @@ async function runSuite() {
   );
 
   const enqDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.INQUIRY_CONFIG,
       recordFunction: CbsRecordFunction.SEE,
@@ -201,7 +217,7 @@ async function runSuite() {
   );
 
   const menuDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.MENU_TREE,
       recordFunction: CbsRecordFunction.SEE,
@@ -209,7 +225,7 @@ async function runSuite() {
     }),
   );
   const menuWithoutId = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.MENU_TREE,
       recordFunction: CbsRecordFunction.SEE,
@@ -228,7 +244,7 @@ async function runSuite() {
   // 3. Strict Non-Cacheable Rejection Guards
   // ---------------------------------------------------------------------------
   const mutationDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.PUT,
       controlName: CbsControlTable.FORM_CONFIG,
       recordFunction: CbsRecordFunction.UPDATE,
@@ -244,7 +260,7 @@ async function runSuite() {
 
   const runtimeReads = {
     inquirySearch: resolveCacheDescriptor(
-      envelope({
+      request({
         requestType: CbsRequestType.GET,
         controlName: CbsControlTable.INQUIRY_CONFIG,
         recordFunction: CbsRecordFunction.QUERY,
@@ -252,14 +268,14 @@ async function runSuite() {
       }),
     ),
     list: resolveCacheDescriptor(
-      envelope({
+      request({
         requestType: CbsRequestType.GET,
         controlName: CbsControlTable.FORM_CONFIG,
         recordFunction: CbsRecordFunction.LIST,
       }),
     ),
     newId: resolveCacheDescriptor(
-      envelope({
+      request({
         requestType: CbsRequestType.GET,
         controlName: CbsControlTable.FORM_CONFIG,
         recordFunction: CbsRecordFunction.NEW_ID,
@@ -267,7 +283,7 @@ async function runSuite() {
       }),
     ),
     hold: resolveCacheDescriptor(
-      envelope({
+      request({
         requestType: CbsRequestType.PUT,
         controlName: CbsControlTable.FORM_CONFIG,
         recordFunction: CbsRecordFunction.HOLD,
@@ -340,7 +356,7 @@ async function runSuite() {
   );
 
   const missingIdDesc = resolveCacheDescriptor(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.FORM_CONFIG,
       recordFunction: CbsRecordFunction.SEE,
@@ -358,7 +374,7 @@ async function runSuite() {
   // 4. Auto-Invalidation on Mutation & Read-Sequence Protection
   // ---------------------------------------------------------------------------
   const gniResult = await autoInvalidateOnMutation(
-    envelope({
+    request({
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.FORM_CONFIG,
       recordFunction: CbsRecordFunction.NEW_ID,
@@ -373,7 +389,7 @@ async function runSuite() {
   );
 
   const opMutationResult = await autoInvalidateOnMutation(
-    envelope({
+    request({
       requestType: CbsRequestType.PUT,
       controlName: "ACCOUNT",
       recordFunction: CbsRecordFunction.UPDATE,

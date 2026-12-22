@@ -2,7 +2,7 @@
  * Live REST Core Verification Suite (read-only)
  *
  * Signs in at the live core (`CORE_URL`) and sends each request the way the browser and the proxy
- * build it: a payload factory from `@/lib/cbs-client`, the proxy's wire schema, `buildCoreEnvelope`
+ * build it: a payload factory from `@/lib/cbs-client`, the proxy's wire schema, `buildCoreRequest`
  * (user and branch from the session) and `dispatch`. It writes nothing to the core: no `PUT`,
  * `DEL`, `REV`, and no `GET` + `I` (that opens a record for input and locks it).
  * 1. Login: the reply parses into the session user (`data.userId`) and a token
@@ -97,9 +97,8 @@ async function runSuite() {
 
   const { serverConfig } = await import("@/lib/core-config/server");
   const { buildOperationalForm, cbs } = await import("@/lib/cbs-client");
-  const { cbsWirePayloadSchema, isReplyDone, modelConfigRecordSchema } = await import(
-    "@/lib/data-schemas"
-  );
+  const { cbsWirePayloadSchema, isReplyDone, modelConfigRecordSchema, requestRecordId } =
+    await import("@/lib/data-schemas");
   const { CoreOutcome, coreOutcome } = await import("@/types");
   const {
     parseAuthWirePayload,
@@ -111,8 +110,8 @@ async function runSuite() {
   } = await import("@/lib/data-parsers");
   const { dispatch } = await import("@/lib/infra-core");
   const { restLogin, restLogout } = await import("@/lib/infra-core/rest-client");
-  const { buildCoreEnvelope } = await import("../../src/app/api/_lib/envelope");
-  const { resolveInquiryEnvelope } = await import("../../src/app/api/_lib/inquiry");
+  const { buildCoreRequest } = await import("../../src/app/api/_lib/core-request");
+  const { resolveInquiryRequest } = await import("../../src/app/api/_lib/inquiry");
   type Payload = ReturnType<typeof cbs.branch.list>;
 
   console.log("\n================================================================================");
@@ -159,11 +158,11 @@ async function runSuite() {
       recordTest(title, payload, { wireRefused: wire.error.issues }, false);
       return undefined;
     }
-    const reply = await dispatch(buildCoreEnvelope(session, wire.data, CLIENT_IP), token);
+    const reply = await dispatch(buildCoreRequest(session, wire.data, CLIENT_IP), token);
     const summary = check(reply.data);
     recordTest(
       title,
-      `${payload.requestType} ${payload.recordFunction} ${payload.controlName ?? ""} ${payload.recordId ?? ""}`.trim(),
+      `${wire.data.context.requestType} ${wire.data.context.recordFunction} ${wire.data.context.controlName ?? ""} ${requestRecordId(wire.data)}`.trim(),
       { status: reply.status, statusCode: reply.statusCode, result: summary },
       isReplyDone(reply) && Boolean(summary),
       isReplyDone(reply) ? undefined : reply.message,
@@ -251,11 +250,11 @@ async function runSuite() {
   if (inquiryId) {
     console.log(`\n── 6. Inquiry ${inquiryId} (GET + Q) ──`);
     const wire = cbsWirePayloadSchema.parse(cbs.inquiry.executeQuery(inquiryId));
-    const resolved = await resolveInquiryEnvelope(
-      buildCoreEnvelope(session, wire, CLIENT_IP),
-      (envelope) => dispatch(envelope, token),
+    const resolved = await resolveInquiryRequest(
+      buildCoreRequest(session, wire, CLIENT_IP),
+      (request) => dispatch(request, token),
     );
-    const reply = resolved.ok ? await dispatch(resolved.envelope, token) : undefined;
+    const reply = resolved.ok ? await dispatch(resolved.request, token) : undefined;
     recordTest(
       `6.1 Inquiry ${inquiryId}: the search built from the saved inquiry returns a page`,
       { inquiryId },
@@ -272,7 +271,7 @@ async function runSuite() {
   // ── 7. A token the core refuses ──
   console.log("\n── 7. Refused Token ──");
   const menuWire = cbsWirePayloadSchema.parse(cbs.menuTree.get());
-  const refused = await dispatch(buildCoreEnvelope(session, menuWire, CLIENT_IP), "not-a-token");
+  const refused = await dispatch(buildCoreRequest(session, menuWire, CLIENT_IP), "not-a-token");
   recordTest(
     "7.1 A token the core refuses comes back with an AUTHENTICATION code (404 token not valid, 403 expired...), so the proxy ends the session",
     "GET S MENU.TREE MENU.ONE with a made-up token",

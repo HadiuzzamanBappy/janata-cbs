@@ -2,7 +2,7 @@ import type { CoreWireReply } from "@/lib/data-schemas";
 import { CoreStatus } from "@/types";
 import { coreFail } from "./response-factory";
 
-/** The `context` of a REST `/transaction` request, as `toCoreRequest` sends it. */
+/** The `context` of a REST `/transaction` request, as `/api/proxy` sends it (`buildCoreRequest`). */
 export interface MockContext {
   readonly controlName: string;
   readonly requestType: string;
@@ -60,9 +60,9 @@ export function readTransaction(body: unknown): ReadTransaction {
     ok: true,
     request: {
       context: {
-        controlName: text(context.controlName).toUpperCase(),
-        requestType: text(context.requestType).toUpperCase(),
-        recordFunction: text(context.recordFunction).toUpperCase(),
+        controlName: text(context.controlName),
+        requestType: text(context.requestType),
+        recordFunction: text(context.recordFunction),
         userId: text(context.userId),
         branchCode: text(context.branchCode),
         authLevel: context.authLevel as number,
@@ -73,5 +73,5 @@ export function readTransaction(body: unknown): ReadTransaction {
   };
 }
 
-/** The `recordId` of the request's `data`, upper-cased (`""` when absent). */
-export const recordIdOf = ({ data }: MockTransaction): string => text(data.recordId).toUpperCase();
+/** The `recordId` of the request's `data`, as sent (`""` when absent). */
+export const recordIdOf = ({ data }: MockTransaction): string => text(data.recordId);

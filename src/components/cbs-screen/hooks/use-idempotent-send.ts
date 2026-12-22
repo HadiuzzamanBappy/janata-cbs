@@ -12,13 +12,14 @@ interface PendingAttempt {
   key: string;
 }
 
-function buildPayloadFingerprint(payload: CbsWirePayload): string {
+/** What makes two sends the same attempt: the request, not its key or auth level. */
+function buildPayloadFingerprint({ context, data }: CbsWirePayload): string {
   return JSON.stringify([
-    (payload.requestType || "").trim().toUpperCase(),
-    payload.controlName ?? "",
-    payload.recordFunction ?? "",
-    payload.recordId ?? "",
-    payload.data ?? null,
+    context.requestType,
+    context.controlName ?? "",
+    context.recordFunction,
+    context.servicePath ?? "",
+    data,
   ]);
 }
 
@@ -42,13 +43,13 @@ export function useIdempotentSend() {
       payload: CbsWirePayload,
       options?: SendCbsOptions<T>,
     ): Promise<CoreReply<T>> => {
-      if (!isCbsMutationRequest(payload.requestType)) {
+      if (!isCbsMutationRequest(payload.context.requestType)) {
         return cbs.send<T>(payload, options);
       }
 
       const fingerprint = buildPayloadFingerprint(payload);
       const idempotencyKey =
-        payload.idempotencyKey ||
+        payload.context.idempotencyKey ||
         (attemptRef.current?.fingerprint === fingerprint
           ? attemptRef.current.key
           : generateIdempotencyKey());
@@ -56,7 +57,14 @@ export function useIdempotentSend() {
       attemptRef.current = { fingerprint, key: idempotencyKey };
 
       const res = await cbs.send<T>(
-        { ...payload, authLevel: payload.authLevel ?? authLevel, idempotencyKey },
+        {
+          ...payload,
+          context: {
+            ...payload.context,
+            authLevel: payload.context.authLevel ?? authLevel,
+            idempotencyKey,
+          },
+        },
         options,
       );
 

@@ -17,7 +17,7 @@ export interface CbsVersionedTable<T = Record<string, unknown>> {
 }
 ```
 
-Records are keyed by their bare ID (`AC1001`), never with an `_INAU` or `$NAU` suffix. The bucket says which copy it is. (The `*_INAU` names exported by some table files are bucket constants, not record keys.)
+Records are keyed by their bare ID (`AC1001`), never with an `_INAU` or `$UNA` suffix. The bucket says which copy it is. (The `*_INAU` names exported by some table files are bucket constants, not record keys.)
 
 ---
 

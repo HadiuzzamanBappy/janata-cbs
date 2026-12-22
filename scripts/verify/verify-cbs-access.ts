@@ -12,7 +12,7 @@
  * 5. Only EDIT unlocks fields (isRecordEditable, isReadOnly)
  * 6. hasAccessibilityRight Predicate Helper
  * 11. The proxy's rights gate (verifyUserRecordAccess)
- * 12. Server-side Four-Eyes (verifyFourEyes, one GET + A or GET + R read) and the audit fields a save may carry (withoutClientAudit)
+ * 12. Server-side Four-Eyes (verifyFourEyes, one GET + A or GET + R read) and the record a save forwards without its audit (withoutClientAudit)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-access.ts
@@ -33,7 +33,7 @@ import {
   resolveRecordStatus,
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
-import { buildCoreReply, type CoreEnvelope } from "@/lib/data-schemas";
+import { buildCoreReply, type CoreContext, type CoreRequest } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -523,26 +523,31 @@ recordTest(
 
 async function verifyServerFourEyes() {
   const { verifyFourEyes } = await import("../../src/app/api/_lib/record-guards");
-  const authorize = (userId: string, overrides: Partial<CoreEnvelope> = {}): CoreEnvelope => ({
-    servicePath: "default",
-    requestType: "PUT",
-    controlName: "ACCOUNT",
-    branchCode: "001",
-    recordFunction: "A",
-    recordId: "AC1004",
-    authLevel: 1,
-    userId,
-    channel: "verify",
-    clientIp: "127.0.0.1",
-    dateTime: "2026-12-17T10:00:00+06:00",
-    data: {},
-    ...overrides,
+  const authorize = (userId: string, overrides: Partial<CoreContext> = {}): CoreRequest => ({
+    context: {
+      idempotencyKey: "0d7f0c3e-5a3b-4f6e-9a51-6b1f4b1d2c3e",
+      servicePath: "default",
+      requestType: "PUT",
+      controlName: "ACCOUNT",
+      branchCode: "001",
+      recordFunction: "A",
+      authLevel: 1,
+      userId,
+      channel: "verify",
+      ip: "127.0.0.1",
+      dateTime: "2026-12-17T10:00:00+06:00",
+      ...overrides,
+    },
+    data: { recordId: "AC1004" },
   });
   const reads: string[] = [];
+  /** What each read sends besides its function: never a key, only the record's ID. */
+  const readBodies: string[] = [];
   const stored =
     (data: unknown, status: CoreStatus = CoreStatus.TWOZ0): StoredRecordLoader =>
-    async (envelope) => {
-      reads.push(`${envelope.requestType} ${envelope.recordFunction} ${envelope.controlName}`);
+    async ({ context, data: readData }) => {
+      reads.push(`${context.requestType} ${context.recordFunction} ${context.controlName}`);
+      readBodies.push(JSON.stringify({ key: context.idempotencyKey, data: readData }));
       return buildCoreReply(status, { data: data ?? undefined, message: status.meaning });
     };
   const NOT_FOUND = CoreStatus.FOURZ13;
@@ -606,9 +611,9 @@ async function verifyServerFourEyes() {
     ),
   };
   recordTest(
-    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (INAU, IHLD, LIVE); the maker is the inputter of the record's audit object (record.auditData.inputter); a record that names no maker (an audit block beside the record, a list instead of the object, or the old rec* names) is FOURZ22, one that is missing FOURZ13, a done read that isn't a record FIVEZ0, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (INAU, IHLD, LIVE); the maker is the inputter of the record's audit object (record.auditData.inputter); a record that names no maker (an audit block beside the record, a list instead of the object, or the old rec* names) is FOURZ22, one that is missing FOURZ13, a done read that isn't a record FIVEZ0, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table, sending only the record's ID and no idempotency key",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
-    { ...results, reads },
+    { ...results, reads, readBodies: [...new Set(readBodies)] },
     results.maker === DENIED &&
       results.checker === "allowed" &&
       results.noMaker === DENIED &&
@@ -621,6 +626,7 @@ async function verifyServerFourEyes() {
       results.save === "allowed" &&
       results.modelMaker === DENIED &&
       results.checkerAnyStatus.every((status) => status === "allowed") &&
+      readBodies.every((body) => body === JSON.stringify({ data: { recordId: "AC1004" } })) &&
       JSON.stringify(reads) ===
         JSON.stringify([
           "GET A ACCOUNT",
@@ -660,8 +666,8 @@ async function verifyServerFourEyes() {
   );
 
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name
-  // someone else as inputter and then pass Four-Eyes on their own record. Only the edited
-  // version (currNumber) may reach the core.
+  // someone else as inputter and then pass Four-Eyes on their own record. The core stamps the
+  // audit itself, so none of the browser's audit block reaches it.
   const { withoutClientAudit } = await import("../../src/app/api/_lib/record-guards");
   const forged = {
     recordStatus: "",
@@ -673,20 +679,16 @@ async function verifyServerFourEyes() {
     currNumber: 4,
   };
   const stripped = {
-    withVersion: withoutClientAudit({ title: "x", auditData: forged }),
-    notTheObject: withoutClientAudit({ title: "x", auditData: [forged] }),
+    object: withoutClientAudit({ title: "x", auditData: forged }),
+    list: withoutClientAudit({ title: "x", auditData: [forged] }),
     noAudit: withoutClientAudit({ title: "x" }),
   };
   recordTest(
-    "12.3 A save's audit column keeps only its currNumber (maker, authorizer, times, status and branch never reach the core) and is always sent, an empty object for a new record or an audit block that isn't the core's object (the core NPEs without it)",
+    "12.3 A save or hold forwards the record without its audit column (maker, authorizer, times, status, branch and version never reach the core, which stamps them itself), whatever shape the browser sent",
     { auditData: forged },
     stripped,
     JSON.stringify(stripped) ===
-      JSON.stringify({
-        withVersion: { title: "x", auditData: { currNumber: 4 } },
-        notTheObject: { title: "x", auditData: {} },
-        noAudit: { title: "x", auditData: {} },
-      }),
+      JSON.stringify({ object: { title: "x" }, list: { title: "x" }, noAudit: { title: "x" } }),
   );
 }
 

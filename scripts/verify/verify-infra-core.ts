@@ -4,10 +4,11 @@
  * Compact, Deterministic & Transparent: Tests a single focused example of EVERY
  * capability exposed by `@/lib/infra-core` with explicit Input and Output visualization:
  * 1. Runtime Mode Check (isStaticMode: validates dataSource configuration)
- * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data } per
- *    function, the core's envelope read with null as missing and error details dropped, data
- *    flat, unknown / bad / down services, bare 401 / 403)
- * 5. Inquiry Branch Pinning (pinInquiryBranch: branch criteria forced to EQ the session branch)
+ * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data }
+ *    posted as the proxy built it, the core's envelope read with null as missing and error details
+ *    dropped, unknown / bad / down services, bare 401 / 403)
+ * 5. Inquiry resolution (resolveInquiryRequest: the search built from the saved inquiry, the
+ *    branch pinned, tampering refused)
  * 6. BFF reply HTTP status (httpStatusOf) and JSON body parsing (parseJsonBody)
  *
  * Usage:
@@ -17,6 +18,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { CoreContext, CoreRequest } from "@/lib/data-schemas";
 import { CoreStatus } from "@/types";
 
 // Pre-empt server-only in require.cache for standalone Node test runner
@@ -201,22 +203,24 @@ async function runSuite() {
     urm?.name === "finxurm" && urm.address === process.env.SERVICE_FINXURM_URL,
   );
 
-  const baseEnvelope = {
+  const baseContext: CoreContext = {
     servicePath: "default",
     controlName: "CUSTOMER",
-    recordId: "C1",
+    requestType: "GET",
+    recordFunction: "S",
     branchCode: "JB9999",
     authLevel: 1,
     userId: "U1",
     channel: "web-client",
-    clientIp: "10.0.0.7",
+    ip: "10.0.0.7",
     dateTime: "2026-12-10T10:00:00+06:00",
-    data: {},
   };
-  const unknown = await dispatch(
-    { ...baseEnvelope, servicePath: "finxnone", requestType: "GET", recordFunction: "S" },
-    "tok",
-  );
+  /** A read of record C1 on the core, with some context fields changed. */
+  const readC1 = (context: Partial<CoreContext> = {}): CoreRequest => ({
+    context: { ...baseContext, ...context },
+    data: { recordId: "C1" },
+  });
+  const unknown = await dispatch(readC1({ servicePath: "finxnone" }), "tok");
   recordTest(
     "2.3 An unregistered service fails with FIVEZ3 (503, service unavailable) and is never sent to the core",
     { servicePath: "finxnone" },
@@ -227,149 +231,94 @@ async function runSuite() {
       rest.received.length === 0,
   );
 
-  // One request per data shape: what the core receives at CORE_URL + /transaction
+  // One request per data shape: posted to CORE_URL + /transaction as the proxy built it
   const queryData = { listMode: "R", idQuery: "", perPage: 1000, curPage: 1 };
   const search = { inqType: "DFT", perPage: 30, curPage: 1, queryData: [] };
-  const draft = { name: "ALI", auditData: { currNumber: 3 } };
+  const saved = { recordId: "C1", record: { name: "ALI" } };
   const shapes: Array<{
     label: string;
     requestType: string;
     recordFunction: string;
-    recordId?: string;
-    data?: Record<string, unknown>;
-    expected: unknown;
+    data: Record<string, unknown>;
     write: boolean;
   }> = [
     {
       label: "GET S",
       requestType: "GET",
       recordFunction: "S",
-      expected: { recordId: "C1" },
+      data: { recordId: "C1" },
       write: false,
     },
     {
       label: "GET I",
       requestType: "GET",
       recordFunction: "I",
-      expected: { recordId: "C1" },
+      data: { recordId: "C1" },
       write: false,
     },
-    {
-      label: "GET L",
-      requestType: "GET",
-      recordFunction: "L",
-      data: { queryData, extra: 1 },
-      expected: { queryData },
-      write: false,
-    },
+    { label: "GET L", requestType: "GET", recordFunction: "L", data: { queryData }, write: false },
     {
       label: "GET ID",
       requestType: "GET",
       recordFunction: "ID",
-      recordId: "",
-      expected: { recordId: "" },
+      data: { recordId: "" },
       write: false,
     },
-    {
-      label: "GET Q",
-      requestType: "GET",
-      recordFunction: "Q",
-      recordId: "",
-      data: search,
-      expected: search,
-      write: false,
-    },
-    {
-      label: "PUT N",
-      requestType: "PUT",
-      recordFunction: "N",
-      data: { name: "ALI" },
-      expected: { recordId: "C1", record: { name: "ALI" }, auditData: {} },
-      write: true,
-    },
-    {
-      label: "PUT U",
-      requestType: "PUT",
-      recordFunction: "U",
-      data: draft,
-      expected: { recordId: "C1", record: { name: "ALI" }, auditData: draft.auditData },
-      write: true,
-    },
-    {
-      label: "PUT H",
-      requestType: "PUT",
-      recordFunction: "H",
-      data: draft,
-      expected: { recordId: "C1", record: { name: "ALI" }, auditData: draft.auditData },
-      write: true,
-    },
+    { label: "GET Q", requestType: "GET", recordFunction: "Q", data: search, write: false },
+    { label: "PUT N", requestType: "PUT", recordFunction: "N", data: saved, write: true },
+    { label: "PUT U", requestType: "PUT", recordFunction: "U", data: saved, write: true },
+    { label: "PUT H", requestType: "PUT", recordFunction: "H", data: saved, write: true },
     {
       label: "PUT A",
       requestType: "PUT",
       recordFunction: "A",
-      expected: { recordId: "C1" },
+      data: { recordId: "C1" },
       write: true,
     },
     {
       label: "DEL D",
       requestType: "DEL",
       recordFunction: "D",
-      expected: { recordId: "C1" },
+      data: { recordId: "C1" },
       write: true,
     },
     {
       label: "REV R",
       requestType: "REV",
       recordFunction: "R",
-      expected: { recordId: "C1" },
+      data: { recordId: "C1" },
       write: true,
     },
   ];
   const sentBodies: Record<string, unknown> = {};
   const shapeChecks: Record<string, boolean> = {};
   for (const shape of shapes) {
-    const idempotencyKey = randomUUID();
-    rest.received.length = 0;
-    await dispatch(
-      {
-        ...baseEnvelope,
+    const request: CoreRequest = {
+      context: {
+        ...baseContext,
         requestType: shape.requestType,
         recordFunction: shape.recordFunction,
-        recordId: shape.recordId ?? baseEnvelope.recordId,
-        data: shape.data ?? {},
-        // Sent on every request here: only a write may forward it
-        idempotencyKey,
+        ...(shape.write && { idempotencyKey: randomUUID() }),
       },
-      "tok",
-    );
+      data: shape.data,
+    };
+    rest.received.length = 0;
+    await dispatch(request, "tok");
     const got = rest.received[0];
-    const context = (got?.body.context ?? {}) as Record<string, unknown>;
     sentBodies[shape.label] = got?.body.data;
     shapeChecks[shape.label] =
       got?.url === "/finx/transaction" &&
       got.auth === "Bearer tok" &&
-      JSON.stringify(Object.keys(got.body).sort()) === JSON.stringify(["context", "data"]) &&
-      JSON.stringify(got.body.data) === JSON.stringify(shape.expected) &&
-      context.controlName === "CUSTOMER" &&
-      context.servicePath === "default" &&
-      context.requestType === shape.requestType &&
-      context.recordFunction === shape.recordFunction &&
-      context.userId === "U1" &&
-      context.branchCode === "JB9999" &&
-      context.authLevel === 1 &&
-      context.channel === "web-client" &&
-      context.dateTime === baseEnvelope.dateTime &&
-      context.ip === "10.0.0.7" &&
-      (shape.write ? context.idempotencyKey === idempotencyKey : !("idempotencyKey" in context));
+      JSON.stringify(got.body) === JSON.stringify(request);
   }
   recordTest(
-    "2.4 The core gets { context, data } at CORE_URL + /transaction with the Bearer token: the same context on every request (idempotencyKey only on PUT / DEL / REV) and data by function (saves and holds send record + auditData)",
+    "2.4 The core gets the request the proxy built, { context, data } exactly as it is, at CORE_URL + /transaction with the Bearer token, for every data shape (a save or hold is { recordId, record }, with no audit block)",
     shapes.map((shape) => shape.label),
     { sentBodies, failed: Object.keys(shapeChecks).filter((label) => !shapeChecks[label]) },
     Object.values(shapeChecks).every(Boolean),
   );
 
-  const read = await dispatch({ ...baseEnvelope, requestType: "GET", recordFunction: "S" }, "tok");
+  const read = await dispatch(readC1(), "tok");
   recordTest(
     "2.5 The core's envelope as it came: null idempotencyKey / message / errors read as missing, data exactly as sent (the audit block inside record, its null fields kept)",
     "core: { recordId, record: { name, auditData: { recordStatus, currNumber, authorizer: null } } }, nulls",
@@ -392,10 +341,7 @@ async function runSuite() {
   rest.received.length = 0;
   const viaService = await dispatch(
     {
-      ...baseEnvelope,
-      servicePath: "FinXURM",
-      requestType: "GET",
-      recordFunction: "L",
+      context: { ...baseContext, servicePath: "FinXURM", recordFunction: "L" },
       data: { queryData },
     },
     "tok",
@@ -418,10 +364,7 @@ async function runSuite() {
   );
 
   const failureOf = async (servicePath: string, controlName = "CUSTOMER") => {
-    const reply = await dispatch(
-      { ...baseEnvelope, servicePath, controlName, requestType: "GET", recordFunction: "S" },
-      "tok",
-    );
+    const reply = await dispatch(readC1({ servicePath, controlName }), "tok");
     return [reply.status, reply.statusCode] as const;
   };
   const failures = {
@@ -431,15 +374,7 @@ async function runSuite() {
     bare403: await failureOf("default", "BARE403"),
     token: await failureOf("default", "TOKEN"),
   };
-  const missing = await dispatch(
-    {
-      ...baseEnvelope,
-      controlName: "MISSING",
-      requestType: "GET",
-      recordFunction: "S",
-    },
-    "tok",
-  );
+  const missing = await dispatch(readC1({ controlName: "MISSING" }), "tok");
   rest.close();
   recordTest(
     "2.7 Failures, always in the core's envelope: an answer that isn't one is FIVEZ0 (500), an unreachable service FIVEZ3 (503), a bare 401 FOURZ4 (the proxy then ends the session), a bare 403 FOURZ22; the core's own refusal keeps its code (404 token not valid)",
@@ -465,9 +400,9 @@ async function runSuite() {
       JSON.stringify(missing.errors) === JSON.stringify([{ code: "FOURZ13" }]),
   );
 
-  // ── 5. Inquiry Resolution (resolveInquiryEnvelope: the GET + Q search sent to the core) ──
-  console.log("\n── 5. Inquiry Resolution (resolveInquiryEnvelope) ──");
-  const { resolveInquiryEnvelope } = await import("../../src/app/api/_lib/inquiry");
+  // ── 5. Inquiry Resolution (resolveInquiryRequest: the GET + Q search sent to the core) ──
+  console.log("\n── 5. Inquiry Resolution (resolveInquiryRequest) ──");
+  const { resolveInquiryRequest } = await import("../../src/app/api/_lib/inquiry");
   const { inquiryPageSize } = await import("@/lib/cbs-inquiry-spec");
   const definition = {
     INQInfo: {
@@ -489,28 +424,24 @@ async function runSuite() {
     ],
     INQDef: [{ fieldName: "userId", fieldDisplay: "User" }],
   };
-  const loaded: Array<Record<string, unknown>> = [];
-  const loader = async (target: Record<string, unknown>) => {
+  const loaded: CoreRequest[] = [];
+  const loader = async (target: CoreRequest) => {
     loaded.push(target);
     const data = { recordId: "GET.USERS", record: definition };
     return { status: "SUCCESS" as const, statusCode: 200, data, timestamp: "" };
   };
-  const inqRequest = (data: Record<string, unknown>, recordId = "get.users") => ({
-    servicePath: "default",
-    requestType: "GET",
-    controlName: "ACCOUNT",
-    branchCode: "JB0001",
-    recordFunction: "Q",
-    recordId,
-    authLevel: 1,
-    userId: "U1",
-    channel: "web-client",
-    clientIp: "10.0.0.7",
-    dateTime: "2026-12-10T10:00:00+06:00",
-    data,
+  /** The browser's inquiry run as the proxy has it: the inquiry ID, filters and page in `data`. */
+  const inqRequest = (data: Record<string, unknown>, recordId = "GET.USERS"): CoreRequest => ({
+    context: {
+      ...baseContext,
+      controlName: "ACCOUNT",
+      branchCode: "JB0001",
+      recordFunction: "Q",
+    },
+    data: { recordId, ...data },
   });
 
-  const resolved = await resolveInquiryEnvelope(
+  const resolved = await resolveInquiryRequest(
     inqRequest({
       queryString: [
         { selectFieldName: "fullName", selectFieldOperator: "CT", selectFieldValue: " ali " },
@@ -519,27 +450,29 @@ async function runSuite() {
     loader,
   );
   const sentQuery = resolved.ok
-    ? (resolved.envelope.data.queryData as Array<Record<string, string>>)
+    ? (resolved.request.data.queryData as Array<Record<string, string>>)
     : [];
   recordTest(
     "5.1 The search comes from the saved inquiry: GET + Q on the controller, its service and inqType, branch pin, fixed selection, operator filter (operators lowercase), page size",
-    { browser: "recordId get.users, controlName ACCOUNT (ignored), fullName CT ' ali '" },
+    { browser: "recordId GET.USERS, controlName ACCOUNT (ignored), fullName CT ' ali '" },
     resolved,
     resolved.ok &&
-      loaded[0]?.requestType === "GET" &&
-      loaded[0]?.controlName === "INQUIRY" &&
-      loaded[0]?.recordId === "GET.USERS" &&
-      loaded[0]?.servicePath === "default" &&
-      resolved.envelope.requestType === "GET" &&
-      resolved.envelope.recordFunction === "Q" &&
-      resolved.envelope.controlName === "USERS" &&
-      resolved.envelope.data.inqType === "DFT" &&
-      resolved.envelope.servicePath === "finxurm" &&
-      resolved.envelope.recordId === "" &&
+      loaded[0]?.context.requestType === "GET" &&
+      loaded[0]?.context.recordFunction === "S" &&
+      loaded[0]?.context.controlName === "INQUIRY" &&
+      loaded[0]?.context.servicePath === "default" &&
+      JSON.stringify(loaded[0]?.data) === JSON.stringify({ recordId: "GET.USERS" }) &&
+      resolved.request.context.requestType === "GET" &&
+      resolved.request.context.recordFunction === "Q" &&
+      resolved.request.context.controlName === "USERS" &&
+      resolved.request.context.servicePath === "finxurm" &&
+      JSON.stringify(Object.keys(resolved.request.data)) ===
+        JSON.stringify(["inqType", "perPage", "curPage", "queryData"]) &&
+      resolved.request.data.inqType === "DFT" &&
       // The fixture sets no paging, so one unpaged page applies
-      resolved.envelope.data.perPage ===
+      resolved.request.data.perPage ===
         inquiryPageSize({ perpageItem: "", showPagination: false }) &&
-      resolved.envelope.data.curPage === 1 &&
+      resolved.request.data.curPage === 1 &&
       sentQuery.map((c) => `${c.queryField} ${c.queryOperator} ${c.queryValue}`).join("; ") ===
         "branchCode eq JB0001; branchType eq URBAN; fullName ct ali",
   );
@@ -568,7 +501,7 @@ async function runSuite() {
       },
       { queryString: [], perPage: 1000000 },
       { queryString: "branchCode EQ JB0002" },
-    ].map((data) => resolveInquiryEnvelope(inqRequest(data), loader)),
+    ].map((data) => resolveInquiryRequest(inqRequest(data), loader)),
   );
   recordTest(
     "5.2 Tampering is refused with FOURZ0 (invalid request), never forwarded: branch filter, fixed field, locked operator, unknown field, own paging, non-array query",
@@ -584,19 +517,19 @@ async function runSuite() {
     refusals.every((r) => !r.ok && r.status === CoreStatus.FOURZ0),
   );
 
-  const noId = await resolveInquiryEnvelope(inqRequest({ queryString: [] }, " "), loader);
-  const noInquiry = await resolveInquiryEnvelope(inqRequest({ queryString: [] }), async () => ({
+  const noId = await resolveInquiryRequest(inqRequest({ queryString: [] }, " "), loader);
+  const noInquiry = await resolveInquiryRequest(inqRequest({ queryString: [] }), async () => ({
     status: "FAILED",
     statusCode: CoreStatus.FOURZ13.code,
     message: "No inquiry GET.USERS",
     timestamp: "",
   }));
   recordTest(
-    "5.3 No inquiry ID is FOURZ18 (mandatory field empty); an inquiry the core doesn't have is refused with FOURZ13 (record not found)",
+    "5.3 No inquiry ID is FOURZ0 (invalid request, never read); an inquiry the core doesn't have is refused with FOURZ13 (record not found)",
     { noId: "recordId ' '", noInquiry: "core 413" },
     { noId, noInquiry },
     !noId.ok &&
-      noId.status === CoreStatus.FOURZ18 &&
+      noId.status === CoreStatus.FOURZ0 &&
       !noInquiry.ok &&
       noInquiry.status === CoreStatus.FOURZ13,
   );

@@ -31,7 +31,7 @@ export function InquiryModelPopover({
   const [search, setSearch] = React.useState("");
 
   // Fetch lazily on popover open and share the cached MODEL.DEFINITION record across tabs. The query
-  // strips version suffixes itself ("USER.MGT$NAU" -> "USER.MGT") and stays off for an empty ID.
+  // strips version suffixes itself ("USER.MGT$UNA" -> "USER.MGT") and stays off for an empty ID.
   const modelQuery = cbsQueries.modelConfig.record(targetModel || "");
   const { data: modelRecord, isLoading } = useQuery({
     ...modelQuery,

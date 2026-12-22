@@ -23,9 +23,7 @@ export const inquiryPayloads = {
     queryString: readonly InquiryOperatorCriterion[] = [],
     curPage = 1,
   ): CbsWirePayload => ({
-    requestType: CbsRequestType.GET,
-    recordFunction: CbsRecordFunction.QUERY,
-    recordId: inquiryId.trim().toUpperCase(),
-    data: { queryString: [...queryString], curPage },
+    context: { requestType: CbsRequestType.GET, recordFunction: CbsRecordFunction.QUERY },
+    data: { recordId: inquiryId, queryString: [...queryString], curPage },
   }),
 };

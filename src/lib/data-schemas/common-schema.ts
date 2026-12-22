@@ -1,8 +1,7 @@
 /**
- * The shared request and reply contracts, in the order a request travels: the building blocks,
- * the browser's request to `/api/proxy` (strict), the envelope sent to the core, the core's reply
+ * The shared building blocks (auth level, service names) and the reply side: the core's reply
  * envelope (every route answers in it too) with what a reply means, and the records inside it with
- * their audit stamps.
+ * their audit stamps. The request side is in `request-schema.ts`.
  */
 
 import { z } from "zod";
@@ -13,8 +12,6 @@ import {
   CoreResponseStatus,
   type CoreStatus,
   coreOutcome,
-  isAllowedPair,
-  isCbsMutationRequest,
 } from "@/types";
 
 /** Highest authorization level a record can need (`0` = no authorization). */
@@ -40,87 +37,6 @@ export const DEFAULT_SERVICE = "default";
 
 /** A service name (jar name = DB `servicePath` = `SERVICE_<NAME>_URL`): letters and digits. */
 export const SERVICE_NAME_PATTERN = /^[A-Za-z0-9]+$/;
-
-/**
- * Only a pair in `CBS_REQUEST_PAIRS` gets through: a crafted request can't send something the
- * core doesn't serve, or skip the BFF's save rules, rights check and idempotency check.
- */
-const enforceAllowedPair = (
-  val: { requestType: string; recordFunction: string },
-  ctx: z.RefinementCtx,
-) => {
-  if (!isAllowedPair(val.requestType, val.recordFunction)) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["recordFunction"],
-      message: `Request type ${val.requestType} can't carry record function '${val.recordFunction}'`,
-    });
-  }
-};
-
-/** A write (`PUT`, `DEL`, `REV`) must carry an idempotency key. */
-const enforceMutationIdempotency = (
-  val: { requestType: string; idempotencyKey?: string },
-  ctx: z.RefinementCtx,
-) => {
-  if (isCbsMutationRequest(val.requestType) && !val.idempotencyKey) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["idempotencyKey"],
-      message: "UUIDv4 idempotencyKey is required for mutation requests",
-    });
-  }
-};
-
-/**
- * The browser's request to `/api/proxy`, checked before anything else. Strict: an unknown key is
- * refused, so the browser can't send `userId` or `branchCode` (the proxy takes them from the session).
- */
-export const cbsWirePayloadSchema = z
-  .strictObject({
-    idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
-    requestType: z.string().trim().toUpperCase(),
-    /** Missing only on an inquiry search (`GET` + `Q`): the proxy takes the saved inquiry's table. */
-    controlName: z.string().trim().toUpperCase().optional(),
-    recordFunction: z.string().trim().toUpperCase(),
-    recordId: z.string().trim().toUpperCase().optional(),
-    authLevel: authLevelSchema.optional(),
-    /** Missing means the core (`DEFAULT_SERVICE`). */
-    servicePath: z
-      .string()
-      .trim()
-      .regex(SERVICE_NAME_PATTERN, "Service path must be a service name")
-      .optional(),
-    data: z.record(z.string(), z.unknown()).optional(),
-  })
-  .superRefine(enforceAllowedPair)
-  .superRefine(enforceMutationIdempotency);
-export type CbsWirePayload = z.infer<typeof cbsWirePayloadSchema>;
-
-/**
- * The envelope `/api/proxy` builds (`buildCoreEnvelope`) from a checked request, with user,
- * branch and channel from the session and config. `toCoreRequest` turns it into the REST body.
- */
-export type CoreEnvelope = {
-  // What the browser asked for
-  servicePath: string;
-  requestType: string;
-  /** `""` only on an inquiry search until the proxy fills in the saved inquiry's table */
-  controlName: string;
-  recordFunction: string;
-  /** `""` on a list, an inquiry search, or a new ID with no candidate typed */
-  recordId: string;
-  authLevel: number;
-  /** Writes only (`PUT`, `DEL`, `REV`) */
-  idempotencyKey?: string;
-  // What the server fills in
-  userId: string;
-  branchCode: string;
-  channel: string;
-  clientIp: string;
-  dateTime: string;
-  data: Record<string, unknown>;
-};
 
 /** One item of a reply's `errors`: the `Status` name in `code`, and the field it is about. */
 export interface CoreError {

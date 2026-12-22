@@ -6,25 +6,32 @@ import {
 } from "@/lib/cbs-access";
 import { extractRecordInputter, parseModelConfigRecord } from "@/lib/data-parsers";
 import {
-  type ApiResponse,
   type CoreEnvelope,
+  type CoreReply,
   DEFAULT_SERVICE,
-  isApiNotFound,
-  isApiSuccess,
+  isRecordMissing,
+  isReplyDone,
   type ModelConfigRecord,
   savedModelIssues,
 } from "@/lib/data-schemas";
-import { CbsControlTable, type CbsOpenFunction, CbsRecordFunction, CbsRequestType } from "@/types";
+import {
+  CbsControlTable,
+  type CbsOpenFunction,
+  CbsRecordFunction,
+  CbsRequestType,
+  CoreStatus,
+} from "@/types";
+import { failedReadStatus } from "./response";
 
-/** A refused request: the HTTP status, the message, and every issue found. */
+/** A refused request: the core's code for it, the message, and every issue found. */
 export interface GuardRefusal {
-  readonly status: number;
+  readonly status: CoreStatus;
   readonly message: string;
   readonly details?: string[];
 }
 
 /** Reads one stored record through the proxy's dispatch, decoded and never cached. */
-export type StoredRecordLoader = (envelope: CoreEnvelope) => Promise<ApiResponse>;
+export type StoredRecordLoader = (envelope: CoreEnvelope) => Promise<CoreReply>;
 
 /** Authorize, Delete and Reverse act on the stored record and carry no definition. */
 const NO_DEFINITION_FUNCTIONS: ReadonlySet<string> = new Set([
@@ -64,8 +71,8 @@ export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
  * (`REV` + `R`: a reversal of a live record or a reject of a pending one), is refused when the
  * session user is the record's maker. One read with the action's own function (`GET` + `A`, or
  * `GET` + `R`) returns the copy the action works on; whether the action is allowed on that copy
- * is the core's answer. It fails closed: when the
- * record can't be read, or names no maker, nobody can authorize or reverse it.
+ * is the core's answer. It fails closed: when the record can't be read (`failedReadStatus`), or
+ * names no maker, nobody can authorize or reverse it; the maker is refused with `FOURZ22`.
  */
 export async function verifyFourEyes(
   request: CoreEnvelope,
@@ -78,21 +85,21 @@ export async function verifyFourEyes(
   const res = await load(
     readOf(request, isReverse ? CbsRecordFunction.REVERSE : CbsRecordFunction.AUTHORIZE),
   );
-  if (!isApiSuccess(res) || !res.data) {
+  if (!isReplyDone(res) || !res.data) {
     return {
-      status: isApiNotFound(res) ? 404 : 503,
+      status: failedReadStatus(res),
       message: `Cannot ${verb} #${request.recordId}: the record could not be loaded to check its maker.`,
     };
   }
   const inputter = extractRecordInputter(res.data);
   if (!inputter) {
     return {
-      status: 409,
+      status: CoreStatus.FOURZ22,
       message: `Cannot ${verb} #${request.recordId}: the record names no maker.`,
     };
   }
   if (isRecordMaker(request.userId, inputter)) {
-    return { status: 403, message: FOUR_EYES_REASON };
+    return { status: CoreStatus.FOURZ22, message: FOUR_EYES_REASON };
   }
   return null;
 }
@@ -100,9 +107,9 @@ export async function verifyFourEyes(
 /**
  * A save (`PUT` + `N` / `U` / `M`) to MODEL.DEFINITION must keep the saved model's table and columns
  * (`savedModelIssues`), read with `GET` + `S`. A hold is not checked: it parks work in progress.
- * A model the core doesn't have yet (not found, or an empty reply) is new and has nothing to keep;
- * a read failure or a saved model that fails its schema refuses the save, because the rules
- * couldn't be checked.
+ * A model the core doesn't have yet (`isRecordMissing`) is new and has nothing to keep; a read
+ * failure or a saved model that fails its schema refuses the save, because the rules couldn't be
+ * checked. A save that drops a saved table or column is `FOURZ37` (invalid data).
  */
 export async function verifySavedModel(
   request: CoreEnvelope,
@@ -119,18 +126,17 @@ export async function verifySavedModel(
     ...readOf({ ...request, controlName: CbsControlTable.MODEL_DEFINITION }, CbsRecordFunction.SEE),
     servicePath: DEFAULT_SERVICE,
   });
-  if (!isApiSuccess(res)) {
-    if (isApiNotFound(res)) return null;
+  if (isRecordMissing(res)) return null;
+  if (!isReplyDone(res)) {
     return {
-      status: 503,
+      status: failedReadStatus(res),
       message: `Cannot save #${request.recordId}: the saved model could not be loaded to check its columns.`,
     };
   }
-  if (!res.data) return null;
   const saved = parseModelConfigRecord(res.data);
   if (!saved) {
     return {
-      status: 503,
+      status: CoreStatus.FIVEZ0,
       message: `Cannot save #${request.recordId}: the saved model fails its schema, so its columns can't be checked.`,
     };
   }
@@ -138,7 +144,7 @@ export async function verifySavedModel(
   const issues = savedModelIssues(request.data as ModelConfigRecord, saved);
   if (issues.length === 0) return null;
   return {
-    status: 409,
+    status: CoreStatus.FOURZ37,
     message: issues[0].message,
     details: issues.map((i) => i.message),
   };

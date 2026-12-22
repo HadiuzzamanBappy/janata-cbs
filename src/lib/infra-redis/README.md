@@ -69,7 +69,7 @@ When Redis reconnects after an outage, the client flushes `spec:*` and `menu:*` 
 How `/api/proxy` uses the cache:
 
 ```typescript
-import { isApiSuccess } from "@/lib/data-schemas";
+import { isReplyDone } from "@/lib/data-schemas";
 import {
   autoInvalidateOnMutation,
   getOrSet,
@@ -83,7 +83,7 @@ const response = cacheDesc
   ? await getOrSet(cacheDesc.key, dispatchFresh, cacheDesc.ttl, isCacheableReply) // failures and pending copies are never cached
   : await dispatchFresh();
 
-if (isApiSuccess(response)) await autoInvalidateOnMutation(envelope);
+if (isReplyDone(response)) await autoInvalidateOnMutation(envelope);
 ```
 
 Reading the session in a route or server component:

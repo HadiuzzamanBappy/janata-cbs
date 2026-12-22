@@ -1,23 +1,24 @@
 import { composeInquiryQuery, inquiryPageSize } from "@/lib/cbs-inquiry-spec";
 import { parseInquiryConfig } from "@/lib/data-parsers";
 import {
-  type ApiResponse,
   type CoreEnvelope,
+  type CoreReply,
   DEFAULT_SERVICE,
   inquiryRunDataSchema,
-  isApiSuccess,
+  isReplyDone,
   SERVICE_NAME_PATTERN,
 } from "@/lib/data-schemas";
-import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import { CbsControlTable, CbsRecordFunction, CbsRequestType, CoreStatus } from "@/types";
+import { failedReadStatus } from "./response";
 
 export type InquiryResolution =
   | { readonly ok: true; readonly envelope: CoreEnvelope }
-  | { readonly ok: false; readonly status: number; readonly message: string };
+  | { readonly ok: false; readonly status: CoreStatus; readonly message: string };
 
 /** Reads the saved inquiry (`GET INQUIRY S <id>`) through the proxy's cached dispatch. */
-export type InquiryDefinitionLoader = (envelope: CoreEnvelope) => Promise<ApiResponse>;
+export type InquiryDefinitionLoader = (envelope: CoreEnvelope) => Promise<CoreReply>;
 
-const refuse = (status: number, message: string): InquiryResolution => ({
+const refuse = (status: CoreStatus, message: string): InquiryResolution => ({
   ok: false,
   status,
   message,
@@ -36,10 +37,10 @@ export async function resolveInquiryEnvelope(
   load: InquiryDefinitionLoader,
 ): Promise<InquiryResolution> {
   const inquiryId = request.recordId.trim().toUpperCase();
-  if (!inquiryId) return refuse(400, "Inquiry ID (recordId) is required");
+  if (!inquiryId) return refuse(CoreStatus.FOURZ18, "Inquiry ID (recordId) is required");
   const filters = inquiryRunDataSchema.safeParse(request.data);
   if (!filters.success) {
-    return refuse(400, filters.error.issues[0]?.message || "Invalid inquiry filters");
+    return refuse(CoreStatus.FOURZ0, filters.error.issues[0]?.message || "Invalid inquiry filters");
   }
 
   const res = await load({
@@ -52,25 +53,26 @@ export async function resolveInquiryEnvelope(
     idempotencyKey: undefined,
     data: {},
   });
-  if (!isApiSuccess(res) || !res.data) {
-    return refuse(
-      res.statusCode >= 400 ? res.statusCode : 404,
-      res.message || `Inquiry "${inquiryId}" not found`,
-    );
+  if (!isReplyDone(res) || !res.data) {
+    return refuse(failedReadStatus(res), res.message || `Inquiry "${inquiryId}" not found`);
   }
   const definition = parseInquiryConfig(res.data);
-  if (!definition.success) return refuse(422, `Inquiry "${inquiryId}" has an invalid definition`);
+  if (!definition.success) {
+    return refuse(CoreStatus.FOURZ37, `Inquiry "${inquiryId}" has an invalid definition`);
+  }
 
   const info = definition.data.INQInfo;
   const controller = info.controllerName.trim().toUpperCase();
-  if (!controller) return refuse(422, `Inquiry "${inquiryId}" has no target controller`);
+  if (!controller) {
+    return refuse(CoreStatus.FOURZ37, `Inquiry "${inquiryId}" has no target controller`);
+  }
   const servicePath = info.inqServicePath.trim() || DEFAULT_SERVICE;
   if (!SERVICE_NAME_PATTERN.test(servicePath)) {
-    return refuse(422, `Inquiry "${inquiryId}" has an invalid service path`);
+    return refuse(CoreStatus.FOURZ37, `Inquiry "${inquiryId}" has an invalid service path`);
   }
 
   const query = composeInquiryQuery(definition.data, filters.data.queryString, request.branchCode);
-  if (!query.ok) return refuse(400, query.error);
+  if (!query.ok) return refuse(CoreStatus.FOURZ0, query.error);
 
   return {
     ok: true,

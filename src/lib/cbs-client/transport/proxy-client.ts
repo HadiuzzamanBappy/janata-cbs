@@ -3,12 +3,12 @@ import { notifyUser } from "@/lib/cbs-command";
 import { CBS_SCREEN_MESSAGE, postWorkbenchMessage } from "@/lib/cbs-screen";
 import { clientConfig } from "@/lib/core-config";
 import {
-  type ApiResponse,
   type CbsWirePayload,
+  type CoreReply,
   cbsWirePayloadSchema,
-  isApiSuccess,
+  isReplyDone,
 } from "@/lib/data-schemas";
-import { handleCbsResponseSemantics, readApiResponse } from "./response-handler";
+import { announceReply, readReply } from "./response-handler";
 
 export interface SendCbsOptions<T = unknown> {
   readonly silent?: boolean;
@@ -26,12 +26,14 @@ function notifyError(title: string, description: string, silent?: boolean): void
 }
 
 /**
- * Universal type-safe fetch client routing through `/api/proxy`.
+ * Sends a request through `/api/proxy` and returns the reply in the core's envelope. Decide by
+ * its `statusCode` (`isReplyDone`, `isRecordMissing`, `coreOutcome`); HTTP 401 alone is read
+ * here, since the proxy has already ended the session.
  */
 export async function sendCbsRequest<T = unknown>(
   rawPayload: CbsWirePayload,
   options?: SendCbsOptions<T>,
-): Promise<ApiResponse<T>> {
+): Promise<CoreReply<T>> {
   // Pre-flight wire payload validation
   const validation = cbsWirePayloadSchema.safeParse(rawPayload);
   if (!validation.success) {
@@ -67,11 +69,11 @@ export async function sendCbsRequest<T = unknown>(
       throw new Error("UNAUTHORIZED");
     }
 
-    const json = await readApiResponse<T>(res);
+    const reply = await readReply<T>(res);
 
     // Optional response schema validation
-    if (res.ok && isApiSuccess(json) && options?.responseSchema && json.data !== undefined) {
-      const validated = options.responseSchema.safeParse(json.data);
+    if (isReplyDone(reply) && options?.responseSchema && reply.data !== undefined) {
+      const validated = options.responseSchema.safeParse(reply.data);
       if (!validated.success) {
         const schemaErrorMsg =
           validated.error.issues[0]?.message || "Invalid server response structure";
@@ -80,9 +82,8 @@ export async function sendCbsRequest<T = unknown>(
       }
     }
 
-    handleCbsResponseSemantics(json, res.status, options, payload.recordId);
-
-    return json;
+    announceReply(reply, options, payload.recordId);
+    return reply;
   } catch (err: unknown) {
     // Aborts are silent; UNAUTHORIZED and schema errors were already notified above.
     const isExpectedBailout =

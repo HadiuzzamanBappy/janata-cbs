@@ -33,7 +33,7 @@ import {
   resolveRecordStatus,
   verifyUserRecordAccess,
 } from "@/lib/cbs-access";
-import type { ApiResponse, CoreEnvelope } from "@/lib/data-schemas";
+import { buildCoreReply, type CoreEnvelope } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -47,6 +47,7 @@ import {
   type CbsRecordOrigin,
   CbsRecordStatus,
   type CbsScreenMode,
+  CoreStatus,
 } from "@/types";
 import type { StoredRecordLoader } from "../../src/app/api/_lib/record-guards";
 
@@ -537,31 +538,32 @@ async function verifyServerFourEyes() {
   });
   const reads: string[] = [];
   const stored =
-    (data: unknown, statusCode = 200): StoredRecordLoader =>
+    (data: unknown, status: CoreStatus = CoreStatus.TWOZ0): StoredRecordLoader =>
     async (envelope) => {
       reads.push(`${envelope.requestType} ${envelope.recordFunction} ${envelope.controlName}`);
-      return (
-        statusCode === 200
-          ? { status: "SUCCESS", statusCode, message: "", data }
-          : { status: "RECORD_NOT_FOUND", statusCode, message: "not found", data: null }
-      ) as ApiResponse;
+      return buildCoreReply(status, { data: data ?? undefined, message: status.meaning });
     };
+  const NOT_FOUND = CoreStatus.FOURZ13;
+  const DENIED = CoreStatus.FOURZ22.name;
   const madeByTeller = stored({ auditData: { recInputter: " teller01 " } });
 
   const results = {
-    maker: (await verifyFourEyes(authorize("TELLER01"), madeByTeller))?.status ?? "allowed",
-    checker: (await verifyFourEyes(authorize("TELLER02"), madeByTeller))?.status ?? "allowed",
-    noMaker: (await verifyFourEyes(authorize("TELLER02"), stored({ id: "AC1004" })))?.status,
-    notFound: (await verifyFourEyes(authorize("TELLER02"), stored(null, 404)))?.status,
+    maker: (await verifyFourEyes(authorize("TELLER01"), madeByTeller))?.status.name ?? "allowed",
+    checker: (await verifyFourEyes(authorize("TELLER02"), madeByTeller))?.status.name ?? "allowed",
+    noMaker: (await verifyFourEyes(authorize("TELLER02"), stored({ id: "AC1004" })))?.status.name,
+    notFound: (await verifyFourEyes(authorize("TELLER02"), stored(null, NOT_FOUND)))?.status.name,
+    // A token the core refused on the read keeps its code, so the proxy still ends the session
+    tokenRefused: (await verifyFourEyes(authorize("TELLER02"), stored(null, CoreStatus.FOURZ4)))
+      ?.status.name,
     save:
-      (await verifyFourEyes(authorize("TELLER01", { recordFunction: "U" }), madeByTeller))
-        ?.status ?? "allowed",
+      (await verifyFourEyes(authorize("TELLER01", { recordFunction: "U" }), madeByTeller))?.status
+        .name ?? "allowed",
     modelMaker: (
       await verifyFourEyes(
         authorize("TELLER01", { controlName: CbsControlTable.MODEL_DEFINITION }),
         madeByTeller,
       )
-    )?.status,
+    )?.status.name,
     // The status the core sends changes nothing: only the maker is refused
     checkerAnyStatus: await Promise.all(
       ["UA", "HLD", "AU"].map(
@@ -571,23 +573,25 @@ async function verifyServerFourEyes() {
               authorize("TELLER02"),
               stored({ auditData: { recInputter: "teller01", recStatus } }),
             )
-          )?.status ?? "allowed",
+          )?.status.name ?? "allowed",
       ),
     ),
   };
   recordTest(
-    "12.2 The maker's own authorize (PUT A, on a record or a model) gets 403; another user passes whatever the status (UA, HLD, AU); a record that can't be read or names no maker is refused; a save isn't checked; each check is one GET + A read of the same table",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (UA, HLD, AU); a record that names no maker is FOURZ22, one that is missing FOURZ13, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads },
-    results.maker === 403 &&
+    results.maker === DENIED &&
       results.checker === "allowed" &&
-      results.noMaker === 409 &&
-      results.notFound === 404 &&
+      results.noMaker === DENIED &&
+      results.notFound === NOT_FOUND.name &&
+      results.tokenRefused === CoreStatus.FOURZ4.name &&
       results.save === "allowed" &&
-      results.modelMaker === 403 &&
+      results.modelMaker === DENIED &&
       results.checkerAnyStatus.every((status) => status === "allowed") &&
       JSON.stringify(reads) ===
         JSON.stringify([
+          "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",
           "GET A ACCOUNT",
@@ -605,17 +609,17 @@ async function verifyServerFourEyes() {
     authorize(userId, { requestType: "REV", recordFunction: "R" });
   reads.length = 0;
   const revResults = {
-    byMaker: (await verifyFourEyes(reverse("TELLER01"), madeByTeller))?.status ?? "allowed",
-    byChecker: (await verifyFourEyes(reverse("TELLER02"), madeByTeller))?.status ?? "allowed",
-    notFound: (await verifyFourEyes(reverse("TELLER02"), stored(null, 404)))?.status,
+    byMaker: (await verifyFourEyes(reverse("TELLER01"), madeByTeller))?.status.name ?? "allowed",
+    byChecker: (await verifyFourEyes(reverse("TELLER02"), madeByTeller))?.status.name ?? "allowed",
+    notFound: (await verifyFourEyes(reverse("TELLER02"), stored(null, NOT_FOUND)))?.status.name,
   };
   recordTest(
-    "12.2b The maker's own reverse gets 403; another user passes; a record that can't be read is refused; one GET + R read each, no second read",
+    "12.2b The maker's own reverse gets FOURZ22 (HTTP 403); another user passes; a record that can't be read is refused; one GET + R read each, no second read",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...revResults, reads },
-    revResults.byMaker === 403 &&
+    revResults.byMaker === DENIED &&
       revResults.byChecker === "allowed" &&
-      revResults.notFound === 404 &&
+      revResults.notFound === NOT_FOUND.name &&
       JSON.stringify(reads) === JSON.stringify(["GET R ACCOUNT", "GET R ACCOUNT", "GET R ACCOUNT"]),
   );
 

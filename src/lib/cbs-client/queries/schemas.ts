@@ -9,8 +9,8 @@ import {
 import {
   type FormConfigRecord,
   type InquiryConfigRecord,
-  isApiNotFound,
-  isApiSuccess,
+  isRecordMissing,
+  isReplyDone,
   type MenuItem,
   type ModelConfigRecord,
 } from "@/lib/data-schemas";
@@ -26,7 +26,7 @@ export const SCHEMA_ROOT_KEYS = {
 } as const;
 
 /**
- * The core answered that the model does not exist (an empty success, or RECORD_NOT_FOUND / 404).
+ * The core answered that the model does not exist (`isRecordMissing`: 413, 207, or done without data).
  * Any other failure is a plain Error, so a designer never mistakes an outage for a new model.
  */
 export class ModelConfigNotFoundError extends Error {}
@@ -92,7 +92,7 @@ export const schemaQueries = {
       staleTime: 5 * 60 * 1000,
       queryFn: async () => {
         const res = await sendCbsRequest<unknown>(menuTreePayloads.get(), { silent: true });
-        if (!isApiSuccess(res)) {
+        if (!isReplyDone(res)) {
           throw new Error(res.message || "Failed to load navigation menu tree");
         }
         if (!res.data) return [];
@@ -120,7 +120,7 @@ export const schemaQueries = {
           modelConfigPayloads.get(cleanId, { recordFunction }),
           { silent: true },
         );
-        if (isApiSuccess(res) && res.data) {
+        if (isReplyDone(res) && res.data) {
           const record = parseModelConfigRecord(res.data);
           if (record) return record;
           throw new Error(
@@ -129,8 +129,7 @@ export const schemaQueries = {
         }
         const message =
           res.message || `Failed to load ${CbsControlTable.MODEL_DEFINITION} for "${cleanId}"`;
-        const notFound = isApiSuccess(res) || isApiNotFound(res);
-        throw notFound ? new ModelConfigNotFoundError(message) : new Error(message);
+        throw isRecordMissing(res) ? new ModelConfigNotFoundError(message) : new Error(message);
       },
     });
   },
@@ -150,10 +149,10 @@ export const schemaQueries = {
         const res = await sendCbsRequest<Record<string, unknown>>(formConfigPayloads.get(formId), {
           silent: true,
         });
-        if (isApiNotFound(res)) {
+        if (isRecordMissing(res)) {
           throw new Error(`No form "${formId}" in CONFIG.FORM. Create it in Form Design (FC).`);
         }
-        if (!isApiSuccess(res) || !res.data) {
+        if (!isReplyDone(res) || !res.data) {
           throw new Error(res.message || `Failed to load form "${formId}" from CONFIG.FORM`);
         }
         return res.data;
@@ -171,7 +170,7 @@ export const schemaQueries = {
         const res = await sendCbsRequest<unknown>(inquiryConfigPayloads.get(cleanCmd), {
           silent: true,
         });
-        if (!isApiSuccess(res) || !res.data) {
+        if (!isReplyDone(res) || !res.data) {
           throw new Error(res.message || `Failed to fetch inquiry schema for "${cleanCmd}"`);
         }
         const parsedRecord = parseInquiryConfig(res.data);

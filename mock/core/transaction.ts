@@ -1,3 +1,7 @@
+import type { CoreWireReply } from "@/lib/data-schemas";
+import { CoreStatus } from "@/types";
+import { coreFail } from "./response-factory";
+
 /** The `context` of a REST `/transaction` request, as `toCoreRequest` sends it. */
 export interface MockContext {
   readonly controlName: string;
@@ -15,28 +19,57 @@ export interface MockTransaction {
   readonly data: Record<string, unknown>;
 }
 
-const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
-const asRecord = (value: unknown): Record<string, unknown> =>
-  value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+/** A `/transaction` body read: the request, or the core's refusal of it. */
+export type ReadTransaction =
+  | { readonly ok: true; readonly request: MockTransaction }
+  | { readonly ok: false; readonly reply: CoreWireReply };
 
-/** Reads a `/transaction` body: names upper-cased, a missing value empty, never a throw. */
-export function readTransaction(body: unknown): MockTransaction {
-  const { context, data } = asRecord(body);
-  const ctx = asRecord(context);
-  const key = text(ctx.idempotencyKey);
+/** The `context` fields every request carries (`rest/*.json`); an empty one is refused. */
+const MANDATORY_CONTEXT = [
+  "controlName",
+  "requestType",
+  "recordFunction",
+  "userId",
+  "branchCode",
+] as const;
+
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * Reads a `/transaction` body as the core does: no `context` or `data` object is `FOURZ16` (body
+ * missing), an empty mandatory field or no numeric `authLevel` is `FOURZ18` (mandatory field empty).
+ */
+export function readTransaction(body: unknown): ReadTransaction {
+  const context = isObject(body) ? body.context : undefined;
+  const data = isObject(body) ? body.data : undefined;
+  if (!isObject(context) || !isObject(data)) {
+    return { ok: false, reply: coreFail(CoreStatus.FOURZ16, "Request body is missing") };
+  }
+  const empty: string[] = MANDATORY_CONTEXT.filter((field) => !text(context[field]));
+  if (typeof context.authLevel !== "number") empty.push("authLevel");
+  if (empty.length > 0) {
+    return {
+      ok: false,
+      reply: coreFail(CoreStatus.FOURZ18, `Mandatory field empty: ${empty.join(", ")}`),
+    };
+  }
+  const key = text(context.idempotencyKey);
   return {
-    context: {
-      controlName: text(ctx.controlName).toUpperCase(),
-      requestType: text(ctx.requestType).toUpperCase(),
-      recordFunction: text(ctx.recordFunction).toUpperCase(),
-      userId: text(ctx.userId),
-      branchCode: text(ctx.branchCode),
-      authLevel: typeof ctx.authLevel === "number" ? ctx.authLevel : 1,
-      ...(key ? { idempotencyKey: key } : {}),
+    ok: true,
+    request: {
+      context: {
+        controlName: text(context.controlName).toUpperCase(),
+        requestType: text(context.requestType).toUpperCase(),
+        recordFunction: text(context.recordFunction).toUpperCase(),
+        userId: text(context.userId),
+        branchCode: text(context.branchCode),
+        authLevel: context.authLevel as number,
+        ...(key ? { idempotencyKey: key } : {}),
+      },
+      data,
     },
-    data: asRecord(data),
   };
 }
 

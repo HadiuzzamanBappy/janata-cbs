@@ -8,7 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cbsAuth } from "@/lib/cbs-client";
 import { cn } from "@/lib/core-utils";
-import { changePasswordSchema, isApiSuccess, PASSWORD_RULES } from "@/lib/data-schemas";
+import {
+  changePasswordSchema,
+  describeReply,
+  isReplyDone,
+  PASSWORD_RULES,
+} from "@/lib/data-schemas";
 
 function RuleLine({ passed, label }: { passed: boolean; label: string }) {
   return (
@@ -125,8 +130,8 @@ export function ChangePasswordForm({
     setLoading(true);
     try {
       const res = await cbsAuth.changePassword(parsed.data);
-      if (!isApiSuccess(res)) {
-        setError(res.message || res.errors?.[0] || "Failed to update password.");
+      if (!isReplyDone(res)) {
+        setError(describeReply(res) || "Failed to update password.");
         return;
       }
       setOldPassword("");

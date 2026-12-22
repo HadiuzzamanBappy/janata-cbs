@@ -3,10 +3,10 @@ import "server-only";
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
 import { isPendingCopy } from "@/lib/data-parsers";
 import {
-  type ApiResponse,
   type CoreEnvelope,
+  type CoreReply,
   DEFAULT_SERVICE,
-  isApiSuccess,
+  isReplyDone,
 } from "@/lib/data-schemas";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
 import {
@@ -105,12 +105,12 @@ export async function autoInvalidateOnMutation(
 /* -------------------------------------------------------------------------- */
 
 /**
- * A reply the spec cache may keep: a success that isn't an unauthorized copy (pending `UA` or held
+ * A reply the spec cache may keep: a done reply (`isReplyDone`) that isn't an unauthorized copy (pending `UA` or held
  * `HLD`), so one designer's unapproved change is never served to every operator. The cache
  * belongs to the app, so this rule holds whatever copy the core returns.
  */
-export function isCacheableReply(reply: ApiResponse): boolean {
-  return isApiSuccess(reply) && !isPendingCopy(reply.data);
+export function isCacheableReply(reply: CoreReply): boolean {
+  return isReplyDone(reply) && !isPendingCopy(reply.data);
 }
 
 const inflight = new Map<string, Promise<unknown>>();

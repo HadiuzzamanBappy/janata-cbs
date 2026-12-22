@@ -7,7 +7,7 @@ import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { reopenFunction } from "@/lib/cbs-record";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
-import { type FormConfigRecord, isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
+import { type FormConfigRecord, isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -71,13 +71,12 @@ export function useFormActions({
           cbs.model(modelCode).get(recordId, { recordFunction }),
           { silent: true },
         );
-        if (isApiSuccess(res) && res.data) {
+        if (isReplyDone(res) && res.data) {
           hydrate(normalizeRecordDates(schema, res.data));
           if (recordId !== searchRecordId) setSearchRecordId(recordId);
           return { result: "found" };
         }
-        const missing = isApiSuccess(res) || isApiNotFound(res);
-        return { result: missing ? "missing" : "failed", message: res.message };
+        return { result: isRecordMissing(res) ? "missing" : "failed", message: res.message };
       } catch {
         // cbs.send already reported it (session expiry) or it was aborted
         return { result: "failed" };

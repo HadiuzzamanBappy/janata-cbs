@@ -9,8 +9,8 @@
  * 3. cbs.modelConfig, cbs.formConfig, cbs.inquiryConfig - the same verbs on the config tables
  * 4. cbs.inquiry - Runtime inquiry search (GET + Q)
  * 6. cbs.send - Universal transport dispatcher (pre-flight validation, HTTP dispatch, 401 handling, cancellation,
- *    single notification per failure), and form loading (one CONFIG.FORM read per form, no
- *    model-only form)
+ *    single notification per failure, one toast per outcome of the core's code), and form loading
+ *    (one CONFIG.FORM read per form, no model-only form)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-client.ts
@@ -20,7 +20,7 @@ import { z } from "zod";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { registerCommandAdapter } from "@/lib/cbs-command";
 import { clientConfig } from "@/lib/core-config";
-import type { CbsWirePayload } from "@/lib/data-schemas";
+import { buildCoreReply, type CbsWirePayload, type CoreReply } from "@/lib/data-schemas";
 import {
   CBS_MAIN_MENU_ID,
   CBS_OPEN_FUNCTIONS,
@@ -28,6 +28,7 @@ import {
   CbsListMode,
   CbsRecordFunction,
   CbsRequestType,
+  CoreStatus,
   isAllowedPair,
 } from "@/types";
 
@@ -279,20 +280,19 @@ async function runSuite() {
       preflightError.includes("CLIENT_VALIDATION_ERROR"),
   );
 
-  // 6.2 HTTP Mock Transport Matrix
+  // 6.2 HTTP Mock Transport Matrix: the BFF answers every request in the core's envelope
   const originalFetch = globalThis.fetch;
+  const replyBody = (status: CoreStatus, data?: unknown, message?: string) =>
+    JSON.stringify(buildCoreReply(status, { data, message }));
   try {
     // A. HTTP 200 SUCCESS (Reads pass without fake keys; mutations forward caller UUIDv4)
     let capturedBody: Record<string, unknown> = {};
     globalThis.fetch = async (_url, init) => {
       capturedBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
-      return new Response(
-        JSON.stringify({ status: "SUCCESS", data: { id: "101", balance: 500 } }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
+      return new Response(replyBody(CoreStatus.TWOZ0, { id: "101", balance: 500 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     };
 
     const readRes = await cbs.send(account.get("101"), { silent: true });
@@ -308,8 +308,8 @@ async function runSuite() {
         readStatus: readRes.status,
         mutStatus: mutRes.status,
       },
-      readRes.status === "SUCCESS" &&
-        mutRes.status === "SUCCESS" &&
+      readRes.statusCode === 200 &&
+        mutRes.statusCode === 200 &&
         capturedBody.idempotencyKey === sampleIdemUuid,
     );
 
@@ -323,12 +323,12 @@ async function runSuite() {
       "6.3 cbs.send: Enforces runtime type-safety with Zod responseSchema",
       "cbs.send(..., { responseSchema: z.object(...) })",
       { status: schemaRes.status, data: schemaRes.data },
-      schemaRes.status === "SUCCESS",
+      schemaRes.statusCode === 200,
     );
 
     // C. HTTP 401 Session Expiration
     globalThis.fetch = async () =>
-      new Response(JSON.stringify({ message: "Expired" }), { status: 401 });
+      new Response(replyBody(CoreStatus.FOURZ4, undefined, "Token is not valid"), { status: 401 });
 
     let authCaught = false;
     let authError = "";
@@ -386,7 +386,7 @@ async function runSuite() {
     const networkToasts = await sendAndCount();
 
     globalThis.fetch = async () =>
-      new Response(JSON.stringify({ status: "SUCCESS", data: { id: 101 } }), { status: 200 });
+      new Response(replyBody(CoreStatus.TWOZ0, { id: 101 }), { status: 200 });
     const schemaToasts = await sendAndCount({ responseSchema: testSchema });
     unregister();
 
@@ -397,7 +397,7 @@ async function runSuite() {
       networkToasts.length === 1 && schemaToasts.length === 1,
     );
 
-    // E2. A gateway's HTML error page becomes an ERROR envelope with one toast, never a parse crash
+    // E2. A gateway's HTML error page becomes FIVEZ3 with one toast, never a parse crash
     const htmlNotices: string[] = [];
     const unregisterHtml = registerCommandAdapter({ notify: (n) => htmlNotices.push(n.title) });
     globalThis.fetch = async () =>
@@ -411,11 +411,18 @@ async function runSuite() {
     }
     unregisterHtml();
     recordTest(
-      "6.6b cbs.send: A non-JSON reply (gateway HTML page) is an ERROR envelope carrying the HTTP status, toasted once",
+      "6.6b cbs.send: A reply that isn't the envelope (a gateway HTML page) is FIVEZ3 (service unavailable) naming the HTTP status, toasted once",
       "HTTP 502 with an HTML body",
-      { status: htmlRes?.status, statusCode: htmlRes?.statusCode, htmlThrew, htmlNotices },
-      htmlRes?.status === "ERROR" &&
-        htmlRes.statusCode === 502 &&
+      {
+        status: htmlRes?.status,
+        statusCode: htmlRes?.statusCode,
+        message: (htmlRes as { message?: string } | undefined)?.message,
+        htmlThrew,
+        htmlNotices,
+      },
+      htmlRes?.status === "FAILED" &&
+        htmlRes.statusCode === CoreStatus.FIVEZ3.code &&
+        (htmlRes as { message?: string }).message === "Request failed (HTTP 502)" &&
         !htmlThrew &&
         htmlNotices.length === 1 &&
         htmlNotices[0] === "Service Unavailable",
@@ -435,7 +442,7 @@ async function runSuite() {
         ],
       },
     };
-    const runFormQuery = async (command: string, reply: Record<string, unknown>) => {
+    const runFormQuery = async (command: string, reply: CoreReply) => {
       const sent: CbsWirePayload[] = [];
       globalThis.fetch = async (_url, init) => {
         sent.push(JSON.parse(String(init?.body || "{}")) as CbsWirePayload);
@@ -452,15 +459,15 @@ async function runSuite() {
         return { sent, title: undefined, error: err instanceof Error ? err.message : String(err) };
       }
     };
-    const withLayout = { status: "SUCCESS", data: formLayout };
+    const withLayout = buildCoreReply(CoreStatus.TWOZ0, { data: formLayout });
 
     const versioned = await runFormQuery("ACCOUNT,1.0.0", withLayout);
     const bare = await runFormQuery("ACCOUNT", withLayout);
     const trailingComma = await runFormQuery("ACCOUNT,", withLayout);
-    const notFound = await runFormQuery("NOPE", {
-      status: "RECORD_NOT_FOUND",
-      message: "Record NOPE not found",
-    });
+    const notFound = await runFormQuery(
+      "NOPE",
+      buildCoreReply(CoreStatus.FOURZ13, { message: "Record NOPE not found" }),
+    );
     const oneLayoutRead = (r: { sent: CbsWirePayload[] }) =>
       r.sent.length === 1 &&
       r.sent[0].requestType === CbsRequestType.GET &&
@@ -482,6 +489,50 @@ async function runSuite() {
         versioned.title === "Account Maintenance" &&
         bare.title === "Account Maintenance" &&
         notFound.error === 'No form "NOPE" in CONFIG.FORM. Create it in Form Design (FC).',
+    );
+
+    // G. One toast per outcome of the core's code; a free ID offered as a new record has none
+    const outcomeToasts: Array<{ title: string; type?: string; description?: string }> = [];
+    const unregisterOutcome = registerCommandAdapter({
+      notify: (n) =>
+        outcomeToasts.push({ title: n.title, type: n.type, description: n.description }),
+    });
+    const toastOf = async (status: CoreStatus, message = "", options = {}) => {
+      outcomeToasts.length = 0;
+      globalThis.fetch = async () =>
+        new Response(replyBody(status, undefined, message), { status: 200 });
+      await cbs.send(account.get("AC1001"), options);
+      return outcomeToasts.map((toast) => `${toast.type}: ${toast.title} | ${toast.description}`);
+    };
+    const toasts = {
+      done: await toastOf(CoreStatus.TWOZ0),
+      doneAsked: await toastOf(CoreStatus.TWOZ0, "", { successMessage: "Saved" }),
+      newRecord: await toastOf(CoreStatus.TWOZ7, "New ID Provided AC1001"),
+      inProgress: await toastOf(CoreStatus.TWOZ4),
+      notFound: await toastOf(CoreStatus.FOURZ13),
+      denied: await toastOf(CoreStatus.FOURZ22, "No permission"),
+      refused: await toastOf(CoreStatus.FOURZ37, "Invalid data"),
+      outage: await toastOf(CoreStatus.FIVEZ0),
+      silent: await toastOf(CoreStatus.FOURZ37, "Invalid data", { silent: true }),
+    };
+    unregisterOutcome();
+    recordTest(
+      "6.8 cbs.send: one toast per outcome: success only when asked; none for 207 (the screen opens a new record); 204 still processing, 413 record not found (naming the ID when the reply gives no text), 422 access denied, 437 refused, 500 service unavailable, the reply's message as the description; silent shows none",
+      "TWOZ0 · TWOZ0 + successMessage · TWOZ7 · TWOZ4 · FOURZ13 · FOURZ22 · FOURZ37 · FIVEZ0 · silent",
+      toasts,
+      toasts.done.length === 0 &&
+        JSON.stringify(toasts.doneAsked) === JSON.stringify(["success: Success | Saved"]) &&
+        toasts.newRecord.length === 0 &&
+        toasts.inProgress[0]?.startsWith("warning: Still Processing") === true &&
+        JSON.stringify(toasts.notFound) ===
+          JSON.stringify(["warning: Record Not Found | Record #AC1001 not found."]) &&
+        JSON.stringify(toasts.denied) ===
+          JSON.stringify(["error: Access Denied | No permission"]) &&
+        JSON.stringify(toasts.refused) ===
+          JSON.stringify(["error: Request Refused | Invalid data"]) &&
+        toasts.outage[0]?.startsWith("error: Service Unavailable") === true &&
+        toasts.outage.length === 1 &&
+        toasts.silent.length === 0,
     );
   } finally {
     globalThis.fetch = originalFetch;

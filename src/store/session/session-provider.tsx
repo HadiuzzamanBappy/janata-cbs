@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useEffect } from "react";
 import { cbsAuth } from "@/lib/cbs-client";
 import { registerCommandAdapter } from "@/lib/cbs-command";
 import { logger } from "@/lib/core-logger";
-import { isApiSuccess } from "@/lib/data-schemas";
+import { isReplyDone } from "@/lib/data-schemas";
 import { useLazyStore, useScopedStore } from "../scoped-store";
 import { createSessionStore, type SessionState, type SessionStore } from "./session-store";
 
@@ -23,7 +23,7 @@ export function SessionStoreProvider({ children }: { children: ReactNode }) {
           .getSession()
           .then((json) => {
             const user = json.data;
-            if (isApiSuccess(json) && user) {
+            if (isReplyDone(json) && user) {
               store.getState().setSession(user); // also sets currentBranch from the session
             }
           })

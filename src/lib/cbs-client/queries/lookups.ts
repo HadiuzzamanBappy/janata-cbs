@@ -8,7 +8,7 @@ import {
 } from "@/lib/data-parsers";
 import {
   type ControlCommand,
-  isApiSuccess,
+  isReplyDone,
   type MenuAction,
   type MenuCatalogActionItem,
   type MenuType,
@@ -41,7 +41,7 @@ export const lookupQueries = {
       staleTime: 10 * 60 * 1000,
       queryFn: async () => {
         const res = await sendCbsRequest<unknown>(branchPayloads.list(), { silent: true });
-        if (!isApiSuccess(res)) {
+        if (!isReplyDone(res)) {
           throw new Error(res.message || "Failed to load branch directory");
         }
 
@@ -64,7 +64,7 @@ export const lookupQueries = {
         const res = await sendCbsRequest<unknown>(createModelPayloads(cleanModel).list(), {
           silent: true,
         });
-        if (!isApiSuccess(res)) {
+        if (!isReplyDone(res)) {
           throw new Error(res.message || `Failed to load ${cleanModel} lookup`);
         }
         return warnIfCutOff(unwrapRecordsPayload(res.data), cleanModel);
@@ -78,7 +78,7 @@ export const lookupQueries = {
       staleTime: 5 * 60 * 1000,
       queryFn: async () => {
         const res = await sendCbsRequest<unknown>(menuPayloads.list(), { silent: true });
-        if (!isApiSuccess(res)) {
+        if (!isReplyDone(res)) {
           throw new Error(res.message || "Failed to load MENU catalog");
         }
         if (!res.data) return [];
@@ -102,7 +102,7 @@ export const lookupQueries = {
       staleTime: 5 * 60 * 1000,
       queryFn: async () => {
         const res = await sendCbsRequest<unknown>(controlPayloads.list(), { silent: true });
-        if (!isApiSuccess(res)) {
+        if (!isReplyDone(res)) {
           return [];
         }
         if (!res.data) return [];

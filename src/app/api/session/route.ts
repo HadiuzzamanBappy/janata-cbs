@@ -1,7 +1,7 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
 import { parseBranchDirectory } from "@/lib/data-parsers";
-import { type ApiResponse, isApiSuccess, updateBranchSessionSchema } from "@/lib/data-schemas";
+import { type CoreReply, isReplyDone, updateBranchSessionSchema } from "@/lib/data-schemas";
 import { dispatch } from "@/lib/infra-core";
 import {
   getFromSession,
@@ -9,9 +9,9 @@ import {
   type SessionData,
   updateBranchCodeAndName,
 } from "@/lib/infra-redis";
-import { CbsControlTable, CbsRecordFunction, CbsRequestType } from "@/types";
+import { CbsControlTable, CbsRecordFunction, CbsRequestType, CoreStatus } from "@/types";
 import { buildCoreEnvelope } from "../_lib/envelope";
-import { apiError, apiFail, apiSuccess, getClientIp, parseJsonBody } from "../_lib/response";
+import { getClientIp, parseJsonBody, sendDone, sendFailed } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,18 +21,14 @@ const sessionLogger = logger.withContext("SESSION_API");
 /**
  * Hydrates active user teller profile from Redis session.
  */
-export async function GET(): Promise<NextResponse<ApiResponse>> {
+export async function GET(): Promise<NextResponse<CoreReply>> {
   try {
     const currUser = await getFromSession("currUser");
-
-    if (!currUser) {
-      return apiFail("No active session", 401);
-    }
-
-    return apiSuccess(currUser);
+    if (!currUser) return sendFailed(CoreStatus.FOURZ3, "No active session");
+    return sendDone(currUser);
   } catch (error: unknown) {
     sessionLogger.error("GET /api/session failed", error);
-    return apiError(error, "Internal server error retrieving session");
+    return sendFailed(CoreStatus.FIVEZ0, "Internal server error retrieving session");
   }
 }
 
@@ -58,7 +54,7 @@ async function resolveBranchName(
     clientIp,
   );
   const res = await dispatch(envelope, session.token);
-  if (!isApiSuccess(res) || !res.data) return null;
+  if (!isReplyDone(res) || !res.data) return null;
   return parseBranchDirectory([res.data])[0]?.name ?? "";
 }
 
@@ -67,14 +63,12 @@ async function resolveBranchName(
  * Every proxied request takes its branch from this session, so the code is checked against the
  * core and the name comes from the core, never from the browser.
  */
-export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>> {
+export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
   try {
     const session = await getSession();
-    if (!session) {
-      return apiFail("Unauthorized", 401);
-    }
+    if (!session) return sendFailed(CoreStatus.FOURZ3, "Session expired. Please sign in again.");
     if (session.currUser.initLogin) {
-      return apiFail("Password change required before switching branch.", 403);
+      return sendFailed(CoreStatus.FOURZ22, "Password change required before switching branch.");
     }
 
     const parsed = await parseJsonBody(
@@ -90,17 +84,15 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       sessionLogger.warn(
         `Branch switch rejected for ${session.userId}: unknown branch ${branchCode}`,
       );
-      return apiFail(`Unknown branch: ${branchCode}`, 400);
+      return sendFailed(CoreStatus.FOURZ0, `Unknown branch: ${branchCode}`);
     }
 
     const updatedUser = await updateBranchCodeAndName(branchCode, branchName);
-    if (!updatedUser) {
-      return apiFail("Failed to update session branch", 500);
-    }
+    if (!updatedUser) return sendFailed(CoreStatus.FIVEZ0, "Failed to update session branch");
     sessionLogger.info(`User ${session.userId} switched branch to ${branchCode}`);
-    return apiSuccess(updatedUser, "Branch context updated successfully");
+    return sendDone(updatedUser, "Branch context updated successfully");
   } catch (error: unknown) {
     sessionLogger.error("POST /api/session failed", error);
-    return apiError(error, "Internal server error updating session");
+    return sendFailed(CoreStatus.FIVEZ0, "Internal server error updating session");
   }
 }

@@ -1,19 +1,17 @@
 import "server-only";
 
 import { nowIsoDateTime } from "@/lib/core-utils";
-import type { CoreReply } from "@/lib/data-schemas";
-import { CbsRecordFunction, CbsRecordStatus } from "@/types";
+import type { CoreWireReply } from "@/lib/data-schemas";
+import { CbsRecordFunction, CbsRecordStatus, CoreStatus } from "@/types";
 import { type ResolvedTable, toCoreRecord } from "../database-router";
-import { coreFail, coreSuccess, MOCK_STATUS } from "../response-factory";
+import { coreFail, coreSuccess, DONE_MESSAGE } from "../response-factory";
 import { type MockTransaction, recordIdOf } from "../transaction";
-import { isReply, tableOf } from "./query-handlers";
+import { isReply, recordExists, recordIdRequired, recordNotFound, tableOf } from "./query-handlers";
 
 type StoredRecord = Record<string, unknown>;
 
 const auditOf = (stored?: StoredRecord): StoredRecord =>
   (stored?.auditData as StoredRecord | undefined) ?? {};
-
-const DONE = "Transaction completed successfully.";
 
 /**
  * The new unauthorized copy of a save or hold: the whole record sent, stamped like the core does
@@ -25,7 +23,7 @@ function writeCopy(
   request: MockTransaction,
   recordId: string,
   status: typeof CbsRecordStatus.UA | typeof CbsRecordStatus.HLD,
-): CoreReply {
+): CoreWireReply {
   const { context, data } = request;
   const live = table.LIVE[recordId];
   const now = nowIsoDateTime();
@@ -47,15 +45,22 @@ function writeCopy(
   } else {
     table.INAU[recordId] = stored;
   }
-  return coreSuccess(toCoreRecord(recordId, stored), DONE, context.idempotencyKey);
+  return coreSuccess(toCoreRecord(recordId, stored), DONE_MESSAGE, context.idempotencyKey);
 }
 
-/** `PUT` + `A`: the pending copy goes live with the checker's stamp; a held draft can't. */
-function authorize(table: ResolvedTable, request: MockTransaction, recordId: string): CoreReply {
+/**
+ * `PUT` + `A`: the pending copy goes live with the checker's stamp. No pending copy is `FOURZ13`;
+ * a held draft can't be authorized (`TWOZ1`, transaction failed).
+ */
+function authorize(
+  table: ResolvedTable,
+  request: MockTransaction,
+  recordId: string,
+): CoreWireReply {
   const pending = table.INAU[recordId];
-  if (!pending) return coreFail(MOCK_STATUS.NOT_FOUND, `No pending copy of ${recordId}`);
+  if (!pending) return coreFail(CoreStatus.FOURZ13, `No pending copy of ${recordId}`);
   if (auditOf(pending).recStatus === CbsRecordStatus.HLD) {
-    return coreFail(MOCK_STATUS.CONFLICT, `${recordId} is held: commit it before authorizing`);
+    return coreFail(CoreStatus.TWOZ1, `${recordId} is held: commit it before authorizing`);
   }
   const stored: StoredRecord = {
     ...pending,
@@ -68,7 +73,7 @@ function authorize(table: ResolvedTable, request: MockTransaction, recordId: str
   };
   table.LIVE[recordId] = stored;
   delete table.INAU[recordId];
-  return coreSuccess(toCoreRecord(recordId, stored), DONE, request.context.idempotencyKey);
+  return coreSuccess(toCoreRecord(recordId, stored), DONE_MESSAGE, request.context.idempotencyKey);
 }
 
 /**
@@ -80,7 +85,7 @@ function remove(
   request: MockTransaction,
   recordId: string,
   status: typeof CbsRecordStatus.DEL | typeof CbsRecordStatus.REV,
-): CoreReply {
+): CoreWireReply {
   if (table.INAU[recordId]) {
     delete table.INAU[recordId];
   } else if (table.LIVE[recordId]) {
@@ -88,9 +93,9 @@ function remove(
     table.DEL[recordId] = { ...live, auditData: { ...auditOf(live), recStatus: status } };
     delete table.LIVE[recordId];
   } else {
-    return coreFail(MOCK_STATUS.NOT_FOUND, `Record ${recordId} not found in ${table.name}`);
+    return recordNotFound(recordId, table);
   }
-  return coreSuccess({ recordId }, DONE, request.context.idempotencyKey);
+  return coreSuccess({ recordId }, DONE_MESSAGE, request.context.idempotencyKey);
 }
 
 /**
@@ -98,22 +103,22 @@ function remove(
  * `M` (either), `H` (hold the whole draft), `A` (authorize), `DEL` + `D`, `REV` + `R`. Four-Eyes
  * isn't checked here: `/api/proxy` refuses the maker before a request reaches the core.
  */
-export function handleWrite(request: MockTransaction): CoreReply {
+export function handleWrite(request: MockTransaction): CoreWireReply {
   const table = tableOf(request.context.controlName);
   if (isReply(table)) return table;
   const recordId = recordIdOf(request);
-  if (!recordId) return coreFail(MOCK_STATUS.BAD_REQUEST, "recordId is required");
+  if (!recordId) return recordIdRequired();
   const exists = Boolean(table.LIVE[recordId] || table.INAU[recordId]);
 
   switch (request.context.recordFunction) {
     case CbsRecordFunction.INSERT_ONLY:
       return exists
-        ? coreFail(MOCK_STATUS.CONFLICT, `Record ${recordId} already exists in ${table.name}`)
+        ? recordExists(recordId, table)
         : writeCopy(table, request, recordId, CbsRecordStatus.UA);
     case CbsRecordFunction.UPDATE:
       return exists
         ? writeCopy(table, request, recordId, CbsRecordStatus.UA)
-        : coreFail(MOCK_STATUS.NOT_FOUND, `Record ${recordId} not found in ${table.name}`);
+        : recordNotFound(recordId, table);
     case CbsRecordFunction.UPSERT:
       return writeCopy(table, request, recordId, CbsRecordStatus.UA);
     case CbsRecordFunction.HOLD:
@@ -126,7 +131,7 @@ export function handleWrite(request: MockTransaction): CoreReply {
       return remove(table, request, recordId, CbsRecordStatus.REV);
     default:
       return coreFail(
-        MOCK_STATUS.BAD_REQUEST,
+        CoreStatus.FOURZ0,
         `No write with function ${request.context.recordFunction}`,
       );
   }

@@ -3,9 +3,10 @@ import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { serverConfig } from "@/lib/core-config/server";
 import { logger } from "@/lib/core-logger";
-import type { ApiResponse } from "@/lib/data-schemas";
+import type { CoreReply } from "@/lib/data-schemas";
 import { invalidateCache } from "@/lib/infra-redis";
-import { apiError, apiFail, apiSuccess, getClientIp } from "../_lib/response";
+import { CoreStatus } from "@/types";
+import { getClientIp, sendDone, sendFailed } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,27 +19,30 @@ const cacheLogger = logger.withContext("CACHE_API");
  */
 const controlParamSchema = z.string().trim().min(1).max(64).optional();
 
-export async function DELETE(request: NextRequest): Promise<NextResponse<ApiResponse>> {
+export async function DELETE(request: NextRequest): Promise<NextResponse<CoreReply>> {
   try {
     // Disabled unless a token is configured; compared in constant time.
     const secret = serverConfig.redis.invalidateToken;
     if (!secret) {
-      return apiFail(
+      return sendFailed(
+        CoreStatus.FOURZ22,
         "Cache invalidation endpoint is disabled (CACHE_INVALIDATE_TOKEN not set)",
-        403,
       );
     }
     const expected = Buffer.from(secret);
     const provided = Buffer.from(request.headers.get("x-cache-token") ?? "");
     if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
-      return apiFail("Unauthorized: Invalid or missing cache invalidation token", 401);
+      return sendFailed(
+        CoreStatus.FOURZ4,
+        "Unauthorized: Invalid or missing cache invalidation token",
+      );
     }
 
     const parsedControl = controlParamSchema.safeParse(
       request.nextUrl.searchParams.get("control") ?? undefined,
     );
     if (!parsedControl.success) {
-      return apiFail("Invalid 'control' parameter", 400);
+      return sendFailed(CoreStatus.FOURZ0, "Invalid 'control' parameter");
     }
     const control = parsedControl.data;
     const removed = await invalidateCache(control);
@@ -49,12 +53,12 @@ export async function DELETE(request: NextRequest): Promise<NextResponse<ApiResp
       { control: control ?? "*", removed, clientIp },
     );
 
-    return apiSuccess(
+    return sendDone(
       { removed, control: control ?? "*" },
       `Invalidated cache for: ${control ?? "*"}`,
     );
   } catch (err: unknown) {
     cacheLogger.error("DELETE /api/cache failed", err);
-    return apiError(err, "Cache invalidation failed");
+    return sendFailed(CoreStatus.FIVEZ0, "Cache invalidation failed");
   }
 }

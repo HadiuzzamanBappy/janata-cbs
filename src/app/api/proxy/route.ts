@@ -1,20 +1,20 @@
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { verifyUserRecordAccess, verifyZeroAuthAccess } from "@/lib/cbs-access";
 import { logger } from "@/lib/core-logger";
 import { normalizeAuditTimes } from "@/lib/core-utils";
 import { parseInquiryRecords, toStoredFormConfig } from "@/lib/data-parsers";
 import {
-  type ApiResponse,
   type CbsWirePayload,
   type CoreEnvelope,
+  type CoreReply,
   cbsWirePayloadSchema,
   formConfigRecordSchema,
   formConfigSaveSchema,
   type InquiryResult,
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
-  isApiSuccess,
+  isReplyDone,
   menuTreeRecordSchema,
   menuTreeSaveSchema,
   modelConfigRecordSchema,
@@ -29,7 +29,15 @@ import {
   isCacheableReply,
   resolveCacheDescriptor,
 } from "@/lib/infra-redis";
-import { CbsControlTable, CbsRecordFunction, CbsRequestType, isCbsMutationRequest } from "@/types";
+import {
+  CbsControlTable,
+  CbsRecordFunction,
+  CbsRequestType,
+  CoreOutcome,
+  CoreStatus,
+  coreOutcome,
+  isCbsMutationRequest,
+} from "@/types";
 import { buildCoreEnvelope } from "../_lib/envelope";
 import { resolveInquiryEnvelope } from "../_lib/inquiry";
 import {
@@ -40,7 +48,7 @@ import {
   verifySavedModel,
   withoutClientAudit,
 } from "../_lib/record-guards";
-import { apiError, apiFail, failureHttpStatus, getClientIp, parseJsonBody } from "../_lib/response";
+import { failedReply, getClientIp, parseJsonBody, sendReply } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,8 +100,8 @@ const isInquirySearch = (envelope: CoreEnvelope): boolean =>
  * when a full page came back (the core sends no total). Cached entries hold the decoded form,
  * so cache hits skip this step.
  */
-function decodeResponse(target: CoreEnvelope, res: ApiResponse): ApiResponse {
-  if (!isApiSuccess(res)) return res;
+function decodeResponse(target: CoreEnvelope, res: CoreReply): CoreReply {
+  if (!isReplyDone(res)) return res;
   // Dates are ISO inside the system: audit timestamps are converted once, here
   const decoded = res.data ? normalizeAuditTimes(res.data) : undefined;
   if (!isInquirySearch(target)) return decoded === undefined ? res : { ...res, data: decoded };
@@ -106,17 +114,31 @@ function decodeResponse(target: CoreEnvelope, res: ApiResponse): ApiResponse {
   return { ...res, data: result };
 }
 
-export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>> {
+/**
+ * Every answer leaves through here. When the session has ended (`SESSION_ENDED`: the core refused
+ * its token, here or on a read a guard made) the session ends too, or the login page would send
+ * the operator straight back with a dead token.
+ */
+async function answer(reply: CoreReply): Promise<NextResponse<CoreReply>> {
+  if (coreOutcome(reply.statusCode) === CoreOutcome.SESSION_ENDED) await destroySession();
+  return sendReply(reply);
+}
+
+/** A refusal the proxy decides itself, under the core's code for it. */
+const refuse = (status: CoreStatus, message: string, details?: readonly string[]) =>
+  answer(failedReply(status, message, details));
+
+export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
   try {
     const session = await getSession();
     if (!session?.currUser) {
-      return apiFail("User session expired or unauthorized", 401);
+      return refuse(CoreStatus.FOURZ3, "User session expired or unauthorized");
     }
     if (session.currUser.initLogin) {
-      return apiFail("Password change required before accessing CBS core.", 403);
+      return refuse(CoreStatus.FOURZ22, "Password change required before accessing CBS core.");
     }
     if (!session.currUser.branchCode) {
-      return apiFail("No active branch assigned to user session.", 403);
+      return refuse(CoreStatus.FOURZ22, "No active branch assigned to user session.");
     }
 
     const parsed = await parseJsonBody(req, cbsWirePayloadSchema, "Invalid proxy request payload");
@@ -135,7 +157,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
         recordId: body.recordId,
         userId: currUser.userId,
       });
-      return apiFail(accessViolation.message, 403, [
+      return refuse(CoreStatus.FOURZ22, accessViolation.message, [
         accessViolation.funcCode
           ? `User ${currUser.userId} lacks capability '${accessViolation.funcCode}'`
           : accessViolation.message,
@@ -146,9 +168,9 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     // gets the lenient read schema)
     const dataCheck = saveDataSchemaFor(body)?.safeParse(body.data);
     if (dataCheck && !dataCheck.success) {
-      return apiFail(
+      return refuse(
+        CoreStatus.FOURZ37,
         dataCheck.error.issues[0]?.message || "Invalid configuration record",
-        400,
         dataCheck.error.issues.map((i) => i.message),
       );
     }
@@ -173,85 +195,51 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     );
 
     // 4. Dispatch with Read-Through Redis Caching (responses are decoded exactly once)
-    try {
-      const dispatchFresh: StoredRecordLoader = async (target) =>
-        decodeResponse(target, await dispatch(target, token));
-      // One dispatch per miss: concurrent callers share its result; failures and pending copies
-      // are never cached.
-      const dispatchCached = (target: CoreEnvelope): Promise<ApiResponse> => {
-        const cacheDesc = resolveCacheDescriptor(target);
-        return cacheDesc
-          ? getOrSet(cacheDesc.key, () => dispatchFresh(target), cacheDesc.ttl, isCacheableReply)
-          : dispatchFresh(target);
-      };
+    const dispatchFresh: StoredRecordLoader = async (target) =>
+      decodeResponse(target, await dispatch(target, token));
+    // One dispatch per miss: concurrent callers share its result; failures and pending copies
+    // are never cached.
+    const dispatchCached = (target: CoreEnvelope): Promise<CoreReply> => {
+      const cacheDesc = resolveCacheDescriptor(target);
+      return cacheDesc
+        ? getOrSet(cacheDesc.key, () => dispatchFresh(target), cacheDesc.ttl, isCacheableReply)
+        : dispatchFresh(target);
+    };
 
-      // Rules checked against the stored record, read fresh: Four-Eyes on every authorize and reverse, and
-      // the saved table and columns on a MODEL.DEFINITION save
-      const refusal =
-        (await verifyFourEyes(requested, dispatchFresh)) ??
-        (await verifySavedModel(requested, dispatchFresh));
-      if (refusal) {
-        proxyLogger.warn(`Request refused: ${refusal.message}`, {
-          requestType: requested.requestType,
-          controlName: requested.controlName,
+    // Rules checked against the stored record, read fresh: Four-Eyes on every authorize and
+    // reverse, and the saved table and columns on a MODEL.DEFINITION save
+    const refusal =
+      (await verifyFourEyes(requested, dispatchFresh)) ??
+      (await verifySavedModel(requested, dispatchFresh));
+    if (refusal) {
+      proxyLogger.warn(`Request refused: ${refusal.message}`, {
+        requestType: requested.requestType,
+        controlName: requested.controlName,
+        recordId: requested.recordId,
+        userId: currUser.userId,
+      });
+      return refuse(refusal.status, refusal.message, refusal.details);
+    }
+
+    // An inquiry runs only as its saved definition says (controller, fixed selection, branch)
+    let envelope = requested;
+    if (isInquirySearch(requested)) {
+      const resolved = await resolveInquiryEnvelope(requested, dispatchCached);
+      if (!resolved.ok) {
+        proxyLogger.warn(`Inquiry refused: ${resolved.message}`, {
           recordId: requested.recordId,
           userId: currUser.userId,
         });
-        return apiFail(refusal.message, refusal.status, refusal.details);
+        return refuse(resolved.status, resolved.message);
       }
-
-      // An inquiry runs only as its saved definition says (controller, fixed selection, branch)
-      let envelope = requested;
-      if (isInquirySearch(requested)) {
-        const resolved = await resolveInquiryEnvelope(requested, dispatchCached);
-        if (!resolved.ok) {
-          proxyLogger.warn(`Inquiry refused: ${resolved.message}`, {
-            recordId: requested.recordId,
-            userId: currUser.userId,
-          });
-          return apiFail(resolved.message, resolved.status);
-        }
-        envelope = resolved.envelope;
-      }
-
-      const response = await dispatchCached(envelope);
-
-      if (isApiSuccess(response)) {
-        await autoInvalidateOnMutation(envelope);
-        return NextResponse.json(response, { status: 200 });
-      }
-
-      // The core no longer accepts this session's token (expired, or the core restarted). End the
-      // session too, or the login page would send the user straight back here with a dead token.
-      if (response.statusCode === 401) {
-        await destroySession();
-      }
-
-      // Handle Downstream Core Failures
-      const fallbackMessage = `CBS host returned ${response.status} (${response.statusCode}) for ${envelope.requestType} on ${envelope.controlName || "default"}`;
-      proxyLogger.warn(`Proxy downstream returned non-success (${response.statusCode})`, {
-        controlName: envelope.controlName,
-        requestType: envelope.requestType,
-        message: response.message || fallbackMessage,
-      });
-
-      // The body carries the same code as the HTTP status, so the browser reads one code
-      const httpStatus = failureHttpStatus(response.statusCode, response.status);
-      return NextResponse.json(
-        {
-          ...response,
-          statusCode: httpStatus,
-          message: response.message || fallbackMessage,
-          errors: response.errors?.length ? response.errors : [fallbackMessage],
-        },
-        { status: httpStatus },
-      );
-    } catch (dispatchErr: unknown) {
-      proxyLogger.error("CBS Host communication failed", dispatchErr);
-      return apiError(dispatchErr, "CBS Host communication failed", 502);
+      envelope = resolved.envelope;
     }
+
+    const reply = await dispatchCached(envelope);
+    if (isReplyDone(reply)) await autoInvalidateOnMutation(envelope);
+    return answer(reply);
   } catch (err: unknown) {
     proxyLogger.error("Internal Proxy Dispatch Error", err);
-    return apiError(err, "Internal Proxy Dispatch Error");
+    return refuse(CoreStatus.FIVEZ0, "The request could not be completed");
   }
 }

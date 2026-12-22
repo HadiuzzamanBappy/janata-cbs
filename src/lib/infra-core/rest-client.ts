@@ -2,37 +2,21 @@ import "server-only";
 
 import { mockCore } from "@mock/core";
 import { serverConfig } from "@/lib/core-config/server";
+import { logger } from "@/lib/core-logger";
 import {
+  buildCoreReply,
   type CoreEnvelope,
   type CoreReply,
   coreReplySchema,
   DEFAULT_SERVICE,
   type LoginInput,
 } from "@/lib/data-schemas";
-import { CbsCorePath, CbsRecordFunction, isCbsMutationRequest } from "@/types";
+import { CbsCorePath, CbsRecordFunction, CoreStatus, isCbsMutationRequest } from "@/types";
+
+const transportLogger = logger.withContext("CORE");
 
 /** Offline mode (`DATA_SOURCE=static`): the mock core answers instead of the core at `CORE_URL`. */
 export const isStaticMode = (): boolean => serverConfig.dataSource === "static";
-
-/** A REST microservice that couldn't be reached or didn't answer with a CBS envelope. */
-export class RestTransportError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "RestTransportError";
-  }
-}
-
-/** HTTP status for a service the BFF couldn't get a CBS answer from. */
-export const UPSTREAM_STATUS = {
-  UNAUTHORIZED: 401,
-  FORBIDDEN: 403,
-  BAD_GATEWAY: 502,
-  UNAVAILABLE: 503,
-  TIMEOUT: 504,
-} as const;
 
 /** What a JSON POST answered: the HTTP status and the parsed body (`null` when it isn't JSON). */
 interface PostedJson {
@@ -40,40 +24,24 @@ interface PostedJson {
   readonly json: unknown;
 }
 
-/**
- * POSTs `body` as JSON with an optional bearer token and a deadline. A service that can't be
- * reached (503) or doesn't answer in time (504) throws `RestTransportError`; `name` labels it in
- * the message.
- */
+/** POSTs `body` as JSON with an optional bearer token and a deadline; throws when nothing answers. */
 async function postJson(
-  name: string,
   url: string,
   body: unknown,
   token: string,
   timeoutMs: number,
 ): Promise<PostedJson> {
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
-    });
-  } catch (error) {
-    if (error instanceof Error && error.name === "TimeoutError") {
-      throw new RestTransportError(
-        `${name} timed out after ${timeoutMs} ms`,
-        UPSTREAM_STATUS.TIMEOUT,
-      );
-    }
-    throw new RestTransportError(`${name} is unreachable`, UPSTREAM_STATUS.UNAVAILABLE);
-  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+  });
   return { httpStatus: res.status, json: await res.json().catch(() => null) };
 }
 
@@ -86,17 +54,31 @@ interface CoreTarget {
 const CORE: CoreTarget = { name: DEFAULT_SERVICE, address: serverConfig.core.url };
 
 /** The offline core's answer, as if it came over the wire (a copy, so no caller shares its tables). */
-function postToMock(path: CbsCorePath, body: unknown): PostedJson {
-  const reply = structuredClone(mockCore(path, structuredClone(body)));
-  return { httpStatus: reply.statusCode, json: reply };
+function postToMock(path: CbsCorePath, body: unknown, token: string): PostedJson {
+  const { httpStatus, reply } = mockCore(path, structuredClone(body), token);
+  return { httpStatus, json: structuredClone(reply) };
+}
+
+/**
+ * The reply as it may travel on: each error's `message`, where the core puts a Java stack trace, is
+ * logged at debug and dropped, so it never leaves the server. The top-level `message` stays.
+ */
+function withoutErrorDetails(name: string, reply: CoreReply): CoreReply {
+  if (!reply.errors?.some((error) => error.message)) return reply;
+  transportLogger.debug(`${name} error details`, {
+    statusCode: reply.statusCode,
+    errors: reply.errors,
+  });
+  return { ...reply, errors: reply.errors.map(({ code, field }) => ({ code, field })) };
 }
 
 /**
  * `POST {base URL}{path}` with the bearer token and the `CORE_TIMEOUT_MS` deadline: the one
  * function every call to the core or a microservice goes through, and the one offline / live
- * switch (`DATA_SOURCE=static` answers from `mockCore`). The reply must be the core's envelope,
- * else a 502. A bare HTTP 401 or 403 keeps its status: on a 401 `/api/proxy` ends the session, so
- * the operator signs in again instead of keeping a token the core refuses.
+ * switch (`DATA_SOURCE=static` answers from `mockCore`). It always answers in the core's envelope:
+ * a service that can't be reached or doesn't answer in time is `FIVEZ3`; an answer that isn't the
+ * envelope is `FOURZ4` for a bare HTTP 401 (so the session ends), `FOURZ22` for a bare 403, else
+ * `FIVEZ0`.
  */
 export async function sendToCore(
   path: CbsCorePath,
@@ -106,28 +88,36 @@ export async function sendToCore(
 ): Promise<CoreReply> {
   const { timeoutMs } = serverConfig.core;
   const name = target.name === DEFAULT_SERVICE ? "The core" : `Service "${target.name}"`;
-  const posted = isStaticMode()
-    ? postToMock(path, body)
-    : await postJson(name, `${target.address}${path}`, body, token, timeoutMs);
+  let posted: PostedJson;
+  if (isStaticMode()) {
+    posted = postToMock(path, body, token);
+  } else {
+    try {
+      posted = await postJson(`${target.address}${path}`, body, token, timeoutMs);
+    } catch (error) {
+      const timedOut = error instanceof Error && error.name === "TimeoutError";
+      return buildCoreReply(CoreStatus.FIVEZ3, {
+        message: timedOut ? `${name} timed out after ${timeoutMs} ms` : `${name} is unreachable`,
+      });
+    }
+  }
+
   const reply = coreReplySchema.safeParse(posted.json);
+  if (reply.success) return withoutErrorDetails(name, reply.data);
   const { httpStatus } = posted;
-  if (
-    !reply.success &&
-    (httpStatus === UPSTREAM_STATUS.UNAUTHORIZED || httpStatus === UPSTREAM_STATUS.FORBIDDEN)
-  ) {
-    const why = httpStatus === UPSTREAM_STATUS.UNAUTHORIZED ? "not signed in" : "not allowed";
-    throw new RestTransportError(
-      `${name} refused the request as ${why} (HTTP ${httpStatus})`,
-      httpStatus,
-    );
+  if (httpStatus === CoreStatus.FOURZ4.http) {
+    return buildCoreReply(CoreStatus.FOURZ4, {
+      message: `${name} refused the request as not signed in (HTTP ${httpStatus})`,
+    });
   }
-  if (!reply.success) {
-    throw new RestTransportError(
-      `${name} returned HTTP ${posted.httpStatus} without a CBS response`,
-      UPSTREAM_STATUS.BAD_GATEWAY,
-    );
+  if (httpStatus === CoreStatus.FOURZ22.http) {
+    return buildCoreReply(CoreStatus.FOURZ22, {
+      message: `${name} refused the request as not allowed (HTTP ${httpStatus})`,
+    });
   }
-  return reply.data;
+  return buildCoreReply(CoreStatus.FIVEZ0, {
+    message: `${name} returned HTTP ${httpStatus} without a CBS response`,
+  });
 }
 
 /** Signs in at the core: `/auth/login` with `{ username, password }`, no bearer token. */

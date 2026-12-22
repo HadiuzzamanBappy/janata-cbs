@@ -7,7 +7,7 @@ import {
   type InquiryResult,
   type InquiryRow,
   inquiryResultSchema,
-  isApiSuccess,
+  isReplyDone,
 } from "@/lib/data-schemas";
 
 /**
@@ -30,7 +30,7 @@ export async function runInquiry(
     signal,
     responseSchema: inquiryResultSchema,
   });
-  if (!isApiSuccess(res) || !res.data) {
+  if (!isReplyDone(res) || !res.data) {
     throw new Error(res.message || `Core rejected inquiry ${inquiryId}`);
   }
   // Inbound dates become ISO once, here, for the table, sorting and exports alike

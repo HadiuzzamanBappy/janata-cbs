@@ -4,7 +4,7 @@ import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import type { CbsModelPayloadFactory } from "@/lib/cbs-client";
 import { modeOfOpenFunction } from "@/lib/cbs-record";
-import { type CbsWirePayload, isApiSuccess } from "@/lib/data-schemas";
+import { type CbsWirePayload, isReplyDone } from "@/lib/data-schemas";
 import {
   CBS_RECORD_ORIGIN,
   type CbsOpenFunction,
@@ -72,7 +72,7 @@ export function useRecordLifecycle<TData>({
       setSubmitting(true);
       try {
         const res = await sendMutation(payload);
-        if (!isApiSuccess(res)) return false;
+        if (!isReplyDone(res)) return false;
         const resolvedId = answeredRecordId(res.data) || recordId;
         toast.add({
           title: `Record ${done}`,

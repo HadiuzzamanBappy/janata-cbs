@@ -11,7 +11,7 @@ import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
 import { parseInquiryConfig } from "@/lib/data-parsers";
-import { isApiNotFound, isApiSuccess } from "@/lib/data-schemas";
+import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
 import { useIcActionOps } from "./use-ic-action-ops";
@@ -83,7 +83,7 @@ export function useInquiryConfig(tabId?: string) {
         const res = await cbs.send<unknown>(cbs.inquiryConfig.get(cleanId, { recordFunction }), {
           silent: true,
         });
-        if (isApiSuccess(res) && res.data) {
+        if (isReplyDone(res) && res.data) {
           const parsed = parseInquiryConfig(res.data);
           if (!parsed.success) return { result: "failed", message: parsed.error };
           setRawRecord(res.data);
@@ -92,8 +92,7 @@ export function useInquiryConfig(tabId?: string) {
           setValidationErrors([]);
           return { result: "found" };
         }
-        const missing = isApiSuccess(res) || isApiNotFound(res);
-        return { result: missing ? "missing" : "failed", message: res.message };
+        return { result: isRecordMissing(res) ? "missing" : "failed", message: res.message };
       } catch {
         return { result: "failed" }; // the transport already notified the user
       }

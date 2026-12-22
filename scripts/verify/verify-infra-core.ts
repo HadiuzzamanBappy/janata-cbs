@@ -5,9 +5,10 @@
  * capability exposed by `@/lib/infra-core` with explicit Input and Output visualization:
  * 1. Runtime Mode Check (isStaticMode: validates dataSource configuration)
  * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data } per
- *    function, reply normalized and flat, unknown / bad / down services, bare 401 / 403)
+ *    function, the core's envelope read with null as missing and error details dropped, data
+ *    flat, unknown / bad / down services, bare 401 / 403)
  * 5. Inquiry Branch Pinning (pinInquiryBranch: branch criteria forced to EQ the session branch)
- * 6. BFF reply status (failureHttpStatus) and JSON body parsing (parseJsonBody)
+ * 6. BFF reply HTTP status (httpStatusOf) and JSON body parsing (parseJsonBody)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-infra-core.ts
@@ -16,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { CoreStatus } from "@/types";
 
 // Pre-empt server-only in require.cache for standalone Node test runner
 try {
@@ -78,7 +80,8 @@ const cbsReply = (data: unknown, extra: Record<string, unknown> = {}) =>
 /**
  * Local core (`/finx/transaction`) and microservice (`/finxurm/transaction`): records what
  * dispatch() sends. The core answers by `context.controlName`: `BARE401` / `BARE403` with a
- * bare status, `CBS401` with a CBS envelope carrying 401, anything else one record with nulls.
+ * bare status, `TOKEN` with the core's 404 (FOURZ4, token not valid), `MISSING` with the core's
+ * 413 (FOURZ13) carrying a stack trace in its error, anything else one record with nulls.
  * Any other path answers HTTP 500 text.
  */
 async function startRestServer(): Promise<{
@@ -103,8 +106,26 @@ async function startRestServer(): Promise<{
       if (req.url === "/finx/transaction" && (control === "BARE401" || control === "BARE403")) {
         res.writeHead(control === "BARE401" ? 401 : 403, { "Content-Type": "text/plain" });
         res.end("Refused");
-      } else if (req.url === "/finx/transaction" && control === "CBS401") {
-        json(401, cbsReply(null, { status: "FAIL", statusCode: 401, message: "Token expired" }));
+      } else if (
+        req.url === "/finx/transaction" &&
+        (control === "TOKEN" || control === "MISSING")
+      ) {
+        const token = control === "TOKEN";
+        json(
+          token ? 401 : 404,
+          cbsReply(null, {
+            status: "FAILED",
+            statusCode: token ? 404 : 413,
+            message: token ? "Token is not valid" : "Record not found",
+            errors: [
+              {
+                code: token ? "FOURZ4" : "FOURZ13",
+                field: null,
+                message: "com.jb.finx.CoreException: Record not found\n\tat com.jb.finx.Repo.find",
+              },
+            ],
+          }),
+        );
       } else if (req.url === "/finx/transaction") {
         json(
           200,
@@ -195,11 +216,11 @@ async function runSuite() {
     "tok",
   );
   recordTest(
-    "2.3 An unregistered service fails with 503 and is never sent to the core",
+    "2.3 An unregistered service fails with FIVEZ3 (503, service unavailable) and is never sent to the core",
     { servicePath: "finxnone" },
     { status: unknown.status, statusCode: unknown.statusCode, message: unknown.message },
     resolveService("finxnone") === undefined &&
-      unknown.status === "FAIL" &&
+      unknown.status === "FAILED" &&
       unknown.statusCode === 503 &&
       rest.received.length === 0,
   );
@@ -348,15 +369,14 @@ async function runSuite() {
 
   const read = await dispatch({ ...baseEnvelope, requestType: "GET", recordFunction: "S" }, "tok");
   recordTest(
-    '2.5 The reply is normalized: null idempotencyKey / message become "", null errors [], data flat with null audit fields dropped',
+    "2.5 The core's envelope as it came: null idempotencyKey / message / errors read as missing, data flat with null audit fields dropped",
     "core: { recordId, record: { name }, auditData: { recStatus, recCurrNumber, authBy: null } }, nulls",
     read,
     read.status === "SUCCESS" &&
       read.statusCode === 200 &&
-      read.idempotencyKey === "" &&
-      read.message === "" &&
-      Array.isArray(read.errors) &&
-      read.errors.length === 0 &&
+      read.idempotencyKey === undefined &&
+      read.message === undefined &&
+      read.errors === undefined &&
       JSON.stringify(read.data) ===
         JSON.stringify({
           recordId: "C1",
@@ -405,22 +425,40 @@ async function runSuite() {
     down: await failureOf("finxdown"),
     bare401: await failureOf("default", "BARE401"),
     bare403: await failureOf("default", "BARE403"),
-    cbs401: await failureOf("default", "CBS401"),
+    token: await failureOf("default", "TOKEN"),
   };
+  const missing = await dispatch(
+    {
+      ...baseEnvelope,
+      controlName: "MISSING",
+      requestType: "GET",
+      recordFunction: "S",
+    },
+    "tok",
+  );
   rest.close();
   recordTest(
-    "2.7 Failures: a non-CBS reply is 502, an unreachable service 503; a bare 401 / 403 keeps its status, and so does a CBS reply carrying 401 (the proxy then ends the session)",
+    "2.7 Failures, always in the core's envelope: an answer that isn't one is FIVEZ0 (500), an unreachable service FIVEZ3 (503), a bare 401 FOURZ4 (the proxy then ends the session), a bare 403 FOURZ22; the core's own refusal keeps its code (404 token not valid)",
     {
       finxbad: "HTTP 500 text",
       finxdown: "nothing listening",
-      core: "bare 401, bare 403, CBS 401",
+      core: "bare 401, bare 403, core 404 (FOURZ4)",
     },
     failures,
-    failures.bad.join() === "FAIL,502" &&
-      failures.down.join() === "FAIL,503" &&
-      failures.bare401.join() === "FAIL,401" &&
-      failures.bare403.join() === "FAIL,403" &&
-      failures.cbs401.join() === "FAIL,401",
+    failures.bad.join() === "FAILED,500" &&
+      failures.down.join() === "FAILED,503" &&
+      failures.bare401.join() === "FAILED,404" &&
+      failures.bare403.join() === "FAILED,422" &&
+      failures.token.join() === "FAILED,404",
+  );
+  recordTest(
+    "2.8 The core's error details (a Java stack trace in errors[].message) never leave the server: each error keeps only its code and field; the top-level message stays",
+    "core: 413, errors: [{ code: FOURZ13, field: null, message: <stack trace> }]",
+    missing,
+    missing.statusCode === 413 &&
+      missing.message === "Record not found" &&
+      missing.data === undefined &&
+      JSON.stringify(missing.errors) === JSON.stringify([{ code: "FOURZ13" }]),
   );
 
   // ── 5. Inquiry Resolution (resolveInquiryEnvelope: the GET + Q search sent to the core) ──
@@ -528,7 +566,7 @@ async function runSuite() {
     ].map((data) => resolveInquiryEnvelope(inqRequest(data), loader)),
   );
   recordTest(
-    "5.2 Tampering is refused with 400, never forwarded: branch filter, fixed field, locked operator, unknown field, own paging, non-array query",
+    "5.2 Tampering is refused with FOURZ0 (invalid request), never forwarded: branch filter, fixed field, locked operator, unknown field, own paging, non-array query",
     [
       "branchCode NE",
       "recStatus EQ INAU",
@@ -537,49 +575,51 @@ async function runSuite() {
       "perPage 1e6",
       "queryString string",
     ],
-    refusals.map((r) => (r.ok ? "FORWARDED" : `${r.status} ${r.message}`)),
-    refusals.every((r) => !r.ok && r.status === 400),
+    refusals.map((r) => (r.ok ? "FORWARDED" : `${r.status.name} ${r.message}`)),
+    refusals.every((r) => !r.ok && r.status === CoreStatus.FOURZ0),
   );
 
   const noId = await resolveInquiryEnvelope(inqRequest({ queryString: [] }, " "), loader);
-  const missing = await resolveInquiryEnvelope(inqRequest({ queryString: [] }), async () => ({
-    status: "RECORD_NOT_FOUND" as const,
-    statusCode: 404,
+  const noInquiry = await resolveInquiryEnvelope(inqRequest({ queryString: [] }), async () => ({
+    status: "FAILED",
+    statusCode: CoreStatus.FOURZ13.code,
     message: "No inquiry GET.USERS",
     timestamp: "",
   }));
   recordTest(
-    "5.3 No inquiry ID is a 400; an inquiry the core doesn't have is refused with the core's status",
-    { noId: "recordId ' '", missing: "RECORD_NOT_FOUND 404" },
-    { noId, missing },
-    !noId.ok && noId.status === 400 && !missing.ok && missing.status === 404,
+    "5.3 No inquiry ID is FOURZ18 (mandatory field empty); an inquiry the core doesn't have is refused with FOURZ13 (record not found)",
+    { noId: "recordId ' '", noInquiry: "core 413" },
+    { noId, noInquiry },
+    !noId.ok &&
+      noId.status === CoreStatus.FOURZ18 &&
+      !noInquiry.ok &&
+      noInquiry.status === CoreStatus.FOURZ13,
   );
 
-  // --- 6. BFF reply status: the core's code becomes a valid HTTP failure status ---
-  console.log("\n── 6. BFF Reply Status & Body Parsing (app/api/_lib/response) ──");
-  const { failureHttpStatus, parseJsonBody, apiFail } = await import(
+  // --- 6. BFF reply HTTP status: by the reply's outcome, whoever built it ---
+  console.log("\n── 6. BFF Reply HTTP Status & Body Parsing (app/api/_lib/response) ──");
+  const { httpStatusOf, parseJsonBody, sendFailed } = await import(
     "../../src/app/api/_lib/response"
   );
+  const httpOf = (codes: number[]) => codes.map((statusCode) => httpStatusOf({ statusCode }));
+  const denied = sendFailed(CoreStatus.FOURZ22, "Not allowed");
   const statusCases = {
-    kept404: failureHttpStatus(404, "FAIL"),
-    kept503: failureHttpStatus(503, "ERROR"),
-    business1001: failureHttpStatus(1001, "FAIL"),
-    zeroError: failureHttpStatus(0, "ERROR"),
-    failAs200: failureHttpStatus(200, "FAIL"),
-    missing: failureHttpStatus(undefined),
-    apiFail1001: apiFail("Insufficient balance", 1001).status,
+    wentThrough: httpOf([200, 202, 204, 207]),
+    sessionEnded: httpOf([401, 402, 403, 404, 406]),
+    byRow: httpOf([400, 413, 422, 437, 500, 503]),
+    notARow: httpOf([1001, 0]),
+    sent: { http: denied.status, statusCode: (await denied.json()).statusCode },
   };
   recordTest(
-    "6.1 failureHttpStatus: keeps 400–599, turns 0 / 200 / business codes into 400 (FAIL) or 502 (ERROR), and apiFail never throws",
-    "404 FAIL, 503 ERROR, 1001 FAIL, 0 ERROR, 200 FAIL, undefined, apiFail(…, 1001)",
+    "6.1 httpStatusOf: 200 when the request went through (200, 202, 204, 207), 401 when the session ended (401–406), else the row's HTTP status (413 → 404, 422 → 403, 437 → 422, 503 → 503); a code that isn't a row is 400; the body keeps the core's code",
+    "200 202 204 207 | 401 402 403 404 406 | 400 413 422 437 500 503 | 1001 0 | sendFailed(FOURZ22)",
     statusCases,
-    statusCases.kept404 === 404 &&
-      statusCases.kept503 === 503 &&
-      statusCases.business1001 === 400 &&
-      statusCases.zeroError === 502 &&
-      statusCases.failAs200 === 400 &&
-      statusCases.missing === 400 &&
-      statusCases.apiFail1001 === 400,
+    JSON.stringify(statusCases.wentThrough) === JSON.stringify([200, 200, 200, 200]) &&
+      JSON.stringify(statusCases.sessionEnded) === JSON.stringify([401, 401, 401, 401, 401]) &&
+      JSON.stringify(statusCases.byRow) === JSON.stringify([400, 404, 403, 422, 500, 503]) &&
+      JSON.stringify(statusCases.notARow) === JSON.stringify([400, 400]) &&
+      statusCases.sent.http === 403 &&
+      statusCases.sent.statusCode === 422,
   );
 
   const { z } = await import("zod");
@@ -589,16 +629,26 @@ async function runSuite() {
   const notJson = await parseJsonBody(postBody("{not json"), bodySchema, "bad");
   const invalid = await parseJsonBody(postBody('{"branchCode":""}'), bodySchema, "bad");
   const valid = await parseJsonBody(postBody('{"branchCode":"JB0001"}'), bodySchema, "bad");
+  const invalidBody = invalid.ok ? null : await invalid.response.json();
   const bodyResult = {
     notJson: notJson.ok ? "ok" : notJson.response.status,
     invalid: invalid.ok ? "ok" : invalid.response.status,
+    invalidCode: invalidBody?.statusCode,
+    invalidErrors: invalidBody?.errors,
     valid: valid.ok ? valid.data.branchCode : "refused",
   };
   recordTest(
-    "6.2 parseJsonBody: a body that isn't JSON or fails the schema is a 400 (never a 500); a valid one passes",
+    "6.2 parseJsonBody: a body that isn't JSON or fails the schema is FOURZ0 with HTTP 400 (never a 500), one error per issue naming its field; a valid one passes",
     ["{not json", '{"branchCode":""}', '{"branchCode":"JB0001"}'],
     bodyResult,
-    bodyResult.notJson === 400 && bodyResult.invalid === 400 && bodyResult.valid === "JB0001",
+    bodyResult.notJson === 400 &&
+      bodyResult.invalid === 400 &&
+      bodyResult.invalidCode === 400 &&
+      JSON.stringify(bodyResult.invalidErrors) ===
+        JSON.stringify([
+          { code: "FOURZ0", field: "branchCode", message: "Branch code is required" },
+        ]) &&
+      bodyResult.valid === "JB0001",
   );
 
   // Consolidated Summary

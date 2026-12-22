@@ -7,7 +7,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
 import { type ParsedFormConfig, parseFormConfig } from "@/lib/data-parsers";
-import { isApiNotFound, isApiSuccess, type ModelConfigRecord } from "@/lib/data-schemas";
+import { isRecordMissing, isReplyDone, type ModelConfigRecord } from "@/lib/data-schemas";
 import { CbsControlTable, type CbsOpenFunction } from "@/types";
 
 export type FormRecordsRead =
@@ -46,8 +46,8 @@ export async function readFormRecords(
       cbs.formConfig.get(formId, { recordFunction }),
       { silent: true },
     );
-    if (isApiSuccess(res) && res.data) layout = res.data;
-    else if (!isApiSuccess(res) && !isApiNotFound(res)) return { ok: false, message: res.message };
+    if (isReplyDone(res) && res.data) layout = res.data;
+    else if (!isRecordMissing(res)) return { ok: false, message: res.message };
   } catch {
     return { ok: false }; // the transport already notified the user
   }

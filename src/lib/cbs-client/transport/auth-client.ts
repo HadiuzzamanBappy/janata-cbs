@@ -1,15 +1,15 @@
 import { clientConfig } from "@/lib/core-config";
-import type { ApiResponse, ChangePasswordInput, CurrentUser, LoginInput } from "@/lib/data-schemas";
-import { readApiResponse } from "./response-handler";
+import type { ChangePasswordInput, CoreReply, CurrentUser, LoginInput } from "@/lib/data-schemas";
+import { readReply } from "./response-handler";
 
-/** POSTs JSON to a BFF route; a non-JSON reply (e.g. a gateway error page) becomes an ERROR envelope. */
-async function postJson<T>(url: string, body?: unknown): Promise<ApiResponse<T>> {
+/** POSTs JSON to a BFF route; a reply that isn't an envelope (a gateway error page) is `FIVEZ3`. */
+async function postJson<T>(url: string, body?: unknown): Promise<CoreReply<T>> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return readApiResponse<T>(res);
+  return readReply<T>(res);
 }
 
 /**
@@ -18,33 +18,33 @@ async function postJson<T>(url: string, body?: unknown): Promise<ApiResponse<T>>
  */
 export const cbsAuth = {
   /** Authenticates credentials via `/api/login`. */
-  login(credentials: LoginInput): Promise<ApiResponse<CurrentUser>> {
+  login(credentials: LoginInput): Promise<CoreReply<CurrentUser>> {
     return postJson(clientConfig.routes.api.login, credentials);
   },
 
   /** Changes the signed-in user's password via `/api/change-password`. */
-  changePassword(input: ChangePasswordInput): Promise<ApiResponse> {
+  changePassword(input: ChangePasswordInput): Promise<CoreReply> {
     return postJson(clientConfig.routes.api.changePassword, input);
   },
 
   /**
    * Hydrates active user profile from `/api/session`.
    */
-  async getSession(): Promise<ApiResponse<CurrentUser>> {
-    return readApiResponse(await fetch(clientConfig.routes.api.session));
+  async getSession(): Promise<CoreReply<CurrentUser>> {
+    return readReply(await fetch(clientConfig.routes.api.session));
   },
 
   /**
    * Switches the session branch via `/api/session`; the server validates the code against the core.
    */
-  updateBranch(branchCode: string): Promise<ApiResponse<unknown>> {
+  updateBranch(branchCode: string): Promise<CoreReply<unknown>> {
     return postJson(clientConfig.routes.api.session, { branchCode });
   },
 
   /**
    * Invalidates server session and clears session cookies via `/api/logout`.
    */
-  logout(): Promise<ApiResponse<unknown>> {
+  logout(): Promise<CoreReply<unknown>> {
     return postJson(clientConfig.routes.api.logout);
   },
 } as const;

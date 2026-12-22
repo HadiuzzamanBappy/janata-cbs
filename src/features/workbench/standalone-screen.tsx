@@ -19,7 +19,7 @@ import { cbsStorage } from "@/lib/core-utils";
 import {
   type CurrentUser,
   filterCriteriaMapSchema,
-  isApiSuccess,
+  isReplyDone,
   popupSearchParamsSchema,
 } from "@/lib/data-schemas";
 import { useSessionStore, useWorkbenchStore } from "@/store";
@@ -80,7 +80,7 @@ export function StandaloneScreen({ screenId }: { screenId: string }) {
     cbsAuth
       .getSession()
       .then((res) => {
-        if (!isApiSuccess(res) || !res.data) {
+        if (!isReplyDone(res) || !res.data) {
           setIsSessionExpired(true);
           clearSession();
         }

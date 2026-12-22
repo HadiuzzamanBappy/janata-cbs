@@ -14,12 +14,14 @@ The browser never talks to the core, Redis or a database. Every banking request 
 
 ```typescript
 import { cbs, cbsQueries } from "@/lib/cbs-client";
-import { isApiSuccess } from "@/lib/data-schemas";
+import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 
-// One-off read
+// One-off read: every reply is the core's envelope; decide by its statusCode
 const res = await cbs.send(cbs.model("ACCOUNT").get("1001"), { silent: true });
-if (isApiSuccess(res)) {
+if (isReplyDone(res)) {
   // res.data: already decoded by /api/proxy
+} else if (isRecordMissing(res)) {
+  // 413, or 207 on GET + I: no such record
 }
 
 // Read-mostly data in components: TanStack Query options
@@ -41,18 +43,18 @@ await sendMutation(cbs.model("CUSTOMER").save(changedFields, { recordId }), {
 });
 ```
 
-- **Every mutation** (`isCbsMutationRequest()`: `PUT`, `DEL`, `REV`) needs a UUIDv4 `idempotencyKey`. `sendMutation()` adds it, reuses it when an unchanged payload is retried after a network or 5xx failure, and rotates it after a definite result. Calling `cbs.send()` directly with a mutation **fails validation**.
+- **Every mutation** (`isCbsMutationRequest()`: `PUT`, `DEL`, `REV`) needs a UUIDv4 `idempotencyKey`. `sendMutation()` adds it, reuses it when an unchanged payload is retried after a network failure, an outage (a `SYSTEM` code) or a `204` still in progress, and rotates it after any other answer. Calling `cbs.send()` directly with a mutation **fails validation**.
 - A save sends the whole record (`PUT` + `N` new, `U` loaded) through `useRecordLifecycle` (`@/components/cbs-screen`); `computeDelta()` only drives the unsaved-changes check.
 - After a successful mutation, call `broadcastRecordMutation(control, recordId)` from `@/lib/cbs-screen` so other tabs and popups refresh.
 
 ## 3. Errors
 
-`cbs.send()` raises **one** toast per failure (through `notifyUser`). Don't toast the same error again in a hook; pass `silent: true` if you handle it yourself. A 401 broadcasts `CBS_SESSION_EXPIRED` and sends the main window to sign-on.
+`cbs.send()` raises **one** toast per outcome of the core's code (`coreOutcome` in `@/types`, through `notifyUser`): none for `207` (the screen opens a new record). Don't toast the same error again in a hook; pass `silent: true` if you handle it yourself, and show `describeReply(res)`, never `errors` by hand. A 401 broadcasts `CBS_SESSION_EXPIRED` and sends the main window to sign-on. Never compare `status` or `statusCode` by hand: use `isReplyDone`, `isRecordMissing` or `coreOutcome`.
 
 ## 4. Server side
 
 - The proxy's steps are in `AGENTS.md` §4. The parts that matter on the client: the schema is strict (unknown keys are rejected), user and branch always come from the session, the proxy checks rights and, before every authorize, Four-Eyes against the pending record, and failed responses are never cached.
-- A new route or Server Action validates its input with a `data-schemas` schema, checks the session itself, and replies with `apiSuccess` / `apiFail` / `apiError` (`src/app/api/_lib/response.ts`).
+- A new route or Server Action validates its input with a `data-schemas` schema, checks the session itself, and replies in the core's envelope: `sendDone`, `sendFailed` with the matching `CoreStatus` row, or `sendReply` for a reply the core sent (`src/app/api/_lib/response.ts`).
 - The wire contract (the REST `{ context, data }` body, request types, control and field names) is a production compatibility boundary (`.agents/rules/00-core-pillars.md` §1).
 
 ## 5. Verification

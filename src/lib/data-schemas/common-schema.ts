@@ -1,35 +1,20 @@
 /**
- * The shared request and reply contracts, in the order a request travels: reply statuses and the
- * building blocks, the browser's request to `/api/proxy` (strict), the envelope sent to the core,
- * the core's reply (lenient), the records inside it with their audit stamps, and the reply
- * `/api/proxy` sends the browser.
+ * The shared request and reply contracts, in the order a request travels: the building blocks,
+ * the browser's request to `/api/proxy` (strict), the envelope sent to the core, the core's reply
+ * envelope (every route answers in it too) with what a reply means, and the records inside it with
+ * their audit stamps.
  */
 
 import { z } from "zod";
-import { CBS_RECORD_STATUSES, isAllowedPair, isCbsMutationRequest } from "@/types";
-
-/** The status of every reply, from the core and from `/api/proxy`. */
-export const CBS_API_STATUS = {
-  SUCCESS: "SUCCESS",
-  FAIL: "FAIL",
-  ERROR: "ERROR",
-  RECORD_NOT_FOUND: "RECORD_NOT_FOUND",
-} as const;
-export type ApiStatus = (typeof CBS_API_STATUS)[keyof typeof CBS_API_STATUS];
-export const apiStatusSchema = z.enum(CBS_API_STATUS);
-
-/** Whether a reply succeeded. */
-export function isApiSuccess(response: { readonly status: string }): boolean {
-  return response.status === CBS_API_STATUS.SUCCESS;
-}
-
-/** Whether the record doesn't exist: the core says so by status or by a 404 code. */
-export function isApiNotFound(response: {
-  readonly status: string;
-  readonly statusCode?: number;
-}): boolean {
-  return response.status === CBS_API_STATUS.RECORD_NOT_FOUND || response.statusCode === 404;
-}
+import {
+  CBS_RECORD_STATUSES,
+  CoreOutcome,
+  CoreResponseStatus,
+  type CoreStatus,
+  coreOutcome,
+  isAllowedPair,
+  isCbsMutationRequest,
+} from "@/types";
 
 /** Highest authorization level a record can need (`0` = no authorization). */
 export const MAX_AUTH_LEVEL = 9;
@@ -136,21 +121,111 @@ export type CoreEnvelope = {
   data: Record<string, unknown>;
 };
 
+/** One item of a reply's `errors`: the `Status` name in `code`, and the field it is about. */
+export interface CoreError {
+  readonly code: string;
+  readonly field?: string;
+  /** The core puts a stack trace here: `sendToCore` drops it before a reply leaves the server */
+  readonly message?: string;
+}
+
 /**
- * The reply envelope of the REST core and of every microservice. Optional keys may be `null` or
- * missing: the core sends some as `null` and leaves others out (`errors` on login, `ID` and `Q`
- * replies). Keys the core adds beyond these are dropped.
+ * The core's reply envelope. Every route answers in it too, so the browser reads one shape.
+ * `statusCode` is the core's response code (`CoreStatus`), not an HTTP status; decide by it
+ * (`coreOutcome`), never by the `status` word.
+ */
+export interface CoreReply<T = unknown> {
+  /** A `CoreResponseStatus` word; informational */
+  readonly status: string;
+  readonly statusCode: number;
+  readonly idempotencyKey?: string;
+  readonly message?: string;
+  readonly data?: T;
+  readonly errors?: readonly CoreError[];
+  readonly timestamp: string;
+}
+
+/** A value the core sends as `null` or leaves out: read as missing, so nothing above checks `null`. */
+const missingWhenNull = <T extends z.ZodType>(schema: T) =>
+  schema.nullish().transform((value) => value ?? undefined);
+
+const coreErrorSchema = z.object({
+  code: z.string(),
+  field: missingWhenNull(z.string()),
+  message: missingWhenNull(z.string()),
+});
+
+/**
+ * The reply of the REST core and of every microservice, as it comes over the wire: `null` values
+ * read as missing, keys beyond these are dropped.
  */
 export const coreReplySchema = z.object({
   status: z.string(),
   statusCode: z.number().int(),
-  idempotencyKey: z.string().nullish(),
-  message: z.string().nullish(),
-  data: z.unknown().optional(),
-  errors: z.array(z.string()).nullish(),
+  idempotencyKey: missingWhenNull(z.string()),
+  message: missingWhenNull(z.string()),
+  data: missingWhenNull(z.unknown()),
+  errors: missingWhenNull(z.array(coreErrorSchema)),
   timestamp: z.string(),
-});
-export type CoreReply = z.infer<typeof coreReplySchema>;
+}) satisfies z.ZodType<CoreReply>;
+
+/** A reply as it travels on the wire, before `coreReplySchema` reads it (`null` values included). */
+export type CoreWireReply = z.input<typeof coreReplySchema>;
+
+/** Whether the core did what was asked: 200, or 202 for a repeated key that already succeeded. */
+export function isReplyDone(reply: Pick<CoreReply, "statusCode">): boolean {
+  return coreOutcome(reply.statusCode) === CoreOutcome.DONE;
+}
+
+/**
+ * Whether a read (`GET` + an open function) found no record: the core says so (413), offers the
+ * typed ID for a new record (207, on `GET` + `I`), or is done without one.
+ */
+export function isRecordMissing(reply: Pick<CoreReply, "statusCode" | "data">): boolean {
+  const outcome = coreOutcome(reply.statusCode);
+  return (
+    outcome === CoreOutcome.NOT_FOUND ||
+    outcome === CoreOutcome.NEW_RECORD ||
+    (outcome === CoreOutcome.DONE && !reply.data)
+  );
+}
+
+/** The text a reply gives the operator: its message, else its errors' messages. */
+export function describeReply(reply: Pick<CoreReply, "message" | "errors">): string {
+  if (reply.message) return reply.message;
+  return (reply.errors ?? [])
+    .map((error) => error.message)
+    .filter(Boolean)
+    .join("; ");
+}
+
+interface CoreReplyParts<T> {
+  readonly message?: string;
+  readonly data?: T;
+  /** Every issue found; a failure given none names its own code once */
+  readonly errors?: readonly CoreError[];
+  readonly idempotencyKey?: string;
+}
+
+/**
+ * A reply in the core's envelope built outside the core (a route, the browser transport): the
+ * row's code, `SUCCESS` when it is done and `FAILED` otherwise, and the time now.
+ */
+export function buildCoreReply<T = unknown>(
+  status: CoreStatus,
+  { message = "", data, errors, idempotencyKey }: CoreReplyParts<T> = {},
+): CoreReply<T> {
+  const done = coreOutcome(status.code) === CoreOutcome.DONE;
+  return {
+    status: done ? CoreResponseStatus.SUCCESS : CoreResponseStatus.FAILED,
+    statusCode: status.code,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    message,
+    ...(data === undefined ? {} : { data }),
+    errors: errors ?? (done ? [] : [{ code: status.name }]),
+    timestamp: new Date().toISOString(),
+  };
+}
 
 /**
  * `data` of a one-record reply: the fields under `record`. The audit block is taken as it comes
@@ -188,17 +263,3 @@ export const coreRecordListDataSchema = z.object({
 export const coreRecordIdsDataSchema = z.object({
   recordIds: z.array(z.string()),
 });
-
-/**
- * The reply `/api/proxy` sends the browser: the core's reply, cleaned up, with a known status, or
- * one the proxy builds itself (`apiSuccess`, `apiFail`).
- */
-export interface ApiResponse<T = unknown> {
-  status: ApiStatus;
-  statusCode: number;
-  idempotencyKey?: string;
-  message?: string;
-  readonly data?: T;
-  errors?: readonly string[];
-  timestamp: string;
-}

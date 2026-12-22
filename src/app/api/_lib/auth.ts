@@ -7,95 +7,52 @@ import {
   type ParsedUserAuthResult,
   parseAuthWirePayload,
 } from "@/lib/data-parsers";
-import {
-  type CoreReply,
-  type CurrentUser,
-  isApiSuccess,
-  type LoginInput,
-} from "@/lib/data-schemas";
-import { RestTransportError, restLogin, restLogout } from "@/lib/infra-core";
+import { type CoreReply, type CurrentUser, isReplyDone, type LoginInput } from "@/lib/data-schemas";
+import { restLogin, restLogout } from "@/lib/infra-core";
 import { createSession, destroySession, getFromSession } from "@/lib/infra-redis";
+import { CoreStatus } from "@/types";
+import { failedReply } from "./response";
 
 const log = logger.withContext("AUTH_SERVICE");
 
-export interface LoginResult {
-  success: boolean;
-  user?: CurrentUser;
-  error?: string;
-  statusCode: number;
-  errors?: string[];
-}
+/** A sign-in: the user the session was created for, or the reply that refused it. */
+export type LoginResult =
+  | { readonly ok: true; readonly user: CurrentUser }
+  | { readonly ok: false; readonly reply: CoreReply };
 
 /**
- * Universal authentication service for CBS core login and session creation. `restLogin` signs in
- * at the core (`CORE_URL`), or at the mock core with `DATA_SOURCE=static`.
+ * Signs in at the core (`CORE_URL`, or the mock core with `DATA_SOURCE=static`) and creates the
+ * session. The core's refusal (`FOURZ1` wrong credentials, an outage) is passed on as it came; a
+ * user the core signs in but marks unauthenticated or inactive is `FOURZ19` (user disabled), and a
+ * login reply without the user, branch or token is `FIVEZ0`, since that is the core's fault.
  */
 export async function loginUser(input: LoginInput): Promise<LoginResult> {
-  let res: CoreReply;
-  try {
-    log.info(`Attempting login for user "${input.username}"`);
-    res = await restLogin(input);
-  } catch (err: unknown) {
-    log.error(`Login process error for user "${input.username}"`, err);
-    // Unreachable (503), timeout (504) or no CBS reply (502); anything else is a fault here
-    const isTransport = err instanceof RestTransportError;
-    const message = isTransport ? err.message : "Login could not be completed";
-    return {
-      success: false,
-      error: message,
-      errors: [message],
-      statusCode: isTransport ? err.status : 500,
-    };
+  log.info(`Attempting login for user "${input.username}"`);
+  const res = await restLogin(input);
+  if (!isReplyDone(res)) {
+    log.warn(`Login refused for user "${input.username}" (${res.statusCode}): ${res.message}`);
+    return { ok: false, reply: res };
   }
 
-  if (!isApiSuccess(res) || res.statusCode !== 200) {
-    const failureStatus = res.statusCode && res.statusCode !== 200 ? res.statusCode : 401;
-    log.warn(
-      `Login failed for user "${input.username}" (${failureStatus}): ${res.message || "Invalid credentials"}`,
-    );
-    return {
-      success: false,
-      error: res.message || "Invalid credentials",
-      errors: res.errors ?? undefined,
-      statusCode: failureStatus,
-    };
-  }
-
-  // The parser refuses an unauthenticated or inactive user (403) and throws on a reply without
-  // userId, branchCode or token: that is the core's fault, so it's a 502, not a 500.
-  let parsed: ParsedUserAuthResult | undefined;
-  let errorDetails: string[] = [];
-  let failureStatus = 502;
+  let parsed: ParsedUserAuthResult;
   try {
     parsed = parseAuthWirePayload(res.data);
   } catch (err: unknown) {
-    if (err instanceof LoginRefusedError) {
-      failureStatus = 403;
-      errorDetails = [err.message];
-    } else {
-      errorDetails =
-        err instanceof ZodError
-          ? err.issues.map((issue) => issue.message)
-          : ["Core authentication response could not be read"];
-    }
-  }
-  if (!parsed) {
-    log.error(`Login refused or unreadable for "${input.username}" (${failureStatus})`, {
-      errors: errorDetails,
-    });
-    return {
-      success: false,
-      error: errorDetails[0],
-      errors: errorDetails,
-      statusCode: failureStatus,
-    };
+    const refused = err instanceof LoginRefusedError;
+    const details = refused
+      ? [err.message]
+      : err instanceof ZodError
+        ? err.issues.map((issue) => issue.message)
+        : ["Core authentication response could not be read"];
+    log.error(`Login refused or unreadable for "${input.username}"`, { errors: details });
+    const status = refused ? CoreStatus.FOURZ19 : CoreStatus.FIVEZ0;
+    return { ok: false, reply: failedReply(status, details[0] ?? status.meaning, details) };
   }
 
-  const { currUser: validUser, token } = parsed;
-  await createSession({ userId: validUser.userId, token, currUser: validUser });
-  log.info(`User "${validUser.userId}" authenticated successfully. Session created.`);
-
-  return { success: true, user: validUser, statusCode: 200 };
+  const { currUser: user, token } = parsed;
+  await createSession({ userId: user.userId, token, currUser: user });
+  log.info(`User "${user.userId}" authenticated successfully. Session created.`);
+  return { ok: true, user };
 }
 
 /**
@@ -108,7 +65,7 @@ export async function logoutUser(): Promise<void> {
   if (token) {
     try {
       const res = await restLogout(token);
-      if (!isApiSuccess(res)) log.warn(`Core logout refused (${res.statusCode}): ${res.message}`);
+      if (!isReplyDone(res)) log.warn(`Core logout refused (${res.statusCode}): ${res.message}`);
     } catch (err) {
       log.warn("Core logout failed; ending the local session anyway", err);
     }

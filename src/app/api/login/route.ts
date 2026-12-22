@@ -1,24 +1,17 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
-import type { ApiResponse } from "@/lib/data-schemas";
-import { loginSchema } from "@/lib/data-schemas";
+import { type CoreReply, loginSchema } from "@/lib/data-schemas";
 import { clearRateLimit, rateLimit } from "@/lib/infra-redis";
+import { CoreStatus } from "@/types";
 import { loginUser } from "../_lib/auth";
-import {
-  apiError,
-  apiFail,
-  apiSuccess,
-  apiTooManyRequests,
-  getClientIp,
-  parseJsonBody,
-} from "../_lib/response";
+import { getClientIp, parseJsonBody, sendDone, sendFailed, sendReply } from "../_lib/response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const authLogger = logger.withContext("AUTH_API");
 
-export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>> {
+export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
   try {
     const parsed = await parseJsonBody(req, loginSchema, "Username and password are required");
     if (!parsed.ok) return parsed.response;
@@ -33,16 +26,17 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
     const { allowed, resetSec } = await rateLimit(limitKey);
     if (!allowed) {
       authLogger.warn(`Rate limit exceeded for login: ${username}`, { ip, resetSec });
-      return apiTooManyRequests("login attempts", resetSec);
+      // FOURZ19 (user disabled): the sign-on name is blocked until the window ends.
+      return sendFailed(CoreStatus.FOURZ19, `Too many login attempts. Try again in ${resetSec}s.`);
     }
 
     const result = await loginUser({ username, password });
-
-    if (!result.success || !result.user) {
-      authLogger.warn(`Failed login for ${username}`, { error: result.error });
-      const statusCode = result.statusCode || 401;
-      const errMsg = result.error || "Invalid credentials";
-      return apiFail(errMsg, statusCode, result.errors?.length ? result.errors : [errMsg]);
+    if (!result.ok) {
+      authLogger.warn(`Failed login for ${username}`, {
+        statusCode: result.reply.statusCode,
+        message: result.reply.message,
+      });
+      return sendReply(result.reply);
     }
 
     await clearRateLimit(limitKey);
@@ -52,9 +46,9 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
       accessibility: result.user.accessibility,
     });
 
-    return apiSuccess(result.user, "Logged in successfully");
+    return sendDone(result.user, "Logged in successfully");
   } catch (err: unknown) {
     authLogger.error("Internal login server error", err);
-    return apiError(err, "Internal login server error");
+    return sendFailed(CoreStatus.FIVEZ0, "Internal login server error");
   }
 }

@@ -6,7 +6,12 @@ import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
 import { parseMenuTreeRecord } from "@/lib/data-parsers";
-import { isApiNotFound, isApiSuccess, type MenuItem, menuTreeSaveSchema } from "@/lib/data-schemas";
+import {
+  isRecordMissing,
+  isReplyDone,
+  type MenuItem,
+  menuTreeSaveSchema,
+} from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type MenuDesignerValidationError, mapMdZodIssues } from "./md-validation";
 import { useMdActions } from "./use-md-actions";
@@ -85,7 +90,7 @@ export function useMenuDesigner(tabId?: string) {
         const json = await cbs.send<unknown>(cbs.menuTree.get(id, { recordFunction }), {
           silent: true,
         });
-        if (isApiSuccess(json) && json.data) {
+        if (isReplyDone(json) && json.data) {
           const res = parseMenuTreeRecord(json.data);
           if (!res.success) return { result: "failed", message: `Tree ${id} could not be read.` };
           setRawRecord(json.data);
@@ -94,8 +99,7 @@ export function useMenuDesigner(tabId?: string) {
           setValidationErrors([]);
           return { result: "found" };
         }
-        const missing = isApiSuccess(json) || isApiNotFound(json);
-        return { result: missing ? "missing" : "failed", message: json.message };
+        return { result: isRecordMissing(json) ? "missing" : "failed", message: json.message };
       } catch {
         return { result: "failed" }; // the transport already notified the user
       }

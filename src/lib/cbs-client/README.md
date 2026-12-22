@@ -19,8 +19,8 @@ Layer L2: the browser's only way to reach the core. Every banking request is bui
 
 ## 🔒 Rules
 
-1. **Mutations go through `useIdempotentSend()`** (`src/components/cbs-screen/hooks/use-idempotent-send.ts`). Its `sendMutation()` attaches a UUIDv4 `idempotencyKey`, reuses the same key when an unchanged payload is retried after a network failure, a 5xx or any `ERROR` (the core may have committed before failing), and rotates the key after a definite result (success or a 4xx `FAIL`). It also stamps the screen's `authLevel` (`useCbsAuthLevel()`, see the zero-auth row in `@/lib/cbs-command`), so no screen sets it by hand. Calling `cbs.send()` directly with a mutation (`save`, `authorize`, `delete`, `hold`, `reverse`) fails validation, because the key is required.
-2. **One toast per failure, raised here.** `cbs.send()` reports errors through `notifyUser` (the command gateway's notification adapter). Callers don't toast the same error again; pass `silent: true` to handle it yourself.
+1. **Mutations go through `useIdempotentSend()`** (`src/components/cbs-screen/hooks/use-idempotent-send.ts`). Its `sendMutation()` attaches a UUIDv4 `idempotencyKey`, reuses the same key when an unchanged payload is retried after a network failure, an outage (a `SYSTEM` code: the core may have committed before failing) or a `204` (the same key still in progress), and rotates the key after any other answer (done or refused). It also stamps the screen's `authLevel` (`useCbsAuthLevel()`, see the zero-auth row in `@/lib/cbs-command`), so no screen sets it by hand. Calling `cbs.send()` directly with a mutation (`save`, `authorize`, `delete`, `hold`, `reverse`) fails validation, because the key is required.
+2. **One toast per outcome, raised here.** Every reply is the core's envelope (`CoreReply`), and `cbs.send()` reports it through `notifyUser` (the command gateway's notification adapter) by its outcome (`coreOutcome`): `204` still processing, `413` record not found, session ended, access denied, service unavailable, request refused; the success message only when asked; none for `207` (the screen opens a new record). The description is the reply's message (`describeReply`). Callers don't toast the same error again; pass `silent: true` to handle it yourself. A reply that isn't the envelope (a gateway's HTML page) reads as `FIVEZ3`.
 3. **Session expiry is handled once.** A 401 broadcasts `CBS_SESSION_EXPIRED` to every window. The main window then goes to the sign-on page, and a popup shows a message instead.
 4. **Use the canonical control names** from `CbsControlTable` in `@/types` (for example `CONFIG.FORM`, `MODEL.DEFINITION`, `INQUIRY`, `MENU.TREE`), never hand-typed strings.
 
@@ -32,11 +32,13 @@ Reading:
 
 ```typescript
 import { cbs } from "@/lib/cbs-client";
-import { isApiSuccess } from "@/lib/data-schemas";
+import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 
 const res = await cbs.send(cbs.model("ACCOUNT").get("1001"), { silent: true });
-if (isApiSuccess(res)) {
+if (isReplyDone(res)) {
   // res.data is already decoded by /api/proxy
+} else if (isRecordMissing(res)) {
+  // 413, or 207 on GET + I: no such record
 }
 ```
 

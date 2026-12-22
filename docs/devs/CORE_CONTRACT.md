@@ -133,28 +133,32 @@ Every reply, success or failure, has the same envelope (`coreReplySchema` in `sr
 
 `Status` gives each code four parts: a name, the response code sent in `statusCode`, the HTTP status the core answers with, and a `StatusCategory`. Several codes share one HTTP status, so the frontend decides by `statusCode` (or its category), never by the HTTP status alone.
 
+In the frontend this table is `CoreStatus` (`src/types/core-status.ts`), and `coreOutcome` turns a code into what the Workbench does: the four codes with a meaning of their own (202, 204, 207, 413) by name, every other code by its category. A new core code is one row there.
+
+The Workbench answers in the same envelope. `/api/proxy` passes the core's reply on as it came (minus the error details), and every refusal of its own uses the matching row: no session `FOURZ3`, a right or Four-Eyes refusal `FOURZ22`, an invalid body `FOURZ0`, a save that breaks the config rules `FOURZ37`, an unreachable core `FIVEZ3`. The browser decides by `statusCode` alone. The HTTP status only tells the network layer (`httpStatusOf` in `src/app/api/_lib/response.ts`): 200 when the request went through (done, 207, 204), 401 when the session ended (an `AUTHENTICATION` code, after the proxy ends the session), else the row's HTTP status.
+
 The codes the frontend acts on:
 
-| `statusCode`  | Name                            | Category                 | HTTP      | Meaning                                                  | The frontend should                        |
-| ------------- | ------------------------------- | ------------------------ | --------- | -------------------------------------------------------- | ------------------------------------------ |
-| 200           | `TWOZ0`                         | `SUCCESS`                | 200       | Done                                                     | Show the result                            |
-| 201           | `TWOZ1`                         | `TRANSACTION`            | 200       | Transaction failed                                       | Treat as a failure (despite the 2xx code)  |
-| 202           | `TWOZ2`                         | `TRANSACTION`            | 200       | Same idempotency key, already successful                 | Treat as done (a retried save that worked) |
-| 204           | `TWOZ4`                         | `TRANSACTION`            | 202       | Same key still in progress                               | Wait; retry with the same key              |
-| 207           | `TWOZ7`                         | (not in the branch copy) | ?         | `GET` + `I`: the typed ID is free ("New ID Provided")    | Open a new record in EDIT with that ID     |
-| 400           | `FOURZ0`                        | `VALIDATION`             | 400       | Invalid request                                          | Show the message                           |
-| 401           | `FOURZ1`                        | `AUTHENTICATION`         | 401       | Wrong user name or password (login)                      | Show the message on the login page         |
-| 402           | `FOURZ2`                        | `AUTHENTICATION`         | 401       | Token mismatch                                           | End the session                            |
-| 403           | `FOURZ3`                        | `AUTHENTICATION`         | 401       | Token expired                                            | End the session                            |
-| **404**       | `FOURZ4`                        | `AUTHENTICATION`         | 401       | **Token not valid** (not "record not found")             | End the session                            |
-| 406           | `FOURZ6`                        | `AUTHENTICATION`         | 400       | Bad authorization header                                 | End the session                            |
-| 409           | `FOURZ9`                        | `VALIDATION`             | 400       | A field length does not match                            | Show the message                           |
-| **413**       | `FOURZ13`                       | `BUSINESS`               | 404       | **Record not found**                                     | Stay IDLE, "Record not found"              |
-| 417, 419, 422 | `FOURZ17`, `FOURZ19`, `FOURZ22` | `AUTHORIZATION`          | 403       | IP not allowed, user disabled, no permission for the app | Access denied, with the message            |
-| 416, 418, 437 | `FOURZ16`, `FOURZ18`, `FOURZ37` | `VALIDATION`             | 400 / 422 | Body missing, mandatory field empty, invalid data        | Show the message                           |
-| 500, 503      | `FIVEZ0`, `FIVEZ3`              | `SYSTEM`                 | 500 / 503 | Internal error, service unavailable                      | Outage: change nothing on screen           |
+| `statusCode`  | Name                            | Category                | HTTP      | Meaning                                                  | The frontend should                        |
+| ------------- | ------------------------------- | ----------------------- | --------- | -------------------------------------------------------- | ------------------------------------------ |
+| 200           | `TWOZ0`                         | `SUCCESS`               | 200       | Done                                                     | Show the result                            |
+| 201           | `TWOZ1`                         | `TRANSACTION`           | 200       | Transaction failed                                       | Treat as a failure (despite the 2xx code)  |
+| 202           | `TWOZ2`                         | `TRANSACTION`           | 200       | Same idempotency key, already successful                 | Treat as done (a retried save that worked) |
+| 204           | `TWOZ4`                         | `TRANSACTION`           | 202       | Same key still in progress                               | Wait; retry with the same key              |
+| 207           | `TWOZ7`                         | `TRANSACTION` (assumed) | 500 (?)   | `GET` + `I`: the typed ID is free ("New ID Provided")    | Open a new record in EDIT with that ID     |
+| 400           | `FOURZ0`                        | `VALIDATION`            | 400       | Invalid request                                          | Show the message                           |
+| 401           | `FOURZ1`                        | `AUTHENTICATION`        | 401       | Wrong user name or password (login)                      | Show the message on the login page         |
+| 402           | `FOURZ2`                        | `AUTHENTICATION`        | 401       | Token mismatch                                           | End the session                            |
+| 403           | `FOURZ3`                        | `AUTHENTICATION`        | 401       | Token expired                                            | End the session                            |
+| **404**       | `FOURZ4`                        | `AUTHENTICATION`        | 401       | **Token not valid** (not "record not found")             | End the session                            |
+| 406           | `FOURZ6`                        | `AUTHENTICATION`        | 400       | Bad authorization header                                 | End the session                            |
+| 409           | `FOURZ9`                        | `VALIDATION`            | 400       | A field length does not match                            | Show the message                           |
+| **413**       | `FOURZ13`                       | `BUSINESS`              | 404       | **Record not found**                                     | Stay IDLE, "Record not found"              |
+| 417, 419, 422 | `FOURZ17`, `FOURZ19`, `FOURZ22` | `AUTHORIZATION`         | 403       | IP not allowed, user disabled, no permission for the app | Access denied, with the message            |
+| 416, 418, 437 | `FOURZ16`, `FOURZ18`, `FOURZ37` | `VALIDATION`            | 400 / 422 | Body missing, mandatory field empty, invalid data        | Show the message                           |
+| 500, 503      | `FIVEZ0`, `FIVEZ3`              | `SYSTEM`                | 500 / 503 | Internal error, service unavailable                      | Outage: change nothing on screen           |
 
-The other codes (203 duplicate key error, 405 method not allowed, 407, 408, 410 to 412, 414, 415, 420 to 436 account and transfer rules) need nothing special: the frontend shows the core's message.
+The other codes (405 method not allowed, 407, 408, 410 to 412, 414, 415, 420 to 436 account and transfer rules) need nothing special: the frontend shows the core's message. 203 `TWOZ3` (duplicate key error) is a row too, since the mock answers it for a taken ID; its HTTP status (200) and category (`TRANSACTION`) are assumed (section 12, question 6).
 
 ---
 
@@ -202,10 +206,10 @@ In the table, `auditData` is a **list with one item**:
     "recordStatus": "",
     "currNumber": 2,
     "inputter": "MA0329900",
-    "inputDateTime": "2026-12-22T14:38:27.913098882",
+    "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
     "inputChannel": "postman",
     "authorizer": "MA0329900",
-    "authDateTime": "2026-12-22T14:38:27.913098882",
+    "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
     "authChannel": "postman",
     "verifiers": [],
     "branchCode": "JB9999"
@@ -234,32 +238,26 @@ No reply sample carries an audit block yet, so where it sits in a reply (inside 
 
 Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. Each action, the core's answer, and what the frontend does with it today:
 
-| Action                              | Request                            | Core answers                          | Frontend today                                                               |
-| ----------------------------------- | ---------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| View a model                        | `GET` + `S` `{ recordId }`         | 200 `{ recordId, record }` (`getSee`) | Works                                                                        |
-| Edit a model                        | `GET` + `I` `{ recordId }`         | 200 `{ recordId, record }`            | Works; the audit block is not read (section 11, item 8)                      |
-| New model: type the ID, press Enter | `GET` + `I` `{ recordId }`         | 207 `TWOZ7` `FAILED`, `data: null`    | Fails: the reply is rejected and shows as "could not be loaded" (items 1, 5) |
-| A model that doesn't exist (View)   | `GET` + `S`                        | 413 `FOURZ13` (expected)              | Not recognised as "not found" (item 3)                                       |
-| Save a new model                    | `PUT` + `N` `{ recordId, record }` | 200 `{ recordId, record }`            | Sends `auditData: {}` too (section 12)                                       |
-| Save an edited model                | `PUT` + `U` `{ recordId, record }` | 200                                   | Sends `auditData` with the version; it is empty today (item 8)               |
-| A refused save                      | any write                          | `FAILED` with error objects           | Shows as a 502 instead of the core's message (item 1)                        |
+| Action                              | Request                            | Core answers                          | Frontend today                                                 |
+| ----------------------------------- | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
+| View a model                        | `GET` + `S` `{ recordId }`         | 200 `{ recordId, record }` (`getSee`) | Works                                                          |
+| ----------------------------------- | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
+| New model: type the ID, press Enter | `GET` + `I` `{ recordId }`         | 207 `TWOZ7` `FAILED`, `data: null`    | Works: a new record opens in EDIT with the typed ID            |
+| A model that doesn't exist (View)   | `GET` + `S`                        | 413 `FOURZ13` (expected)              | Works: stays IDLE with "Record not found"                      |
+| Save a new model                    | `PUT` + `N` `{ recordId, record }` | 200 `{ recordId, record }`            | Sends `auditData: {}` too (section 12)                         |
+| Save an edited model                | `PUT` + `U` `{ recordId, record }` | 200                                   | Sends `auditData` with the version; it is empty today (item 2) |
+| A refused save                      | any write                          | `FAILED` with error objects           | Works: the core's message, one toast by the code's outcome     |
 
 ---
 
 ## 11. Where the frontend differs from the core today
 
-| #   | Difference                                                                                                                             | Where                                                        | Effect                                                                                                       |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| 1   | `errors` must be a list of strings; the core sends objects                                                                             | `coreReplySchema`                                            | Every core failure becomes a 502 "without a CBS response"; a wrong password shows "not signed in (HTTP 401)" |
-| 2   | Status words are `SUCCESS`, `FAIL`, `ERROR`, `RECORD_NOT_FOUND`; the core sends `FAILED` and has no `FAIL` or `RECORD_NOT_FOUND`       | `CBS_API_STATUS`                                             | Each `FAILED` is logged as unrecognised and turned into `ERROR`                                              |
-| 3   | "Not found" is code 404 or `RECORD_NOT_FOUND`; the core's not found is 413, and its 404 means "token not valid"                        | `isApiNotFound`                                              | Once item 1 is fixed, an invalid token on `GET` + `I` would start a new record                               |
-| 4   | The session ends only on 401; the core's sign-in failures are 401 to 404 and 406                                                       | `src/app/api/proxy/route.ts`                                 | An expired token (403) leaves the user stuck                                                                 |
-| 5   | 207 is not handled                                                                                                                     | `useRecordOpener`, `resolveLoadedState`, `failureHttpStatus` | A new record with a typed ID can't be opened                                                                 |
-| 6   | Toast titles are keyed by HTTP meanings: 403 "Access Denied", 404 "Record Not Found", 409 "Duplicate Record", 422 "Operation Rejected" | `src/lib/cbs-client/transport/response-handler.ts`           | Wrong titles for the core's codes: its 403 is an expired token, 404 an invalid token, 409 a length mismatch  |
-| 7   | Record statuses are `UA`, `AU`, `HLD`, `REV`, `DEL`                                                                                    | `CbsRecordStatus` (`src/types/status.ts`), `RECORD_ACTIONS`  | The core's statuses aren't recognised                                                                        |
-| 8   | Audit fields use `rec*` names and must be an object; the core uses `AuditDataField` names in a list                                    | `auditDataSchema`, `cleanAuditData`                          | The audit block is dropped: no maker (Four-Eyes refuses every authorize), no version, no status              |
-| 9   | Audit dates with fractional seconds and no offset aren't recognised                                                                    | `toIsoDateTime` (`src/lib/core-utils/date.ts`)               | Shown as raw text                                                                                            |
-| 10  | A write always sends `auditData`; the core's samples send none                                                                         | `coreDataOf` (`rest-client.ts`), `withoutClientAudit`        | Open question (section 12)                                                                                   |
+| #   | Difference                                                                                          | Where                                                       | Effect                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1   | Record statuses are `UA`, `AU`, `HLD`, `REV`, `DEL`                                                 | `CbsRecordStatus` (`src/types/status.ts`), `RECORD_ACTIONS` | The core's statuses aren't recognised                                                           |
+| 2   | Audit fields use `rec*` names and must be an object; the core uses `AuditDataField` names in a list | `auditDataSchema`, `cleanAuditData`                         | The audit block is dropped: no maker (Four-Eyes refuses every authorize), no version, no status |
+| 3   | Audit dates with fractional seconds and no offset aren't recognised                                 | `toIsoDateTime` (`src/lib/core-utils/date.ts`)              | Shown as raw text                                                                               |
+| 4   | A write always sends `auditData`; the core's samples send none                                      | `coreDataOf` (`rest-client.ts`), `withoutClientAudit`       | Open question (section 12)                                                                      |
 
 ---
 
@@ -268,8 +266,8 @@ Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. E
 1. **Request pairs.** Is Hold `GET` + `H` or `PUT` + `H`? Does the core take Authorize as `PUT` + `A` and Reverse as `REV` + `R`? (The core's transaction handlers would settle it.)
 2. **The audit block in a reply.** Inside `record` or beside it, and a list or an object?
 3. **The audit block in a write.** Does the core want `auditData` (with `currNumber`) on `PUT` + `U`, and where? Must a new record send an empty one, or none?
-4. **207.** `TWOZ7` is missing from `Status.java` on the branch. Which HTTP status does it answer with?
+4. **207.** `TWOZ7` is missing from `Status.java` on the branch. Which HTTP status and category does it answer with? (The frontend assumes 500 and `TRANSACTION` for now.) The same for 416, 418 and 437, listed together as "400 / 422": the frontend assumes 400, 400 and 422.
 5. **`GET` + `I` on an unknown ID of a model without typed IDs** (`USERDEFINEID: false`). Is the answer 413?
-6. **`PUT` + `N` on an ID that exists.** Which code?
+6. **`PUT` + `N` on an ID that exists.** Which code? (The frontend assumes 203 `TWOZ3`, duplicate key error, answered with HTTP 200 in the `TRANSACTION` category.)
 7. **`TWOZ2` (a repeated idempotency key that already succeeded).** Does the reply carry the original `data`?
 8. **Stack traces.** Can `errors[].message` carry a short readable message instead of a stack trace?

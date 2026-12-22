@@ -4,14 +4,17 @@
  * The mock answers the same paths and REST bodies as the core at CORE_URL; `sendToCore` calls it
  * when DATA_SOURCE=static. Each case shows its Input and Output:
  * 1. Table resolution (resolveTable: control, physical name, $UNA suffix)
- * 2. Login and logout (/auth/login against SC_USER, the REST login reply; /auth/logout)
- * 3. Reads (GET + S / A): one record as { recordId, record, auditData }; config records read
+ * 2. Login, logout and the bearer token (/auth/login against SC_USER; FOURZ6 / FOURZ4 refusals)
+ * 3. Reads (GET + S / I / A): one record as { recordId, record, auditData }; 413 when missing,
+ *    207 for a free ID on GET + I
  * 4. Lists (GET + L): IDS and RECORDS, paged, filtered by idQuery
  * 5. New ID (GET + ID): next free ID, a typed candidate accepted or refused, user-defined IDs
  * 6. Inquiry search (GET + Q): queryData with lowercase operators, $UNA reads unauthorized copies
  * 7. Lifecycle: PUT N / U / H / A, DEL D, REV R, stamped from the request context
- * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table
+ * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table, a body read strictly
  * 9. End to end through dispatch (static): flat replies the screens read, any servicePath
+ * 10. The core's samples (mock/db/.rawResponse/rest/*.json): each request replayed, the reply in
+ *     the same envelope (status, code, message, error items, data keys) as the core's
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-mock-core.ts
@@ -57,20 +60,24 @@ async function runSuite() {
   process.env.DATA_SOURCE = "static";
   process.env.CACHE_ENABLED = "false";
 
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
   const { mockCore } = await import("@mock/core");
   const { resolveTable } = await import("@mock/core/database-router");
   const { SC_USER } = await import("@mock/db");
   const { parseAuthWirePayload, parseFormConfig, parseMNU, parseModelConfigRecord } = await import(
     "@/lib/data-parsers"
   );
+  const { coreReplySchema } = await import("@/lib/data-schemas");
   const { dispatch } = await import("@/lib/infra-core");
-  const { CbsControlTable, CbsCorePath } = await import("@/types");
+  const { CbsControlTable, CbsCorePath, CoreStatus } = await import("@/types");
 
   console.log("\n================================================================================");
   console.log("             CBS OFFLINE REST CORE VERIFICATION (@mock/core & @mock/db)          ");
   console.log("================================================================================");
 
-  type Reply = ReturnType<typeof mockCore>;
+  const TOKEN = "mock-token-MAKER01";
+  type Reply = ReturnType<typeof mockCore>["reply"];
   const tx = (
     requestType: string,
     recordFunction: string,
@@ -78,22 +85,27 @@ async function runSuite() {
     data: Record<string, unknown> = {},
     context: Record<string, unknown> = {},
   ): Reply =>
-    mockCore(CbsCorePath.TRANSACTION, {
-      context: {
-        controlName,
-        servicePath: "default",
-        requestType,
-        recordFunction,
-        userId: "MAKER01",
-        branchCode: "JB0001",
-        authLevel: 1,
-        channel: "web-client",
-        ...context,
+    mockCore(
+      CbsCorePath.TRANSACTION,
+      {
+        context: {
+          controlName,
+          servicePath: "default",
+          requestType,
+          recordFunction,
+          userId: "MAKER01",
+          branchCode: "JB0001",
+          authLevel: 1,
+          channel: "web-client",
+          ...context,
+        },
+        data,
       },
-      data,
-    });
+      TOKEN,
+    ).reply;
   const dataOf = (reply: Reply) => (reply.data ?? {}) as Record<string, unknown>;
   const auditOf = (reply: Reply) => (dataOf(reply).auditData ?? {}) as Record<string, unknown>;
+  const codeOf = (reply: Reply) => `${reply.status} ${reply.statusCode}`;
 
   // ── 1. Table resolution ──
   const byControl = resolveTable("ACCOUNT");
@@ -109,31 +121,42 @@ async function runSuite() {
       resolveTable("NOPE") === null,
   );
 
-  // ── 2. Login and logout ──
+  // ── 2. Login, logout and the bearer token ──
   const [signOnName, user] = Object.entries(SC_USER)[0] ?? [];
-  const login = mockCore(CbsCorePath.LOGIN, {
-    username: signOnName?.toLowerCase(),
-    password: user?.password,
-  });
-  const parsedLogin = login.status === "SUCCESS" ? parseAuthWirePayload(login.data) : undefined;
-  const wrong = mockCore(CbsCorePath.LOGIN, { username: signOnName, password: "wrong" });
-  const logout = mockCore(CbsCorePath.LOGOUT, {});
+  const login = mockCore(
+    CbsCorePath.LOGIN,
+    { username: signOnName?.toLowerCase(), password: user?.password },
+    "",
+  );
+  const parsedLogin =
+    login.reply.status === "SUCCESS" ? parseAuthWirePayload(login.reply.data) : undefined;
+  const wrong = mockCore(CbsCorePath.LOGIN, { username: signOnName, password: "wrong" }, "");
+  const logout = mockCore(CbsCorePath.LOGOUT, {}, parsedLogin?.token ?? "");
+  const noToken = mockCore(CbsCorePath.LOGOUT, {}, "");
+  const forged = mockCore(CbsCorePath.TRANSACTION, {}, "forged");
   recordTest(
-    "2. Login answers the core's REST login reply (data.userId, not the sign-on name, is the session user); a wrong password is FAIL 401; logout succeeds",
-    { username: signOnName, wrong: "password" },
+    "2. Login answers the core's REST login reply (data.userId, not the sign-on name, is the session user) and issues the bearer token; a wrong password is FOURZ1 (401); logout with the token succeeds; no token is FOURZ6 (406), a token the login didn't issue FOURZ4 (404), both before the body is read; each answered with its row's HTTP status",
+    { username: signOnName, wrong: "password", tokens: ["issued", "", "forged"] },
     {
       userId: parsedLogin?.currUser.userId,
-      token: Boolean(parsedLogin?.token),
-      wrong: [wrong.status, wrong.statusCode],
-      logout: [logout.status, logout.data],
+      token: parsedLogin?.token,
+      wrong: [codeOf(wrong.reply), wrong.httpStatus, wrong.reply.message],
+      logout: [codeOf(logout.reply), logout.reply.data],
+      noToken: [codeOf(noToken.reply), noToken.httpStatus],
+      forged: [codeOf(forged.reply), forged.httpStatus],
     },
     parsedLogin?.currUser.userId === user?.userId &&
       parsedLogin?.currUser.userId !== signOnName &&
-      Boolean(parsedLogin?.token) &&
-      wrong.status === "FAIL" &&
-      wrong.statusCode === 401 &&
-      logout.status === "SUCCESS" &&
-      (logout.data as { loggedOut?: boolean }).loggedOut === true,
+      parsedLogin?.token === `mock-token-${user?.userId}` &&
+      login.httpStatus === 200 &&
+      codeOf(wrong.reply) === "FAILED 401" &&
+      wrong.httpStatus === 401 &&
+      codeOf(logout.reply) === "SUCCESS 200" &&
+      (logout.reply.data as { loggedOut?: boolean }).loggedOut === true &&
+      codeOf(noToken.reply) === "FAILED 406" &&
+      noToken.httpStatus === CoreStatus.FOURZ6.http &&
+      codeOf(forged.reply) === "FAILED 404" &&
+      forged.httpStatus === CoreStatus.FOURZ4.http,
   );
 
   // ── 3. Reads ──
@@ -145,17 +168,27 @@ async function runSuite() {
     inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
   };
   const missing = tx("GET", "S", "ACCOUNT", { recordId: "AC9999" });
+  const freeId = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
+  const freeError = freeId.errors?.[0];
   recordTest(
-    "3. GET + S answers one record as { recordId, record, auditData } (the ID upper-cased); the menu, model, form and inquiry configs read; a missing record is RECORD_NOT_FOUND 404",
-    "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · AC9999",
-    { keys: Object.keys(dataOf(account)), configs, missing: [missing.status, missing.statusCode] },
+    "3. GET + S answers one record as { recordId, record, auditData } (the ID upper-cased); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data",
+    "GET S ACCOUNT ac1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999",
+    {
+      keys: Object.keys(dataOf(account)),
+      configs,
+      missing: [codeOf(missing), missing.message],
+      freeId: [codeOf(freeId), freeId.message, freeId.data, freeError?.code],
+    },
     dataOf(account).recordId === "AC1001" &&
       typeof dataOf(account).record === "object" &&
       !("auditData" in (dataOf(account).record as object)) &&
       auditOf(account).recStatus === "AU" &&
       Object.values(configs).every((status) => status === "SUCCESS") &&
-      missing.status === "RECORD_NOT_FOUND" &&
-      missing.statusCode === 404,
+      codeOf(missing) === "FAILED 413" &&
+      codeOf(freeId) === "FAILED 207" &&
+      freeId.message === "New ID Provided AC9999" &&
+      freeId.data === null &&
+      freeError?.code === CoreStatus.TWOZ7.name,
   );
 
   // ── 4. Lists ──
@@ -196,19 +229,19 @@ async function runSuite() {
   const userDefined = tx("GET", "ID", "MENU", { recordId: "" });
   const newId = String(dataOf(generated).recordId ?? "");
   recordTest(
-    "5. GET + ID answers the next free ID; a free candidate is accepted, a taken one is 409; a table with user-defined IDs needs one (400)",
+    "5. GET + ID answers the next free ID; a free candidate is accepted, a taken one is TWOZ3 (203, duplicate key); a table with user-defined IDs needs one (FOURZ18, 418)",
     "ACCOUNT '' · AC7777 · AC1001 · MENU ''",
     {
       generated: newId,
       candidate: candidate.data,
-      taken: taken.statusCode,
-      userDefined: userDefined.statusCode,
+      taken: codeOf(taken),
+      userDefined: codeOf(userDefined),
     },
     newId.startsWith("AC") &&
       !allIds.includes(newId) &&
       dataOf(candidate).recordId === "AC7777" &&
-      taken.statusCode === 409 &&
-      userDefined.statusCode === 400,
+      codeOf(taken) === "FAILED 203" &&
+      codeOf(userDefined) === "FAILED 418",
   );
 
   // ── 6. Inquiry search ──
@@ -264,7 +297,7 @@ async function runSuite() {
   const afterDelete = tx("GET", "S", "ACCOUNT", { recordId: id });
   const table = resolveTable("ACCOUNT");
   recordTest(
-    "7. Lifecycle: N writes a UA copy stamped from the context (maker, branch; never the data) and echoes the key; N again 409, U of nothing 404; H holds; a held copy can't be authorized (409); U then A goes live with the checker; R rejects the pending copy; D deletes the live record",
+    "7. Lifecycle: N writes a UA copy stamped from the context (maker, branch; never the data) and echoes the key; N again is TWOZ3 (203), U of nothing FOURZ13 (413); H holds; a held copy can't be authorized (TWOZ1, 201); U then A goes live with the checker; R rejects the pending copy; D deletes the live record",
     "PUT N · GET S · N · U missing · H · A held · U · GET A · A · U · REV R · DEL D",
     Object.fromEntries(
       Object.entries({ ...steps, rejected, afterReject, deleted, afterDelete }).map(([step, r]) => [
@@ -278,10 +311,10 @@ async function runSuite() {
       auditOf(steps.insert).recInputter === "MAKER01" &&
       auditOf(steps.insert).recBranchCode === "JB0001" &&
       steps.readSee.statusCode === 200 &&
-      steps.insertAgain.statusCode === 409 &&
-      steps.updateMissing.statusCode === 404 &&
+      steps.insertAgain.statusCode === 203 &&
+      steps.updateMissing.statusCode === 413 &&
       auditOf(steps.hold).recStatus === "HLD" &&
-      steps.authorizeHeld.statusCode === 409 &&
+      steps.authorizeHeld.statusCode === 201 &&
       auditOf(steps.update).recStatus === "UA" &&
       (dataOf(steps.readAuthorize).record as Record<string, unknown>).accountTitle === "FINAL" &&
       auditOf(steps.authorize).recStatus === "AU" &&
@@ -290,21 +323,39 @@ async function runSuite() {
       rejected.statusCode === 200 &&
       auditOf(afterReject).recStatus === "AU" &&
       deleted.statusCode === 200 &&
-      afterDelete.statusCode === 404 &&
+      afterDelete.statusCode === 413 &&
       auditOf({ ...deleted, data: table?.DEL[id] ?? {} }).recStatus === "DEL",
   );
 
   // ── 8. Refusals ──
-  const badPair = tx("PUT", "D", "ACCOUNT", { recordId: "AC1001" });
-  const noTable = tx("GET", "S", "NOPE", { recordId: "X" });
+  const transact = (body: unknown) => mockCore(CbsCorePath.TRANSACTION, body, TOKEN).reply;
+  const refusals = {
+    badPair: codeOf(tx("PUT", "D", "ACCOUNT", { recordId: "AC1001" })),
+    noTable: codeOf(tx("GET", "S", "NOPE", { recordId: "X" })),
+    noBody: codeOf(transact(null)),
+    noData: codeOf(transact({ context: {} })),
+    emptyUser: transact({
+      context: {
+        controlName: "ACCOUNT",
+        requestType: "GET",
+        recordFunction: "S",
+        userId: " ",
+        branchCode: "JB0001",
+        authLevel: "high",
+      },
+      data: { recordId: "AC1001" },
+    }),
+  };
   recordTest(
-    "8. A pair outside CBS_REQUEST_PAIRS is FAIL 400; an unknown table is RECORD_NOT_FOUND 404",
-    ["PUT D ACCOUNT", "GET S NOPE"],
-    {
-      badPair: [badPair.status, badPair.statusCode],
-      noTable: [noTable.status, noTable.statusCode],
-    },
-    badPair.status === "FAIL" && badPair.statusCode === 400 && noTable.statusCode === 404,
+    "8. A pair outside CBS_REQUEST_PAIRS and an unknown table are FOURZ0 (400); a body without context and data objects is FOURZ16 (416); an empty mandatory field or a non-numeric authLevel is FOURZ18 (418), naming each",
+    ["PUT D ACCOUNT", "GET S NOPE", "null", "{ context: {} }", "userId ' ', authLevel 'high'"],
+    { ...refusals, emptyUser: [codeOf(refusals.emptyUser), refusals.emptyUser.message] },
+    refusals.badPair === "FAILED 400" &&
+      refusals.noTable === "FAILED 400" &&
+      refusals.noBody === "FAILED 416" &&
+      refusals.noData === "FAILED 416" &&
+      codeOf(refusals.emptyUser) === "FAILED 418" &&
+      refusals.emptyUser.message === "Mandatory field empty: userId, authLevel",
   );
 
   // ── 9. End to end through dispatch (DATA_SOURCE=static) ──
@@ -322,10 +373,10 @@ async function runSuite() {
     dateTime: "2026-12-10T10:00:00+06:00",
     data: {},
   });
-  const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), "mock-token");
-  const model = await dispatch(envelope(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), "mock-token");
-  const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), "mock-token");
-  const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), "mock-token");
+  const menu = await dispatch(envelope("MENU.TREE", "MENU.ONE"), TOKEN);
+  const model = await dispatch(envelope(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), TOKEN);
+  const form = await dispatch(envelope("CONFIG.FORM", "ACCOUNT"), TOKEN);
+  const viaService = await dispatch(envelope("ACCOUNT", "AC1001", "finxurm"), TOKEN);
   const parsedMenu = parseMNU(menu.data);
   const accountModel = parseModelConfigRecord(model.data);
   const parsedForm = accountModel
@@ -341,7 +392,7 @@ async function runSuite() {
       form: parsedForm.success ? { layout: parsedForm.data.form !== null } : parsedForm.error,
       viaService: [
         viaService.status,
-        (viaService.data as Record<string, unknown> | null)?.recordId,
+        (viaService.data as Record<string, unknown> | undefined)?.recordId,
       ],
     },
     parsedMenu.success &&
@@ -352,6 +403,94 @@ async function runSuite() {
       viaService.status === "SUCCESS" &&
       (viaService.data as Record<string, unknown>).recordId === "AC1001" &&
       "accountTitle" in (viaService.data as object),
+  );
+
+  // ── 10. The core's samples, replayed ──
+  // Each sample is [request, reply, ...]. A request is replayed as it is, or with a record ID the
+  // mock holds where the sample needs one it doesn't (`recordId`). The login sample's password is
+  // masked, so its success is replayed with a mock user and its failure with a wrong password.
+  type Json = Record<string, unknown>;
+  const SAMPLES_DIR = join(process.cwd(), "mock", "db", ".rawResponse", "rest");
+  const sample = (file: string): Json[] =>
+    JSON.parse(readFileSync(join(SAMPLES_DIR, file), "utf8")) as Json[];
+  const withId = (request: Json, recordId?: string): Json =>
+    recordId ? { ...request, data: { ...(request.data as Json), recordId } } : request;
+  const replays: Array<{ label: string; core: Json; mock: Reply }> = [];
+  const replay = (file: string, index = 0, recordId?: string) => {
+    const items = sample(file);
+    const request = items[index * 2] as Json;
+    replays.push({
+      label: `${file}#${index}`,
+      core: items[index * 2 + 1] as Json,
+      mock: transact(withId(request, recordId)),
+    });
+  };
+  replay("getSee.json", 0, "USERS");
+  replay("getInsert.json", 0, "ZZ0284590");
+  replay("getInsert.json", 1);
+  replay("getListIds.json");
+  replay("getListRecords.json");
+  replay("getNewId.json");
+  replay("getCustomQuery.json");
+  replay("putInsert.json");
+  replay("putUpdate.json");
+  replay("putUpsert.json");
+  const loginSample = sample("login.json");
+  replays.push(
+    { label: "login.json#0", core: loginSample[1] as Json, mock: login.reply },
+    { label: "login.json#1", core: loginSample[2] as Json, mock: wrong.reply },
+    {
+      label: "logout.json#0",
+      core: sample("logout.json")[1] as Json,
+      mock: mockCore(CbsCorePath.LOGOUT, {}, TOKEN).reply,
+    },
+  );
+
+  const keysOf = (value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
+  const firstItem = (data: unknown) => {
+    const list = (data as Json | null)?.records;
+    return Array.isArray(list) ? list[0] : undefined;
+  };
+  /** What differs between the core's reply and the mock's: [] when the envelopes match. */
+  const differences = (core: Json, mock: Reply): string[] => {
+    const diffs: string[] = [];
+    if (!coreReplySchema.safeParse(mock).success) diffs.push("not a core reply");
+    for (const key of ["status", "statusCode", "message"] as const) {
+      if (core[key] !== mock[key]) diffs.push(`${key} ${String(mock[key])} ≠ ${String(core[key])}`);
+    }
+    if ((core.idempotencyKey === null) !== (mock.idempotencyKey === null)) {
+      diffs.push("idempotencyKey echoed differently");
+    }
+    if ((core.data === null) !== (mock.data === null)) diffs.push("data null differently");
+    const missingKeys = (coreValue: unknown, mockValue: unknown, where: string) => {
+      const mockKeys = keysOf(mockValue);
+      const absent = keysOf(coreValue).filter((key) => !mockKeys.includes(key));
+      if (absent.length) diffs.push(`${where} lacks ${absent.join(", ")}`);
+    };
+    missingKeys(core.data, mock.data, "data");
+    const coreItem = firstItem(core.data);
+    const mockItem = firstItem(mock.data);
+    if (coreItem && mockItem) missingKeys(coreItem, mockItem, "records[0]");
+    const coreErrors = Array.isArray(core.errors) ? (core.errors as Json[]) : [];
+    const mockErrors = mock.errors ?? [];
+    if (coreErrors.length) {
+      const shape = (errors: readonly unknown[]) =>
+        JSON.stringify(errors.map((error) => [keysOf(error).sort(), (error as Json).code]));
+      if (shape(coreErrors) !== shape(mockErrors)) diffs.push("error items differ");
+    } else if (mockErrors.length) {
+      diffs.push("errors on a reply the core sends none");
+    }
+    return diffs;
+  };
+  const sampleResults = Object.fromEntries(
+    replays.map(({ label, core, mock }) => [label, differences(core, mock)]),
+  );
+  recordTest(
+    "10. The core's samples replayed (rest/*.json): every reply has the core's status, code, message, idempotency echo, error items { code, field, message } and data keys (records[0] too)",
+    replays.map(({ label }) => label),
+    sampleResults,
+    replays.length === 13 && Object.values(sampleResults).every((diffs) => diffs.length === 0),
   );
 
   // ── Summary ──

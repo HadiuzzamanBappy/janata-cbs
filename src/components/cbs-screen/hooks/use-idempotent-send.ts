@@ -3,8 +3,8 @@
 import * as React from "react";
 import { cbs, type SendCbsOptions } from "@/lib/cbs-client";
 import { generateIdempotencyKey } from "@/lib/core-utils";
-import { type ApiResponse, CBS_API_STATUS, type CbsWirePayload } from "@/lib/data-schemas";
-import { isCbsMutationRequest } from "@/types";
+import type { CbsWirePayload, CoreReply } from "@/lib/data-schemas";
+import { CoreOutcome, coreOutcome, isCbsMutationRequest } from "@/types";
 import { useCbsAuthLevel } from "../cbs-auth-level";
 
 interface PendingAttempt {
@@ -41,7 +41,7 @@ export function useIdempotentSend() {
     async <T = unknown>(
       payload: CbsWirePayload,
       options?: SendCbsOptions<T>,
-    ): Promise<ApiResponse<T>> => {
+    ): Promise<CoreReply<T>> => {
       if (!isCbsMutationRequest(payload.requestType)) {
         return cbs.send<T>(payload, options);
       }
@@ -60,10 +60,11 @@ export function useIdempotentSend() {
         options,
       );
 
-      // Clear only on a definitive outcome (success or a 4xx FAIL). Keep the key on 5xx, on an ERROR
-      // whatever its code (the core may have committed before failing), or on a thrown network
-      // error, so the retry reuses it and the core can't post twice.
-      const definitive = res.status !== CBS_API_STATUS.ERROR && (res.statusCode ?? 0) < 500;
+      // Clear only on a definitive outcome (done or refused). Keep the key on an outage (the core
+      // may have committed before failing), while the core is still processing the same key
+      // (204), or on a thrown network error, so the retry reuses it and the core can't post twice.
+      const outcome = coreOutcome(res.statusCode);
+      const definitive = outcome !== CoreOutcome.OUTAGE && outcome !== CoreOutcome.IN_PROGRESS;
       if (definitive) {
         attemptRef.current = null;
       }

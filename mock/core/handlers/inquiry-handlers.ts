@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { CoreReply } from "@/lib/data-schemas";
+import type { CoreWireReply } from "@/lib/data-schemas";
 import { toCoreRecord } from "../database-router";
 import { coreSuccess } from "../response-factory";
 import type { MockTransaction } from "../transaction";
@@ -74,7 +74,7 @@ function matches(row: Row, { queryField, queryOperator, queryValue }: QueryCondi
  * controller's table (`MODEL$UNA` reads its unauthorized copies) and `data.queryData` the full
  * filter (branch pin, fixed selection, operator filters). One page of `{ records }`.
  */
-export function handleQuery(request: MockTransaction): CoreReply {
+export function handleQuery(request: MockTransaction): CoreWireReply {
   const { controlName } = request.context;
   const table = tableOf(controlName);
   if (isReply(table)) return table;
@@ -86,8 +86,7 @@ export function handleQuery(request: MockTransaction): CoreReply {
   const matched = table
     .entries(unauthorized ? "INAU" : "LIVE")
     .filter(([id, stored]) => conditions.every((c) => matches({ recordId: id, ...stored }, c)));
-  return coreSuccess(
-    { records: pageOf(matched, request.data).map(([id, stored]) => toCoreRecord(id, stored)) },
-    "Transaction completed successfully.",
-  );
+  return coreSuccess({
+    records: pageOf(matched, request.data).map(([id, stored]) => toCoreRecord(id, stored)),
+  });
 }

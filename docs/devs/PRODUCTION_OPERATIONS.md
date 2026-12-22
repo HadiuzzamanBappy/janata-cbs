@@ -78,7 +78,7 @@ There is no health endpoint. Monitor Redis itself, and alert on the `Redis unava
 
 ## 4. A user is locked out after failed sign-ons
 
-The block lasts 60 seconds from the first failed attempt, and the sign-on page shows the remaining time (`429`, `Retry-After`). A successful sign-on resets the counter. To unlock at once (Redis up):
+The block lasts 60 seconds from the first failed attempt, and the sign-on page shows the remaining time (`FOURZ19`, user disabled, with the seconds in the message). A successful sign-on resets the counter. To unlock at once (Redis up):
 
 ```bash
 redis-cli DEL "cbs:rl:login:<SIGN-ON NAME IN UPPERCASE>"   # "cbs" = REDIS_KEY_PREFIX
@@ -110,13 +110,13 @@ SERVICE_FINXURM_URL=http://localhost:8282/finxurm   # base URL, without /transac
 
 Outside the offline mock, the start-up log shows the routing table, one JSON line with context `CORE`: `"message":"Services: default → http://172.18.18.66:8080/finx, finxurm → http://localhost:8282/finxurm"`.
 
-| Symptom                                                                                       | Cause                                                                            |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Every request answers 500; the start-up log shows `SERVICE_X is not recognised`               | A leftover or misspelled key, for example the retired `SERVICE_URM_BASE_URL`     |
-| Every request answers 500; the start-up log shows `SERVICE_X_URL must be an http(s)://…`      | A bad address, such as a missing scheme or a leftover gRPC `host:port`           |
-| Screen error `Service "finxurm" is not available` (503) and a `No route for service` log line | No `SERVICE_FINXURM_URL` line                                                    |
-| `Service "finxurm" is unreachable` (503) or `timed out` (504)                                 | The jar is down, or slower than `CORE_TIMEOUT_MS`                                |
-| `returned HTTP … without a CBS response` (502)                                                | The jar answered, but not with the CBS envelope (`status`, `statusCode`, `data`) |
+| Symptom                                                                                            | Cause                                                                                       |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Every request answers 500; the start-up log shows `SERVICE_X is not recognised`                    | A leftover or misspelled key, for example the retired `SERVICE_URM_BASE_URL`                |
+| Every request answers 500; the start-up log shows `SERVICE_X_URL must be an http(s)://…`           | A bad address, such as a missing scheme or a leftover gRPC `host:port`                      |
+| Screen error `Service "finxurm" is not available` (`FIVEZ3`) and a `No route for service` log line | No `SERVICE_FINXURM_URL` line                                                               |
+| `Service "finxurm" is unreachable` or `timed out` (`FIVEZ3`)                                       | The jar is down, or slower than `CORE_TIMEOUT_MS`                                           |
+| `returned HTTP … without a CBS response` (`FIVEZ0`)                                                | The jar answered, but not with the core's envelope (`status`, `statusCode`, `timestamp`, …) |
 
 Login always goes to the core. Spec reads (forms, models, inquiries) from a microservice are not cached.
 

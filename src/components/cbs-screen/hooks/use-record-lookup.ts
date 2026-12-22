@@ -5,7 +5,7 @@ import { cbs } from "@/lib/cbs-client";
 import type { RecordLookupItem } from "@/lib/cbs-screen";
 import { logger } from "@/lib/core-logger";
 import { unwrapRecordsPayload } from "@/lib/data-parsers";
-import { isApiSuccess } from "@/lib/data-schemas";
+import { isReplyDone } from "@/lib/data-schemas";
 
 /**
  * The record finder (`GET` + `L`, IDs only) and new record IDs (`GET` + `ID`) of a form.
@@ -47,7 +47,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
         const payload = cbs.model(cleanControl).searchIds({ recordId: query?.trim() });
         const res = await cbs.send<unknown>(payload, { silent: true });
 
-        if (isApiSuccess(res) && res.data) {
+        if (isReplyDone(res) && res.data) {
           const raw = unwrapRecordsPayload(res.data);
           const list =
             Array.isArray(raw) && raw.length > 0 ? raw : Array.isArray(res.data) ? res.data : [];
@@ -98,7 +98,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
       try {
         const payload = cbs.model(cleanControl).getNewId({ recordId: cleanCandidate || undefined });
         const res = await cbs.send<{ recordId?: string }>(payload);
-        return isApiSuccess(res) ? String(res.data?.recordId ?? "").trim() : "";
+        return isReplyDone(res) ? String(res.data?.recordId ?? "").trim() : "";
       } catch (err: unknown) {
         logger
           .withContext("RECORD_LOOKUP")

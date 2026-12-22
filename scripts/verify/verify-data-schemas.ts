@@ -8,18 +8,21 @@
  * 3. Form and Model Metadata Specifications (form / model record and save schemas)
  * 4. Navigation Menu Hierarchy Schema (menuTreeRecordSchema)
  * 5. REST core contract (coreReplySchema, coreLoginDataSchema) and screen modes in URLs and tabs
+ * 6. The core's response codes (CoreStatus, coreOutcome)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-data-schemas.ts
  */
 
 import {
-  type ApiResponse,
+  buildCoreReply,
+  type CoreReply,
   cbsWirePayloadSchema,
   changePasswordSchema,
   coreLoginDataSchema,
   coreReplySchema,
   currentUserSchema,
+  describeReply,
   dockTabPayloadSchema,
   formConfigRecordSchema,
   formConfigSaveSchema,
@@ -28,7 +31,8 @@ import {
   inquiryConfigSaveSchema,
   inquiryResultSchema,
   inquiryRunDataSchema,
-  isApiNotFound,
+  isRecordMissing,
+  isReplyDone,
   isWidgetCompatibleWithType,
   loginSchema,
   type ModelConfigRecord,
@@ -38,7 +42,16 @@ import {
   popupSearchParamsSchema,
   savedModelIssues,
 } from "@/lib/data-schemas";
-import { CBS_REQUEST_PAIRS, CbsControlTable, isCbsMutationRequest } from "@/types";
+import {
+  CBS_REQUEST_PAIRS,
+  CbsControlTable,
+  CoreOutcome,
+  CoreStatus,
+  CoreStatusCategory,
+  coreOutcome,
+  coreStatusOf,
+  isCbsMutationRequest,
+} from "@/types";
 
 interface TestCase {
   title: string;
@@ -298,7 +311,7 @@ async function runSuite() {
   const { verifySavedModel } = await import("../../src/app/api/_lib/record-guards");
   // The guard's reads, to check it loads the live model as GET / S on the model table
   const guardReads: string[] = [];
-  const modelSave = (data: unknown, live: ApiResponse, recordFunction = "U") =>
+  const modelSave = (data: unknown, live: CoreReply, recordFunction = "U") =>
     verifySavedModel(
       {
         servicePath: "default",
@@ -319,47 +332,37 @@ async function runSuite() {
         return live;
       },
     );
-  const liveOk = {
-    status: "SUCCESS",
-    statusCode: 200,
-    message: "",
-    data: savedModel,
-  } as ApiResponse;
-  const liveMissing = {
-    status: "RECORD_NOT_FOUND",
-    statusCode: 404,
-    message: "",
-    data: null,
-  } as ApiResponse;
-  const liveDown = { status: "ERROR", statusCode: 500, message: "down", data: null } as ApiResponse;
+  const liveOk = buildCoreReply(CoreStatus.TWOZ0, { data: savedModel });
+  const liveMissing = buildCoreReply(CoreStatus.FOURZ13, { message: "Record not found" });
+  const liveDown = buildCoreReply(CoreStatus.FIVEZ3, { message: "down" });
   const shrunk = structuredClone(savedModel);
   shrunk.PROPERTIES[0].LENGTH = 5;
   const proxyCases = {
-    unchanged: (await modelSave(savedModel, liveOk))?.status ?? "allowed",
-    shrunk: (await modelSave(shrunk, liveOk))?.status,
-    newModel: (await modelSave(shrunk, liveMissing))?.status ?? "allowed",
-    coreDown: (await modelSave(savedModel, liveDown))?.status,
-    newRecord: (await modelSave(shrunk, liveOk, "N"))?.status,
-    hold: (await modelSave(shrunk, liveOk, "H"))?.status ?? "not checked",
+    unchanged: (await modelSave(savedModel, liveOk))?.status.name ?? "allowed",
+    shrunk: (await modelSave(shrunk, liveOk))?.status.name,
+    newModel: (await modelSave(shrunk, liveMissing))?.status.name ?? "allowed",
+    coreDown: (await modelSave(savedModel, liveDown))?.status.name,
+    newRecord: (await modelSave(shrunk, liveOk, "N"))?.status.name,
+    hold: (await modelSave(shrunk, liveOk, "H"))?.status.name ?? "not checked",
     storedInvalid: (
       await modelSave(savedModel, { ...liveOk, data: { ...savedModel, ACCESS: "X" } })
-    )?.status,
-    emptyReply: (await modelSave(shrunk, { ...liveOk, data: null }))?.status ?? "allowed",
+    )?.status.name,
+    emptyReply: (await modelSave(shrunk, { ...liveOk, data: undefined }))?.status.name ?? "allowed",
   };
   recordTest(
-    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M), and any save it can't check (core down, or a stored model that fails its schema), reading the live model with GET + S; an empty reply is a new model; a hold (H) is not checked",
+    "4d. Saved-model rules: table, prefix and saved columns stay (type, length only grows, no new required, no removal); the proxy refuses a breaking PUT save (U, N or M) with FOURZ37, and any save it can't check (core down: the core's code; a stored model that fails its schema: FIVEZ0), reading the live model with GET + S; a missing record (413) or an empty reply is a new model; a hold (H) is not checked",
     { saved: "BRANCH: code(String 10), lines[txt], flag" },
     { ...savedCases, proxyCases, guardReads: [...new Set(guardReads)] },
     savedCases.unchanged.length === 0 &&
       savedCases.grownAndAdded.length === 0 &&
       JSON.stringify(savedCases.broken) === JSON.stringify(expectedBroken) &&
       proxyCases.unchanged === "allowed" &&
-      proxyCases.shrunk === 409 &&
+      proxyCases.shrunk === CoreStatus.FOURZ37.name &&
       proxyCases.newModel === "allowed" &&
-      proxyCases.coreDown === 503 &&
-      proxyCases.newRecord === 409 &&
+      proxyCases.coreDown === CoreStatus.FIVEZ3.name &&
+      proxyCases.newRecord === CoreStatus.FOURZ37.name &&
       proxyCases.hold === "not checked" &&
-      proxyCases.storedInvalid === 503 &&
+      proxyCases.storedInvalid === CoreStatus.FIVEZ0.name &&
       proxyCases.emptyReply === "allowed" &&
       guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_DEFINITION}`),
   );
@@ -1041,21 +1044,43 @@ async function runSuite() {
       popupTampered.data.recordId === "1001",
   );
 
-  // isApiNotFound: one predicate for "the core has no such record", by status or by code
-  const notFoundCases = {
-    byStatus: isApiNotFound({ status: "RECORD_NOT_FOUND", statusCode: 200 }),
-    byCode: isApiNotFound({ status: "FAIL", statusCode: 404 }),
-    outage: isApiNotFound({ status: "ERROR", statusCode: 503 }),
-    success: isApiNotFound({ status: "SUCCESS", statusCode: 200 }),
+  // Reading a reply: done, a missing record, and the operator's text, all by statusCode
+  const done = buildCoreReply(CoreStatus.TWOZ0, { data: { recordId: "1" } });
+  const readCases = {
+    done: [isReplyDone(done), isReplyDone({ statusCode: 202 }), isReplyDone({ statusCode: 204 })],
+    missing: {
+      notFound: isRecordMissing({ statusCode: 413 }),
+      newId: isRecordMissing({ statusCode: 207 }),
+      doneEmpty: isRecordMissing({ statusCode: 200 }),
+      doneWithData: isRecordMissing(done),
+      tokenNotValid: isRecordMissing({ statusCode: 404 }),
+      outage: isRecordMissing({ statusCode: 503 }),
+    },
+    text: {
+      message: describeReply({ message: "Record not found", errors: [{ code: "FOURZ13" }] }),
+      details: describeReply({
+        message: "",
+        errors: [
+          { code: "FOURZ0", message: "a" },
+          { code: "FOURZ0" },
+          { code: "FOURZ0", message: "b" },
+        ],
+      }),
+    },
   };
   recordTest(
-    "isApiNotFound: RECORD_NOT_FOUND or a 404 is not-found; an outage or a success is not",
-    ["RECORD_NOT_FOUND/200", "FAIL/404", "ERROR/503", "SUCCESS/200"],
-    notFoundCases,
-    notFoundCases.byStatus &&
-      notFoundCases.byCode &&
-      !notFoundCases.outage &&
-      !notFoundCases.success,
+    "Reply reading: 200/202 are done and 204 is not; 413, 207 and a done reply without data are a missing record, 404 (token not valid) and an outage are not; describeReply is the message, else the errors' messages",
+    ["200 + data", "202", "204", "413", "207", "200 empty", "404", "503"],
+    readCases,
+    JSON.stringify(readCases.done) === JSON.stringify([true, true, false]) &&
+      readCases.missing.notFound &&
+      readCases.missing.newId &&
+      readCases.missing.doneEmpty &&
+      !readCases.missing.doneWithData &&
+      !readCases.missing.tokenNotValid &&
+      !readCases.missing.outage &&
+      readCases.text.message === "Record not found" &&
+      readCases.text.details === "a; b",
   );
 
   // 11. The REST core's reply envelope: optional keys may be omitted or null; extras are dropped
@@ -1074,16 +1099,30 @@ async function runSuite() {
     extraDropped: replyNulls.success && !("traceId" in replyNulls.data),
     noTimestamp: coreReplySchema.safeParse({ status: "SUCCESS", statusCode: 200 }).success,
     textCode: coreReplySchema.safeParse({ ...replyBase, statusCode: "200" }).success,
+    // The core's error items: objects, field and message may be null
+    errorItems: coreReplySchema.safeParse({
+      ...replyBase,
+      status: "FAILED",
+      statusCode: 413,
+      errors: [{ code: "FOURZ13", field: null, message: "java.lang.Exception: at ..." }],
+    }),
+    textErrors: coreReplySchema.safeParse({ ...replyBase, errors: ["Record not found"] }).success,
   };
+  const errorItem = replyCases.errorItems.success ? replyCases.errorItems.data.errors?.[0] : null;
   recordTest(
-    "11. Core Reply Schema: errors, idempotencyKey, message and data may be omitted or null; extra keys are dropped; status, a numeric statusCode and timestamp are required",
+    "11. Core Reply Schema: errors, idempotencyKey, message and data may be omitted or null (null reads as missing); extra keys are dropped; status, a numeric statusCode and timestamp are required; errors are { code, field, message } items, never plain text",
     Object.keys(replyCases),
-    replyCases,
+    { ...replyCases, errorItems: errorItem },
     replyCases.omitted &&
-      replyCases.nulls &&
+      replyNulls.success &&
+      replyNulls.data.data === undefined &&
+      replyNulls.data.message === undefined &&
       replyCases.extraDropped &&
       !replyCases.noTimestamp &&
-      !replyCases.textCode,
+      !replyCases.textCode &&
+      errorItem?.code === "FOURZ13" &&
+      errorItem.field === undefined &&
+      !replyCases.textErrors,
   );
 
   // 12. The core's login data: only the fields the session uses; optional user fields nullable
@@ -1141,6 +1180,73 @@ async function runSuite() {
     modeCases,
     modeCases.url.join() === "IDLE,VIEW,EDIT,dropped,dropped,dropped" &&
       modeCases.dock.join() === "true,true,true,false,false",
+  );
+
+  // 14. The core's response codes: one row per code, keyed by its name, each code once
+  const statusRows = Object.entries(CoreStatus);
+  const categories = new Set<string>(Object.values(CoreStatusCategory));
+  const tableCases = {
+    rows: statusRows.length,
+    keyIsName: statusRows.every(([key, row]) => key === row.name),
+    uniqueCodes: new Set(statusRows.map(([, row]) => row.code)).size === statusRows.length,
+    knownCategories: statusRows.every(([, row]) => categories.has(row.category)),
+    httpStatuses: statusRows.every(([, row]) => row.http >= 100 && row.http <= 599),
+    lookup: coreStatusOf(413)?.name === "FOURZ13" && coreStatusOf(999) === undefined,
+  };
+  recordTest(
+    "14. Core Status Table: every row is keyed by its name, each response code appears once, in a known category and with an HTTP status; a code that isn't a row has no row",
+    Object.keys(tableCases),
+    tableCases,
+    tableCases.keyIsName &&
+      tableCases.uniqueCodes &&
+      tableCases.knownCategories &&
+      tableCases.httpStatuses &&
+      tableCases.lookup,
+  );
+
+  // 15. coreOutcome: the four codes with their own meaning, then each family, then unknown codes
+  const outcomeOf = (codes: number[]) => codes.map(coreOutcome);
+  const outcomeCases = {
+    done: outcomeOf([200, 202]),
+    inProgress: outcomeOf([204]),
+    newRecord: outcomeOf([207]),
+    notFound: outcomeOf([413]),
+    sessionEnded: outcomeOf([401, 402, 403, 404, 406]),
+    denied: outcomeOf([417, 419, 422]),
+    outage: outcomeOf([500, 503]),
+    refused: outcomeOf([201, 400, 409, 416, 418, 437]),
+    unknown: outcomeOf([405, 999]),
+  };
+  const all = (outcomes: string[], expected: CoreOutcome) =>
+    outcomes.every((outcome) => outcome === expected);
+  recordTest(
+    "15. coreOutcome: 200/202 done, 204 in progress, 207 new record, 413 not found; AUTHENTICATION ends the session, AUTHORIZATION is denied, SYSTEM is an outage; every other code, and one that isn't a row, is refused",
+    outcomeCases,
+    outcomeCases,
+    all(outcomeCases.done, CoreOutcome.DONE) &&
+      all(outcomeCases.inProgress, CoreOutcome.IN_PROGRESS) &&
+      all(outcomeCases.newRecord, CoreOutcome.NEW_RECORD) &&
+      all(outcomeCases.notFound, CoreOutcome.NOT_FOUND) &&
+      all(outcomeCases.sessionEnded, CoreOutcome.SESSION_ENDED) &&
+      all(outcomeCases.denied, CoreOutcome.DENIED) &&
+      all(outcomeCases.outage, CoreOutcome.OUTAGE) &&
+      all(outcomeCases.refused, CoreOutcome.REFUSED) &&
+      all(outcomeCases.unknown, CoreOutcome.REFUSED),
+  );
+
+  // 16. The core's 404 is an invalid token and its 413 is the missing record, never the reverse
+  const trapCases = {
+    code404: coreOutcome(CoreStatus.FOURZ4.code),
+    code413: coreOutcome(CoreStatus.FOURZ13.code),
+    http413: CoreStatus.FOURZ13.http,
+  };
+  recordTest(
+    "16. Core 404 vs 413: code 404 (FOURZ4, token not valid) ends the session; code 413 (FOURZ13) is the missing record, answered with HTTP 404",
+    ["FOURZ4", "FOURZ13"],
+    trapCases,
+    trapCases.code404 === CoreOutcome.SESSION_ENDED &&
+      trapCases.code413 === CoreOutcome.NOT_FOUND &&
+      trapCases.http413 === 404,
   );
 
   // Final Summary

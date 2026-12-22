@@ -1,5 +1,6 @@
 import { type CbsNotification, notifyUser } from "@/lib/cbs-command";
-import { type ApiResponse, CBS_API_STATUS, isApiSuccess } from "@/lib/data-schemas";
+import { buildCoreReply, type CoreReply, coreReplySchema, describeReply } from "@/lib/data-schemas";
+import { CoreOutcome, CoreStatus, coreOutcome } from "@/types";
 
 export interface ResponseHandlerOptions {
   readonly silent?: boolean;
@@ -8,19 +9,60 @@ export interface ResponseHandlerOptions {
   readonly errorMessage?: string;
 }
 
+type NotDone = Exclude<CoreOutcome, typeof CoreOutcome.DONE | typeof CoreOutcome.NEW_RECORD>;
+
+/** The toast of each outcome that needs one; `fallback` is used when the reply gives no text. */
+const OUTCOME_TOASTS: Record<NotDone, Omit<CbsNotification, "description"> & { fallback: string }> =
+  {
+    [CoreOutcome.IN_PROGRESS]: {
+      title: "Still Processing",
+      type: "warning",
+      fallback: "The same request is still being processed. Check the record before retrying.",
+    },
+    [CoreOutcome.NOT_FOUND]: {
+      title: "Record Not Found",
+      type: "warning",
+      fallback: "Record not found. Please verify the identifier.",
+    },
+    [CoreOutcome.SESSION_ENDED]: {
+      title: "Session Ended",
+      type: "error",
+      fallback: "Your session has ended. Please sign in again.",
+    },
+    [CoreOutcome.DENIED]: {
+      title: "Access Denied",
+      type: "error",
+      fallback: "You are not allowed to perform this operation.",
+    },
+    [CoreOutcome.OUTAGE]: {
+      title: "Service Unavailable",
+      type: "error",
+      fallback: "The core banking service is unavailable. Please try again shortly.",
+    },
+    [CoreOutcome.REFUSED]: {
+      title: "Request Refused",
+      type: "error",
+      fallback: "The request was refused. Please correct it and try again.",
+    },
+  };
+
 /**
- * Handles CBS response semantics according to banking specification 6.6.
+ * Tells the operator how a request ended, by its outcome (`coreOutcome`): the success message
+ * when done and asked for, nothing for a free ID offered as a new record (the screen opens it),
+ * else one toast per outcome. `silent` keeps every toast back.
  */
-export function handleCbsResponseSemantics<T>(
-  json: ApiResponse<T>,
-  httpStatus: number,
+export function announceReply(
+  reply: CoreReply,
   options?: ResponseHandlerOptions,
   recordId?: string,
 ): void {
-  if (httpStatus >= 200 && httpStatus < 300 && isApiSuccess(json)) {
-    if (options?.successMessage && !options.silent) {
+  if (options?.silent) return;
+  const outcome = coreOutcome(reply.statusCode);
+  if (outcome === CoreOutcome.NEW_RECORD) return;
+  if (outcome === CoreOutcome.DONE) {
+    if (options?.successMessage) {
       notifyUser({
-        title: options.successTitle || (json.statusCode === 201 ? "Created" : "Success"),
+        title: options.successTitle || "Success",
         description: options.successMessage,
         type: "success",
       });
@@ -28,70 +70,21 @@ export function handleCbsResponseSemantics<T>(
     return;
   }
 
-  if (options?.silent) return;
-
-  const detail = json.errors?.length ? json.errors.join("; ") : "";
-  const customOrMessage = options?.errorMessage || json.message;
-  const statusCode = json.statusCode || httpStatus;
-
-  const errorSpecs: Record<number, CbsNotification> = {
-    401: {
-      title: "Authentication Failed",
-      description: json.message || "Session expired or invalid credentials. Please log in again.",
-      type: "error",
-    },
-    404: {
-      title: "Record Not Found",
-      description:
-        customOrMessage || `Record #${recordId || ""} not found. Please verify the identifier.`,
-      type: "warning",
-    },
-    409: {
-      title: "Duplicate Record",
-      description:
-        customOrMessage || "This transaction or record has already been applied or posted.",
-      type: "warning",
-    },
-    422: {
-      title: "Operation Rejected",
-      description:
-        customOrMessage ||
-        detail ||
-        "Business rule rejected this operation. Please do not retry unchanged.",
-      type: "error",
-    },
-    403: {
-      title: "Access Denied",
-      description: customOrMessage || detail || "You are not allowed to perform this operation.",
-      type: "error",
-    },
-    400: {
-      title: "Validation Error",
-      description:
-        customOrMessage || detail || "Validation or envelope error. Please correct the request.",
-      type: "error",
-    },
-  };
-
-  const current: CbsNotification = errorSpecs[statusCode] || {
-    title: statusCode >= 500 ? "Service Unavailable" : "CBS Error",
-    description: customOrMessage || detail || "Request failed",
-    type: "error",
-  };
-
-  notifyUser(current);
+  const { fallback, ...toast } = OUTCOME_TOASTS[outcome];
+  const missing =
+    outcome === CoreOutcome.NOT_FOUND && recordId ? `Record #${recordId} not found.` : "";
+  notifyUser({
+    ...toast,
+    description: options?.errorMessage || describeReply(reply) || missing || fallback,
+  });
 }
 
 /**
- * Reads a BFF reply as an `ApiResponse`. A body that isn't JSON (a gateway's HTML error page, a
- * crashed server) becomes an ERROR envelope carrying the HTTP status, never a parse exception.
+ * Reads a BFF reply. A body that isn't a reply envelope (a gateway's HTML error page, a crashed
+ * server) becomes `FIVEZ3` (service unavailable) naming the HTTP status, never a parse exception.
  */
-export async function readApiResponse<T>(res: Response): Promise<ApiResponse<T>> {
-  return res.json().catch(() => ({
-    status: CBS_API_STATUS.ERROR,
-    statusCode: res.status,
-    message: `Request failed (HTTP ${res.status})`,
-    errors: [`Request failed (HTTP ${res.status})`],
-    timestamp: new Date().toISOString(),
-  }));
+export async function readReply<T>(res: Response): Promise<CoreReply<T>> {
+  const parsed = coreReplySchema.safeParse(await res.json().catch(() => undefined));
+  if (parsed.success) return parsed.data as CoreReply<T>;
+  return buildCoreReply(CoreStatus.FIVEZ3, { message: `Request failed (HTTP ${res.status})` });
 }

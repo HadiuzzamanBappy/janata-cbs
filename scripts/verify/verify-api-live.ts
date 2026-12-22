@@ -11,7 +11,7 @@
  * 4. New ID (GET + ID on ACCOUNT) returns a record ID
  * 5. Optional: model and form of TEST_SCREEN (GET + S on MODEL.DEFINITION and CONFIG.FORM) compile
  * 6. Optional: inquiry TEST_INQUIRY (GET + Q built from the saved inquiry, as the proxy does)
- * 7. A token the core refuses comes back as 401 (the proxy then ends the session)
+ * 7. A token the core refuses comes back with an AUTHENTICATION code (the proxy then ends the session)
  * 8. Logout at the core
  * 9. /api/proxy without a session cookie answers 401 (skipped when `pnpm dev` isn't running)
  *
@@ -97,7 +97,10 @@ async function runSuite() {
 
   const { serverConfig } = await import("@/lib/core-config/server");
   const { buildOperationalForm, cbs } = await import("@/lib/cbs-client");
-  const { cbsWirePayloadSchema, modelConfigRecordSchema } = await import("@/lib/data-schemas");
+  const { cbsWirePayloadSchema, isReplyDone, modelConfigRecordSchema } = await import(
+    "@/lib/data-schemas"
+  );
+  const { CoreOutcome, coreOutcome } = await import("@/types");
   const { parseAuthWirePayload, parseBranchDirectory, parseMNU } = await import(
     "@/lib/data-parsers"
   );
@@ -120,7 +123,7 @@ async function runSuite() {
   let login: ReturnType<typeof parseAuthWirePayload> | undefined;
   try {
     const reply = await restLogin({ username, password });
-    login = reply.status === "SUCCESS" ? parseAuthWirePayload(reply.data) : undefined;
+    login = isReplyDone(reply) ? parseAuthWirePayload(reply.data) : undefined;
     recordTest(
       "1.1 The core signs the user in; the reply parses into the session user (data.userId) and a token",
       { username },
@@ -132,7 +135,7 @@ async function runSuite() {
         hasToken: Boolean(login?.token),
       },
       Boolean(login?.currUser.userId && login.token),
-      reply.status === "SUCCESS" ? undefined : (reply.message ?? undefined),
+      isReplyDone(reply) ? undefined : (reply.message ?? undefined),
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
@@ -157,10 +160,10 @@ async function runSuite() {
       title,
       `${payload.requestType} ${payload.recordFunction} ${payload.controlName ?? ""} ${payload.recordId ?? ""}`.trim(),
       { status: reply.status, statusCode: reply.statusCode, result: summary },
-      reply.status === "SUCCESS" && Boolean(summary),
-      reply.status === "SUCCESS" ? undefined : reply.message,
+      isReplyDone(reply) && Boolean(summary),
+      isReplyDone(reply) ? undefined : reply.message,
     );
-    return reply.status === "SUCCESS" ? reply.data : undefined;
+    return isReplyDone(reply) ? reply.data : undefined;
   }
   const recordsOf = (data: unknown) =>
     (data as { records?: unknown[] } | null)?.records?.length ?? 0;
@@ -257,7 +260,7 @@ async function runSuite() {
       resolved.ok
         ? { status: reply?.status, statusCode: reply?.statusCode, rows: recordsOf(reply?.data) }
         : resolved,
-      reply?.status === "SUCCESS",
+      reply !== undefined && isReplyDone(reply),
       resolved.ok ? reply?.message : resolved.message,
     );
   } else {
@@ -269,10 +272,10 @@ async function runSuite() {
   const menuWire = cbsWirePayloadSchema.parse(cbs.menuTree.get());
   const refused = await dispatch(buildCoreEnvelope(session, menuWire, CLIENT_IP), "not-a-token");
   recordTest(
-    "7.1 A token the core refuses comes back as 401, so the proxy ends the session",
+    "7.1 A token the core refuses comes back with an AUTHENTICATION code (404 token not valid, 403 expired...), so the proxy ends the session",
     "GET S MENU.TREE MENU.ONE with a made-up token",
     { status: refused.status, statusCode: refused.statusCode, message: refused.message },
-    refused.statusCode === 401,
+    coreOutcome(refused.statusCode) === CoreOutcome.SESSION_ENDED,
   );
 
   // ── 8. Logout ──
@@ -283,8 +286,8 @@ async function runSuite() {
       "8.1 The core signs the user out",
       "the session's token",
       { status: out.status, statusCode: out.statusCode, message: out.message },
-      out.status === "SUCCESS",
-      out.status === "SUCCESS" ? undefined : (out.message ?? undefined),
+      isReplyDone(out),
+      isReplyDone(out) ? undefined : (out.message ?? undefined),
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

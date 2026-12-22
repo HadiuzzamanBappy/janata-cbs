@@ -26,7 +26,7 @@ A request needs exactly the right of the function it sends; there is no mapping.
 
 - The record's inputter (maker) never authorizes, rejects or reverses it.
 - In the UI, `evaluateCbsAccess()` compares the user ID with the record's **inputter** (`isRecordMaker`, trimmed, case-insensitive) and disables Authorize and Reverse for the maker, and for a record that names no maker. The reason (`FOUR_EYES_REASON` / `NO_MAKER_REASON`) is shown in the button's `<Tooltip>`.
-- **On the server**, `/api/proxy` reads the record before every authorize (`GET` + `A`) and reverse (`GET` + `R`) and refuses the maker with 403, a record it can't read, and one that names no maker with 409 (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
+- **On the server**, `/api/proxy` reads the record before every authorize (`GET` + `A`) and reverse (`GET` + `R`) and refuses the maker and a record that names no maker with `FOURZ22` (HTTP 403), and a record it can't read with the read's own code (`FOURZ13` when missing) (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
 
 ## 4. Command gateway & Window Security
 

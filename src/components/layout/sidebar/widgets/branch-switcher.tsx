@@ -18,7 +18,7 @@ import { toast } from "@/components/ui/toast";
 import { cbsAuth, cbsQueries } from "@/lib/cbs-client";
 import { clientConfig } from "@/lib/core-config";
 import { cn, toTitleCase } from "@/lib/core-utils";
-import { currentUserSchema, isApiSuccess } from "@/lib/data-schemas";
+import { currentUserSchema, isReplyDone } from "@/lib/data-schemas";
 import { useSessionStore } from "@/store";
 
 interface BranchSwitcherProps {
@@ -91,7 +91,7 @@ export function BranchSwitcher({
     setSwitching(true);
     try {
       const res = await cbsAuth.updateBranch(code);
-      const confirmed = isApiSuccess(res) ? currentUserSchema.safeParse(res.data) : null;
+      const confirmed = isReplyDone(res) ? currentUserSchema.safeParse(res.data) : null;
       if (!confirmed?.success) {
         toast.add({
           title: "Branch not switched",

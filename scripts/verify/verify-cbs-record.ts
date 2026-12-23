@@ -214,15 +214,17 @@ async function runSuite() {
       expected: { origin: CBS_RECORD_ORIGIN.LOADED, mode: CBS_VIEW_MODE },
     })),
     {
-      title: "7.3 A missing record opened with I starts a new record in EDIT",
-      input: { found: false, openFunction: CbsRecordFunction.INPUT },
+      title: "7.3 A new ID the core permits (207), opened with I, starts a new record in EDIT",
+      input: { found: false, newId: true, openFunction: CbsRecordFunction.INPUT },
       expected: { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE },
     },
-    {
-      title: "7.4 A missing record opened with S or A goes back to IDLE",
-      input: { found: false, openFunction: CbsRecordFunction.AUTHORIZE },
-      expected: { origin: null, mode: CBS_IDLE_MODE },
-    },
+    ...[CbsRecordFunction.INPUT, CbsRecordFunction.SEE, CbsRecordFunction.AUTHORIZE].map(
+      (openFunction) => ({
+        title: `7.4 A record that isn't found, opened with ${openFunction}, goes back to IDLE`,
+        input: { found: false, newId: false, openFunction },
+        expected: { origin: null, mode: CBS_IDLE_MODE },
+      }),
+    ),
   ];
   for (const c of loadedCases) {
     const out = resolveLoadedState(c.input);

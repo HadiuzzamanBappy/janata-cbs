@@ -22,8 +22,8 @@ Six pure functions in three files (`baseline.ts`, `delta-engine.ts`, `line-diff.
 4. **`computeDelta(original, current, ignoredKeys?)`**:
    Pure deep-comparison function that isolates modified fields between any two record states.
 
-4b. **`resolveLoadedState({ found, openFunction })`** (`record-lifecycle.ts`):
-What a form shows once its record read (`GET` + the open function: `S`, `I`, `A`, `D` or `R`) answers: a found record is `loaded`, in `EDIT` when opened with `I` (the core locks it for editing), otherwise `VIEW` (`modeOfOpenFunction`); a missing record opened with `I` is a `new` record in `EDIT`; any other missing record goes back to `IDLE`. The operational form and every designer use it through `useRecordOpener` (`@/components/cbs-screen`).
+4b. **`resolveLoadedState({ found, newId, openFunction })`** (`record-lifecycle.ts`):
+What a form shows once its record read (`GET` + the open function: `S`, `I`, `A`, `D` or `R`) answers: a found record is `loaded`, in `EDIT` when opened with `I` (the core locks it for editing), otherwise `VIEW` (`modeOfOpenFunction`); an ID the core permits for a new record (`newId`, a 207 on `GET` + `I`) is a `new` record in `EDIT`; a record that isn't found goes back to `IDLE`, on `I` too. The operational form and every designer use it through `useRecordOpener` (`@/components/cbs-screen`).
 
 5. **`computeLineDiff(oldText, newText)`**:
    Pure Myers line-diff algorithm that computes shortest edit sequences for visual git-style diffs in audit and inspection tabs.

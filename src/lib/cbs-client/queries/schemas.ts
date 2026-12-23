@@ -11,6 +11,7 @@ import {
 import {
   type FormConfigRecord,
   type InquiryConfigRecord,
+  isNewIdOffered,
   isRecordMissing,
   isReplyDone,
   type MenuItem,
@@ -31,7 +32,15 @@ export const SCHEMA_ROOT_KEYS = {
  * The core answered that the model does not exist (`isRecordMissing`: 413, 207, or done without data).
  * Any other failure is a plain Error, so a designer never mistakes an outage for a new model.
  */
-export class ModelConfigNotFoundError extends Error {}
+export class ModelConfigNotFoundError extends Error {
+  /** The core permits a new model with this ID (207, on `GET` + `I`) */
+  readonly newId: boolean;
+
+  constructor(message: string, newId: boolean) {
+    super(message);
+    this.newId = newId;
+  }
+}
 
 /** A model's record ID: the base model of a command (`USER.MGT,V1` and `USER.MGT$X` → `USER.MGT`). */
 function modelConfigRecordId(modelId: string): string {
@@ -131,7 +140,9 @@ export const schemaQueries = {
         }
         const message =
           res.message || `Failed to load ${CbsControlTable.MODEL_DEFINITION} for "${cleanId}"`;
-        throw isRecordMissing(res) ? new ModelConfigNotFoundError(message) : new Error(message);
+        throw isRecordMissing(res)
+          ? new ModelConfigNotFoundError(message, isNewIdOffered(res))
+          : new Error(message);
       },
     });
   },

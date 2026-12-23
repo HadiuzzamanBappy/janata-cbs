@@ -61,7 +61,6 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     setRecordOrigin,
     openFunction,
     setOpenFunction,
-    isDirty,
     hydrate,
     clearForm,
     validate,

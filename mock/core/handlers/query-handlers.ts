@@ -26,7 +26,8 @@ export const recordNotFound = (recordId: string, table: ResolvedTable): CoreWire
  * `GET` + `S`, `I`, `A`, `D` or `R`: one record in the copy for that function. `S` reads the live
  * copy (a record never authorized has only its unauthorized copy); the others read the
  * unauthorized copy first, as the core returns the copy to edit, authorize, delete or reject.
- * No record is `FOURZ13`, except on `GET` + `I`: the typed ID is free, `TWOZ7` (`rest/getInsert.json`).
+ * No record is `FOURZ13`, except on `GET` + `I` of a table with user-defined IDs: the typed ID is
+ * free, `TWOZ7`.
  */
 export function handleRead(request: MockTransaction): CoreWireReply {
   const table = tableOf(request.context.controlName);
@@ -39,7 +40,7 @@ export function handleRead(request: MockTransaction): CoreWireReply {
   const pending = table.INAU[recordId];
   const stored = recordFunction === CbsRecordFunction.SEE ? (live ?? pending) : (pending ?? live);
   if (stored) return coreSuccess(toCoreRecord(recordId, stored));
-  return recordFunction === CbsRecordFunction.INPUT
+  return recordFunction === CbsRecordFunction.INPUT && table.model?.USERDEFINEID
     ? coreFail(CoreStatus.TWOZ7, `New ID Provided ${recordId}`)
     : recordNotFound(recordId, table);
 }

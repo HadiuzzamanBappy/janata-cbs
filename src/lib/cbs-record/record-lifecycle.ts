@@ -28,6 +28,8 @@ export function reopenFunction(
 export interface LoadedStateInput {
   /** The core returned the record (`GET` + the open function) */
   readonly found: boolean;
+  /** No record, and the core permits a new one with this ID (207) */
+  readonly newId?: boolean;
   /** The function the record was opened with */
   readonly openFunction: CbsOpenFunction;
 }
@@ -40,14 +42,14 @@ export interface LoadedState {
 /**
  * What a form shows once its record read (`GET` + the open function) answers:
  * - found: `loaded`, in EDIT when opened with `I`, otherwise VIEW;
- * - not found when opened with `I`: a `new` record in EDIT;
- * - not found otherwise: back to IDLE.
+ * - no record, and the core permits a new one with this ID (207, on `I`): a `new` record in EDIT;
+ * - not found otherwise, on `I` too: back to IDLE.
  * A typed command, an inquiry row and a reopened tab or popup all go through this one rule, in
  * the operational form and in every designer.
  */
-export function resolveLoadedState({ found, openFunction }: LoadedStateInput): LoadedState {
+export function resolveLoadedState({ found, newId, openFunction }: LoadedStateInput): LoadedState {
   if (found) return { origin: CBS_RECORD_ORIGIN.LOADED, mode: modeOfOpenFunction(openFunction) };
-  if (openFunction === CbsRecordFunction.INPUT) {
+  if (newId && openFunction === CbsRecordFunction.INPUT) {
     return { origin: CBS_RECORD_ORIGIN.NEW, mode: CBS_EDIT_MODE };
   }
   return { origin: null, mode: CBS_IDLE_MODE };

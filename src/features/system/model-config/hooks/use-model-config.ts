@@ -103,7 +103,9 @@ export function useModelConfig(tabId?: string) {
         return { result: "found" };
       } catch (err) {
         const message = err instanceof Error ? err.message : `Failed to load #${cleanId}`;
-        return { result: err instanceof ModelConfigNotFoundError ? "missing" : "failed", message };
+        return err instanceof ModelConfigNotFoundError
+          ? { result: "missing", newId: err.newId, message }
+          : { result: "failed", message };
       }
     },
     [hydrate, queryClient],

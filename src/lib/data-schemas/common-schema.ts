@@ -113,6 +113,11 @@ export function isRecordMissing(reply: Pick<CoreReply, "statusCode" | "data">): 
   );
 }
 
+/** Whether the core permits a new record with the typed ID (207, on `GET` + `I`); nothing else does. */
+export function isNewIdOffered(reply: Pick<CoreReply, "statusCode">): boolean {
+  return coreOutcome(reply.statusCode) === CoreOutcome.NEW_RECORD;
+}
+
 /** The text a reply gives the operator: its message, else its errors' messages. */
 export function describeReply(reply: Pick<CoreReply, "message" | "errors">): string {
   if (reply.message) return reply.message;

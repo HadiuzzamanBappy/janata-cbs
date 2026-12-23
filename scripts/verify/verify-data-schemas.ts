@@ -31,6 +31,7 @@ import {
   inquiryConfigRecordSchema,
   inquiryConfigSaveSchema,
   inquiryRunDataSchema,
+  isNewIdOffered,
   isRecordMissing,
   isReplyDone,
   isWidgetCompatibleWithType,
@@ -1150,6 +1151,7 @@ async function runSuite() {
       tokenNotValid: isRecordMissing({ statusCode: 404 }),
       outage: isRecordMissing({ statusCode: 503 }),
     },
+    newIdOffered: [207, 413, 200, 404, 503].filter((statusCode) => isNewIdOffered({ statusCode })),
     text: {
       message: describeReply({ message: "Record not found", errors: [{ code: "FOURZ13" }] }),
       details: describeReply({
@@ -1163,7 +1165,7 @@ async function runSuite() {
     },
   };
   recordTest(
-    "Reply reading: 200/202 are done and 204 is not; 413, 207 and a done reply without data are a missing record, 404 (token not valid) and an outage are not; describeReply is the message, else the errors' messages",
+    "Reply reading: 200/202 are done and 204 is not; 413, 207 and a done reply without data are a missing record, 404 (token not valid) and an outage are not; only 207 permits a new record; describeReply is the message, else the errors' messages",
     ["200 + data", "202", "204", "413", "207", "200 empty", "404", "503"],
     readCases,
     JSON.stringify(readCases.done) === JSON.stringify([true, true, false]) &&
@@ -1173,6 +1175,7 @@ async function runSuite() {
       !readCases.missing.doneWithData &&
       !readCases.missing.tokenNotValid &&
       !readCases.missing.outage &&
+      JSON.stringify(readCases.newIdOffered) === "[207]" &&
       readCases.text.message === "Record not found" &&
       readCases.text.details === "a; b",
   );

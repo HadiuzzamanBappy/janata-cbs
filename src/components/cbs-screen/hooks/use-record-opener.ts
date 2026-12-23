@@ -3,6 +3,7 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
 import { resolveLoadedState } from "@/lib/cbs-record";
+import { type CoreReply, isNewIdOffered, isRecordMissing } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_RECORD_ORIGIN,
@@ -11,11 +12,23 @@ import {
   type CbsScreenMode,
 } from "@/types";
 
-/** How a record read ended. A failure keeps its message (none: already reported). */
+/**
+ * How a record read ended. `newId`: there is no record, and the core permits a new one with this ID.
+ * A failure keeps its message (none: already reported).
+ */
 export type RecordReadResult =
   | { readonly result: "found" }
-  | { readonly result: "missing"; readonly message?: string }
+  | { readonly result: "missing"; readonly newId?: boolean; readonly message?: string }
   | { readonly result: "failed"; readonly message?: string };
+
+/** How a read whose reply carried no record ended. */
+export function readWithoutRecord(
+  reply: Pick<CoreReply, "statusCode" | "data" | "message">,
+): RecordReadResult {
+  const { message } = reply;
+  if (!isRecordMissing(reply)) return { result: "failed", message };
+  return { result: "missing", newId: isNewIdOffered(reply), message };
+}
 
 /** The screen's read: `GET` + the open function, shows a found record and says how it ended. */
 export type RecordRead = (
@@ -31,7 +44,7 @@ export interface RecordOpenerOptions {
   readonly setMode: (mode: CbsScreenMode) => void;
   /** The function the open record was read with; re-reads use it (`null` with no record) */
   readonly setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
-  /** No record and opened with `I`: start an empty new record with this ID */
+  /** No record, and the core permits a new one (207): start an empty record with this ID */
   readonly startNew: (recordId: string) => void;
   /** No record otherwise: back to IDLE, keeping the ID in the search box */
   readonly onAbsent: (recordId: string) => void;
@@ -67,7 +80,11 @@ export function useRecordOpener({
         }
         return;
       }
-      const state = resolveLoadedState({ found: read$.result === "found", openFunction });
+      const state = resolveLoadedState({
+        found: read$.result === "found",
+        newId: read$.result === "missing" && read$.newId,
+        openFunction,
+      });
       if (state.origin === CBS_RECORD_ORIGIN.NEW) startNew(id);
       else if (state.origin === null) onAbsent(id);
       setOrigin(state.origin);

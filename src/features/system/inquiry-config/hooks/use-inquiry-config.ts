@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   type RecordReadResult,
+  readWithoutRecord,
   toastValidationIssues,
   useRecordOpener,
 } from "@/components/cbs-screen";
@@ -11,7 +12,7 @@ import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
 import { parseInquiryConfig, readCoreRecord } from "@/lib/data-parsers";
-import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
+import { isReplyDone } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
 import { useIcActionOps } from "./use-ic-action-ops";
@@ -92,7 +93,7 @@ export function useInquiryConfig(tabId?: string) {
           setValidationErrors([]);
           return { result: "found" };
         }
-        return { result: isRecordMissing(res) ? "missing" : "failed", message: res.message };
+        return readWithoutRecord(res);
       } catch {
         return { result: "failed" }; // the transport already notified the user
       }

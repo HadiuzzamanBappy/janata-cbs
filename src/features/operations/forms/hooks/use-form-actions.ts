@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { type RecordReadResult, useRecordOpener } from "@/components/cbs-screen";
+import { type RecordReadResult, readWithoutRecord, useRecordOpener } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { reopenFunction } from "@/lib/cbs-record";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
 import { readReplyRecord } from "@/lib/data-parsers";
-import { type FormConfigRecord, isRecordMissing } from "@/lib/data-schemas";
+import type { FormConfigRecord } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
@@ -31,7 +31,6 @@ export interface UseFormActionsProps {
   /** The function the open record was read with; re-reads use it */
   openFunction: CbsOpenFunction | null;
   setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
-  isDirty: boolean;
   hydrate: (record: Record<string, unknown>) => void;
   clearForm: () => void;
   validate: () => boolean;
@@ -53,7 +52,6 @@ export function useFormActions({
   setRecordOrigin,
   openFunction,
   setOpenFunction,
-  isDirty,
   hydrate,
   clearForm,
   validate,
@@ -78,7 +76,7 @@ export function useFormActions({
           if (recordId !== searchRecordId) setSearchRecordId(recordId);
           return { result: "found" };
         }
-        return { result: isRecordMissing(res) ? "missing" : "failed", message: res.message };
+        return readWithoutRecord(res);
       } catch {
         // cbs.send already reported it (session expiry) or it was aborted
         return { result: "failed" };
@@ -116,17 +114,16 @@ export function useFormActions({
 
   // Opened with a record (a typed command, a reopened tab or popup): read it once, with the
   // function it was opened with (a tab saved without one: `I` in EDIT, `S` otherwise). A new
-  // entry with unsaved edits carried in by a remount, pop-out or dock keeps its draft: the core has
-  // nothing.
+  // entry carried in by a remount, pop-out or dock stays as it is: the core has nothing to read.
   React.useEffect(() => {
     const cleanId = searchRecordId?.trim();
     if (!schema || !cleanId || screenMode === CBS_IDLE_MODE) return;
     const loadKey = keyOf(cleanId);
     if (lastLoadedKeyRef.current === loadKey) return;
     lastLoadedKeyRef.current = loadKey;
-    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
+    if (recordOrigin === CBS_RECORD_ORIGIN.NEW) return;
     void openRecord(cleanId, reopenFunction(openFunction, screenMode));
-  }, [schema, searchRecordId, screenMode, keyOf, recordOrigin, isDirty, openFunction, openRecord]);
+  }, [schema, searchRecordId, screenMode, keyOf, recordOrigin, openFunction, openRecord]);
 
   // Another window changed this record: show what the core now holds, read the same way
   useRecordMutationSubscriber((mutation) => {

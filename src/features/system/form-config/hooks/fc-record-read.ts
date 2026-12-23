@@ -7,16 +7,27 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
 import { type ParsedFormConfig, parseFormConfig, readReplyRecord } from "@/lib/data-parsers";
-import { isRecordMissing, isReplyDone, type ModelConfigRecord } from "@/lib/data-schemas";
+import {
+  isNewIdOffered,
+  isRecordMissing,
+  isReplyDone,
+  type ModelConfigRecord,
+} from "@/lib/data-schemas";
 import { CbsControlTable, type CbsOpenFunction } from "@/types";
 
 export type FormRecordsRead =
-  | { readonly ok: true; readonly parsed: ParsedFormConfig; readonly raw: unknown }
+  | {
+      readonly ok: true;
+      readonly parsed: ParsedFormConfig;
+      readonly raw: unknown;
+      /** No layout, and the core permits a new one with this ID (207) */
+      readonly newId: boolean;
+    }
   | { readonly ok: false; readonly message?: string };
 
 /**
  * The model (MODEL.DEFINITION, `GET` + `S`, read fresh; no model, no form) and the layout
- * (CONFIG.FORM, `GET` + the function it is opened with; none makes the form new). `raw` is the
+ * (CONFIG.FORM, `GET` + the function it is opened with; a 207 permits a new one). `raw` is the
  * layout reply's `data` as the core sent it. A failure keeps its message (none: already reported).
  */
 export async function readFormRecords(
@@ -42,11 +53,13 @@ export async function readFormRecords(
 
   let layout: Record<string, unknown> | null = null;
   let raw: unknown;
+  let newId = false;
   try {
     const res = await cbs.send<unknown>(cbs.formConfig.get(formId, { recordFunction }), {
       silent: true,
     });
     const stored = readReplyRecord(res);
+    newId = isNewIdOffered(res);
     if (stored) {
       layout = stored.record;
       raw = res.data;
@@ -62,5 +75,5 @@ export async function readFormRecords(
 
   const parsed = parseFormConfig(model, layout);
   if (!parsed.success) return { ok: false, message: parsed.error };
-  return { ok: true, parsed: parsed.data, raw };
+  return { ok: true, parsed: parsed.data, raw, newId };
 }

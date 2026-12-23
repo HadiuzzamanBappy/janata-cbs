@@ -1,17 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { type RecordReadResult, useRecordOpener } from "@/components/cbs-screen";
+import { type RecordReadResult, readWithoutRecord, useRecordOpener } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
 import { parseMenuTreeRecord, readCoreRecord } from "@/lib/data-parsers";
-import {
-  isRecordMissing,
-  isReplyDone,
-  type MenuItem,
-  menuTreeSaveSchema,
-} from "@/lib/data-schemas";
+import { isReplyDone, type MenuItem, menuTreeSaveSchema } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
 import { type MenuDesignerValidationError, mapMdZodIssues } from "./md-validation";
 import { useMdActions } from "./use-md-actions";
@@ -99,7 +94,7 @@ export function useMenuDesigner(tabId?: string) {
           setValidationErrors([]);
           return { result: "found" };
         }
-        return { result: isRecordMissing(json) ? "missing" : "failed", message: json.message };
+        return readWithoutRecord(json);
       } catch {
         return { result: "failed" }; // the transport already notified the user
       }

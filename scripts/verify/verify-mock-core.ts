@@ -6,7 +6,7 @@
  * 1. Table resolution (resolveTable: control, physical name, $UNA suffix)
  * 2. Login, logout and the bearer token (/auth/login against SC_USER; FOURZ6 / FOURZ4 refusals)
  * 3. Reads (GET + S / I / A): one record as { recordId, record }, the audit object in record; 413 when missing,
- *    207 for a free ID on GET + I
+ *    207 for a free ID on GET + I when the table has user-defined IDs, else 413
  * 4. Lists (GET + L): IDS and RECORDS, paged, filtered by idQuery
  * 5. New ID (GET + ID): next free ID, a typed candidate accepted or refused, user-defined IDs
  * 6. Inquiry search (GET + Q): queryData with lowercase operators, $UNA reads unauthorized copies
@@ -171,15 +171,17 @@ async function runSuite() {
     inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
   };
   const missing = tx("GET", "S", "ACCOUNT", { recordId: "AC9999" });
-  const freeId = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
+  const notFoundOnEdit = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
+  const freeId = tx("GET", "I", "BRANCH", { recordId: "JB7777" });
   const freeError = freeId.errors?.[0];
   recordTest(
-    '3. GET + S answers one record as { recordId, record } with the audit list inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data',
-    "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999",
+    '3. GET + S answers one record as { recordId, record } with the audit list inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data on a table with user-defined IDs, and FOURZ13 on one whose IDs the core makes',
+    "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999 · GET I BRANCH JB7777",
     {
       keys: Object.keys(dataOf(account)),
       configs,
       missing: [codeOf(missing), missing.message],
+      notFoundOnEdit: codeOf(notFoundOnEdit),
       freeId: [codeOf(freeId), freeId.message, freeId.data, freeError?.code],
     },
     JSON.stringify(Object.keys(dataOf(account))) === JSON.stringify(["recordId", "record"]) &&
@@ -187,8 +189,9 @@ async function runSuite() {
       auditOf(account).recordStatus === CbsRecordStatus.LIVE &&
       Object.values(configs).every((status) => status === "SUCCESS") &&
       codeOf(missing) === "FAILED 413" &&
+      codeOf(notFoundOnEdit) === "FAILED 413" &&
       codeOf(freeId) === "FAILED 207" &&
-      freeId.message === "New ID Provided AC9999" &&
+      freeId.message === "New ID Provided JB7777" &&
       freeId.data === null &&
       freeError?.code === CoreStatus.TWOZ7.name,
   );

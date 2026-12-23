@@ -138,7 +138,7 @@ export function useFormConfig(tabId?: string) {
       setTargetModelRecord(model);
       setRawRecord(read.raw);
       setValidationErrors([]);
-      if (!form) return { result: "missing" };
+      if (!form) return { result: "missing", newId: read.newId };
       hydrate(form);
       setSelectedSectionId(null);
       setSelectedFieldId(null);

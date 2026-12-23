@@ -3,6 +3,7 @@ import "server-only";
 import { serverConfig, serviceNameOf } from "@/lib/core-config/server";
 import { isPendingCopy, readReplyRecord } from "@/lib/data-parsers";
 import {
+  AUDIT_COLUMN,
   type CoreReply,
   type CoreRequest,
   DEFAULT_SERVICE,
@@ -102,12 +103,14 @@ export async function autoInvalidateOnMutation(target: CoreRequest): Promise<num
 /**
  * A reply the spec cache may keep: a done reply (`isReplyDone`) that carries a record, and not an
  * unauthorized copy (`isPendingCopy`: `INAU`, `VERF`, `IHLD`, `HNAU`, or an audit it can't read),
- * so one designer's unapproved change is never served to every operator. The cache belongs to the
- * app, so this rule holds whatever copy the core returns.
+ * so one designer's unapproved change is never served to every operator. A record with no column
+ * but `auditData` is no spec either: kept, it would hide the real one until the TTL ends. The cache
+ * belongs to the app, so this rule holds whatever copy the core returns.
  */
 export function isCacheableReply(reply: CoreReply): boolean {
   const record = readReplyRecord(reply);
-  return record !== undefined && !isPendingCopy(record);
+  if (!record || isPendingCopy(record)) return false;
+  return Object.keys(record.record).some((column) => column !== AUDIT_COLUMN);
 }
 
 const inflight = new Map<string, Promise<unknown>>();

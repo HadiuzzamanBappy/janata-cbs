@@ -35,7 +35,7 @@ Everything else returns `null` and goes straight to the core:
 - mutations (`isCbsMutationRequest()`: every `PUT`, `DEL` and `REV`, holds included)
 - every read but `S`: lists (`L`), new IDs (`ID`) and inquiry searches (`Q`) are runtime data, and the cache key doesn't include the record function
 
-A cacheable read is still stored only when `isCacheableReply(reply)`: a success carrying a record that isn't a pending copy (`isPendingCopy`: `INAU`, `VERF`, `IHLD`, `HNAU`, or an audit block it can't read). One designer's unauthorized change is never served to every operator, whatever copy the core returns for `GET` + `S`.
+A cacheable read is still stored only when `isCacheableReply(reply)`: a success carrying a record that isn't a pending copy (`isPendingCopy`: `INAU`, `VERF`, `IHLD`, `HNAU`, or an audit block it can't read). One designer's unauthorized change is never served to every operator, whatever copy the core returns for `GET` + `S`. A record with no column but `auditData` isn't stored either, so an empty answer never hides the real spec until the TTL ends.
 
 ---
 

@@ -322,9 +322,13 @@ async function runSuite() {
     failed: isCacheableReply(reply("", "ERROR")),
     noRecord: isCacheableReply({ ...reply(""), data: undefined }),
     notARecord: isCacheableReply({ ...reply(""), data: { formId: "ACCOUNT" } }),
+    emptyRecord: isCacheableReply({
+      ...reply(""),
+      data: { recordId: "ACCOUNT", record: { auditData: [{ recordStatus: "" }] } },
+    }),
   };
   recordTest(
-    "10. isCacheableReply: a live record (LIVE or no audit) is kept; a pending copy (INAU, IHLD, VERF, HNAU), an audit block that can't be read, a failure, and a done reply without a record never are",
+    "10. isCacheableReply: a live record (LIVE or no audit) is kept; a pending copy (INAU, IHLD, VERF, HNAU), an audit block that can't be read, a failure, and a done reply without a record or with no column but auditData never are",
     {
       recordStatus: [
         "''",
@@ -337,6 +341,7 @@ async function runSuite() {
         "'' + ERROR",
         "no data",
         "flat data",
+        "only auditData",
       ],
     },
     cacheable,
@@ -352,6 +357,7 @@ async function runSuite() {
         failed: false,
         noRecord: false,
         notARecord: false,
+        emptyRecord: false,
       }),
   );
 

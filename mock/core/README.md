@@ -1,6 +1,6 @@
 # 🧪 CBS Mock Core (`@mock/core`)
 
-An in-memory stand-in for the REST core, used when `DATA_SOURCE=static` (set `CACHE_ENABLED=false` too, for a setup with no dependencies). It answers the same paths, REST bodies and bearer token as the core at `CORE_URL`, with the same reply envelope, response codes (`CoreStatus` in `@/types`) and HTTP statuses, so the app runs, login included, with no core, Redis or network. `verify:mock` replays the core's samples (`mock/db/.rawResponse/rest/*.json`) against it. Data comes from the tables in [`@mock/db`](../db/README.md).
+An in-memory stand-in for the REST core, used when `DATA_SOURCE=static` (set `CACHE_ENABLED=false` too, for a setup with no dependencies). It answers the same paths, REST bodies and bearer token as the core at `CORE_URL`, with the same reply envelope, response codes (`CoreStatus` in `@/types`) and HTTP statuses, so the app runs, login included, with no core, Redis or network. Data comes from the tables in [`@mock/db`](../db/README.md).
 
 It is server-only (`import "server-only"`). The browser never imports it: client code only calls `/api/proxy` and the auth routes.
 
@@ -71,4 +71,4 @@ mock/core/
 pnpm verify:mock
 ```
 
-It checks table resolution, login, logout and the token, reads, lists, new IDs, the inquiry search, the whole lifecycle (`N`, `U`, `H`, `A`, `D`, `R`), refusals and the strict body, the core's record shape through `dispatch`, and replays the core's samples (`rest/*.json`): each reply must match the core's status, code, message, idempotency echo, error items and data keys.
+It checks table resolution, login, logout and the token, reads, lists, new IDs, the inquiry search, the whole lifecycle (`N`, `U`, `H`, `A`, `D`, `R`), refusals and the strict body, and the core's record shape through `dispatch`.

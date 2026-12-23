@@ -15,11 +15,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Running the gates
 
 - On Windows the PowerShell tool is 5.1, which has no `&&`: run gate chains (`pnpm lint:fix && pnpm typecheck && pnpm verify:all`) in the Bash tool, or chain with `;` / `if ($?) { … }` in PowerShell.
-- When `verify:all` fails, rerun the named suite with `pnpm verify:<name>` to see its full output. The suites are plain `tsx` scripts with no watch mode and no per-case filter — the whole suite runs, and a single file runs directly with `pnpm exec tsx scripts/verify/<file>.ts`.
+- `verify:all` runs the suites one after another and prints a failing suite's full output, so read that before rerunning anything. While fixing, run only that suite (`pnpm verify:<name>`, or `pnpm exec tsx scripts/verify/<file>.ts`). The suites are plain `tsx` scripts with no watch mode and no per-case filter.
 - A `pnpm lint` failure can be a layer violation, not a style one: `biome.json` mirrors the `LAYERS` ranks as per-directory `noRestrictedImports` overrides (L0 contracts, `core-*`/`infra-*`, `lib/cbs-*`, `store`, `hooks`, `components`). Fix the import direction or notify upward via the adapter bus — never relax `biome.json` or the `verify:layers` table.
 - Biome skips `src/components/ui/`, `src/hooks/use-mobile.ts`, `*.css` and `mock/db/.rawResponse`, so a clean `pnpm lint` says nothing about those. Add primitives with `pnpm ui:add`, never by hand.
 - After deleting or adding exports, run `pnpm knip` (unused files/exports/deps) and `pnpm deprecated` — they back the "no dead code" and "zero legacy" rules that `verify:all` can't see.
-- `.env.local` is gitignored but present in this working copy and already offline-ready (`DATA_SOURCE=static`, `CACHE_ENABLED=false`). Read it before changing env behaviour; don't overwrite it with `.env.example`.
+- **Check `DATA_SOURCE` in `.env.local` before `pnpm dev`.** The file is gitignored and the owner switches it between the mock and a live core; with `rest`, every save, authorize or delete you try is a real write on that core. To work offline, leave the file alone and override it in the shell, which wins over `.env.local`: `DATA_SOURCE=static CACHE_ENABLED=false pnpm dev` (Bash tool). Sign on with a user from `mock/db/SC_USER.ts`.
+- The other env files: `.env` (also gitignored) is what Docker Compose reads. `verify:api` reads `.env.local` itself, so it signs on at whatever `CORE_URL` is there. `cache:clear` and `cache:inspect` read neither file: they use `REDIS_URL` / `REDIS_KEY_PREFIX` from the shell, or `redis://127.0.0.1:6379` and `cbs`.
 
 ### Conventions Claude tends to get wrong here
 

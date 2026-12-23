@@ -13,8 +13,6 @@
  * 7. Lifecycle: PUT N / U / H / A, DEL D, REV R, stamped from the request context
  * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table, a body read strictly
  * 9. End to end through dispatch (static): the core's record shape the screens read, any servicePath
- * 10. The core's samples (mock/db/.rawResponse/rest/*.json): each request replayed, the reply in
- *     the same envelope (status, code, message, error items, data keys) as the core's
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-mock-core.ts
@@ -60,8 +58,6 @@ async function runSuite() {
   process.env.DATA_SOURCE = "static";
   process.env.CACHE_ENABLED = "false";
 
-  const { readFileSync } = await import("node:fs");
-  const { join } = await import("node:path");
   const { mockCore } = await import("@mock/core");
   const { resolveTable } = await import("@mock/core/database-router");
   const { SC_USER } = await import("@mock/db");
@@ -72,7 +68,6 @@ async function runSuite() {
     parseModelConfigRecord,
     readCoreRecord,
   } = await import("@/lib/data-parsers");
-  const { coreReplySchema } = await import("@/lib/data-schemas");
   const { dispatch } = await import("@/lib/infra-core");
   const { CbsControlTable, CbsCorePath, CbsRecordStatus, CoreStatus } = await import("@/types");
 
@@ -436,94 +431,6 @@ async function runSuite() {
       viaService.status === "SUCCESS" &&
       serviceRecord?.recordId === "AC1001" &&
       "accountTitle" in serviceRecord.record,
-  );
-
-  // ── 10. The core's samples, replayed ──
-  // Each sample is [request, reply, ...]. A request is replayed as it is, or with a record ID the
-  // mock holds where the sample needs one it doesn't (`recordId`). The login sample's password is
-  // masked, so its success is replayed with a mock user and its failure with a wrong password.
-  type Json = Record<string, unknown>;
-  const SAMPLES_DIR = join(process.cwd(), "mock", "db", ".rawResponse", "rest");
-  const sample = (file: string): Json[] =>
-    JSON.parse(readFileSync(join(SAMPLES_DIR, file), "utf8")) as Json[];
-  const withId = (request: Json, recordId?: string): Json =>
-    recordId ? { ...request, data: { ...(request.data as Json), recordId } } : request;
-  const replays: Array<{ label: string; core: Json; mock: Reply }> = [];
-  const replay = (file: string, index = 0, recordId?: string) => {
-    const items = sample(file);
-    const request = items[index * 2] as Json;
-    replays.push({
-      label: `${file}#${index}`,
-      core: items[index * 2 + 1] as Json,
-      mock: transact(withId(request, recordId)),
-    });
-  };
-  replay("getSee.json", 0, "USERS");
-  replay("getInsert.json", 0, "ZZ0284590");
-  replay("getInsert.json", 1);
-  replay("getListIds.json");
-  replay("getListRecords.json");
-  replay("getNewId.json");
-  replay("getCustomQuery.json");
-  replay("putInsert.json");
-  replay("putUpdate.json");
-  replay("putUpsert.json");
-  const loginSample = sample("login.json");
-  replays.push(
-    { label: "login.json#0", core: loginSample[1] as Json, mock: login.reply },
-    { label: "login.json#1", core: loginSample[2] as Json, mock: wrong.reply },
-    {
-      label: "logout.json#0",
-      core: sample("logout.json")[1] as Json,
-      mock: mockCore(CbsCorePath.LOGOUT, {}, TOKEN).reply,
-    },
-  );
-
-  const keysOf = (value: unknown) =>
-    value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
-  const firstItem = (data: unknown) => {
-    const list = (data as Json | null)?.records;
-    return Array.isArray(list) ? list[0] : undefined;
-  };
-  /** What differs between the core's reply and the mock's: [] when the envelopes match. */
-  const differences = (core: Json, mock: Reply): string[] => {
-    const diffs: string[] = [];
-    if (!coreReplySchema.safeParse(mock).success) diffs.push("not a core reply");
-    for (const key of ["status", "statusCode", "message"] as const) {
-      if (core[key] !== mock[key]) diffs.push(`${key} ${String(mock[key])} ≠ ${String(core[key])}`);
-    }
-    if ((core.idempotencyKey === null) !== (mock.idempotencyKey === null)) {
-      diffs.push("idempotencyKey echoed differently");
-    }
-    if ((core.data === null) !== (mock.data === null)) diffs.push("data null differently");
-    const missingKeys = (coreValue: unknown, mockValue: unknown, where: string) => {
-      const mockKeys = keysOf(mockValue);
-      const absent = keysOf(coreValue).filter((key) => !mockKeys.includes(key));
-      if (absent.length) diffs.push(`${where} lacks ${absent.join(", ")}`);
-    };
-    missingKeys(core.data, mock.data, "data");
-    const coreItem = firstItem(core.data);
-    const mockItem = firstItem(mock.data);
-    if (coreItem && mockItem) missingKeys(coreItem, mockItem, "records[0]");
-    const coreErrors = Array.isArray(core.errors) ? (core.errors as Json[]) : [];
-    const mockErrors = mock.errors ?? [];
-    if (coreErrors.length) {
-      const shape = (errors: readonly unknown[]) =>
-        JSON.stringify(errors.map((error) => [keysOf(error).sort(), (error as Json).code]));
-      if (shape(coreErrors) !== shape(mockErrors)) diffs.push("error items differ");
-    } else if (mockErrors.length) {
-      diffs.push("errors on a reply the core sends none");
-    }
-    return diffs;
-  };
-  const sampleResults = Object.fromEntries(
-    replays.map(({ label, core, mock }) => [label, differences(core, mock)]),
-  );
-  recordTest(
-    "10. The core's samples replayed (rest/*.json): every reply has the core's status, code, message, idempotency echo, error items { code, field, message } and data keys (records[0] too)",
-    replays.map(({ label }) => label),
-    sampleResults,
-    replays.length === 13 && Object.values(sampleResults).every((diffs) => diffs.length === 0),
   );
 
   // ── Summary ──

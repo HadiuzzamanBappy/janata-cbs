@@ -226,7 +226,7 @@ In the table and in a reply, `auditData` is **a list of one stamp** inside `reco
 | `authorizer` (`0_6`)                                                                                                                                                      | Audit panel                                              |
 | `authDateTime` (`0_7`)                                                                                                                                                    | Audit panel                                              |
 | `branchCode` (`0_13`)                                                                                                                                                     | Audit panel                                              |
-| `inputChannel`, `authChannel`, `verifiers[]` (`verifier`, `verifiedDateTime`, `verificationChannel`), `auditor`, `auditDateTime`, `auditChannel`, `department`, `orgUnit` | Not used (dropped when read)                             |
+| `inputChannel`, `authChannel`, `verifiers[]` (`verifier`, `verifiedDateTime`, `verificationChannel`), `auditor`, `auditDateTime`, `auditChannel`, `department`, `orgUnit` | Audit panel                                              |
 
 Dates are bank time with up to nine fractional digits, with an offset (`2026-12-22T14:38:27.913098882+06:00`) or without one. The frontend reads both, a time with no offset as bank time (`toIsoDateTime`), and converts them only to show them in the audit panel.
 

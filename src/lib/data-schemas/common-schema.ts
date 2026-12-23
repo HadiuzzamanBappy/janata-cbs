@@ -162,11 +162,21 @@ export const coreRecordSchema = z.object({
 });
 export type CoreRecord = z.infer<typeof coreRecordSchema>;
 
+/** Audit text the app only shows: anything but text reads as missing, so it never hides the maker. */
+const shownAuditText = z.string().optional().catch(undefined);
+
+/** One verification step of a record. */
+const auditVerifierSchema = z.object({
+  verifier: shownAuditText,
+  verifiedDateTime: shownAuditText,
+  verificationChannel: shownAuditText,
+});
+export type AuditVerifier = z.infer<typeof auditVerifierSchema>;
+
 /**
- * A record's audit stamp, in the core's names (`AuditDataField`): status, version, maker, checker
- * and branch, the fields the app reads. Each may be missing or `null` (read as missing); the core's
- * other audit fields (channels, verifiers, auditor, department) are dropped. Times are as the core
- * sent them, with or without an offset (`toIsoDateTime` reads both).
+ * A record's audit stamp: every field of the core's `AuditDataField`, in its names. Each may be
+ * missing or `null` (read as missing). Times are as the core sent them, with or without an offset
+ * (`toIsoDateTime` reads both).
  */
 export const auditStampSchema = z.object({
   recordStatus: missingWhenNull(z.enum(CORE_RECORD_STATUSES)),
@@ -176,6 +186,14 @@ export const auditStampSchema = z.object({
   authorizer: missingWhenNull(z.string()),
   authDateTime: missingWhenNull(z.string()),
   branchCode: missingWhenNull(z.string()),
+  inputChannel: shownAuditText,
+  authChannel: shownAuditText,
+  verifiers: z.array(auditVerifierSchema).optional().catch(undefined),
+  auditor: shownAuditText,
+  auditDateTime: shownAuditText,
+  auditChannel: shownAuditText,
+  department: shownAuditText,
+  orgUnit: shownAuditText,
 });
 export type AuditStamp = z.infer<typeof auditStampSchema>;
 

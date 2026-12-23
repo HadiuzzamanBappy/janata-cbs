@@ -12,7 +12,7 @@ FormRenderer                groups sections into blocks; applies TRANSFORM, CASC
  └─ TabGroupContainer       tab sections sharing a groupId as one tab bar
      └─ FieldGrid           1 to 4 column grid; evaluates VISIBLE_WHEN, DISABLED_WHEN, DISABLED and FIXEDVALUE
          └─ UnifiedFieldFactory   scalar → FieldRow + WidgetRenderer; PROP object or repeating set → ObjectField
-AuditContainer              maker-checker trailer: inputter, authorizer, times, revision
+AuditContainer              audit trailer: every field of the core's stamp, verifiers included
 ```
 
 ---

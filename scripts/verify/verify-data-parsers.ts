@@ -146,6 +146,7 @@ async function runSuite() {
     authorizer: null,
     verifiers: [],
     branchCode: "JB9999",
+    department: 12,
   };
   const stamps = {
     core: readAuditStamp([coreStamp]),
@@ -167,7 +168,7 @@ async function runSuite() {
     noRecord: extractRecordInputter(undefined),
   };
   recordTest(
-    "2. Audit Stamp and Maker: the one stamp of the auditData list in the core's names (null fields read as missing, unused fields dropped); none for null, an empty list, a bare object, two stamps, text or an unknown status; the maker is its inputter (trimmed), none when blank, missing, under an old name, beside the record or without a record",
+    "2. Audit Stamp and Maker: the one stamp of the auditData list in the core's names (every core field kept, null fields read as missing, a display field that isn't text too); none for null, an empty list, a bare object, two stamps, text or an unknown status; the maker is its inputter (trimmed), none when blank, missing, under an old name, beside the record or without a record",
     "stamp: core / null / empty / bare object / two / text / status AU · maker: in record / blank / no audit / recInputter / beside / none",
     { stamps, makers },
     same(stamps.core, {
@@ -176,7 +177,10 @@ async function runSuite() {
       inputter: "MA0329900",
       inputDateTime: "2026-12-22T14:38:27.913098882+06:00",
       branchCode: "JB9999",
+      inputChannel: "postman",
+      verifiers: [],
     }) &&
+      stamps.core?.department === undefined &&
       stamps.core?.authorizer === undefined &&
       [
         stamps.none,

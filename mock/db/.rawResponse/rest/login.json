@@ -43,9 +43,9 @@
         "isActive": true
       },
       "authenticated": true,
-      "jwtToken": "eyJhbGciOiJIUzUxMiJ9.eyJqdGkiOiJmMzg0ZjliMC02MDExLTQ1YzgtODFhNy1jYTM5NmZlMDkyMjAiLCJzdWIiOiJLTjAyODExMjAiLCJ1c2VybmFtZSI6IktOMDI4MTEyIiwiaXNzIjoiZmlueGNvcmUiLCJpYXQiOjE3OTc5Mzk5NDcsImV4cCI6MTc5ODAyNjM0N30.SCHUCnbjUx1Em538zpK2C9iPaXNydz80G2ZThvKjBA8_o1Yu0AnibswH2--kUGisPcgiz-aR5nHVAe4lZElEKQ"
+      "jwtToken": "<jwt-token>"
     },
-    "timestamp": "2026-12-22T11:45:47.352047238Z"
+    "timestamp": "2026-12-23T05:35:27.271567648Z"
   },
   {
     "status": "FAILED",

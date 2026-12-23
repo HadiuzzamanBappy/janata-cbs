@@ -1,7 +1,7 @@
 [
   {
     "context": {
-      "controlName": "MODEL.DEFINITION",
+      "controlName": "MODEL.SCHEMA",
       "servicePath": "default",
       "requestType": "GET",
       "recordFunction": "S",
@@ -13,7 +13,7 @@
       "ip": "192.168.169.61"
     },
     "data": {
-      "recordId": "USERS.TEST"
+      "recordId": "USER.ACTIVITY"
     }
   },
   {
@@ -22,542 +22,91 @@
     "idempotencyKey": null,
     "message": "Transaction completed successfully.",
     "data": {
-      "recordId": "USERS.TEST",
+      "recordId": "USER.ACTIVITY",
       "record": {
         "_DEVBY": "MA0329900",
-        "_DEVDATE": "2026-11-26",
-        "DESCRIPTION": "USER TABLE TEST",
+        "_DEVDATE": "2026-12-22",
+        "TABLENAME": "USER_ACTIVITY",
+        "DESCRIPTION": "USER ACTIVITY TABLE",
         "PREFIX": "UM",
-        "TABLENAME": "USERS",
         "USERDEFINEID": true,
         "ACCESS": "G",
-        "READONLY": false,
-        "SEARCHABLE": false,
         "ASSOCIATES": [
           "UNA",
           "HIS",
           "DEL"
         ],
-        "AUTHLEVEL": 1.0,
         "SERVICEPATH": "finxurm",
+        "READONLY": false,
+        "SEARCHABLE": false,
+        "AUTHLEVEL": 1,
         "IDDEF": {
           "IDPREFIX": "",
-          "SEQUENCELENGTH": 0.0,
+          "SEQUENCELENGTH": "0",
+          "SEQRESETPERIOD": "",
           "SEQUENCERESET": false,
-          "IDPATTERN": "",
-          "SEQRESETPERIOD": ""
+          "IDPATTERN": ""
         },
         "PROPERTIES": [
           {
-            "SN": "1",
-            "NAME": "userName",
+            "NAME": "activityName",
             "TYPE": "String",
+            "LENGTH": 40,
             "STRUCTURE": "S",
-            "LENGTH": 65.0,
             "REQUIRED": false,
             "MODELNAME": "",
-            "PROP": []
+            "PROP": [],
+            "SN": "1"
           },
           {
-            "SN": "2",
-            "NAME": "signOnName",
+            "NAME": "activityCategory",
             "TYPE": "String",
+            "LENGTH": 20,
             "STRUCTURE": "S",
-            "LENGTH": 16.0,
             "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
+            "MODELNAME": "LOOKUP",
+            "PROP": [],
+            "SN": "2"
           },
           {
-            "SN": "3",
-            "NAME": "classification",
+            "NAME": "unitType",
             "TYPE": "String",
+            "LENGTH": 20,
             "STRUCTURE": "S",
-            "LENGTH": 8.0,
             "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
+            "MODELNAME": "LOOKUP",
+            "PROP": [],
+            "SN": "3"
           },
           {
-            "SN": "4",
-            "NAME": "branchCode",
+            "NAME": "activityDescription",
             "TYPE": "String",
+            "LENGTH": 65,
             "STRUCTURE": "S",
-            "LENGTH": 9.0,
             "REQUIRED": false,
-            "MODELNAME": "BRANCH",
-            "PROP": []
+            "MODELNAME": "",
+            "PROP": [],
+            "SN": "4"
           },
           {
-            "SN": "5",
-            "NAME": "departmentCode",
-            "TYPE": "Number",
+            "NAME": "isPostingAllowed",
+            "TYPE": "Boolean",
+            "LENGTH": 1,
             "STRUCTURE": "S",
-            "LENGTH": 4.0,
             "REQUIRED": false,
             "MODELNAME": "",
-            "PROP": []
+            "PROP": [],
+            "SN": "5"
           },
           {
-            "SN": "6",
-            "NAME": "startDateProfile",
-            "TYPE": "Date",
+            "NAME": "isActive",
+            "TYPE": "Boolean",
+            "LENGTH": 1,
             "STRUCTURE": "S",
-            "LENGTH": 10.0,
             "REQUIRED": false,
             "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "7",
-            "NAME": "endDateProfile",
-            "TYPE": "Date",
-            "STRUCTURE": "S",
-            "LENGTH": 10.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "8",
-            "NAME": "startTime",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 5.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "9",
-            "NAME": "endTime",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 5.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "10",
-            "NAME": "timeOutMinutes",
-            "TYPE": "Number",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "11",
-            "NAME": "maxAttempts",
-            "TYPE": "Number",
-            "STRUCTURE": "S",
-            "LENGTH": 1.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "12",
-            "NAME": "roleId",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 20.0,
-            "REQUIRED": false,
-            "MODELNAME": "USER.ROLE",
-            "PROP": []
-          },
-          {
-            "SN": "13",
-            "NAME": "orgUnitId",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 20.0,
-            "REQUIRED": false,
-            "MODELNAME": "ORG.UNIT",
-            "PROP": []
-          },
-          {
-            "SN": "14",
-            "NAME": "userPermission",
-            "TYPE": "Array",
-            "STRUCTURE": "M",
-            "LENGTH": 0.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": [
-              {
-                "SN": "14_1",
-                "NAME": "permissionType",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 10.0,
-                "REQUIRED": false,
-                "MODELNAME": "LOOKUP",
-                "PROP": []
-              },
-              {
-                "SN": "14_2",
-                "NAME": "companyRestr",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 10.0,
-                "REQUIRED": false,
-                "MODELNAME": "BRANCH",
-                "PROP": []
-              },
-              {
-                "SN": "14_3",
-                "NAME": "application",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 40.0,
-                "REQUIRED": false,
-                "MODELNAME": "MODEL.CONFIGURE",
-                "PROP": []
-              },
-              {
-                "SN": "14_4",
-                "NAME": "version",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 50.0,
-                "REQUIRED": false,
-                "MODELNAME": "",
-                "PROP": []
-              },
-              {
-                "SN": "14_5",
-                "NAME": "function",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 31.0,
-                "REQUIRED": false,
-                "MODELNAME": "",
-                "PROP": []
-              },
-              {
-                "SN": "14_6",
-                "NAME": "fieldNo",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 55.0,
-                "REQUIRED": false,
-                "MODELNAME": "",
-                "PROP": []
-              },
-              {
-                "SN": "14_7",
-                "NAME": "dataComparison",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 7.0,
-                "REQUIRED": false,
-                "MODELNAME": "",
-                "PROP": []
-              },
-              {
-                "SN": "14_8",
-                "NAME": "dataFrom",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 55.0,
-                "REQUIRED": false,
-                "MODELNAME": "",
-                "PROP": []
-              },
-              {
-                "SN": "14_9",
-                "NAME": "dataTo",
-                "TYPE": "String",
-                "STRUCTURE": "S",
-                "LENGTH": 55.0,
-                "REQUIRED": false,
-                "MODELNAME": "",
-                "PROP": []
-              }
-            ]
-          },
-          {
-            "SN": "15",
-            "NAME": "signOnOffLog",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "16",
-            "NAME": "securityMgmtL",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "17",
-            "NAME": "applicationLog",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "18",
-            "NAME": "functionIdLog",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "19",
-            "NAME": "inputDayMonth",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 4.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "20",
-            "NAME": "deactivationDate",
-            "TYPE": "Date",
-            "STRUCTURE": "S",
-            "LENGTH": 10.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "21",
-            "NAME": "reactivationDate",
-            "TYPE": "Date",
-            "STRUCTURE": "S",
-            "LENGTH": 10.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "22",
-            "NAME": "clearScreen",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "23",
-            "NAME": "dealerDesk",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "DEALER.DESK",
-            "PROP": []
-          },
-          {
-            "SN": "24",
-            "NAME": "maxSessions",
-            "TYPE": "Number",
-            "STRUCTURE": "S",
-            "LENGTH": 2.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "25",
-            "NAME": "featureAccess",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 20.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "26",
-            "NAME": "dispoOfficer",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 4.0,
-            "REQUIRED": false,
-            "MODELNAME": "DISPO.OFFICER",
-            "PROP": []
-          },
-          {
-            "SN": "27",
-            "NAME": "dispoRights",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 4.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "28",
-            "NAME": "signOnItem",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "29",
-            "NAME": "signOffItem",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "30",
-            "NAME": "processDept",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 3.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "31",
-            "NAME": "othBookAccess",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "32",
-            "NAME": "othBookBlock",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "33",
-            "NAME": "allowedDays",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 1.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "34",
-            "NAME": "dayStTime",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 5.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "35",
-            "NAME": "dayEndTime",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 5.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "36",
-            "NAME": "dateFormat",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 1.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "37",
-            "NAME": "offlineSmsProfile",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "38",
-            "NAME": "signOnRtn",
-            "TYPE": "String",
-            "STRUCTURE": "M",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "39",
-            "NAME": "empBankId",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 6.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "40",
-            "NAME": "mobileNumber",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 11.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "41",
-            "NAME": "email",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "",
-            "PROP": []
-          },
-          {
-            "SN": "42",
-            "NAME": "userMgt",
-            "TYPE": "String",
-            "STRUCTURE": "S",
-            "LENGTH": 35.0,
-            "REQUIRED": false,
-            "MODELNAME": "USER.MGT",
-            "PROP": []
+            "PROP": [],
+            "SN": "6"
           },
           {
             "SN": "0",
@@ -751,9 +300,23 @@
               }
             ]
           }
+        ],
+        "auditData": [
+          {
+            "recordStatus": "",
+            "currNumber": 2,
+            "inputter": "MA0329900",
+            "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
+            "inputChannel": "postman",
+            "authorizer": "MA0329900",
+            "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
+            "authChannel": "postman",
+            "verifiers": [],
+            "branchCode": "JB9999"
+          }
         ]
       }
     },
-    "timestamp": "2026-12-22T11:51:06.267702327Z"
+    "timestamp": "2026-12-23T06:12:36.367738936Z"
   }
 ]

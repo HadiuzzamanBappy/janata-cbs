@@ -1,110 +1,7 @@
 [
     {
         "context": {
-            "controlName": "USERS",
-            "servicePath": "default",
-            "requestType": "GET",
-            "recordFunction": "I",
-            "userId": "MA0329900",
-            "branchCode": "JB9999",
-            "authLevel": 1,
-            "channel": "web-client",
-            "dateTime": "2026-12-10T06:52:40.053082181Z",
-            "ip": "192.168.169.61"
-        },
-        "data": {
-            "recordId": "MA0329900"
-        }
-    },
-    {
-        "status": "SUCCESS",
-        "statusCode": 200,
-        "idempotencyKey": null,
-        "message": "Transaction completed successfully.",
-        "data": {
-            "recordId": "MA0329900",
-            "record": {
-                "userName": "MD. MARUF HOSSAIN",
-                "signOnName": "MA032990",
-                "classification": "",
-                "branchCode": "JB9999",
-                "departmentCode": 1.0,
-                "startDateProfile": "2026-01-07",
-                "endDateProfile": "2028-11-14",
-                "startTime": "00:00",
-                "endTime": "23:59",
-                "timeOutMinutes": 10.0,
-                "maxAttempts": 5.0,
-                "roleId": "DEVELOPER",
-                "orgUnitId": "",
-                "userPermission": [
-                    {
-                        "permissionType": "",
-                        "companyRestr": "",
-                        "application": "",
-                        "version": "",
-                        "function": "",
-                        "fieldNo": "",
-                        "dataComparison": "",
-                        "dataFrom": "",
-                        "dataTo": ""
-                    }
-                ],
-                "signOnOffLog": "",
-                "securityMgmtL": "",
-                "applicationLog": "",
-                "functionIdLog": "",
-                "inputDayMonth": "",
-                "deactivationDate": "",
-                "reactivationDate": "",
-                "clearScreen": "",
-                "dealerDesk": "",
-                "maxSessions": "",
-                "featureAccess": [
-                    null
-                ],
-                "dispoOfficer": "",
-                "dispoRights": [
-                    null
-                ],
-                "signOnItem": [
-                    null
-                ],
-                "signOffItem": "",
-                "processDept": [
-                    null
-                ],
-                "othBookAccess": [
-                    null
-                ],
-                "othBookBlock": [
-                    null
-                ],
-                "allowedDays": [
-                    null
-                ],
-                "dayStTime": [
-                    null
-                ],
-                "dayEndTime": [
-                    null
-                ],
-                "dateFormat": "",
-                "offlineSmsProfile": "",
-                "signOnRtn": [
-                    null
-                ],
-                "empBankId": "032990",
-                "mobileNumber": "",
-                "email": "",
-                "userMgt": "UM2628500071"
-            }
-        },
-        "timestamp": "2026-12-10T06:58:34.267463300Z"
-    },
-    {
-        "context": {
-            "controlName": "MODEL.DEFINITION",
+            "controlName": "MODEL.SCHEMA",
             "servicePath": "default",
             "requestType": "GET",
             "recordFunction": "I",
@@ -116,22 +13,310 @@
             "ip": "192.168.169.61"
         },
         "data": {
-            "recordId": "MODEL.TEST"
+            "recordId": "USER.ACTIVITY"
         }
     },
     {
-        "status": "FAILED",
-        "statusCode": 207,
+        "status": "SUCCESS",
+        "statusCode": 200,
         "idempotencyKey": null,
-        "message": "New ID Provided MODEL.TEST",
-        "data": null,
-        "errors": [
-            {
-                "code": "TWOZ7",
-                "field": null,
-                "message": "com.jb.finx.exception.TransactionServiceException: Transaction service execution failed for TransactionOperation[requestType=GET, recordFunction=INSERT]\n\tat com.jb.finx.engine.ServiceDelegator.execute(ServiceDelegator.java:105)\n\tat com.jb.finx.engine.ServiceDelegator$Proxy$_$$_WeldClientProxy.execute(Unknown Source)\n\tat com.jb.finx.servlet.TransactionServlet.doPost(TransactionServlet.java:91)\n\tat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:653)\n\tat jakarta.servlet.http.HttpServlet.service(HttpServlet.java:723)\n\tat org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:130)\n\tat com.jb.finx.security.FinXAuthenticationFilter.doFilter(FinXAuthenticationFilter.java:286)\n\tat com.jb.finx.security.FinXAuthenticationFilter$Proxy$_$$_WeldClientProxy.doFilter(Unknown Source)\n\tat org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:109)\n\tat org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:167)\n\tat org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:79)\n\tat org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:483)\n\tat org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:116)\n\tat org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:93)\n\tat org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:74)\n\tat org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:343)\n\tat org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:396)\n\tat org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:63)\n\tat org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:903)\n\tat org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:1780)\n\tat org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:52)\n\tat org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:948)\n\tat org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:482)\n\tat org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:57)\n\tat java.base/java.lang.Thread.run(Thread.java:1583)\nCaused by: com.jb.finx.exception.RecordNotFoundException: New ID Provided MODEL.TEST\n\tat com.jb.finx.handler.GetTransactionHandler.executeGetInsert(GetTransactionHandler.java:413)\n\tat com.jb.finx.handler.GetTransactionHandler.execute(GetTransactionHandler.java:186)\n\tat com.jb.finx.handler.GetTransactionHandler$Proxy$_$$_WeldClientProxy.execute(Unknown Source)\n\tat com.jb.finx.engine.ServiceDelegator.execute(ServiceDelegator.java:97)\n\t... 24 more\n"
+        "message": "Transaction completed successfully.",
+        "data": {
+            "recordId": "USER.ACTIVITY",
+            "record": {
+                "_DEVBY": "MA0329900",
+                "_DEVDATE": "2026-12-22",
+                "TABLENAME": "USER_ACTIVITY",
+                "DESCRIPTION": "USER ACTIVITY TABLE",
+                "PREFIX": "UM",
+                "USERDEFINEID": true,
+                "ACCESS": "G",
+                "ASSOCIATES": [
+                    "UNA",
+                    "HIS",
+                    "DEL"
+                ],
+                "SERVICEPATH": "finxurm",
+                "READONLY": false,
+                "SEARCHABLE": false,
+                "AUTHLEVEL": 1,
+                "IDDEF": {
+                    "IDPREFIX": "",
+                    "SEQUENCELENGTH": "0",
+                    "SEQRESETPERIOD": "",
+                    "SEQUENCERESET": false,
+                    "IDPATTERN": ""
+                },
+                "PROPERTIES": [
+                    {
+                        "NAME": "activityName",
+                        "TYPE": "String",
+                        "LENGTH": 40,
+                        "STRUCTURE": "S",
+                        "REQUIRED": false,
+                        "MODELNAME": "",
+                        "PROP": [],
+                        "SN": "1"
+                    },
+                    {
+                        "NAME": "activityCategory",
+                        "TYPE": "String",
+                        "LENGTH": 20,
+                        "STRUCTURE": "S",
+                        "REQUIRED": false,
+                        "MODELNAME": "LOOKUP",
+                        "PROP": [],
+                        "SN": "2"
+                    },
+                    {
+                        "NAME": "unitType",
+                        "TYPE": "String",
+                        "LENGTH": 20,
+                        "STRUCTURE": "S",
+                        "REQUIRED": false,
+                        "MODELNAME": "LOOKUP",
+                        "PROP": [],
+                        "SN": "3"
+                    },
+                    {
+                        "NAME": "activityDescription",
+                        "TYPE": "String",
+                        "LENGTH": 65,
+                        "STRUCTURE": "S",
+                        "REQUIRED": false,
+                        "MODELNAME": "",
+                        "PROP": [],
+                        "SN": "4"
+                    },
+                    {
+                        "NAME": "isPostingAllowed",
+                        "TYPE": "Boolean",
+                        "LENGTH": 5,
+                        "STRUCTURE": "S",
+                        "REQUIRED": false,
+                        "MODELNAME": "",
+                        "PROP": [],
+                        "SN": "5"
+                    },
+                    {
+                        "NAME": "isActive",
+                        "TYPE": "Boolean",
+                        "LENGTH": 5,
+                        "STRUCTURE": "S",
+                        "REQUIRED": false,
+                        "MODELNAME": "",
+                        "PROP": [],
+                        "SN": "6"
+                    },
+                    {
+                        "SN": "0",
+                        "NAME": "auditData",
+                        "TYPE": "Array",
+                        "STRUCTURE": "S",
+                        "LENGTH": 0,
+                        "REQUIRED": false,
+                        "MODELNAME": "",
+                        "PROP": [
+                            {
+                                "SN": "0_1",
+                                "NAME": "recordStatus",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 4,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_2",
+                                "NAME": "currNumber",
+                                "TYPE": "Number",
+                                "STRUCTURE": "S",
+                                "LENGTH": 8,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_3",
+                                "NAME": "inputter",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 65,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_4",
+                                "NAME": "inputDateTime",
+                                "TYPE": "DateTime",
+                                "STRUCTURE": "S",
+                                "LENGTH": 20,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_5",
+                                "NAME": "inputChannel",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 65,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_6",
+                                "NAME": "authorizer",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 65,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_7",
+                                "NAME": "authDateTime",
+                                "TYPE": "DateTime",
+                                "STRUCTURE": "S",
+                                "LENGTH": 20,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_8",
+                                "NAME": "authChannel",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 65,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_9",
+                                "NAME": "verifiers",
+                                "TYPE": "Array",
+                                "STRUCTURE": "S",
+                                "LENGTH": 0,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": [
+                                    {
+                                        "SN": "0_9_1",
+                                        "NAME": "verifier",
+                                        "TYPE": "String",
+                                        "STRUCTURE": "S",
+                                        "LENGTH": 20,
+                                        "REQUIRED": false,
+                                        "MODELNAME": "",
+                                        "PROP": []
+                                    },
+                                    {
+                                        "SN": "0_9_2",
+                                        "NAME": "verifiedDateTime",
+                                        "TYPE": "DateTime",
+                                        "STRUCTURE": "S",
+                                        "LENGTH": 20,
+                                        "REQUIRED": false,
+                                        "MODELNAME": "",
+                                        "PROP": []
+                                    },
+                                    {
+                                        "SN": "0_9_3",
+                                        "NAME": "verificationChannel",
+                                        "TYPE": "String",
+                                        "STRUCTURE": "S",
+                                        "LENGTH": 65,
+                                        "REQUIRED": false,
+                                        "MODELNAME": "",
+                                        "PROP": []
+                                    }
+                                ]
+                            },
+                            {
+                                "SN": "0_10",
+                                "NAME": "auditor",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 20,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_11",
+                                "NAME": "auditDateTime",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 65,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_12",
+                                "NAME": "auditChannel",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 65,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_13",
+                                "NAME": "branchCode",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 9,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_14",
+                                "NAME": "department",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 9,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            },
+                            {
+                                "SN": "0_15",
+                                "NAME": "orgUnit",
+                                "TYPE": "String",
+                                "STRUCTURE": "S",
+                                "LENGTH": 9,
+                                "REQUIRED": false,
+                                "MODELNAME": "",
+                                "PROP": []
+                            }
+                        ]
+                    }
+                ],
+                "auditData": [
+                    {
+                        "recordStatus": "",
+                        "currNumber": 2,
+                        "inputter": "MA0329900",
+                        "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
+                        "inputChannel": "postman",
+                        "authorizer": "MA0329900",
+                        "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
+                        "authChannel": "postman",
+                        "verifiers": [],
+                        "branchCode": "JB9999"
+                    }
+                ]
             }
-        ],
-        "timestamp": "2026-12-22T11:49:42.235695916Z"
+        },
+        "timestamp": "2026-12-23T06:12:54.126932318Z"
     }
 ]

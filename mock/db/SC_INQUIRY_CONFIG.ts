@@ -1,21 +1,26 @@
 import type { InquiryConfigRecord } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredConfig } from "./types";
 
 /**
  * SC_INQUIRY_CONFIG Table Master (PREFIX: SC, TABLE: INQUIRY_CONFIG)
  * Normalized inquiry configurations aligned 1:1 with the Canonical CBS INQUIRY wire schema.
  */
-export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
+export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>> = {
   "GET.BRANCH": {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-18T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-18T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-18T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-18T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Branch directory and routing information",
       pageOrientation: "Portrait",
@@ -125,12 +130,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "GET.EMP.INFO": {
-    auditData: {
-      currNumber: 18,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-01T05:07:05+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 18,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-01T05:07:05+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Get User Request List",
       pageOrientation: "Portrait",
@@ -240,12 +250,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "USER.MGT.NAU.LIST": {
-    auditData: {
-      currNumber: 5,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-07T06:24:49+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 5,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-07T06:24:49+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "User Request Unauth List",
       pageOrientation: "Portrait",
@@ -349,12 +364,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "GET.USER.MGT.AUTH": {
-    auditData: {
-      currNumber: 11,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-08T07:27:44+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 11,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-08T07:27:44+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Get Authorize User Request List",
       pageOrientation: "Portrait",
@@ -464,12 +484,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "GET.USER.UNAU.LIST": {
-    auditData: {
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-15T05:07:48+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-15T05:07:48+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Authorise/Delete User List",
       pageOrientation: "Portrait",
@@ -565,12 +590,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "GET.USR.PASS.RST.UN.LIST": {
-    auditData: {
-      currNumber: 2,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-03T10:20:14+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-03T10:20:14+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Authorise/Delete User Password Reset List",
       pageOrientation: "Portrait",
@@ -620,12 +650,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "INQ.USER.MGT.AUTH.LIST": {
-    auditData: {
-      currNumber: 2,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-05T11:36:51+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-05T11:36:51+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Get Authorized User Mgt List",
       pageOrientation: "Portrait",
@@ -743,12 +778,17 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
   },
 
   "GET.USER.LIST": {
-    auditData: {
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-15T05:10:46+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-15T05:10:46+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Operator list by sign-on name, employee ID, name and classification",
       pageOrientation: "Portrait",
@@ -897,15 +937,20 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
     ],
   },
   "GET.CUSTOMER": {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-18T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-18T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-18T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-18T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Customer search by CIF, name, NID, mobile, branch and KYC status",
       pageOrientation: "Landscape",
@@ -1090,15 +1135,20 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
     ],
   },
   "GET.ACCOUNT": {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-18T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-18T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-18T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-18T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Account search by number, customer, type, currency, branch and status",
       pageOrientation: "Landscape",
@@ -1283,15 +1333,20 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
     ],
   },
   "GET.TODAY.ENTRY": {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-18T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-18T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-18T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-18T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description:
         "Funds transfer journal for one business date, by account, channel, branch and status",
@@ -1495,15 +1550,20 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
     ],
   },
   "GET.TO.TXN": {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     INQInfo: {
       description: "Today's transaction report: authorized funds transfers of one business date",
       pageOrientation: "Landscape",
@@ -1689,11 +1749,11 @@ export const SC_INQUIRY_CONFIG: Record<string, InquiryConfigRecord> = {
 /* Versioned CBS Table Associates (INAU, HIS, DEL)                            */
 /* -------------------------------------------------------------------------- */
 
-export const SC_INQUIRY_CONFIG_INAU: Record<string, InquiryConfigRecord> = {};
-export const SC_INQUIRY_CONFIG_HIS: Record<string, InquiryConfigRecord[]> = {};
-export const SC_INQUIRY_CONFIG_DEL: Record<string, InquiryConfigRecord> = {};
+export const SC_INQUIRY_CONFIG_INAU: Record<string, StoredConfig<InquiryConfigRecord>> = {};
+export const SC_INQUIRY_CONFIG_HIS: Record<string, StoredConfig<InquiryConfigRecord>[]> = {};
+export const SC_INQUIRY_CONFIG_DEL: Record<string, StoredConfig<InquiryConfigRecord>> = {};
 
-export const SC_INQUIRY_CONFIG_TABLE: CbsVersionedTable<InquiryConfigRecord> = {
+export const SC_INQUIRY_CONFIG_TABLE: CbsVersionedTable<StoredConfig<InquiryConfigRecord>> = {
   LIVE: SC_INQUIRY_CONFIG,
   INAU: SC_INQUIRY_CONFIG_INAU,
   HIS: SC_INQUIRY_CONFIG_HIS,

@@ -1,5 +1,4 @@
-import type { AuditStamp } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredAuditData } from "./types";
 
 /**
  * UmUserMgtRecord: The canonical database table schema for UM_USER_MGT (matching SC_MODEL_CONFIG USER.MGT).
@@ -36,7 +35,7 @@ export interface UmUserMgtRecord {
   closeApplyDate?: string;
   transferredBranch?: string;
   clearing?: string;
-  auditData?: AuditStamp;
+  auditData?: StoredAuditData;
 }
 
 /**
@@ -72,15 +71,20 @@ export const UM_USER_MGT: Record<string, UmUserMgtRecord> = {
     requestCoCode: "JB0001",
     transferredBranch: "JB0001",
     clearing: "Y",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "ADMIN02",
-      inputDateTime: "2026-08-02T09:30:06+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-08-02T09:35:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "ADMIN02",
+        inputDateTime: "2026-08-02T09:30:06+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-08-02T09:35:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   UM00002: {
     employeeName: "NUSRAT JAHAN",
@@ -110,15 +114,20 @@ export const UM_USER_MGT: Record<string, UmUserMgtRecord> = {
     requestCoCode: "JB1001",
     transferredBranch: "JB1001",
     clearing: "N",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "ADMIN02",
-      inputDateTime: "2026-09-15T11:20:00+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-09-15T11:25:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "ADMIN02",
+        inputDateTime: "2026-09-15T11:20:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-09-15T11:25:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 
@@ -154,13 +163,17 @@ export const UM_USER_MGT_INAU: Record<string, UmUserMgtRecord> = {
     requestCoCode: "JB0002",
     transferredBranch: "JB0002",
     clearing: "Y",
-    auditData: {
-      recordStatus: "INAU",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-07T06:24:49+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "INAU",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-07T06:24:49+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   UM00004: {
     employeeName: "SHAHIN ALAM",
@@ -189,13 +202,17 @@ export const UM_USER_MGT_INAU: Record<string, UmUserMgtRecord> = {
     requestCoCode: "JB0015",
     transferredBranch: "JB0015",
     clearing: "N",
-    auditData: {
-      recordStatus: "INAU",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-08T09:15:30+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "INAU",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-08T09:15:30+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 

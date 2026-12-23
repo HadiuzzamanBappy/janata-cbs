@@ -10,6 +10,7 @@ export interface MockContext {
   readonly userId: string;
   readonly branchCode: string;
   readonly authLevel: number;
+  readonly channel?: string;
   readonly idempotencyKey?: string;
 }
 
@@ -56,6 +57,7 @@ export function readTransaction(body: unknown): ReadTransaction {
     };
   }
   const key = text(context.idempotencyKey);
+  const channel = text(context.channel);
   return {
     ok: true,
     request: {
@@ -66,6 +68,7 @@ export function readTransaction(body: unknown): ReadTransaction {
         userId: text(context.userId),
         branchCode: text(context.branchCode),
         authLevel: context.authLevel as number,
+        ...(channel ? { channel } : {}),
         ...(key ? { idempotencyKey: key } : {}),
       },
       data,

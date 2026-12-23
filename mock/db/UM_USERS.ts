@@ -1,5 +1,4 @@
-import type { AuditStamp } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredAuditData } from "./types";
 
 /**
  * UmUsersRecord: Canonical database table schema for UM_USERS (matching SC_MODEL_CONFIG USERS).
@@ -41,7 +40,7 @@ export interface UmUsersRecord {
   empBankId?: string;
   mobileNumber?: string;
   email?: string;
-  auditData?: AuditStamp;
+  auditData?: StoredAuditData;
 }
 
 /**
@@ -65,15 +64,20 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     empBankId: "028459",
     mobileNumber: "01711000000",
     email: "bappy@janatabank.gov.bd",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-01-19T10:00:00+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-01-19T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-01-19T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-01-19T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   AD0284590: {
     userName: "SYSTEM ADMINISTRATOR",
@@ -91,15 +95,20 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     empBankId: "000001",
     mobileNumber: "01819000000",
     email: "sysadmin@janatabank.gov.bd",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   AH0028140: {
     userName: "MOHAMMAD ANIS",
@@ -115,15 +124,20 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     attempts: 3,
     empBankId: "002814",
     mobileNumber: "01313037872",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSUSER",
-      inputDateTime: "2026-10-15T06:27:34+06:00",
-      authorizer: "SYSUSER",
-      authDateTime: "2026-10-15T06:27:55+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSUSER",
+        inputDateTime: "2026-10-15T06:27:34+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSUSER",
+        authDateTime: "2026-10-15T06:27:55+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   AH0035920: {
     userName: "SHARMIN AKTER",
@@ -146,15 +160,20 @@ export const UM_USERS: Record<string, UmUsersRecord> = {
     empBankId: "003592",
     mobileNumber: "01712349876",
     email: "sharmin.akter@janatabank.gov.bd",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSUSER",
-      inputDateTime: "2026-10-16T08:30:10+06:00",
-      authorizer: "SYSUSER",
-      authDateTime: "2026-10-16T08:35:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSUSER",
+        inputDateTime: "2026-10-16T08:30:10+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSUSER",
+        authDateTime: "2026-10-16T08:35:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 
@@ -180,13 +199,17 @@ export const UM_USERS_INAU: Record<string, UmUsersRecord> = {
     empBankId: "005521",
     mobileNumber: "01911998877",
     email: "kamal.hossain@janatabank.gov.bd",
-    auditData: {
-      recordStatus: "INAU",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-20T11:15:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "INAU",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-20T11:15:00+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 

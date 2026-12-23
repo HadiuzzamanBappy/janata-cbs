@@ -554,30 +554,30 @@ async function verifyServerFourEyes() {
   const DENIED = CoreStatus.FOURZ22.name;
   /** A stored record as the core sends it: its columns, the audit block among them, in `record`. */
   const asStored = (record: Record<string, unknown>) => ({ recordId: "AC1004", record });
-  const madeByTeller = stored(asStored({ auditData: { inputter: " teller01 " } }));
+  const madeByTeller = stored(asStored({ auditData: [{ inputter: " teller01 " }] }));
 
   const results = {
     maker: (await verifyFourEyes(authorize("TELLER01"), madeByTeller))?.status.name ?? "allowed",
     checker: (await verifyFourEyes(authorize("TELLER02"), madeByTeller))?.status.name ?? "allowed",
     noMaker: (await verifyFourEyes(authorize("TELLER02"), stored(asStored({ id: "AC1004" }))))
       ?.status.name,
-    // An audit block beside the record, or one that isn't the core's object, names no maker
+    // An audit block beside the record, or one that isn't the core's list of one stamp, names no maker
     besideRecord: (
       await verifyFourEyes(
         authorize("TELLER01"),
-        stored({ ...asStored({}), auditData: { inputter: "teller01" } }),
+        stored({ ...asStored({}), auditData: [{ inputter: "teller01" }] }),
       )
     )?.status.name,
-    listAudit: (
+    bareObject: (
       await verifyFourEyes(
         authorize("TELLER01"),
-        stored(asStored({ auditData: [{ inputter: "teller01" }] })),
+        stored(asStored({ auditData: { inputter: "teller01" } })),
       )
     )?.status.name,
     oldNames: (
       await verifyFourEyes(
         authorize("TELLER01"),
-        stored(asStored({ auditData: { recInputter: "teller01" } })),
+        stored(asStored({ auditData: [{ recInputter: "teller01" }] })),
       )
     )?.status.name,
     // A done read whose data isn't a record is a failure (FIVEZ0), never a done code passed on
@@ -604,21 +604,21 @@ async function verifyServerFourEyes() {
           (
             await verifyFourEyes(
               authorize("TELLER02"),
-              stored(asStored({ auditData: { inputter: "teller01", recordStatus } })),
+              stored(asStored({ auditData: [{ inputter: "teller01", recordStatus }] })),
             )
           )?.status.name ?? "allowed",
       ),
     ),
   };
   recordTest(
-    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (INAU, IHLD, LIVE); the maker is the inputter of the record's audit object (record.auditData.inputter); a record that names no maker (an audit block beside the record, a list instead of the object, or the old rec* names) is FOURZ22, one that is missing FOURZ13, a done read that isn't a record FIVEZ0, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table, sending only the record's ID and no idempotency key",
+    "12.2 The maker's own authorize (PUT A, on a record or a model) gets FOURZ22 (HTTP 403); another user passes whatever the status (INAU, IHLD, LIVE); the maker is the inputter of the one stamp in the record's auditData list; a record that names no maker (an audit block beside the record, a bare object instead of the list, or the old rec* names) is FOURZ22, one that is missing FOURZ13, a done read that isn't a record FIVEZ0, a read refused for its token keeps FOURZ4; a save isn't checked; each check is one GET + A read of the same table, sending only the record's ID and no idempotency key",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...results, reads, readBodies: [...new Set(readBodies)] },
     results.maker === DENIED &&
       results.checker === "allowed" &&
       results.noMaker === DENIED &&
       results.besideRecord === DENIED &&
-      results.listAudit === DENIED &&
+      results.bareObject === DENIED &&
       results.oldNames === DENIED &&
       results.notARecord === CoreStatus.FIVEZ0.name &&
       results.notFound === NOT_FOUND.name &&

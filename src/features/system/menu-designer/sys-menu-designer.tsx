@@ -5,6 +5,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenTab, CbsScreenProps as ScreenProps } from "@/lib/cbs-screen";
+import { readAuditStamp } from "@/lib/data-parsers";
 import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { MdCanvasTab } from "./components/md-canvas-tab";
 import { MdGeneralTab } from "./components/md-general-tab";
@@ -113,7 +114,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       recordOrigin={recordOrigin}
       openFunction={openFunction}
       isDirty={isDirty}
-      auditContext={formData.auditData}
+      auditContext={readAuditStamp(formData.auditData)}
       onRecordIdChange={(id) => setRecordId(id.toUpperCase())}
       onOpen={fetchTreeRecord}
       onCreateNew={(id) => handleCreateNew(id?.toUpperCase())}

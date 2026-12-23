@@ -39,7 +39,7 @@ Like the core, it reads every request strictly and refuses with a code:
 A table holds a record's live copy (`LIVE`) and at most one unauthorized copy (`INAU`), held or pending, as the plan's "Waiting on the core" assumes.
 
 > [!IMPORTANT]
-> Like the core, the mock writes a record's `auditData` object itself: `inputter`, `authorizer` and `branchCode` come from the request `context` (the session user and branch), never from the request data, and any stamp sent is dropped. The mock itself doesn't check Four-Eyes: `/api/proxy` does, before the request reaches it, so offline a maker's own authorize is refused (`FOURZ22`, HTTP 403) as it is against the core.
+> Like the core, the mock writes a record's `auditData` itself, a list of one stamp: `inputter`, `authorizer`, their channels and `branchCode` come from the request `context` (the session user, channel and branch), never from the request data, and any stamp sent is dropped. The mock itself doesn't check Four-Eyes: `/api/proxy` does, before the request reaches it, so offline a maker's own authorize is refused (`FOURZ22`, HTTP 403) as it is against the core.
 
 ---
 

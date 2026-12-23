@@ -11,6 +11,7 @@
 import { logger } from "@/lib/core-logger";
 import { formatNameToLabel } from "@/lib/core-utils";
 import {
+  AUDIT_COLUMN,
   CBS_PROPERTY_TYPE,
   type FormConfigRecord,
   type FormElement,
@@ -30,14 +31,15 @@ import { deriveSemanticWidth, modelPropToFormElement, resolveWidgetType } from "
 
 /**
  * Builds the single-column fallback card section from a physical ModelConfigRecord.
- * Preserves definition order and compiles nested properties into inline sub-groups.
+ * Preserves definition order and compiles nested properties into inline sub-groups. The core's
+ * `auditData` column is left out: the audit section shows it, and no form edits it.
  *
  * @param model Physical model configuration from backend core.
  * @returns Standard single-section card layout containing all model fields.
  * @internal Exported only for scripts/verify.
  */
 export function buildFallbackSections(model: ModelConfigRecord): FormSection[] {
-  const allProps = model.PROPERTIES || [];
+  const allProps = (model.PROPERTIES || []).filter((p) => p.NAME !== AUDIT_COLUMN);
   if (allProps.length === 0) return [];
 
   const fields: FormElement[] = allProps.map((p, idx) => modelPropToFormElement(p, idx));

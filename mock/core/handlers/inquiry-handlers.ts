@@ -15,13 +15,14 @@ interface QueryCondition {
   queryValue: string;
 }
 
-/** A row's value for a field: exact key, then case-insensitive, then a dotted path. */
+/** A row's value for a field: exact key, then case-insensitive, then a dotted path (a list by its first item). */
 function fieldValue(row: Row, name: string): unknown {
   if (name in row) return row[name];
   const key = Object.keys(row).find((k) => k.toLowerCase() === name.toLowerCase());
   if (key) return row[key];
   return name.split(".").reduce<unknown>((node, part) => {
-    return node && typeof node === "object" ? (node as Row)[part] : undefined;
+    const item = Array.isArray(node) ? node[0] : node;
+    return item && typeof item === "object" ? (item as Row)[part] : undefined;
   }, row);
 }
 

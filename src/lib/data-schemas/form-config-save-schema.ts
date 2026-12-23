@@ -1,5 +1,5 @@
 /** The save rules (PUT) of a CONFIG.FORM record, on top of its read schema. */
-import { authLevelSchema, MAX_AUTH_LEVEL } from "./common-schema";
+import { AUDIT_COLUMN, authLevelSchema, MAX_AUTH_LEVEL } from "./common-schema";
 import { formConfigRecordSchema } from "./form-config-schema";
 import type { FieldVisibilityCondition, FormElement } from "./form-engine-schema";
 import { hasFieldOptions, isLookupParameter, parseLookupCondition } from "./form-parameter-schema";
@@ -16,7 +16,7 @@ const ROUTINE_GROUPS = [
 const formAuthLevelSchema = authLevelSchema.min(1);
 
 /** Condition targets are form fields (first path segment) or the record's audit block. */
-const AUDIT_PATH_PREFIX = "auditData.";
+const AUDIT_PATH_PREFIX = `${AUDIT_COLUMN}.`;
 
 /** Every field a condition names, through nested `and` / `or`. */
 function conditionTargets(condition: FieldVisibilityCondition): string[] {

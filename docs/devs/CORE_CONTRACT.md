@@ -196,23 +196,25 @@ The core reads a `null`, blank or missing status as `LIVE` (`RecordStatus.fromVa
 
 ## 9. The audit block
 
-Every model carries a column `auditData` (`SN` `"0"`, `TYPE` `Array`) whose sub-columns are the core's `AuditDataField`. The core stamps every value; none of them reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`).
+Every model ends with a column `auditData` (`SN` `"0"`, `TYPE` `Array`, `STRUCTURE` `S`) whose sub-columns are the core's `AuditDataField`. The core stamps every value; none of them reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`).
 
-In the table, `auditData` is **one object** (the column's `TYPE` is `Array` only because the model has no object type):
+In the table and in a reply, `auditData` is **a list of one stamp** inside `record`:
 
 ```json
-"auditData": {
-  "recordStatus": "",
-  "currNumber": 2,
-  "inputter": "MA0329900",
-  "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
-  "inputChannel": "postman",
-  "authorizer": "MA0329900",
-  "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
-  "authChannel": "postman",
-  "verifiers": [],
-  "branchCode": "JB9999"
-}
+"auditData": [
+  {
+    "recordStatus": "",
+    "currNumber": 2,
+    "inputter": "MA0329900",
+    "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
+    "inputChannel": "postman",
+    "authorizer": "MA0329900",
+    "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
+    "authChannel": "postman",
+    "verifiers": [],
+    "branchCode": "JB9999"
+  }
+]
 ```
 
 | Field (`SN`)                                                                                                                                                              | Frontend use                                             |
@@ -228,7 +230,9 @@ In the table, `auditData` is **one object** (the column's `TYPE` is `Array` only
 
 Dates are bank time with up to nine fractional digits, with an offset (`2026-12-22T14:38:27.913098882+06:00`) or without one. The frontend reads both, a time with no offset as bank time (`toIsoDateTime`), and converts them only to show them in the audit panel.
 
-No reply sample carries an audit block yet. The frontend reads it where the model declares it, inside `record`, as the object above (`auditDataSchema`, `readAuditStamp`). An audit block beside `record`, a list instead of the object, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
+The frontend keeps the list as it came and reads its one stamp with `readAuditStamp` (`auditDataSchema`). An audit block beside `record`, a bare object instead of the list, a list of more than one stamp, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
+
+In a form layout, a condition on `auditData.inputter` (or any `auditData.*` field) tests that stamp. The `auditData` column of a model isn't edited: Model Config sends it back as the core sent it, and a form without a layout leaves it out.
 
 ---
 
@@ -249,14 +253,16 @@ Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. E
 
 ## 11. Where the frontend differs from the core today
 
-None known: the request, the reply, the response codes and the audit block follow the core's samples. Section 12 lists what the samples don't settle.
+- **The length of a `DateTime` column.** The core's `auditData` sub-columns store `LENGTH` 20; Model Config writes 19 on a `DateTime` column (`FIXED_PROPERTY_LENGTHS`). A `Boolean` column is 1.
+
+The request, the reply, the response codes and the audit block follow the core's samples. Section 12 lists what the samples don't settle.
 
 ---
 
 ## 12. Open questions for the core team
 
 1. **Request pairs.** Is Hold `GET` + `H` or `PUT` + `H`? Does the core take Authorize as `PUT` + `A` and Reverse as `REV` + `R`? (The core's transaction handlers would settle it.)
-2. **The audit block in a reply.** Inside `record` or beside it? It is one object (the owner, from the core); the frontend reads it inside `record`, as the model declares it.
+2. **More than one stamp.** The samples carry one item in `auditData`. Can the core ever send more, and which one is the current? (The frontend refuses a list of two or more.)
 3. **The audit block in a write.** The frontend sends none, as the samples do (`putInsert`, `putUpdate`, `putUpsert`). An older core answered 500 without one: does any write still need it, or `currNumber` to refuse a save of a stale version, and where?
 4. **207.** `TWOZ7` is missing from `Status.java` on the branch. Which HTTP status and category does it answer with? (The frontend assumes 500 and `TRANSACTION` for now.) The same for 416, 418 and 437, listed together as "400 / 422": the frontend assumes 400, 400 and 422.
 5. **`GET` + `I` on an unknown ID of a model without typed IDs** (`USERDEFINEID: false`). Is the answer 413?

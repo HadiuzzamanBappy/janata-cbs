@@ -104,9 +104,9 @@ async function runSuite() {
     ).reply;
   const dataOf = (reply: Reply) => (reply.data ?? {}) as Record<string, unknown>;
   const recordOf = (reply: Reply) => (dataOf(reply).record ?? {}) as Record<string, unknown>;
-  /** The record's `auditData` stamp, one object as the core sends it; `{}` when none. */
+  /** The one stamp in the record's `auditData` list, as the core sends it; `{}` when none. */
   const stampOf = (record: Record<string, unknown> | undefined) =>
-    (record?.auditData ?? {}) as Record<string, unknown>;
+    (record?.auditData as Record<string, unknown>[] | undefined)?.[0] ?? {};
   const auditOf = (reply: Reply) => stampOf(recordOf(reply));
   const codeOf = (reply: Reply) => `${reply.status} ${reply.statusCode}`;
 
@@ -174,7 +174,7 @@ async function runSuite() {
   const freeId = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
   const freeError = freeId.errors?.[0];
   recordTest(
-    '3. GET + S answers one record as { recordId, record } with the audit object inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data',
+    '3. GET + S answers one record as { recordId, record } with the audit list inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data',
     "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999",
     {
       keys: Object.keys(dataOf(account)),
@@ -284,9 +284,9 @@ async function runSuite() {
         recordId: id,
         record: {
           accountTitle: "MOCK",
-          auditData: { recordStatus: CbsRecordStatus.LIVE, inputter: "FORGED" },
+          auditData: [{ recordStatus: CbsRecordStatus.LIVE, inputter: "FORGED" }],
         },
-        auditData: {},
+        auditData: [],
       },
       { idempotencyKey: key },
     ),

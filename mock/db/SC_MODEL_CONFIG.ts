@@ -1,7 +1,47 @@
-import type { ModelConfigRecord } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { ModelConfigRecord, ModelProperty } from "@/lib/data-schemas";
+import type { CbsVersionedTable, StoredConfig } from "./types";
 
-export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
+const auditColumn = (
+  SN: string,
+  NAME: string,
+  TYPE: ModelProperty["TYPE"],
+  LENGTH: number,
+  PROP: ModelProperty[] = [],
+): ModelProperty => ({
+  SN,
+  NAME,
+  TYPE,
+  STRUCTURE: "S",
+  LENGTH,
+  REQUIRED: false,
+  MODELNAME: "",
+  PROP,
+});
+
+/** The column the core adds to every model: its audit stamp (the core's `AuditDataField`). */
+const AUDIT_DATA_COLUMN = auditColumn("0", "auditData", "Array", 0, [
+  auditColumn("0_1", "recordStatus", "String", 4),
+  auditColumn("0_2", "currNumber", "Number", 8),
+  auditColumn("0_3", "inputter", "String", 65),
+  auditColumn("0_4", "inputDateTime", "DateTime", 20),
+  auditColumn("0_5", "inputChannel", "String", 65),
+  auditColumn("0_6", "authorizer", "String", 65),
+  auditColumn("0_7", "authDateTime", "DateTime", 20),
+  auditColumn("0_8", "authChannel", "String", 65),
+  auditColumn("0_9", "verifiers", "Array", 0, [
+    auditColumn("0_9_1", "verifier", "String", 20),
+    auditColumn("0_9_2", "verifiedDateTime", "DateTime", 20),
+    auditColumn("0_9_3", "verificationChannel", "String", 65),
+  ]),
+  auditColumn("0_10", "auditor", "String", 20),
+  auditColumn("0_11", "auditDateTime", "String", 65),
+  auditColumn("0_12", "auditChannel", "String", 65),
+  auditColumn("0_13", "branchCode", "String", 9),
+  auditColumn("0_14", "department", "String", 9),
+  auditColumn("0_15", "orgUnit", "String", 9),
+]);
+
+export const SC_MODEL_CONFIG: Record<string, StoredConfig<ModelConfigRecord>> = {
   MENU: {
     _DEVBY: "System",
     _DEVDATE: "2025-09-04",
@@ -31,6 +71,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 250,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "2",
@@ -40,6 +81,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 250,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "3",
@@ -49,6 +91,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 20,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "4",
@@ -58,6 +101,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 20,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "5",
@@ -67,6 +111,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 300,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "6",
@@ -76,17 +121,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 1,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-08-12T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-08-12T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-08-12T10:00:00+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-08-12T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
   },
   "MENU.TREE": {
     _DEVBY: "System",
@@ -117,6 +169,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 100,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "2",
@@ -126,6 +179,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 1,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "3",
@@ -135,17 +189,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 0,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 5,
+        inputter: "SYSUSER",
+        inputDateTime: "2026-08-12T10:36:40+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSUSER",
+        authDateTime: "2026-08-12T10:36:51+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 5,
-      inputter: "SYSUSER",
-      inputDateTime: "2026-08-12T10:36:40+06:00",
-      authorizer: "SYSUSER",
-      authDateTime: "2026-08-12T10:36:51+06:00",
-      branchCode: "JB9999",
-    },
   },
   CONTROL: {
     _DEVBY: "System",
@@ -176,6 +237,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 35,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "2",
@@ -185,6 +247,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 80,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "3",
@@ -194,6 +257,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 20,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "4",
@@ -203,6 +267,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 20,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "5",
@@ -212,17 +277,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 20,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-09-04T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-09-04T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-09-04T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-09-04T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
   },
   LOOKUP: {
     _DEVBY: "MA032990",
@@ -261,6 +333,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             REQUIRED: false,
             MODELNAME: "",
             SN: "1_1",
+            PROP: [],
           },
           {
             NAME: "itemLabel",
@@ -270,6 +343,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             REQUIRED: false,
             MODELNAME: "",
             SN: "1_2",
+            PROP: [],
           },
           {
             NAME: "isActive",
@@ -279,9 +353,25 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             REQUIRED: false,
             MODELNAME: "",
             SN: "1_3",
+            PROP: [],
           },
         ],
         SN: "1",
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
   },
@@ -314,6 +404,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 80,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "2",
@@ -323,6 +414,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 2,
         REQUIRED: true,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "3",
@@ -341,6 +433,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             LENGTH: 100,
             REQUIRED: false,
             MODELNAME: "",
+            PROP: [],
           },
           {
             SN: "3_2",
@@ -350,6 +443,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             LENGTH: 80,
             REQUIRED: false,
             MODELNAME: "",
+            PROP: [],
           },
           {
             SN: "3_3",
@@ -359,6 +453,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             LENGTH: 25,
             REQUIRED: false,
             MODELNAME: "",
+            PROP: [],
           },
         ],
       },
@@ -370,6 +465,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 10,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "5",
@@ -379,6 +475,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 1,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "6",
@@ -388,6 +485,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 15,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "7",
@@ -397,6 +495,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 10,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "8",
@@ -406,6 +505,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 10,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "9",
@@ -415,6 +515,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 5,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "10",
@@ -424,6 +525,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 3,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "11",
@@ -433,6 +535,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 9,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "12",
@@ -442,6 +545,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 11,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
       },
       {
         SN: "13",
@@ -451,17 +555,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         LENGTH: 15,
         REQUIRED: false,
         MODELNAME: "",
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 15,
+        inputter: "SYSUSER",
+        inputDateTime: "2026-10-06T04:55:17+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSUSER",
+        authDateTime: "2026-10-06T04:55:26+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 15,
-      inputter: "SYSUSER",
-      inputDateTime: "2026-10-06T04:55:17+06:00",
-      authorizer: "SYSUSER",
-      authDateTime: "2026-10-06T04:55:26+06:00",
-      branchCode: "JB9999",
-    },
   },
   USER: {
     _DEVBY: "System",
@@ -492,6 +603,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -501,6 +613,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -510,6 +623,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "4",
@@ -519,6 +633,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "5",
@@ -528,17 +643,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-09-04T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-09-04T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-09-04T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-09-04T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
   },
   USERS: {
     TABLENAME: "USERS",
@@ -569,6 +691,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 65,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -578,6 +701,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 16,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -587,6 +711,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "4",
@@ -596,6 +721,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "M",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "5",
@@ -605,6 +731,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 4,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "6",
@@ -614,6 +741,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 80,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "7",
@@ -623,6 +751,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "8",
@@ -632,6 +761,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "9",
@@ -641,6 +771,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "10",
@@ -650,6 +781,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 5,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "11",
@@ -659,6 +791,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 5,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "12",
@@ -668,6 +801,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "13",
@@ -677,6 +811,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 2,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "14",
@@ -686,6 +821,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "15",
@@ -695,6 +831,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "M",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "16",
@@ -704,6 +841,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "M",
         LENGTH: 4,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "17",
@@ -713,6 +851,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "18",
@@ -722,6 +861,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "19",
@@ -731,6 +871,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 8,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "20",
@@ -740,6 +881,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "21",
@@ -749,6 +891,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "22",
@@ -758,6 +901,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 6,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "23",
@@ -767,6 +911,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "24",
@@ -776,17 +921,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 2,
         REQUIRED: false,
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "IA0245820",
+        inputDateTime: "2026-10-12T09:12:09+06:00",
+        inputChannel: "web-client",
+        authorizer: "IA0245820",
+        authDateTime: "2026-10-12T09:12:47+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-12T09:12:09+06:00",
-      authorizer: "IA0245820",
-      authDateTime: "2026-10-12T09:12:47+06:00",
-      branchCode: "JB9999",
-    },
   },
   "USER.MGT": {
     _DEVBY: "AVIJIT SAHA",
@@ -817,6 +969,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 65,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "2",
@@ -826,6 +979,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 65,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "3",
@@ -835,6 +989,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "4",
@@ -844,6 +999,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "5",
@@ -853,6 +1009,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 12,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "6",
@@ -862,6 +1019,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 5,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "7",
@@ -871,6 +1029,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "8",
@@ -880,6 +1039,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 6,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "9",
@@ -889,6 +1049,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 11,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "10",
@@ -898,6 +1059,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 80,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "11",
@@ -907,6 +1069,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "12",
@@ -916,6 +1079,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "13",
@@ -925,6 +1089,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "14",
@@ -934,6 +1099,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "15",
@@ -943,6 +1109,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "16",
@@ -952,6 +1119,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "17",
@@ -961,6 +1129,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "18",
@@ -970,6 +1139,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "19",
@@ -979,6 +1149,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 65,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "20",
@@ -988,6 +1159,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 12,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "21",
@@ -997,6 +1169,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "22",
@@ -1006,6 +1179,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 25,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "23",
@@ -1015,6 +1189,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 25,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "24",
@@ -1024,6 +1199,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "25",
@@ -1033,6 +1209,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 11,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "26",
@@ -1042,6 +1219,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 65,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "27",
@@ -1051,6 +1229,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "28",
@@ -1060,6 +1239,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "29",
@@ -1069,6 +1249,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "30",
@@ -1078,6 +1259,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 11,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "31",
@@ -1087,17 +1269,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "ADMIN02",
+        inputDateTime: "2026-08-02T09:30:06+06:00",
+        inputChannel: "web-client",
+        authorizer: "ADMIN02",
+        authDateTime: "2026-08-02T09:30:14+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "ADMIN02",
-      inputDateTime: "2026-08-02T09:30:06+06:00",
-      authorizer: "ADMIN02",
-      authDateTime: "2026-08-02T09:30:14+06:00",
-      branchCode: "JB9999",
-    },
   },
   "PASSWORD.RESET": {
     _DEVBY: "ADMIN02",
@@ -1137,6 +1326,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "1_2",
@@ -1146,6 +1336,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "1_3",
@@ -1155,6 +1346,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 11,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "1_4",
@@ -1164,6 +1356,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 17,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "1_5",
@@ -1173,6 +1366,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 50,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "1_6",
@@ -1182,19 +1376,26 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 3,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
+      AUDIT_DATA_COLUMN,
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-03T06:26:28+06:00",
-      authorizer: "IA0245820",
-      authDateTime: "2026-11-03T06:26:46+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-03T06:26:28+06:00",
+        inputChannel: "web-client",
+        authorizer: "IA0245820",
+        authDateTime: "2026-11-03T06:26:46+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   ACCOUNT: {
     _DEVBY: "CoreEngine",
@@ -1225,6 +1426,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -1234,6 +1436,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -1243,6 +1446,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "4",
@@ -1252,6 +1456,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "5",
@@ -1261,6 +1466,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "6",
@@ -1270,6 +1476,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "7",
@@ -1279,6 +1486,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "8",
@@ -1288,6 +1496,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "9",
@@ -1297,6 +1506,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "10",
@@ -1306,6 +1516,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "11",
@@ -1315,6 +1526,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 5,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "12",
@@ -1324,6 +1536,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "13",
@@ -1333,6 +1546,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "14",
@@ -1342,6 +1556,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "15",
@@ -1351,6 +1566,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "16",
@@ -1360,6 +1576,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 50,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "17",
@@ -1369,6 +1586,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "18",
@@ -1378,6 +1596,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 250,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "19",
@@ -1387,6 +1606,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "20",
@@ -1396,6 +1616,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "21",
@@ -1405,6 +1626,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 50,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "22",
@@ -1414,6 +1636,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 5,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "23",
@@ -1423,6 +1646,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "24",
@@ -1432,6 +1656,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "25",
@@ -1441,6 +1666,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "26",
@@ -1450,6 +1676,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "27",
@@ -1459,6 +1686,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "28",
@@ -1468,6 +1696,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "29",
@@ -1477,6 +1706,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "30",
@@ -1486,6 +1716,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "31",
@@ -1495,6 +1726,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "32",
@@ -1513,6 +1745,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "32_2",
@@ -1522,6 +1755,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 50,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "32_3",
@@ -1531,6 +1765,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 30,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "32_4",
@@ -1540,6 +1775,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "32_5",
@@ -1549,6 +1785,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 3,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -1569,6 +1806,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: true,
+            PROP: [],
           },
           {
             SN: "33_2",
@@ -1578,6 +1816,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 30,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -1598,6 +1837,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: true,
+            PROP: [],
           },
           {
             SN: "34_2",
@@ -1607,6 +1847,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 30,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "34_3",
@@ -1616,6 +1857,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 5,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "34_4",
@@ -1625,6 +1867,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 18,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -1645,6 +1888,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: true,
+            PROP: [],
           },
           {
             SN: "35_2",
@@ -1654,6 +1898,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 30,
             REQUIRED: true,
+            PROP: [],
           },
           {
             SN: "35_3",
@@ -1663,6 +1908,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "35_4",
@@ -1672,6 +1918,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "35_5",
@@ -1681,6 +1928,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 15,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "35_6",
@@ -1690,6 +1938,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 6,
             REQUIRED: true,
+            PROP: [],
           },
           {
             SN: "35_7",
@@ -1699,6 +1948,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -1719,6 +1969,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 5,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "36_2",
@@ -1728,6 +1979,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 18,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "36_3",
@@ -1737,6 +1989,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 5,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "36_4",
@@ -1746,6 +1999,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 18,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "36_5",
@@ -1755,19 +2009,26 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 18,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
+      AUDIT_DATA_COLUMN,
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   CUSTOMER: {
     _DEVBY: "CoreEngine",
@@ -1798,6 +2059,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "2",
@@ -1807,6 +2069,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -1816,6 +2079,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "4",
@@ -1825,6 +2089,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "5",
@@ -1834,6 +2099,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "6",
@@ -1843,6 +2109,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "7",
@@ -1852,6 +2119,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 30,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "8",
@@ -1861,6 +2129,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 30,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "9",
@@ -1870,6 +2139,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 12,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "10",
@@ -1879,6 +2149,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "11",
@@ -1888,6 +2159,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 80,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "12",
@@ -1897,6 +2169,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "13",
@@ -1906,6 +2179,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 50,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "14",
@@ -1915,6 +2189,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "15",
@@ -1924,6 +2199,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "16",
@@ -1933,6 +2209,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "17",
@@ -1942,6 +2219,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "18",
@@ -1951,6 +2229,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "19",
@@ -1960,6 +2239,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "20",
@@ -1969,6 +2249,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "21",
@@ -1978,6 +2259,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "22",
@@ -1987,6 +2269,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "23",
@@ -1996,6 +2279,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "24",
@@ -2005,6 +2289,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "25",
@@ -2014,6 +2299,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "26",
@@ -2023,6 +2309,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "27",
@@ -2032,6 +2319,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "28",
@@ -2041,6 +2329,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "29",
@@ -2050,6 +2339,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "M",
         LENGTH: 15,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "30",
@@ -2059,6 +2349,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 50,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "31",
@@ -2068,6 +2359,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "32",
@@ -2077,6 +2369,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 5,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "33",
@@ -2086,6 +2379,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "34",
@@ -2095,6 +2389,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "35",
@@ -2104,6 +2399,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "36",
@@ -2113,6 +2409,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "37",
@@ -2131,6 +2428,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "37_2",
@@ -2140,6 +2438,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 50,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "37_3",
@@ -2149,6 +2448,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 30,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "37_4",
@@ -2158,6 +2458,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "37_5",
@@ -2167,6 +2468,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 3,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -2187,6 +2489,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "38_2",
@@ -2196,6 +2499,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 50,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "38_3",
@@ -2205,6 +2509,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 30,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "38_4",
@@ -2214,6 +2519,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "38_5",
@@ -2223,6 +2529,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 3,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -2243,6 +2550,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "39_2",
@@ -2252,6 +2560,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 50,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "39_3",
@@ -2261,6 +2570,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 150,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "39_4",
@@ -2270,19 +2580,26 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
+      AUDIT_DATA_COLUMN,
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "FUNDS.TRANSFER": {
     _DEVBY: "CoreEngine",
@@ -2313,6 +2630,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -2322,6 +2640,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -2331,6 +2650,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "4",
@@ -2340,6 +2660,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "5",
@@ -2349,6 +2670,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "6",
@@ -2358,6 +2680,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "7",
@@ -2367,6 +2690,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "8",
@@ -2376,6 +2700,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "9",
@@ -2385,6 +2710,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 200,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "10",
@@ -2394,6 +2720,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "11",
@@ -2403,6 +2730,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "12",
@@ -2412,6 +2740,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 100,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "13",
@@ -2421,6 +2750,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "14",
@@ -2430,6 +2760,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 15,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "15",
@@ -2439,6 +2770,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "16",
@@ -2448,6 +2780,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "17",
@@ -2457,6 +2790,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "18",
@@ -2466,6 +2800,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 12,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "19",
@@ -2475,6 +2810,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "20",
@@ -2484,6 +2820,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "21",
@@ -2493,6 +2830,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "22",
@@ -2502,6 +2840,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 3,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "23",
@@ -2511,6 +2850,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "24",
@@ -2520,6 +2860,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 18,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "25",
@@ -2538,6 +2879,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "25_2",
@@ -2547,6 +2889,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "25_3",
@@ -2556,6 +2899,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 10,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -2576,6 +2920,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "26_2",
@@ -2585,6 +2930,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 100,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "26_3",
@@ -2594,6 +2940,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 9,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "26_4",
@@ -2603,6 +2950,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 11,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "26_5",
@@ -2612,6 +2960,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 35,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
@@ -2632,6 +2981,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 20,
             REQUIRED: false,
+            PROP: [],
           },
           {
             SN: "27_2",
@@ -2641,19 +2991,26 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
             STRUCTURE: "S",
             LENGTH: 200,
             REQUIRED: false,
+            PROP: [],
           },
         ],
       },
+      AUDIT_DATA_COLUMN,
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   INQUIRY: {
     _DEVBY: "System",
@@ -2684,6 +3041,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 150,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -2693,6 +3051,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 35,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -2702,6 +3061,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 20,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "4",
@@ -2711,6 +3071,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 50,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "5",
@@ -2720,6 +3081,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 10,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "6",
@@ -2729,6 +3091,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "7",
@@ -2738,6 +3101,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "8",
@@ -2747,17 +3111,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 50,
         REQUIRED: false,
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-17T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-17T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-17T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-17T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
   },
   "MODEL.SCHEMA": {
     _DEVBY: "System",
@@ -2788,6 +3159,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 40,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -2797,6 +3169,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 150,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "3",
@@ -2806,6 +3179,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 6,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "4",
@@ -2815,6 +3189,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 2,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "5",
@@ -2824,6 +3199,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "6",
@@ -2833,6 +3209,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "7",
@@ -2842,6 +3219,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 1,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "8",
@@ -2851,17 +3229,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 40,
         REQUIRED: false,
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-17T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-17T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-17T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-17T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
   },
   "CONFIG.FORM": {
     _DEVBY: "System",
@@ -2892,6 +3277,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 80,
         REQUIRED: true,
+        PROP: [],
       },
       {
         SN: "2",
@@ -2901,6 +3287,7 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 150,
         REQUIRED: false,
+        PROP: [],
       },
       {
         SN: "3",
@@ -2910,17 +3297,24 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
         STRUCTURE: "S",
         LENGTH: 2,
         REQUIRED: false,
+        PROP: [],
+      },
+      AUDIT_DATA_COLUMN,
+    ],
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-10-17T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-10-17T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-17T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-17T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
   },
 };
 
@@ -2928,11 +3322,11 @@ export const SC_MODEL_CONFIG: Record<string, ModelConfigRecord> = {
 /* Versioned CBS Table Associates (INAU, HIS, DEL)                            */
 /* -------------------------------------------------------------------------- */
 
-export const SC_MODEL_CONFIG_INAU: Record<string, ModelConfigRecord> = {};
-export const SC_MODEL_CONFIG_HIS: Record<string, ModelConfigRecord[]> = {};
-export const SC_MODEL_CONFIG_DEL: Record<string, ModelConfigRecord> = {};
+export const SC_MODEL_CONFIG_INAU: Record<string, StoredConfig<ModelConfigRecord>> = {};
+export const SC_MODEL_CONFIG_HIS: Record<string, StoredConfig<ModelConfigRecord>[]> = {};
+export const SC_MODEL_CONFIG_DEL: Record<string, StoredConfig<ModelConfigRecord>> = {};
 
-export const SC_MODEL_CONFIG_TABLE: CbsVersionedTable<ModelConfigRecord> = {
+export const SC_MODEL_CONFIG_TABLE: CbsVersionedTable<StoredConfig<ModelConfigRecord>> = {
   LIVE: SC_MODEL_CONFIG,
   INAU: SC_MODEL_CONFIG_INAU,
   HIS: SC_MODEL_CONFIG_HIS,

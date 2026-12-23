@@ -34,15 +34,20 @@ export const AC_ACCOUNT: Record<string, AccountRecord> = {
     specialInstructions:
       "Standard retail savings account with biometric verification completed. Cheque book issued via branch mandate.",
     branchCode: "JB1001",
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "SYSADMIN",
-      inputDateTime: "2024-06-15T11:30:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2024-06-15T11:45:00+06:00",
-      branchCode: "JB1001",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "SYSADMIN",
+        inputDateTime: "2024-06-15T11:30:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2024-06-15T11:45:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB1001",
+      },
+    ],
   },
   AC1002: {
     accountType: "CURRENT",
@@ -71,15 +76,20 @@ export const AC_ACCOUNT: Record<string, AccountRecord> = {
     specialInstructions:
       "Commercial trade account with dual signatory requirement. Tax exemption certificate verified and archived.",
     branchCode: "JB1001",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2024-02-20T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2024-02-20T10:05:00+06:00",
-      branchCode: "JB1001",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2024-02-20T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2024-02-20T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB1001",
+      },
+    ],
   },
   AC1003: {
     accountType: "SAVINGS",
@@ -108,15 +118,20 @@ export const AC_ACCOUNT: Record<string, AccountRecord> = {
     specialInstructions:
       "Foreign currency remittance account. Non-resident Bangladeshi remit mandate.",
     branchCode: "JB9999",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2024-03-10T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2024-03-10T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2024-03-10T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2024-03-10T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 
@@ -144,13 +159,17 @@ export const AC_ACCOUNT_INAU: Record<string, AccountRecord> = {
     postalCode: "1213",
     specialInstructions: "Student savings account opening awaiting checker approval.",
     branchCode: "JB1001",
-    auditData: {
-      recordStatus: "INAU",
-      currNumber: 1,
-      inputter: "ZZ_MAKER",
-      inputDateTime: "2026-11-15T14:00:00+06:00",
-      branchCode: "JB1001",
-    },
+    auditData: [
+      {
+        recordStatus: "INAU",
+        currNumber: 1,
+        inputter: "ZZ_MAKER",
+        inputDateTime: "2026-11-15T14:00:00+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB1001",
+      },
+    ],
   },
 };
 export const AC_ACCOUNT_HIS: Record<string, AccountRecord[]> = {
@@ -176,15 +195,20 @@ export const AC_ACCOUNT_HIS: Record<string, AccountRecord[]> = {
       taxExempt: false,
       specialInstructions: "Initial account opening at branch desk.",
       branchCode: "JB1001",
-      auditData: {
-        recordStatus: "",
-        currNumber: 1,
-        inputter: "SYSADMIN",
-        inputDateTime: "2024-01-15T10:00:00+06:00",
-        authorizer: "SUPV01",
-        authDateTime: "2024-01-15T10:05:00+06:00",
-        branchCode: "JB1001",
-      },
+      auditData: [
+        {
+          recordStatus: "",
+          currNumber: 1,
+          inputter: "SYSADMIN",
+          inputDateTime: "2024-01-15T10:00:00+06:00",
+          inputChannel: "web-client",
+          authorizer: "SUPV01",
+          authDateTime: "2024-01-15T10:05:00+06:00",
+          authChannel: "web-client",
+          verifiers: [],
+          branchCode: "JB1001",
+        },
+      ],
     },
   ],
 };
@@ -211,15 +235,20 @@ export const AC_ACCOUNT_DEL: Record<string, AccountRecord> = {
     taxExempt: false,
     specialInstructions: "Account closed and reversed per board liquidation mandate.",
     branchCode: "JB1001",
-    auditData: {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "ZZ_MAKER",
-      inputDateTime: "2024-06-01T12:00:00+06:00",
-      authorizer: "CHECKER01",
-      authDateTime: "2024-06-01T12:15:00+06:00",
-      branchCode: "JB1001",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 2,
+        inputter: "ZZ_MAKER",
+        inputDateTime: "2024-06-01T12:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "CHECKER01",
+        authDateTime: "2024-06-01T12:15:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB1001",
+      },
+    ],
   },
 };
 

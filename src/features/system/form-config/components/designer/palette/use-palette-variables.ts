@@ -12,7 +12,7 @@ import * as React from "react";
 import { cbsQueries } from "@/lib/cbs-client";
 import { formatNameToLabel } from "@/lib/core-utils";
 import type { FormSection, ModelProperty } from "@/lib/data-schemas";
-import { CBS_PROPERTY_TYPE } from "@/lib/data-schemas";
+import { AUDIT_COLUMN, CBS_PROPERTY_TYPE } from "@/lib/data-schemas";
 import type { PaletteItem, PaletteTypeFilter } from "./palette-types";
 
 export interface UsePaletteVariablesOptions {
@@ -40,9 +40,13 @@ export function usePaletteVariables({
     enabled: !hasProps && modelQuery.enabled,
   });
 
+  // The core's audit column isn't placed on a form: the audit section shows it
   const modelProperties = React.useMemo(
     () =>
-      hasProps ? (propsModelProperties as ModelProperty[]) : (fetchedRecord?.PROPERTIES ?? []),
+      (hasProps
+        ? (propsModelProperties as ModelProperty[])
+        : (fetchedRecord?.PROPERTIES ?? [])
+      ).filter((p) => p.NAME !== AUDIT_COLUMN),
     [hasProps, propsModelProperties, fetchedRecord],
   );
 

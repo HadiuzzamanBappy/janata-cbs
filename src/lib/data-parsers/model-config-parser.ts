@@ -1,4 +1,5 @@
 import {
+  AUDIT_COLUMN,
   CBS_PROPERTY_TYPE,
   type ModelConfigRecord,
   type ModelProperty,
@@ -21,8 +22,10 @@ export function parseModelConfigRecord(data: unknown): ModelConfigRecord | null 
 /**
  * One column as the database stores it: its type's structure and length, `MODELNAME` only on a
  * `String` or `Number` column (upper case), and sub-columns only on an `Array` (`[]` elsewhere).
+ * The core's own `auditData` column goes back as the core sent it.
  */
 function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
+  if (prop.NAME === AUDIT_COLUMN) return prop;
   const canLinkModel =
     prop.TYPE === CBS_PROPERTY_TYPE.STRING || prop.TYPE === CBS_PROPERTY_TYPE.NUMBER;
   return {

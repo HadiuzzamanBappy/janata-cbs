@@ -1,8 +1,8 @@
-import type { AuditStamp, ControlCommand } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { ControlCommand } from "@/lib/data-schemas";
+import type { CbsVersionedTable, StoredAuditData } from "./types";
 
 export type RawControlRecord = ControlCommand & {
-  auditData: AuditStamp;
+  auditData: StoredAuditData;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -19,15 +19,20 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     aliases: ["AC"],
     controlAction: "SCREEN",
     controlType: "FORM",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   BRANCH: {
     command: "BRANCH",
@@ -35,15 +40,20 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     aliases: ["BR"],
     controlAction: "SCREEN",
     controlType: "FORM",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   CONTROL: {
     command: "CONTROL",
@@ -51,15 +61,20 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     aliases: ["CMD"],
     controlAction: "SCREEN",
     controlType: "FORM",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   CUSTOMER: {
     command: "CUSTOMER",
@@ -67,15 +82,20 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     aliases: ["CUST"],
     controlAction: "SCREEN",
     controlType: "FORM",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "FUNDS.TRANSFER": {
     command: "FUNDS.TRANSFER",
@@ -83,15 +103,20 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     aliases: ["FT"],
     controlAction: "SCREEN",
     controlType: "FORM",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   USER: {
     command: "USER",
@@ -99,15 +124,20 @@ export const SC_CONTROL: Record<string, RawControlRecord> = {
     aliases: ["USR"],
     controlAction: "SCREEN",
     controlType: "FORM",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 

@@ -95,7 +95,7 @@ Semantic classes only (`bg-card`, `text-muted-foreground`, `border-border`, `rin
 
 ## 5. Screen scaffold
 
-Every banking screen renders through `CbsScreenScaffold` (`@/components/cbs-screen`). Pass `title`, `commandCode`, `recordId`, `mode`, `isDirty`, `submitting`, `auditContext` (the record's `auditData`, which drives access) and `tabs` (`{ id, label, content }[]`), plus the action handlers (`onSubmit`, `onValidate`, `onHold`, `onDelete`, `onAuthorizeReverse`, …). The scaffold owns the header, action bar, hotkeys and scroll area, so never rebuild them in a screen.
+Every banking screen renders through `CbsScreenScaffold` (`@/components/cbs-screen`). Pass `title`, `commandCode`, `recordId`, `mode`, `isDirty`, `submitting`, `auditContext` (`readAuditStamp(record.auditData)`, which drives access) and `tabs` (`{ id, label, content }[]`), plus the action handlers (`onSubmit`, `onValidate`, `onHold`, `onDelete`, `onAuthorizeReverse`, …). The scaffold owns the header, action bar, hotkeys and scroll area, so never rebuild them in a screen.
 
 ---
 

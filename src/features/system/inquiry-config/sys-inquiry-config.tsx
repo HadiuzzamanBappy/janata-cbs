@@ -5,6 +5,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import type { CbsScreenProps, CbsScreenTab } from "@/lib/cbs-screen";
+import { readAuditStamp } from "@/lib/data-parsers";
 import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { IcActionsTab } from "./components/ic-actions-tab";
 import { IcColumnsTab } from "./components/ic-columns-tab";
@@ -155,7 +156,7 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
       recordOrigin={recordOrigin}
       openFunction={openFunction}
       isDirty={isDirty}
-      auditContext={formData.auditData}
+      auditContext={readAuditStamp(formData.auditData)}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
       onOpen={loadRecord}
       onCreateNew={handleCreateNew}

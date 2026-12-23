@@ -19,6 +19,11 @@ export interface CbsVersionedTable<T = Record<string, unknown>> {
 
 Records are keyed by their bare ID (`AC1001`), never with an `_INAU` or `$UNA` suffix. The bucket says which copy it is. (The `*_INAU` names exported by some table files are bucket constants, not record keys.)
 
+A record has the structure the core stores:
+
+- `auditData` is a list of one stamp (`StoredAuditData` in `types.ts`), with the channels and `verifiers`.
+- Every column of a model in `SC_MODEL_CONFIG` has a `PROP`, `[]` when it has no sub-columns, and the last column is the core's own `auditData` (`AUDIT_DATA_COLUMN`).
+
 ---
 
 ## 📋 Tables (`CBS_PHYSICAL_TABLES`)
@@ -76,7 +81,7 @@ So offline, as against the core, a saved change is only an unauthorized copy unt
 
 1. Create `mock/db/<PREFIX>_<TABLENAME>.ts` exporting `<PREFIX>_<TABLENAME>_TABLE: CbsVersionedTable<T>`. Copy `FT_FUNDS_TRANSFER.ts` as a template.
 2. Export it from `index.ts` and add it to `CBS_PHYSICAL_TABLES`.
-3. Add its model to `SC_MODEL_CONFIG.ts` with the same `PREFIX` and `TABLENAME`.
+3. Add its model to `SC_MODEL_CONFIG.ts` with the same `PREFIX` and `TABLENAME`, ending its `PROPERTIES` with `AUDIT_DATA_COLUMN`.
 4. Run `pnpm verify:mock`.
 
 ---
@@ -84,5 +89,5 @@ So offline, as against the core, a saved change is only an unauthorized copy unt
 ## 📁 Other files
 
 - `.rawResponse/rest/`: real core requests and replies, one pair per file, kept as reference samples of the current core.
-- `types.ts`: `CbsVersionedTable`, `CbsTableVersion` and the lookup types.
+- `types.ts`: `CbsVersionedTable`, `CbsTableVersion` and the stored audit types (`StoredAuditData`, `StoredConfig`).
 - `index.ts`: `CBS_PHYSICAL_TABLES`, `getVersionedTable`.

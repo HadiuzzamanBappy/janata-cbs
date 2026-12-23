@@ -1,5 +1,5 @@
 import type { StoredFormConfigRecord } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredConfig } from "./types";
 
 /**
  * SC_FORM_CONFIG Database Table (PREFIX: SC, TABLE: FORM_CONFIG)
@@ -10,7 +10,7 @@ import type { CbsVersionedTable } from "./types";
  * - Employs semantic width tokens (sm, md, lg, xl, full)
  * - Pure sparse representation without noise
  */
-export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
+export const SC_FORM_CONFIG: Record<string, StoredConfig<StoredFormConfigRecord>> = {
   "USER,1.0.0": {
     title: "User Management Registration Form",
     description: "Standard operator creation and credential provisioning form",
@@ -50,15 +50,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "CBS.ADMIN",
-      inputDateTime: "2026-10-13T01:25:00+06:00",
-      authorizer: "CBS.MANAGER",
-      authDateTime: "2026-10-13T01:26:00+06:00",
-      branchCode: "0001",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "CBS.ADMIN",
+        inputDateTime: "2026-10-13T01:25:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "CBS.MANAGER",
+        authDateTime: "2026-10-13T01:26:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "0001",
+      },
+    ],
   },
   ACCOUNT: {
     title: "Account Maintenance",
@@ -1020,15 +1025,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   CUSTOMER: {
     title: "Customer Information File (CIF)",
@@ -1852,15 +1862,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "FUNDS.TRANSFER": {
     title: "Funds Transfer",
@@ -2565,15 +2580,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   USERS: {
     title: "User Profile",
@@ -2997,15 +3017,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "CUSTOMER,GENERAL": {
     title: "General Customer",
@@ -3809,15 +3834,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "CUSTOMER,CORPORATE": {
     title: "Corporate Customer",
@@ -4293,15 +4323,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "CUSTOMER,GOVERNMENT": {
     title: "Government Customer",
@@ -4759,15 +4794,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "CUSTOMER,STAFF": {
     title: "Staff Customer",
@@ -5567,15 +5607,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "USERS,NEWUSER": {
     title: "Create User from Request",
@@ -5922,15 +5967,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "USER.MGT,NEWREQ": {
     title: "New User Request",
@@ -6325,15 +6375,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "USER.MGT,AMEND": {
     title: "Amend User Request",
@@ -6738,15 +6793,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "USER.MGT,CLOSE": {
     title: "Close User Request",
@@ -6949,15 +7009,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "USER.MGT,TRANSFER": {
     title: "Transfer User Request",
@@ -7161,15 +7226,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   "PASSWORD.RESET,NEW": {
     title: "Password Reset Request",
@@ -7270,15 +7340,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   BRANCH: {
     title: "Branch Master",
@@ -7528,15 +7603,20 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
         },
       ],
     },
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      authorizer: "SUPV01",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-11-22T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-11-22T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 
@@ -7544,11 +7624,11 @@ export const SC_FORM_CONFIG: Record<string, StoredFormConfigRecord> = {
 /* Versioned CBS Table Associates (INAU, HIS, DEL)                            */
 /* -------------------------------------------------------------------------- */
 
-export const SC_FORM_CONFIG_INAU: Record<string, StoredFormConfigRecord> = {};
-export const SC_FORM_CONFIG_HIS: Record<string, StoredFormConfigRecord[]> = {};
-export const SC_FORM_CONFIG_DEL: Record<string, StoredFormConfigRecord> = {};
+export const SC_FORM_CONFIG_INAU: Record<string, StoredConfig<StoredFormConfigRecord>> = {};
+export const SC_FORM_CONFIG_HIS: Record<string, StoredConfig<StoredFormConfigRecord>[]> = {};
+export const SC_FORM_CONFIG_DEL: Record<string, StoredConfig<StoredFormConfigRecord>> = {};
 
-export const SC_FORM_CONFIG_TABLE: CbsVersionedTable<StoredFormConfigRecord> = {
+export const SC_FORM_CONFIG_TABLE: CbsVersionedTable<StoredConfig<StoredFormConfigRecord>> = {
   LIVE: SC_FORM_CONFIG,
   INAU: SC_FORM_CONFIG_INAU,
   HIS: SC_FORM_CONFIG_HIS,

@@ -1,10 +1,10 @@
 import type { MenuTreeRecord } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredConfig } from "./types";
 
 /**
  * SC_MENU_TREE Table Master (PREFIX: SC, TABLE: MENU_TREE)
  */
-export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
+export const SC_MENU_TREE: Record<string, StoredConfig<MenuTreeRecord>> = {
   "MENU.ONE": {
     treeDescription: "Primary Core Banking Navigation Tree",
     isActive: true,
@@ -328,15 +328,20 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
         ],
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 5,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-08-12T10:36:40+06:00",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-08-12T10:36:51+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 5,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-08-12T10:36:40+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSADMIN",
+        authDateTime: "2026-08-12T10:36:51+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 
@@ -344,11 +349,11 @@ export const SC_MENU_TREE: Record<string, MenuTreeRecord> = {
 /* Versioned CBS Table Associates (INAU, HIS, DEL)                            */
 /* -------------------------------------------------------------------------- */
 
-export const SC_MENU_TREE_INAU: Record<string, MenuTreeRecord> = {};
-export const SC_MENU_TREE_HIS: Record<string, MenuTreeRecord[]> = {};
-export const SC_MENU_TREE_DEL: Record<string, MenuTreeRecord> = {};
+export const SC_MENU_TREE_INAU: Record<string, StoredConfig<MenuTreeRecord>> = {};
+export const SC_MENU_TREE_HIS: Record<string, StoredConfig<MenuTreeRecord>[]> = {};
+export const SC_MENU_TREE_DEL: Record<string, StoredConfig<MenuTreeRecord>> = {};
 
-export const SC_MENU_TREE_TABLE: CbsVersionedTable<MenuTreeRecord> = {
+export const SC_MENU_TREE_TABLE: CbsVersionedTable<StoredConfig<MenuTreeRecord>> = {
   LIVE: SC_MENU_TREE,
   INAU: SC_MENU_TREE_INAU,
   HIS: SC_MENU_TREE_HIS,

@@ -1,5 +1,4 @@
-import type { AuditStamp } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredAuditData } from "./types";
 
 export interface BranchRecord {
   branchTitle: string;
@@ -22,7 +21,7 @@ export interface BranchRecord {
   routingNumber?: string;
   swiftCode?: string;
   parentBranch?: string;
-  auditData?: AuditStamp;
+  auditData?: StoredAuditData;
 }
 
 /**
@@ -31,15 +30,20 @@ export interface BranchRecord {
  */
 export const SC_BRANCH: Record<string, BranchRecord> = {
   JB0001: {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-01-01T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-01-01T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-01-01T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-01-01T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     branchTitle: "IMAMGONJ CORPORATE  ",
     branchType: "BR",
     branchContact: [
@@ -61,15 +65,20 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
     parentBranch: "",
   },
   JB0002: {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-01-01T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-01-01T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-01-01T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-01-01T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     branchTitle: "LALDIGHI EAST CORP. ",
     branchType: "BR",
     branchContact: [
@@ -91,15 +100,20 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
     parentBranch: "",
   },
   JB0003: {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-01-01T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-01-01T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-01-01T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-01-01T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     branchTitle: "NETAIGONJ CORP.  ",
     branchType: "BR",
     branchContact: [
@@ -121,15 +135,20 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
     parentBranch: "",
   },
   JB0004: {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-01-01T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-01-01T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-01-01T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-01-01T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     branchTitle: "KHULNA CORP. ",
     branchType: "BR",
     branchContact: [
@@ -151,15 +170,20 @@ export const SC_BRANCH: Record<string, BranchRecord> = {
     parentBranch: "",
   },
   JB0005: {
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-01-01T10:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-01-01T10:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2025-01-01T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2025-01-01T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
     branchTitle: "RAMNA CORP.  ",
     branchType: "BR",
     branchContact: [

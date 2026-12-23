@@ -308,7 +308,7 @@ async function runSuite() {
         record:
           recordStatus === undefined
             ? { formId: "ACCOUNT" }
-            : { formId: "ACCOUNT", auditData: { recordStatus } },
+            : { formId: "ACCOUNT", auditData: [{ recordStatus }] },
       },
     }) as Parameters<typeof isCacheableReply>[0];
   const cacheable = {

@@ -13,6 +13,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
+import { readAuditStamp } from "@/lib/data-parsers";
 import { DEFAULT_FORM_DENSITY, DEFAULT_FORM_LAYOUT } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { FcDesignerTab } from "./components/fc-designer-tab";
@@ -185,7 +186,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       recordOrigin={recordOrigin}
       openFunction={openFunction}
       isDirty={isDirty}
-      auditContext={formData.auditData}
+      auditContext={readAuditStamp(formData.auditData)}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
       onOpen={fetchRecord}
       onCreateNew={(newId?: string) => newId && fetchRecord(newId, CbsRecordFunction.INPUT)}

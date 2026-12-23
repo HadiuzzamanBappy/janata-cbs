@@ -179,11 +179,15 @@ export const auditStampSchema = z.object({
 });
 export type AuditStamp = z.infer<typeof auditStampSchema>;
 
+/** The column the core adds to every model and stamps itself; no form edits it, no save sends it. */
+export const AUDIT_COLUMN = "auditData";
+
 /**
- * A record's `auditData` column as the core stores it: one object, the stamp (missing for a record
- * never saved; `null` reads as missing). Anything else, a list included, isn't an audit block.
+ * A record's `auditData` column as the core stores it: a list of one item, the stamp (missing or
+ * empty for a record never saved; `null` reads as missing). Anything else, a bare object or a
+ * second item included, isn't an audit block. Read the stamp with `readAuditStamp`.
  */
-export const auditDataSchema = missingWhenNull(auditStampSchema);
+export const auditDataSchema = missingWhenNull(z.array(auditStampSchema).max(1));
 
 /** A stamp's status as the core reads it: a missing one is `LIVE`. */
 export function recordStatusOf(stamp: AuditStamp | undefined): CbsRecordStatus {

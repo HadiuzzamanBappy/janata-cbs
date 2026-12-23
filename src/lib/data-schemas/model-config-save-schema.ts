@@ -5,7 +5,12 @@
  */
 
 import type { z } from "zod";
-import { authLevelSchema, MAX_AUTH_LEVEL, SERVICE_NAME_PATTERN } from "./common-schema";
+import {
+  AUDIT_COLUMN,
+  authLevelSchema,
+  MAX_AUTH_LEVEL,
+  SERVICE_NAME_PATTERN,
+} from "./common-schema";
 import {
   CBS_PROPERTY_TYPE,
   FIXED_PROPERTY_LENGTHS,
@@ -35,7 +40,8 @@ const canLinkModel = (type: PropertyType): boolean =>
 /**
  * The rules for a list of columns (a model's, or an Array column's sub-columns): unique names, a
  * length above 0 where the type has no fixed length, `MODELNAME` only where allowed and well formed,
- * at least one sub-column on an Array and none elsewhere, and no Array inside an Array.
+ * at least one sub-column on an Array and none elsewhere, and no Array inside an Array. The core's
+ * own `auditData` column is taken as it is (its `verifiers` is an Array inside an Array).
  */
 function checkProperties(
   props: ModelProperty[],
@@ -92,7 +98,7 @@ function checkProperties(
       issue("PROP", `Array property "${label}" must define at least one sub-property.`);
     } else if (!isArray && hasSubProps) {
       issue("PROP", `Property "${label}" of type ${prop.TYPE} cannot have sub-properties.`);
-    } else if (isArray) {
+    } else if (isArray && prop.NAME !== AUDIT_COLUMN) {
       checkProperties(prop.PROP ?? [], [...basePath, idx, "PROP"], ctx, label);
     }
   });
@@ -126,8 +132,9 @@ export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, 
       `Authorization Level must be a whole number from 0 to ${MAX_AUTH_LEVEL} (0 = no authorization).`,
     );
   }
+  // The core stores 0 or "0" for no sequence length
   const sequenceLength = data.IDDEF.SEQUENCELENGTH;
-  if (sequenceLength !== "" && !isPositiveInteger(sequenceLength)) {
+  if (Number(sequenceLength) !== 0 && !isPositiveInteger(sequenceLength)) {
     issue(["IDDEF", "SEQUENCELENGTH"], "Sequence Length must be a whole number greater than 0.");
   }
   if (data.PROPERTIES.length === 0) {

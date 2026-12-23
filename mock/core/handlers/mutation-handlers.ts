@@ -10,20 +10,22 @@ import { isReply, recordExists, recordIdRequired, recordNotFound, tableOf } from
 
 type StoredRecord = Record<string, unknown>;
 
-/** A stored record's `auditData` stamp, one object as the core keeps it; `{}` when none. */
-const stampOf = (stored?: StoredRecord): StoredRecord =>
-  isObject(stored?.auditData) ? stored.auditData : {};
+/** A stored record's stamp, the one item of its `auditData` list as the core keeps it; `{}` when none. */
+const stampOf = (stored?: StoredRecord): StoredRecord => {
+  const [stamp] = Array.isArray(stored?.auditData) ? stored.auditData : [];
+  return isObject(stamp) ? stamp : {};
+};
 
 /** The record with `stamp` as its `auditData`. */
 const stamped = (stored: StoredRecord, stamp: StoredRecord): StoredRecord => ({
   ...stored,
-  auditData: stamp,
+  auditData: [stamp],
 });
 
 /**
  * The new unauthorized copy of a save or hold: the whole record sent, stamped like the core does
- * (maker and branch from the request context, never from the data; any `auditData` sent is
- * dropped). With `authLevel` 0 a save is authorized in the same step and goes live.
+ * (maker, channel and branch from the request context, never from the data; any `auditData` sent
+ * is dropped). With `authLevel` 0 a save is authorized in the same step and goes live.
  */
 function writeCopy(
   table: ResolvedTable,
@@ -41,8 +43,12 @@ function writeCopy(
     currNumber: Number(stampOf(live).currNumber ?? 0) + 1,
     inputter: context.userId,
     inputDateTime: now,
+    inputChannel: context.channel,
+    ...(zeroAuth
+      ? { authorizer: context.userId, authDateTime: now, authChannel: context.channel }
+      : {}),
+    verifiers: [],
     branchCode: context.branchCode,
-    ...(zeroAuth ? { authorizer: context.userId, authDateTime: now } : {}),
   });
   if (zeroAuth) {
     table.LIVE[recordId] = stored;
@@ -72,6 +78,7 @@ function authorize(
     recordStatus: CbsRecordStatus.LIVE,
     authorizer: request.context.userId,
     authDateTime: nowIsoDateTime(),
+    authChannel: request.context.channel,
   });
   table.LIVE[recordId] = stored;
   delete table.INAU[recordId];

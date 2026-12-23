@@ -1,5 +1,4 @@
-import type { AuditStamp } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredAuditData } from "./types";
 
 /**
  * UserRecord: The canonical database table schema for SC_USER (matching SC_MODEL_CONFIG USER).
@@ -16,7 +15,7 @@ export interface UserRecord {
   initLogin?: boolean;
   userStatus: number;
   password?: string;
-  auditData?: AuditStamp;
+  auditData?: StoredAuditData;
 }
 
 /**
@@ -36,15 +35,20 @@ export const SC_USER: Record<string, UserRecord> = {
     branchCode: "JB9999",
     userStatus: 1,
     password: "password123",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   CK028459: {
     userId: "CK0284590",
@@ -57,15 +61,20 @@ export const SC_USER: Record<string, UserRecord> = {
     branchCode: "JB9999",
     userStatus: 1,
     password: "password123",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   AD028459: {
     userId: "AD0284590",
@@ -78,15 +87,20 @@ export const SC_USER: Record<string, UserRecord> = {
     branchCode: "JB9999",
     userStatus: 1,
     password: "password123",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   ST028459: {
     userId: "ST0284590",
@@ -99,15 +113,20 @@ export const SC_USER: Record<string, UserRecord> = {
     branchCode: "JB1002",
     userStatus: 1,
     password: "password123",
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-01-01T00:00:00+06:00",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-01-01T00:05:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSTEM",
+        inputDateTime: "2026-01-01T00:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SYSTEM",
+        authDateTime: "2026-01-01T00:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 

@@ -51,14 +51,14 @@ export function readCoreRecordIds(data: unknown): string[] {
 
 /**
  * The audit stamp of an `auditData` column as it came (a record's, or a form's values); undefined
- * when there is none or the column isn't the core's audit object.
+ * when there is none or the column isn't the core's audit block (a list of one stamp).
  */
 export function readAuditStamp(auditData: unknown): AuditStamp | undefined {
   const parsed = auditDataSchema.safeParse(auditData);
-  return parsed.success ? parsed.data : undefined;
+  return parsed.success ? parsed.data?.[0] : undefined;
 }
 
-/** The maker (`auditData.inputter`) of a record; undefined when none is recorded. */
+/** The maker (the stamp's `inputter`) of a record; undefined when none is recorded. */
 export function extractRecordInputter(record: CoreRecord | undefined): string | undefined {
   const inputter = readAuditStamp(record?.record.auditData)?.inputter?.trim();
   return inputter || undefined;
@@ -72,5 +72,5 @@ export function isPendingCopy(record: CoreRecord | undefined): boolean {
   if (!record) return false;
   const audit = auditDataSchema.safeParse(record.record.auditData);
   if (!audit.success) return true;
-  return PENDING_RECORD_STATUSES.includes(recordStatusOf(audit.data));
+  return PENDING_RECORD_STATUSES.includes(recordStatusOf(audit.data?.[0]));
 }

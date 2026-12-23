@@ -1,5 +1,4 @@
-import type { AuditStamp } from "@/lib/data-schemas";
-import type { CbsVersionedTable } from "./types";
+import type { CbsVersionedTable, StoredAuditData } from "./types";
 
 export interface PasswordResetItem {
   SN?: string;
@@ -17,7 +16,7 @@ export interface PasswordResetItem {
 export interface UmPasswordResetRecord {
   userId?: string; // Convenience root accessor for tabular inquiries
   passReset: PasswordResetItem[];
-  auditData?: AuditStamp;
+  auditData?: StoredAuditData;
 }
 
 /**
@@ -38,15 +37,20 @@ export const UM_PASSWORD_RESET: Record<string, UmPasswordResetRecord> = {
         userType: "EMP",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-03T06:26:28+06:00",
-      authorizer: "IA0245820",
-      authDateTime: "2026-11-03T06:26:46+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-03T06:26:28+06:00",
+        inputChannel: "web-client",
+        authorizer: "IA0245820",
+        authDateTime: "2026-11-03T06:26:46+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   PR00002: {
     userId: "ZZ023451",
@@ -61,15 +65,20 @@ export const UM_PASSWORD_RESET: Record<string, UmPasswordResetRecord> = {
         userType: "EMP",
       },
     ],
-    auditData: {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-03T08:15:10+06:00",
-      authorizer: "IA0245820",
-      authDateTime: "2026-11-03T08:20:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-03T08:15:10+06:00",
+        inputChannel: "web-client",
+        authorizer: "IA0245820",
+        authDateTime: "2026-11-03T08:20:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 
@@ -91,13 +100,17 @@ export const UM_PASSWORD_RESET_INAU: Record<string, UmPasswordResetRecord> = {
         userType: "EMP",
       },
     ],
-    auditData: {
-      recordStatus: "INAU",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-03T10:20:14+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "INAU",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-03T10:20:14+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
   PR00004: {
     userId: "ZZ044556",
@@ -112,13 +125,17 @@ export const UM_PASSWORD_RESET_INAU: Record<string, UmPasswordResetRecord> = {
         userType: "EMP",
       },
     ],
-    auditData: {
-      recordStatus: "INAU",
-      currNumber: 1,
-      inputter: "IA0245820",
-      inputDateTime: "2026-11-03T11:45:00+06:00",
-      branchCode: "JB9999",
-    },
+    auditData: [
+      {
+        recordStatus: "INAU",
+        currNumber: 1,
+        inputter: "IA0245820",
+        inputDateTime: "2026-11-03T11:45:00+06:00",
+        inputChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB9999",
+      },
+    ],
   },
 };
 

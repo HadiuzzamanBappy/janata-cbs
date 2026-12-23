@@ -13,6 +13,7 @@ import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
+import { readAuditStamp } from "@/lib/data-parsers";
 import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
 import { McGeneralTab } from "./components/mc-general-tab";
 import { McJsonTab } from "./components/mc-json-tab";
@@ -132,7 +133,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
       recordOrigin={recordOrigin}
       openFunction={openFunction}
       isDirty={isDirty}
-      auditContext={formData.auditData}
+      auditContext={readAuditStamp(formData.auditData)}
       onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
       onOpen={fetchRecord}
       onCreateNew={handleCreateNew}

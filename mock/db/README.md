@@ -81,8 +81,16 @@ So offline, as against the core, a saved change is only an unauthorized copy unt
 
 1. Create `mock/db/<PREFIX>_<TABLENAME>.ts` exporting `<PREFIX>_<TABLENAME>_TABLE: CbsVersionedTable<T>`. Copy `FT_FUNDS_TRANSFER.ts` as a template.
 2. Export it from `index.ts` and add it to `CBS_PHYSICAL_TABLES`.
-3. Add its model to `SC_MODEL_CONFIG.ts` with the same `PREFIX` and `TABLENAME`, ending its `PROPERTIES` with `AUDIT_DATA_COLUMN`.
+3. Add its model (below) with the same `PREFIX` and `TABLENAME`.
 4. Run `pnpm verify:mock`.
+
+## ➕ Adding a model or a form
+
+`SC_MODEL_CONFIG/` and `SC_FORM_CONFIG/` hold one file per record, so two people adding screens don't edit the same file:
+
+1. Create `<KEY>.ts` in the folder, named after the record key with `_` for `.` and `,` (`USER.MGT,NEWREQ` → `USER_MGT_NEWREQ.ts`), exporting one record of the same name. A model ends its `PROPERTIES` with `AUDIT_DATA_COLUMN` (`audit-data-column.ts`).
+2. Import it in the folder's `index.ts` and add it to the list under its real key, in key order.
+3. Run `pnpm verify:mock`.
 
 ---
 

@@ -1,0 +1,83 @@
+import type { ModelConfigRecord } from "@/lib/data-schemas";
+import type { StoredConfig } from "../types";
+import { AUDIT_DATA_COLUMN } from "./audit-data-column";
+
+export const LOOKUP: StoredConfig<ModelConfigRecord> = {
+  _DEVBY: "MA032990",
+  _DEVDATE: "2026-11-22",
+  TABLENAME: "LOOKUP",
+  DESCRIPTION: "LOOKUP TABLE",
+  PREFIX: "SC",
+  USERDEFINEID: false,
+  ACCESS: "G",
+  ASSOCIATES: ["UNA", "HIS", "DEL"],
+  SERVICEPATH: "default",
+  READONLY: false,
+  SEARCHABLE: false,
+  AUTHLEVEL: 1,
+  IDDEF: {
+    IDPREFIX: "",
+    SEQUENCELENGTH: "0",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "",
+  },
+  PROPERTIES: [
+    {
+      NAME: "itemArray",
+      TYPE: "Array",
+      LENGTH: 1,
+      STRUCTURE: "M",
+      REQUIRED: false,
+      MODELNAME: "",
+      PROP: [
+        {
+          NAME: "itemCode",
+          TYPE: "String",
+          LENGTH: 20,
+          STRUCTURE: "S",
+          REQUIRED: false,
+          MODELNAME: "",
+          SN: "1_1",
+          PROP: [],
+        },
+        {
+          NAME: "itemLabel",
+          TYPE: "String",
+          LENGTH: 65,
+          STRUCTURE: "S",
+          REQUIRED: false,
+          MODELNAME: "",
+          SN: "1_2",
+          PROP: [],
+        },
+        {
+          NAME: "isActive",
+          TYPE: "Boolean",
+          LENGTH: 5,
+          STRUCTURE: "S",
+          REQUIRED: false,
+          MODELNAME: "",
+          SN: "1_3",
+          PROP: [],
+        },
+      ],
+      SN: "1",
+    },
+    AUDIT_DATA_COLUMN,
+  ],
+  auditData: [
+    {
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSTEM",
+      inputDateTime: "2026-11-22T10:00:00+06:00",
+      inputChannel: "web-client",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-11-22T10:05:00+06:00",
+      authChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB9999",
+    },
+  ],
+};

@@ -157,6 +157,9 @@ export function useCbsPersistence<TRecord extends Record<string, unknown>>({
 
   const setRecordOrigin = React.useCallback(
     (origin: CbsRecordOrigin | null) => {
+      // The record was opened or saved: from here every read is shown. A carried-in new entry has no
+      // first read, so without this the re-read after its Commit would keep the draft on screen.
+      pendingDraftRef.current = false;
       setRecordOriginState(origin);
       if (tabId) updateTabState(tabId, { recordOrigin: origin });
     },

@@ -10,8 +10,8 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { tabFieldErrors } from "@/lib/cbs-screen";
-import type { ModelConfigRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
+import type { AuditStamp, ModelConfigRecord } from "@/lib/data-schemas";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, type CbsRecordStatus } from "@/types";
 import { MODEL_CONFIG_SECTIONS } from "../fields/mc-general-fields";
 import type { ModelValidationErrorItem } from "../hooks/mc-validation";
 
@@ -20,6 +20,8 @@ interface McGeneralTabProps {
   setFormData: React.Dispatch<React.SetStateAction<ModelConfigRecord>>;
   isReadOnly: boolean;
   validationErrors?: ModelValidationErrorItem[];
+  audit: AuditStamp | undefined;
+  auditStatus: CbsRecordStatus;
 }
 
 export function McGeneralTab({
@@ -27,6 +29,8 @@ export function McGeneralTab({
   setFormData,
   isReadOnly,
   validationErrors = [],
+  audit,
+  auditStatus,
 }: McGeneralTabProps) {
   const errorMap = React.useMemo(
     () => tabFieldErrors(validationErrors, "general"),
@@ -55,6 +59,8 @@ export function McGeneralTab({
           errors={errorMap}
           disabled={isReadOnly}
           mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
+          audit={audit}
+          auditStatus={auditStatus}
           showAuditSection={true}
           auditVariant="card"
         />

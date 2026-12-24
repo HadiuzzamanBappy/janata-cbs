@@ -3,7 +3,7 @@
 import { FileCode, FileText, Network } from "lucide-react";
 import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
-import { isRecordEditable } from "@/lib/cbs-access";
+import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
 import type { CbsScreenTab, CbsScreenProps as ScreenProps } from "@/lib/cbs-screen";
 import { readAuditStamp } from "@/lib/data-parsers";
 import { CBS_EDIT_MODE, CbsControlTable, CbsRecordFunction } from "@/types";
@@ -30,11 +30,12 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
     catalogItems,
     catalogLoading,
     treeOps,
-    fetchTreeRecord,
+    openRecord,
     handleCreateNew,
     handleValidate,
     handleSubmit,
     handleHold,
+    handleVerify,
     handleAuthorize,
     handleDelete,
     handleReverse,
@@ -45,6 +46,10 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
 
   const [activeTab, setActiveTab] = React.useState<MenuDesignerTabKey>("general");
   const isReadOnly = !isRecordEditable(mode);
+
+  // The record's audit stamp as the core sent it; its status is the core's, or NEW for a new record
+  const audit = React.useMemo(() => readAuditStamp(formData.auditData), [formData.auditData]);
+  const auditStatus = resolveRecordStatus(audit, recordOrigin);
 
   const tabs: CbsScreenTab<MenuDesignerTabKey>[] = React.useMemo(
     () => [
@@ -58,6 +63,8 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
             setFormData={setFormData}
             isReadOnly={isReadOnly}
             validationErrors={validationErrors}
+            audit={audit}
+            auditStatus={auditStatus}
           />
         ),
       },
@@ -105,6 +112,8 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       catalogLoading,
       treeOps,
       validationErrors,
+      audit,
+      auditStatus,
     ],
   );
 
@@ -117,20 +126,21 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       recordOrigin={recordOrigin}
       openFunction={openFunction}
       isDirty={isDirty}
-      auditContext={readAuditStamp(formData.auditData)}
-      onRecordIdChange={(id) => setRecordId(id.toUpperCase())}
-      onOpen={fetchTreeRecord}
-      onCreateNew={(id) => handleCreateNew(id?.toUpperCase())}
+      auditContext={audit}
+      onRecordIdChange={setRecordId}
+      onOpen={openRecord}
+      onCreateNew={handleCreateNew}
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => fetchTreeRecord(recordId, CbsRecordFunction.INPUT)
+          ? () => openRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onHold={handleHold}
       onDelete={handleDelete}
+      onVerify={handleVerify}
       onAuthorize={handleAuthorize}
       onReverse={handleReverse}
       submitting={submitting || loading}

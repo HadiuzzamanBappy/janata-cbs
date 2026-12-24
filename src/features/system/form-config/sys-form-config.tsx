@@ -11,7 +11,7 @@
 import { Code, Eye, FileText, Palette, Zap } from "lucide-react";
 import * as React from "react";
 import { CbsScreenScaffold } from "@/components/cbs-screen";
-import { isRecordEditable } from "@/lib/cbs-access";
+import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
 import { type CbsScreenProps, type CbsScreenTab, createCopyPasteActions } from "@/lib/cbs-screen";
 import { readAuditStamp } from "@/lib/data-parsers";
 import { DEFAULT_FORM_DENSITY, DEFAULT_FORM_LAYOUT } from "@/lib/data-schemas";
@@ -60,16 +60,21 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
     mergeTabGroups,
     handleValidate,
     handleSubmit,
+    handleVerify,
     handleAuthorize,
     handleHold,
     handleDelete,
     handleReverse,
     resetToIdle,
-    fetchRecord,
+    openRecord,
   } = useFormConfig(tabId);
 
   const [activeTab, setActiveTab] = React.useState<FormConfigTabKey>("general");
   const isReadOnly = !isRecordEditable(mode);
+
+  // The record's audit stamp as the core sent it; its status is the core's, or NEW for a new record
+  const audit = React.useMemo(() => readAuditStamp(formData.auditData), [formData.auditData]);
+  const auditStatus = resolveRecordStatus(audit, recordOrigin);
 
   const tabs: CbsScreenTab<FormConfigTabKey>[] = React.useMemo(
     () => [
@@ -84,6 +89,8 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
             setFormData={setFormData}
             isReadOnly={isReadOnly}
             validationErrors={validationErrors}
+            audit={audit}
+            auditStatus={auditStatus}
           />
         ),
       },
@@ -174,6 +181,8 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       setSelectedFieldId,
       validationErrors,
       mode,
+      audit,
+      auditStatus,
     ],
   );
 
@@ -186,20 +195,21 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       recordOrigin={recordOrigin}
       openFunction={openFunction}
       isDirty={isDirty}
-      auditContext={readAuditStamp(formData.auditData)}
-      onRecordIdChange={(newId: string) => setRecordId(newId.toUpperCase())}
-      onOpen={fetchRecord}
-      onCreateNew={(newId?: string) => newId && fetchRecord(newId, CbsRecordFunction.INPUT)}
+      auditContext={audit}
+      onRecordIdChange={setRecordId}
+      onOpen={openRecord}
+      onCreateNew={(newId?: string) => newId && openRecord(newId, CbsRecordFunction.INPUT)}
       onReturnToSearch={resetToIdle}
       onReset={
         mode === CBS_EDIT_MODE && recordId
-          ? () => fetchRecord(recordId, CbsRecordFunction.INPUT)
+          ? () => openRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
       onValidate={handleValidate}
       onSubmit={handleSubmit}
       onHold={handleHold}
       onDelete={handleDelete}
+      onVerify={handleVerify}
       onAuthorize={handleAuthorize}
       onReverse={handleReverse}
       submitting={submitting || loading}

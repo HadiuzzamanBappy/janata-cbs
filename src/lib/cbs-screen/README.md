@@ -27,7 +27,7 @@ src/lib/cbs-screen/
 
 - **`resolveCbsActionBar`**: Pure resolver (callers pass `access` from `useCbsAccess()`) that returns the toolbar buttons of a form state, in `RECORD_ACTIONS` order (`@/lib/cbs-access`), each `{ action, enabled, reason }`. `IDLE` shows its own buttons; an open record (`VIEW` or `EDIT`) shows every `VIEW` and `EDIT` button once. A button is enabled when the screen handles it, nothing is being sent, `IDLE` has a record ID, and `access.getDisableReason` allows it (right, open function and status, state, Four-Eyes).
 - **`getDefaultMoreActions` / `resolveMoreActions`**: the "More operations" menu (Copy, Paste, Search from live / unauth / history, Show history record), extended per screen through `moreActions`.
-- A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT, locked by the core), `A`, `D` or `R` (VIEW). The scaffold passes the open function and the record's status to `useCbsAccess`, so Authorize, Reverse and Delete enable only on the record they act on (`src/lib/cbs-access/README.md`); the core still answers.
+- A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-only) and `EDIT`. A record opens with `GET` + `S` (VIEW), `I` (EDIT, locked by the core), `A`, `D` or `R` (VIEW). The scaffold passes the open function and the record's status to `useCbsAccess`, so Verify, Authorize, Reverse and Delete enable only on the record they act on (`src/lib/cbs-access/README.md`); the core still answers.
 
 ### 2. Pure Persistence Helpers (`persistence.ts`)
 
@@ -104,7 +104,7 @@ Broadcast when saving in one tab, and automatically update other open tabs or in
 ```typescript
 import { broadcastRecordMutation, useRecordMutationSubscriber } from "@/lib/cbs-screen";
 
-// In your mutation hook (e.g. useFormMutations):
+// After a successful save (`useRecordEditor` does this for every record screen):
 async function onSaveSuccess(control: string, recordId: string) {
   // Broadcasts to all other tabs and detached popups
   broadcastRecordMutation(control, recordId);
@@ -177,7 +177,7 @@ export function ModelConfigScreen({ command, tabId }: CbsScreenProps) {
 
 **A new kind of screen** declares its own states, as forms (`IDLE` / `VIEW` / `EDIT`) and inquiries (`SELECTION` / `RESULTS`) do. It never borrows record function letters as states.
 
-**A new screen that edits records** opens them with `useRecordOpener` (one read, then `resolveLoadedState` from `@/lib/cbs-record` decides the origin and state) and acts on them with `useRecordLifecycle` (`@/components/cbs-screen`: Commit `PUT` + `N` / `U`, Hold, Authorize, Delete, Reverse, each followed by the re-read). It never writes its own insert-or-update choice or re-read.
+**A new screen that edits records** runs on `useRecordEditor` (`@/components/cbs-screen`): opening is one read, then `resolveLoadedState` from `@/lib/cbs-record` decides the origin and state; Commit (`PUT` + `N` / `U`), Hold, Authorize, Delete and Reverse are each followed by the re-read. It never writes its own open, insert-or-update choice or re-read.
 
 ---
 
@@ -185,4 +185,5 @@ export function ModelConfigScreen({ command, tabId }: CbsScreenProps) {
 
 ```bash
 pnpm verify:screen
+pnpm verify:hooks   # useRecordEditor and the other screen hooks
 ```

@@ -3,8 +3,8 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { tabFieldErrors } from "@/lib/cbs-screen";
-import type { MenuTreeRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
+import type { AuditStamp, MenuTreeRecord } from "@/lib/data-schemas";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, type CbsRecordStatus } from "@/types";
 import { MENU_DESIGNER_SECTIONS, setMenuDesignerFieldValue } from "../fields/md-general-fields";
 import type { MenuDesignerValidationError } from "../hooks/md-validation";
 
@@ -13,6 +13,8 @@ interface MdGeneralTabProps {
   setFormData: React.Dispatch<React.SetStateAction<MenuTreeRecord>>;
   isReadOnly: boolean;
   validationErrors?: MenuDesignerValidationError[];
+  audit: AuditStamp | undefined;
+  auditStatus: CbsRecordStatus;
 }
 
 export function MdGeneralTab({
@@ -20,6 +22,8 @@ export function MdGeneralTab({
   setFormData,
   isReadOnly,
   validationErrors = [],
+  audit,
+  auditStatus,
 }: MdGeneralTabProps) {
   // 1. Build values record matching form fields
   const formValues = React.useMemo(() => {
@@ -53,6 +57,8 @@ export function MdGeneralTab({
           errors={errorMap}
           disabled={isReadOnly}
           mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
+          audit={audit}
+          auditStatus={auditStatus}
           showAuditSection={true}
           auditVariant="card"
         />

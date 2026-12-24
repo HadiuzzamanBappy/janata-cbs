@@ -12,15 +12,15 @@ import * as React from "react";
 import {
   type RecordReadResult,
   toastValidationIssues,
-  useRecordOpener,
+  useRecordEditor,
 } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
-import { reopenFunction } from "@/lib/cbs-record";
+import { cbs, cbsQueries } from "@/lib/cbs-client";
+import { serializeFormConfigRecord } from "@/lib/data-parsers";
 import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
 import type { CbsOpenFunction } from "@/types";
 import { readFormRecords } from "./fc-record-read";
 import { type FormConfigValidationError, validateFormConfig } from "./fc-validation";
-import { useFcActions } from "./use-fc-actions";
 import { useFcFieldOps } from "./use-fc-field-ops";
 import { createInitialDraft, useFormConfigPersistence } from "./use-fc-persistence";
 import { useFcSectionOps } from "./use-fc-section-ops";
@@ -34,27 +34,10 @@ export interface FormRootPatch {
 }
 
 export function useFormConfig(tabId?: string) {
-  const {
-    recordId,
-    setRecordId,
-    mode,
-    setMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
-    formData,
-    setFormData,
-    baseline,
-    isDirty,
-    hydrate,
-    reset,
-    resolvedInitialId,
-    resolvedInitialMode,
-  } = useFormConfigPersistence(tabId);
+  const persistence = useFormConfigPersistence(tabId);
+  const { recordId, setRecordId, formData, setFormData, hydrate, reset } = persistence;
 
   const queryClient = useQueryClient();
-  const [loading, setLoading] = React.useState<boolean>(false);
   const [selectedSectionId, setSelectedSectionId] = React.useState<string | null>(null);
   const [selectedFieldId, setSelectedFieldId] = React.useState<string | null>(null);
   const [targetModelRecord, setTargetModelRecord] = React.useState<ModelConfigRecord | null>(null);
@@ -101,15 +84,11 @@ export function useFormConfig(tabId?: string) {
   );
 
   /** A new layout: the empty draft (the model was read with the miss). */
-  const initDraft = React.useCallback(
-    (cleanId: string) => {
-      hydrate(createInitialDraft());
-      setRecordId(cleanId);
-      setSelectedSectionId(null);
-      setSelectedFieldId(null);
-    },
-    [hydrate, setRecordId],
-  );
+  const startNew = React.useCallback(() => {
+    hydrate(createInitialDraft());
+    setSelectedSectionId(null);
+    setSelectedFieldId(null);
+  }, [hydrate]);
 
   const resetToIdle = React.useCallback(() => {
     setSelectedSectionId(null);
@@ -120,62 +99,23 @@ export function useFormConfig(tabId?: string) {
     reset();
   }, [reset]);
 
-  /** No such layout: back to IDLE, keeping the ID in the search box. */
-  const idleWithId = React.useCallback(
-    (cleanId: string) => {
-      resetToIdle();
-      setRecordId(cleanId);
-    },
-    [resetToIdle, setRecordId],
-  );
-
   /** The model and the layout; a stored layout that can't be read is never replaced by a draft. */
-  const readRecord = React.useCallback(
-    async (cleanId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
-      const read = await readFormRecords(queryClient, cleanId, recordFunction);
-      if (!read.ok) return { result: "failed", message: read.message };
-      const { model, form } = read.parsed;
+  const read = React.useCallback(
+    async (id: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
+      const records = await readFormRecords(queryClient, id, recordFunction);
+      if (!records.ok) return { result: "failed", message: records.message };
+      const { model, form } = records.parsed;
       setTargetModelRecord(model);
-      setRawRecord(read.raw);
+      setRawRecord(records.raw);
       setValidationErrors([]);
-      if (!form) return { result: "missing", newId: read.newId };
+      if (!form) return { result: "missing", newId: records.newId };
+      setRecordId(id);
       hydrate(form);
       setSelectedSectionId(null);
       setSelectedFieldId(null);
       return { result: "found" };
     },
-    [hydrate, queryClient],
-  );
-
-  const openRecord = useRecordOpener({
-    title: "CONFIG.FORM",
-    read: readRecord,
-    setOrigin: setRecordOrigin,
-    setMode,
-    setOpenFunction,
-    startNew: initDraft,
-    onAbsent: idleWithId,
-  });
-
-  const fetchRecord = React.useCallback(
-    async (id: string, recordFunction: CbsOpenFunction) => {
-      const cleanId = (id || "").trim().toUpperCase();
-      if (!cleanId) return;
-      setRecordId(cleanId);
-      setLoading(true);
-      try {
-        await openRecord(cleanId, recordFunction);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [openRecord, setRecordId],
-  );
-
-  const reloadRecord = React.useCallback(
-    async (cleanId: string, recordFunction: CbsOpenFunction) =>
-      (await readRecord(cleanId, recordFunction)).result !== "missing",
-    [readRecord],
+    [hydrate, setRecordId, queryClient],
   );
 
   /** Shows the checklist and warns on issues. Returns true when the draft is valid. */
@@ -195,38 +135,32 @@ export function useFormConfig(tabId?: string) {
     });
   }, [runValidation]);
 
-  const actions = useFcActions({
-    formData,
-    recordId,
-    recordOrigin,
-    setRecordOrigin,
-    setMode,
-    setOpenFunction,
-    validateBeforeSave: runValidation,
-    reloadRecord,
+  // Every cached operational form is rebuilt
+  const onSuccess = React.useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: cbsQueries.formConfig.schemaRootKey }),
+    [queryClient],
+  );
+
+  // A carried-in new layout is read too, since the palette needs its model; its draft survives that
+  // first read (`useCbsPersistence`)
+  const editor = useRecordEditor({
+    title: "CONFIG.FORM",
+    payloads: cbs.formConfig,
+    persistence,
+    read,
+    startNew,
     resetToIdle,
+    validate: runValidation,
+    toStored: serializeFormConfigRecord,
+    onSuccess,
+    readsNewEntry: true,
   });
 
-  // Opened with a form: read it once (the palette needs the model). A carried-in draft survives the
-  // first hydrate (`useCbsPersistence`).
-  const hasLoadedInitialRef = React.useRef(false);
-  React.useEffect(() => {
-    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
-    hasLoadedInitialRef.current = true;
-    fetchRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
-  }, [fetchRecord, resolvedInitialId, resolvedInitialMode, openFunction]);
-
   return {
-    recordId,
-    setRecordId,
-    mode,
-    recordOrigin,
-    openFunction,
-    formData,
-    setFormData,
-    baseline,
-    isDirty,
-    loading,
+    ...persistence,
+    ...editor,
+    ...sectionOps,
+    ...fieldOps,
     selectedSectionId,
     setSelectedSectionId,
     selectedFieldId,
@@ -236,10 +170,6 @@ export function useFormConfig(tabId?: string) {
     modelKey,
     rawRecord,
     updateFormRoot,
-    ...sectionOps,
-    ...fieldOps,
-    ...actions,
-    fetchRecord,
     handleValidate,
     resetToIdle,
   };

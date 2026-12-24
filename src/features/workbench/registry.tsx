@@ -1,11 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { OpsForm } from "@/features/operations/forms";
 import { OpsInquiry } from "@/features/operations/inquiries";
-import { SysFormConfig } from "@/features/system/form-config";
-import { SysInquiryConfig } from "@/features/system/inquiry-config";
-import { SysMenuDesigner } from "@/features/system/menu-designer";
-import { SysModelConfig } from "@/features/system/model-config";
 import { cbsCommand, resolveCommandAlias } from "@/lib/cbs-command";
 import type { CbsScreenComponent } from "@/lib/cbs-screen";
 
@@ -13,12 +10,22 @@ import type { CbsScreenComponent } from "@/lib/cbs-screen";
  * Dedicated registry for custom/bespoke React screen components.
  * Only canonical command keys are registered here; shorthand aliases
  * (e.g. MD, IC, FC, MC) are automatically resolved via `resolveCommandAlias`.
+ * Few operators open these, so the browser loads each one's code only when it is opened, behind
+ * the skeleton of `ScreenLoader`.
  */
 const BESPOKE_SCREENS: Record<string, CbsScreenComponent> = {
-  "MENU.DESIGN": SysMenuDesigner,
-  "MODEL.CONFIG": SysModelConfig,
-  "FORM.CONFIG": SysFormConfig,
-  "INQUIRY.CONFIG": SysInquiryConfig,
+  "MENU.DESIGN": dynamic(() =>
+    import("@/features/system/menu-designer").then((screen) => screen.SysMenuDesigner),
+  ),
+  "MODEL.CONFIG": dynamic(() =>
+    import("@/features/system/model-config").then((screen) => screen.SysModelConfig),
+  ),
+  "FORM.CONFIG": dynamic(() =>
+    import("@/features/system/form-config").then((screen) => screen.SysFormConfig),
+  ),
+  "INQUIRY.CONFIG": dynamic(() =>
+    import("@/features/system/inquiry-config").then((screen) => screen.SysInquiryConfig),
+  ),
 };
 
 /** A command as typed: URL-decoded when it came from a `/screen/...` URL (a stray `%` is kept). */

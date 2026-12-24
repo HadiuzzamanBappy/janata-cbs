@@ -11,8 +11,8 @@ import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { setFieldValue } from "@/lib/cbs-form-spec";
 import { tabFieldErrors } from "@/lib/cbs-screen";
-import type { FormConfigRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
+import type { AuditStamp, FormConfigRecord } from "@/lib/data-schemas";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, type CbsRecordStatus } from "@/types";
 import { FORM_CONFIG_SECTIONS } from "../fields/fc-general-fields";
 import type { FormConfigValidationError } from "../hooks/fc-validation";
 
@@ -21,6 +21,8 @@ export interface FcGeneralTabProps {
   setFormData: React.Dispatch<React.SetStateAction<FormConfigRecord>>;
   isReadOnly?: boolean;
   validationErrors?: FormConfigValidationError[];
+  audit: AuditStamp | undefined;
+  auditStatus: CbsRecordStatus;
 }
 
 export function FcGeneralTab({
@@ -28,13 +30,15 @@ export function FcGeneralTab({
   setFormData,
   isReadOnly = false,
   validationErrors = [],
+  audit,
+  auditStatus,
 }: FcGeneralTabProps) {
   const errorMap = React.useMemo(
     () => tabFieldErrors(validationErrors, "general"),
     [validationErrors],
   );
 
-  // Values are stored as typed; the save schema reads a cleared Authorization Level as 1
+  // Values are stored as typed; a cleared Authorization Level is saved as none (the model's applies)
   const handleFieldChange = React.useCallback(
     (fieldKey: string, value: unknown) => {
       setFormData((prev) => setFieldValue(prev, fieldKey, value));
@@ -52,6 +56,8 @@ export function FcGeneralTab({
           errors={errorMap}
           disabled={isReadOnly}
           mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
+          audit={audit}
+          auditStatus={auditStatus}
           showAuditSection={true}
           auditVariant="card"
         />

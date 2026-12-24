@@ -3,8 +3,8 @@
 import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { setFieldValue } from "@/lib/cbs-form-spec";
-import type { InquiryConfigRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
+import type { AuditStamp, InquiryConfigRecord } from "@/lib/data-schemas";
+import { CBS_EDIT_MODE, CBS_VIEW_MODE, type CbsRecordStatus } from "@/types";
 import { INQUIRY_CONFIG_SECTIONS } from "../fields/ic-general-fields";
 import type { InquiryValidationErrorItem } from "../hooks/ic-validation";
 
@@ -13,6 +13,8 @@ export interface IcGeneralTabProps {
   setFormData: React.Dispatch<React.SetStateAction<InquiryConfigRecord>>;
   isReadOnly?: boolean;
   validationErrors?: InquiryValidationErrorItem[];
+  audit: AuditStamp | undefined;
+  auditStatus: CbsRecordStatus;
 }
 
 export function IcGeneralTab({
@@ -20,6 +22,8 @@ export function IcGeneralTab({
   setFormData,
   isReadOnly = false,
   validationErrors = [],
+  audit,
+  auditStatus,
 }: IcGeneralTabProps) {
   // 1. Map validation errors
   const errorMap = React.useMemo(() => {
@@ -58,6 +62,8 @@ export function IcGeneralTab({
           errors={errorMap}
           disabled={isReadOnly}
           mode={isReadOnly ? CBS_VIEW_MODE : CBS_EDIT_MODE}
+          audit={audit}
+          auditStatus={auditStatus}
           showAuditSection={true}
           auditVariant="card"
         />

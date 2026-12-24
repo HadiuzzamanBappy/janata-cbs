@@ -12,46 +12,28 @@ import * as React from "react";
 import {
   type RecordReadResult,
   toastValidationIssues,
-  useRecordOpener,
+  useRecordEditor,
 } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
-import { cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
-import { reopenFunction } from "@/lib/cbs-record";
+import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
+import { sanitizeModelConfigRecord } from "@/lib/data-parsers";
 import type { ModelConfigRecord } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
+import type { CbsOpenFunction } from "@/types";
 import { type ModelValidationErrorItem, validateModelConfig } from "./mc-validation";
-import { useMcActions } from "./use-mc-actions";
 import { INITIAL_MODEL, useModelConfigPersistence } from "./use-mc-persistence";
 import { useMcPropertyOps } from "./use-mc-property-ops";
 
 export function useModelConfig(tabId?: string) {
-  const {
-    recordId,
-    setRecordId,
-    mode,
-    setMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
-    formData,
-    setFormData,
-    hydrate,
-    reset,
-    baseline,
-    isDirty,
-    resolvedInitialId,
-    resolvedInitialMode,
-  } = useModelConfigPersistence(tabId);
+  const persistence = useModelConfigPersistence(tabId);
+  const { setRecordId, mode, formData, setFormData, hydrate, reset } = persistence;
 
   const queryClient = useQueryClient();
-  const [loading, setLoading] = React.useState<boolean>(false);
   // The record as loaded: the saved copy the committed-column rules compare against
   const [rawRecord, setRawRecord] = React.useState<ModelConfigRecord | undefined>(undefined);
   const [validationErrors, setValidationErrors] = React.useState<ModelValidationErrorItem[]>([]);
 
-  const { addField, addSubField, updateField, removeField, committedProperty } = useMcPropertyOps(
+  const propertyOps = useMcPropertyOps(
     formData.PROPERTIES || [],
     setFormData,
     rawRecord?.PROPERTIES,
@@ -64,23 +46,13 @@ export function useModelConfig(tabId?: string) {
   }, [reset]);
 
   /** A new model: the empty draft, its table named after the ID. */
-  const initDraft = React.useCallback(
-    (cleanId: string) => {
+  const startNew = React.useCallback(
+    (id: string) => {
       setRawRecord(undefined);
-      setRecordId(cleanId);
-      hydrate({ ...INITIAL_MODEL, TABLENAME: cleanId.replace(/[.-]/g, "_") });
+      hydrate({ ...INITIAL_MODEL, TABLENAME: id.replace(/[.-]/g, "_") });
       setValidationErrors([]);
     },
-    [hydrate, setRecordId],
-  );
-
-  /** No such model: back to IDLE, keeping the ID in the search box. */
-  const idleWithId = React.useCallback(
-    (cleanId: string) => {
-      resetToIdle();
-      setRecordId(cleanId);
-    },
-    [resetToIdle, setRecordId],
+    [hydrate],
   );
 
   /**
@@ -88,59 +60,29 @@ export function useModelConfig(tabId?: string) {
    * core says doesn't exist is missing: any other failure keeps the screen as it is, since a blank
    * draft saved over an existing model would drop its columns.
    */
-  const readRecord = React.useCallback(
-    async (cleanId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
+  const read = React.useCallback(
+    async (id: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       try {
-        // `enabled` is observer-only, and `cleanId` is already known to be non-empty
+        // `enabled` is observer-only, and `id` is already known to be non-empty
         const { enabled: _enabled, ...recordQuery } = cbsQueries.modelConfig.record(
-          cleanId,
+          id,
           recordFunction,
         );
         const record = await queryClient.query({ ...recordQuery, staleTime: 0 });
         if (!record?.TABLENAME) return { result: "missing" };
+        setRecordId(id);
         setRawRecord(record);
         hydrate(record);
+        setValidationErrors([]);
         return { result: "found" };
       } catch (err) {
-        const message = err instanceof Error ? err.message : `Failed to load #${cleanId}`;
+        const message = err instanceof Error ? err.message : `Failed to load #${id}`;
         return err instanceof ModelConfigNotFoundError
           ? { result: "missing", newId: err.newId, message }
           : { result: "failed", message };
       }
     },
-    [hydrate, queryClient],
-  );
-
-  const openRecord = useRecordOpener({
-    title: "MODEL.CONFIG",
-    read: readRecord,
-    setOrigin: setRecordOrigin,
-    setMode,
-    setOpenFunction,
-    startNew: initDraft,
-    onAbsent: idleWithId,
-  });
-
-  const fetchRecord = React.useCallback(
-    async (targetId: string, recordFunction: CbsOpenFunction) => {
-      const cleanId = targetId.trim().toUpperCase();
-      if (!cleanId) return;
-      setLoading(true);
-      setRecordId(cleanId);
-      setValidationErrors([]);
-      try {
-        await openRecord(cleanId, recordFunction);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [openRecord, setRecordId],
-  );
-
-  const reloadRecord = React.useCallback(
-    async (cleanId: string, recordFunction: CbsOpenFunction) =>
-      (await readRecord(cleanId, recordFunction)).result !== "missing",
-    [readRecord],
+    [hydrate, setRecordId, queryClient],
   );
 
   // One check for Validate and Save: the errors go to the checklist, a warning says how many
@@ -161,77 +103,39 @@ export function useModelConfig(tabId?: string) {
     return true;
   }, [checkModel]);
 
-  const { submitting, handleSubmit, handleAuthorize, handleHold, handleDelete, handleReverse } =
-    useMcActions({
-      formData,
-      checkModel,
-      recordId,
-      recordOrigin,
-      setRecordOrigin,
-      setMode,
-      setOpenFunction,
-      reloadRecord,
-      resetToIdle,
-    });
-
-  /** A new model with the ID the core gave (`GET` + `ID`): the empty draft, origin `new`, EDIT. */
-  const handleCreateNew = React.useCallback(
-    (newId?: string) => {
-      const cleanId = (newId || "").trim().toUpperCase();
-      if (!cleanId) return;
-      initDraft(cleanId);
-      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
-      setOpenFunction(CbsRecordFunction.INPUT);
-      setMode(CBS_EDIT_MODE);
-      toast.add({
-        title: "New Model Draft",
-        description: `New draft schema #${cleanId}. Complete properties and Save.`,
-        type: "info",
-      });
+  // The model and every cached form built on it are refetched
+  const onSuccess = React.useCallback(
+    (id: string) => {
+      const modelId = id.trim().toUpperCase();
+      void queryClient.invalidateQueries({ queryKey: cbsQueries.modelConfig.recordKey(modelId) });
+      void queryClient.invalidateQueries({ queryKey: cbsQueries.formConfig.schemaRootKey });
     },
-    [initDraft, setRecordOrigin, setOpenFunction, setMode],
+    [queryClient],
   );
+
+  const editor = useRecordEditor({
+    title: "MODEL.CONFIG",
+    payloads: cbs.modelConfig,
+    persistence,
+    read,
+    startNew,
+    resetToIdle,
+    validate: checkModel,
+    toStored: sanitizeModelConfigRecord,
+    onSuccess,
+  });
 
   React.useEffect(() => {
     if (!isRecordEditable(mode)) setValidationErrors([]);
   }, [mode]);
 
-  // Opened with a model: read it once. A new model with unsaved edits keeps its draft.
-  const hasLoadedInitialRef = React.useRef(false);
-  React.useEffect(() => {
-    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
-    hasLoadedInitialRef.current = true;
-    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
-    fetchRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
-  }, [fetchRecord, resolvedInitialId, resolvedInitialMode, openFunction, recordOrigin, isDirty]);
-
   return {
-    recordId,
-    setRecordId,
-    mode,
-    recordOrigin,
-    openFunction,
-    formData,
-    setFormData,
-    baseline,
+    ...persistence,
+    ...editor,
+    ...propertyOps,
     rawRecord,
-    isDirty,
-    loading,
-    submitting,
-    fetchRecord,
-    handleValidate,
-    handleSubmit,
-    handleAuthorize,
-    handleHold,
-    handleDelete,
-    handleReverse,
     validationErrors,
-    addField,
-    addSubField,
-    updateField,
-    removeField,
-    committedProperty,
-    handleCreateNew,
+    handleValidate,
     resetToIdle,
   };
 }

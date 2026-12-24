@@ -14,7 +14,7 @@ export * from "./header/record-lookup-bar";
 export * from "./hooks/use-cbs-persistence";
 export * from "./hooks/use-guarded-action";
 export * from "./hooks/use-idempotent-send";
-export * from "./hooks/use-record-lifecycle";
+export * from "./hooks/use-record-editor";
 export * from "./hooks/use-record-lookup";
 export * from "./hooks/use-record-opener";
 // States

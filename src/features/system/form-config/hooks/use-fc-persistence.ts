@@ -18,7 +18,6 @@ export function createInitialDraft(): FormConfigRecord {
   return {
     title: "",
     description: "",
-    authNumber: 1,
     frmRoutine: {
       rtnValidate: [],
       rtnBeforeAuth: [],

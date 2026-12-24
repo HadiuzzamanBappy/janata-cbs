@@ -89,7 +89,7 @@ evaluateDirty(baseline, workingDraft).isDirty; // false
 
 ### 2. Saving a record
 
-A save sends the whole record: `insert` (`PUT` + `N`) for a `new` record, `update` (`PUT` + `U`) for a `loaded` one, through `useRecordLifecycle().commit()` (`@/components/cbs-screen`), which then re-reads the record. The dirty functions above only drive the unsaved-changes prompt; they never decide what is sent.
+A save sends the whole record: `insert` (`PUT` + `N`) for a `new` record, `update` (`PUT` + `U`) for a `loaded` one, through `useRecordEditor().handleSubmit()` (`@/components/cbs-screen`), which then re-reads the record. The dirty functions above only drive the unsaved-changes prompt; they never decide what is sent.
 
 ---
 

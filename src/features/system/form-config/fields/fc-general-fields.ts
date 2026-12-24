@@ -5,7 +5,7 @@
  * @module features/system/form-config/fields/fc-general-fields
  */
 
-import type { FormSection } from "@/lib/data-schemas";
+import { type FormSection, MAX_AUTH_LEVEL } from "@/lib/data-schemas";
 
 /**
  * Standard Form Sections definition for FORM.CONFIG General tab.
@@ -47,10 +47,8 @@ export const FORM_CONFIG_SECTIONS: FormSection[] = [
         TYPE: "Number",
         STRUCTURE: "S",
         LENGTH: 2,
-        REQUIRED: true,
         WIDTH: "sm",
-        DEFAULTVALUE: "1",
-        ENRICHTEXT: "Minimum required authorization level before committing transactions.",
+        ENRICHTEXT: `Leave empty to use the model's level. 1 to ${MAX_AUTH_LEVEL} can only lower it, never raise it.`,
       },
     ],
   },

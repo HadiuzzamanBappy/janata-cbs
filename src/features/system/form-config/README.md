@@ -80,7 +80,7 @@ Which widgets a field may use depends on its model type. That rule lives in one 
 ## Rules
 
 1. **Templates survive a drop.** `canvas-drop-dispatcher.ts` and `use-fc-field-ops.ts` spread the whole template (`...template`, `...fieldTemplate`), so a dropped field keeps its widget settings, rules and transforms.
-2. **Validated before saving.** The record is checked against `formConfigSaveSchema` (`hooks/fc-validation.ts`): title, routine names, at least one field, unique container IDs, a title on every tab (cards may be untitled), a label on every field, unique field names, condition and `ON_CHANGE` targets that exist on the form (or `auditData.*`), options for choice widgets (unless a `MODELNAME` lookup feeds them), `min` ≤ `max`, and valid regex patterns. With the target model loaded, it also flags a field the model doesn't have, inner fields of object groups included (matched by name, as the compiler merges them). `/api/proxy` runs the same schema on every save (`PUT`) to CONFIG.FORM. Reads stay on `formConfigRecordSchema`, so a stored layout that predates a rule still loads. It is then cleaned and written in its stored shape (`frmElements.elements`, loose fields bare) with `serializeFormConfigRecord()` and committed through `useRecordLifecycle` (`PUT` + `N` new or `U` loaded) in `hooks/use-fc-actions.ts`.
+2. **Validated before saving.** The record is checked against `formConfigSaveSchema` (`hooks/fc-validation.ts`): title, routine names, at least one field, unique container IDs, a title on every tab (cards may be untitled), a label on every field, unique field names, condition and `ON_CHANGE` targets that exist on the form (or `auditData.*`), options for choice widgets (unless a `MODELNAME` lookup feeds them), `min` ≤ `max`, and valid regex patterns. With the target model loaded, it also flags a field the model doesn't have, inner fields of object groups included (matched by name, as the compiler merges them). `/api/proxy` runs the same schema on every save (`PUT`) to CONFIG.FORM. Reads stay on `formConfigRecordSchema`, so a stored layout that predates a rule still loads. It is then cleaned and written in its stored shape (`frmElements.elements`, loose fields bare) with `serializeFormConfigRecord()` and committed through `useRecordEditor` (`@/components/cbs-screen`, `PUT` + `N` new or `U` loaded).
 3. **Barrels only.** Import the engine as `@/components/cbs-form-engine`, never by a deep path.
 4. **Canonical modes.** Modes use `CbsRecordFunction` and the idle mode from `CBS_SCREEN_MODES`.
 
@@ -97,8 +97,7 @@ Which widgets a field may use depends on its model type. That rule lives in one 
   - `context/`: designer state shared by the three panes.
 - `fields/`: the inspector's own form specs. `fc-general-fields.ts` (`FORM_CONFIG_SECTIONS`), `fc-canvas-fields.ts` (canvas and card), `fc-tab-fields.ts` (tab group and tab), `fc-widget-fields.ts`, `fc-field-fields.ts` and `fc-lookup-fields.ts`.
 - `hooks/`:
-  - `use-form-config.ts`: loads the record.
+  - `use-form-config.ts`: orchestration; opening, saving and the other actions come from `useRecordEditor`.
   - `use-fc-persistence.ts`: the tab draft.
-  - `use-fc-actions.ts`: save and authorize.
   - `fc-validation.ts`
   - field and section operations: `use-fc-field-ops.ts`, `use-fc-field-movement.ts`, `use-fc-section-ops.ts`, `use-fc-section-reorder.ts`, `use-fc-section-zones.ts`

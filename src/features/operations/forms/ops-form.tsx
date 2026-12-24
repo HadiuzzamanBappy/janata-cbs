@@ -4,6 +4,7 @@ import * as React from "react";
 import { FormRenderer } from "@/components/cbs-form-engine";
 import { CbsErrorState, CbsScreenScaffold } from "@/components/cbs-screen";
 import { isRecordEditable, resolveRecordStatus } from "@/lib/cbs-access";
+import { formConfigRecordId } from "@/lib/cbs-client";
 import {
   type CbsScreenProps,
   createCopyPasteActions,
@@ -13,7 +14,6 @@ import { readAuditStamp } from "@/lib/data-parsers";
 import { CBS_EDIT_MODE } from "@/types";
 import { FormSkeleton } from "./components/form-skeleton";
 import { useFormActions } from "./hooks/use-form-actions";
-import { useFormMutations } from "./hooks/use-form-mutations";
 import { useFormSchema } from "./hooks/use-form-schema";
 import { useFormState } from "./hooks/use-form-state";
 
@@ -29,61 +29,17 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
   const { schema, loading, error, refetch } = useFormSchema(command);
 
   // 2. Draft values, errors, dirty tracking, and tab persistence via useCbsPersistence
-  const {
-    screenMode,
-    setScreenMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
-    searchRecordId,
-    setSearchRecordId,
-    values,
-    setValue,
-    setValues,
-    hydrate,
-    errors,
-    isDirty,
-    validate,
-    clearForm,
-    revertForm,
-  } = useFormState({ schema, tabId });
+  const form = useFormState({ schema, tabId });
+  const { persistence, values, setValue, setValues, errors, clearForm, revertForm } = form;
+  const { recordId, mode, recordOrigin, openFunction, isDirty } = persistence;
 
-  // 3. CBS Navigation & Operator Actions
-  const actions = useFormActions({
-    modelCode,
-    schema,
-    searchRecordId,
-    setSearchRecordId,
-    screenMode,
-    setScreenMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
-    hydrate,
-    clearForm,
-    validate,
-  });
+  // 3. Opening, new entries, Validate and the record actions, each followed by a re-read
+  const formName = formConfigRecordId(command);
+  const actions = useFormActions({ modelCode, formName, schema, form });
 
   // The record's audit stamp as the core sent it; its status is the core's, or NEW for a new record.
   // Parsed once per loaded record: typing changes `values`, never its `auditData`.
   const audit = React.useMemo(() => readAuditStamp(values.auditData), [values.auditData]);
-
-  // 4. Record actions (Commit, Hold, Delete, Authorize, Reverse), each followed by a re-read
-  const mutations = useFormMutations({
-    modelCode,
-    schema,
-    searchRecordId,
-    values,
-    recordOrigin,
-    setRecordOrigin,
-    setScreenMode,
-    setOpenFunction,
-    validate,
-    clearForm,
-    reloadRecord: actions.reloadRecord,
-  });
 
   const validationErrors = React.useMemo(() => {
     return Object.entries(errors).map(([fieldName, msg]) => ({
@@ -112,31 +68,32 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       variant="form"
       title={schema.title}
       commandCode={command.trim().toUpperCase()}
-      mode={screenMode}
+      mode={mode}
       recordOrigin={recordOrigin}
       openFunction={openFunction}
-      recordId={searchRecordId}
+      recordId={recordId}
       isDirty={isDirty}
       auditContext={audit}
-      onRecordIdChange={setSearchRecordId}
+      onRecordIdChange={persistence.setRecordId}
       onOpen={actions.openRecord}
       onCreateNew={actions.handleCreateNew}
       onReturnToSearch={clearForm}
-      onHold={mutations.handleHold}
-      onDelete={mutations.handleDelete}
-      onAuthorize={mutations.handleAuthorize}
-      onReverse={mutations.handleReverse}
-      onReset={screenMode === CBS_EDIT_MODE ? revertForm : undefined}
-      onSubmit={mutations.handleSubmit}
+      onHold={actions.handleHold}
+      onDelete={actions.handleDelete}
+      onVerify={actions.handleVerify}
+      onAuthorize={actions.handleAuthorize}
+      onReverse={actions.handleReverse}
+      onReset={mode === CBS_EDIT_MODE ? revertForm : undefined}
+      onSubmit={actions.handleSubmit}
       onValidate={actions.handleValidate}
-      submitting={mutations.submitting}
+      submitting={actions.submitting}
       validationErrors={validationErrors}
       availableItems={[]}
       moreActions={[
         ...createCopyPasteActions({
           code: modelCode,
           getValues: () => values,
-          canPaste: () => screenMode === CBS_EDIT_MODE,
+          canPaste: () => mode === CBS_EDIT_MODE,
           onPaste: (copied) =>
             setValues({
               ...copied,
@@ -151,8 +108,8 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
         values={values}
         onChange={setValue}
         errors={errors}
-        disabled={mutations.submitting || !isRecordEditable(screenMode)}
-        mode={screenMode}
+        disabled={actions.submitting || !isRecordEditable(mode)}
+        mode={mode}
         audit={audit}
         auditStatus={resolveRecordStatus(audit, recordOrigin)}
         showAuditSection

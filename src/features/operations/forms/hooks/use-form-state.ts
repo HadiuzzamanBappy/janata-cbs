@@ -25,26 +25,18 @@ export interface UseFormStateOptions {
  * prompt, so every operation that changes which record is on screen resets it too.
  */
 export function useFormState({ schema, tabId }: UseFormStateOptions) {
+  const persistence = useCbsPersistence<Record<string, unknown>>({
+    tabId,
+    initialData: EMPTY_RECORD,
+    ignoredKeys: IGNORED_KEYS,
+  });
   const {
-    recordId: searchRecordId,
-    setRecordId: setSearchRecordId,
-    mode: screenMode,
-    setMode: setScreenMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
     formData: values,
     setFormData: setValuesState,
     baseline,
     hydrate: hydrateRecord,
     reset,
-    isDirty,
-  } = useCbsPersistence<Record<string, unknown>>({
-    tabId,
-    initialData: EMPTY_RECORD,
-    ignoredKeys: IGNORED_KEYS,
-  });
+  } = persistence;
 
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
@@ -105,21 +97,17 @@ export function useFormState({ schema, tabId }: UseFormStateOptions) {
     return issueCount === 0;
   }, [schema, values]);
 
+  /** A new entry: the empty record is both the values and the baseline. */
+  const startNew = React.useCallback(() => hydrate(EMPTY_RECORD), [hydrate]);
+
   return {
-    screenMode,
-    setScreenMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
-    searchRecordId,
-    setSearchRecordId,
+    persistence,
     values,
     setValue,
     setValues,
     hydrate,
+    startNew,
     errors,
-    isDirty,
     validate,
     clearForm,
     revertForm,

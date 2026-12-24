@@ -1,41 +1,28 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { type RecordReadResult, readWithoutRecord, useRecordOpener } from "@/components/cbs-screen";
+import {
+  type RecordReadResult,
+  readWithoutRecord,
+  toastValidationIssues,
+  useRecordEditor,
+} from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
-import { cbs } from "@/lib/cbs-client";
-import { reopenFunction } from "@/lib/cbs-record";
-import { parseMenuTreeRecord, readCoreRecord } from "@/lib/data-parsers";
+import { cbs, cbsQueries } from "@/lib/cbs-client";
+import { parseMenuTreeRecord, readCoreRecord, sanitizeMenuTreeRecord } from "@/lib/data-parsers";
 import { isReplyDone, type MenuItem, menuTreeSaveSchema } from "@/lib/data-schemas";
-import { CBS_EDIT_MODE, CBS_RECORD_ORIGIN, type CbsOpenFunction, CbsRecordFunction } from "@/types";
+import type { CbsOpenFunction } from "@/types";
 import { type MenuDesignerValidationError, mapMdZodIssues } from "./md-validation";
-import { useMdActions } from "./use-md-actions";
 import { useMdCatalog } from "./use-md-catalog";
 import { INITIAL_MENU_TREE, useMdPersistence } from "./use-md-persistence";
 import { useMdTreeOps } from "./use-md-tree-ops";
 
 export function useMenuDesigner(tabId?: string) {
-  const {
-    recordId,
-    setRecordId,
-    mode,
-    setMode,
-    recordOrigin,
-    setRecordOrigin,
-    openFunction,
-    setOpenFunction,
-    formData,
-    setFormData,
-    baseline,
-    resolvedInitialId,
-    resolvedInitialMode,
-    hydrate,
-    reset,
-    isDirty,
-    dirtyKeys,
-  } = useMdPersistence(tabId);
+  const persistence = useMdPersistence(tabId);
+  const { setRecordId, formData, setFormData, hydrate, reset } = persistence;
 
-  const [loading, setLoading] = React.useState(false);
+  const queryClient = useQueryClient();
   const [rawRecord, setRawRecord] = React.useState<unknown>(undefined);
   const [validationErrors, setValidationErrors] = React.useState<MenuDesignerValidationError[]>([]);
 
@@ -53,48 +40,41 @@ export function useMenuDesigner(tabId?: string) {
 
   const treeOps = useMdTreeOps(formData.menuTree, setTreeNodes);
 
-  /** An empty tree with this ID: the start of a new record. */
-  const startNewTree = React.useCallback(
-    (nextId: string) => {
+  const resetToIdle = React.useCallback(() => {
+    reset();
+    setRawRecord(undefined);
+    setValidationErrors([]);
+  }, [reset]);
+
+  /** A new tree: empty, with this ID. */
+  const startNew = React.useCallback(
+    (id: string) => {
       setRawRecord(undefined);
-      setRecordId(nextId);
       setValidationErrors([]);
       hydrate({
         ...INITIAL_MENU_TREE,
-        recordId: nextId,
-        treeDescription: `Custom Navigation (${nextId})`,
+        recordId: id,
+        treeDescription: `Custom Navigation (${id})`,
       });
     },
-    [hydrate, setRecordId],
-  );
-
-  /** No such tree: back to IDLE, keeping the ID in the search box. */
-  const idleWithId = React.useCallback(
-    (id: string) => {
-      reset();
-      setRawRecord(undefined);
-      setRecordId(id);
-    },
-    [reset, setRecordId],
+    [hydrate],
   );
 
   /** One `GET` + the function of the tree; a record the parser can't read is a failed read. */
-  const readTree = React.useCallback(
+  const read = React.useCallback(
     async (id: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       try {
         const json = await cbs.send<unknown>(cbs.menuTree.get(id, { recordFunction }), {
           silent: true,
         });
-        if (isReplyDone(json) && json.data) {
-          const res = parseMenuTreeRecord(readCoreRecord(json.data)?.record);
-          if (!res.success) return { result: "failed", message: `Tree ${id} could not be read.` };
-          setRawRecord(json.data);
-          hydrate(res.data);
-          setRecordId(id);
-          setValidationErrors([]);
-          return { result: "found" };
-        }
-        return readWithoutRecord(json);
+        if (!isReplyDone(json) || !json.data) return readWithoutRecord(json);
+        const res = parseMenuTreeRecord(readCoreRecord(json.data)?.record);
+        if (!res.success) return { result: "failed", message: `Tree ${id} could not be read.` };
+        setRecordId(id);
+        setRawRecord(json.data);
+        hydrate(res.data);
+        setValidationErrors([]);
+        return { result: "found" };
       } catch {
         return { result: "failed" }; // the transport already notified the user
       }
@@ -102,131 +82,50 @@ export function useMenuDesigner(tabId?: string) {
     [hydrate, setRecordId],
   );
 
-  const openTree = useRecordOpener({
-    title: "MENU.TREE",
-    read: readTree,
-    setOrigin: setRecordOrigin,
-    setMode,
-    setOpenFunction,
-    startNew: startNewTree,
-    onAbsent: idleWithId,
-  });
-
-  const fetchTreeRecord = React.useCallback(
-    async (idToFetch: string, recordFunction: CbsOpenFunction) => {
-      const id = idToFetch.trim().toUpperCase();
-      if (!id) return;
-      setLoading(true);
-      try {
-        await openTree(id, recordFunction);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [openTree],
-  );
-
-  const reloadTree = React.useCallback(
-    async (id: string, recordFunction: CbsOpenFunction) =>
-      (await readTree(id, recordFunction)).result !== "missing",
-    [readTree],
-  );
-
-  // Opened with a tree: read it once. A new tree with unsaved edits keeps its draft.
-  const hasLoadedInitialRef = React.useRef(false);
-  React.useEffect(() => {
-    if (hasLoadedInitialRef.current || !resolvedInitialId) return;
-    hasLoadedInitialRef.current = true;
-    if (recordOrigin === CBS_RECORD_ORIGIN.NEW && isDirty) return;
-    fetchTreeRecord(resolvedInitialId, reopenFunction(openFunction, resolvedInitialMode));
-  }, [
-    resolvedInitialId,
-    resolvedInitialMode,
-    openFunction,
-    fetchTreeRecord,
-    recordOrigin,
-    isDirty,
-  ]);
-
-  const handleValidate = React.useCallback((): boolean => {
+  /** One check for Validate and Save, against the save rules. */
+  const checkTree = React.useCallback((): boolean => {
     const result = menuTreeSaveSchema.safeParse(formData);
-    const allIssues = result.success ? [] : mapMdZodIssues(result.error.issues);
+    const issues = result.success ? [] : mapMdZodIssues(result.error.issues);
+    setValidationErrors(issues);
+    if (issues.length > 0) toastValidationIssues(issues.length);
+    return issues.length === 0;
+  }, [formData]);
 
-    if (allIssues.length > 0) {
-      setValidationErrors(allIssues);
-      toast.add({
-        title: "Validation Failed",
-        description: `${allIssues.length} issue(s) detected in the hierarchy specification.`,
-        type: "warning",
-      });
-      return false;
-    }
-    setValidationErrors([]);
+  const handleValidate = React.useCallback(() => {
+    if (!checkTree()) return;
     toast.add({
       title: "Hierarchy Validated",
       description: "Structure, labels, and command bindings verified clean.",
       type: "success",
     });
-    return true;
-  }, [formData]);
+  }, [checkTree]);
 
-  const resetToIdle = React.useCallback(() => {
-    reset();
-    setRawRecord(undefined);
-    setValidationErrors([]);
-  }, [reset]);
-
-  const { submitting, handleSubmit, handleHold, handleAuthorize, handleDelete, handleReverse } =
-    useMdActions({
-      formData,
-      recordId,
-      recordOrigin,
-      setRecordOrigin,
-      setMode,
-      setOpenFunction,
-      handleValidate,
-      reloadTree,
-      resetToIdle,
-    });
-
-  /** A new tree with the ID the core gave (`GET` + `ID`): origin `new`, EDIT. */
-  const handleCreateNew = React.useCallback(
-    (newId?: string) => {
-      const nextId = (newId || "").trim().toUpperCase();
-      if (!nextId) return;
-      startNewTree(nextId);
-      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
-      setOpenFunction(CbsRecordFunction.INPUT);
-      setMode(CBS_EDIT_MODE);
-    },
-    [startNewTree, setRecordOrigin, setOpenFunction, setMode],
+  // The sidebar refetches its menu
+  const onSuccess = React.useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: cbsQueries.menuTree.active().queryKey }),
+    [queryClient],
   );
 
+  const editor = useRecordEditor({
+    title: "MENU.TREE",
+    payloads: cbs.menuTree,
+    persistence,
+    read,
+    startNew,
+    resetToIdle,
+    validate: checkTree,
+    toStored: sanitizeMenuTreeRecord,
+    onSuccess,
+  });
+
   return {
-    recordId,
-    setRecordId,
-    mode,
-    recordOrigin,
-    openFunction,
-    formData,
-    setFormData,
-    baseline,
+    ...persistence,
+    ...editor,
     rawRecord,
-    loading,
-    submitting,
-    isDirty,
-    dirtyKeys,
     catalogItems,
     catalogLoading,
     treeOps,
-    fetchTreeRecord,
-    handleCreateNew,
     handleValidate,
-    handleSubmit,
-    handleHold,
-    handleAuthorize,
-    handleDelete,
-    handleReverse,
     validationErrors,
     resetToIdle,
   };

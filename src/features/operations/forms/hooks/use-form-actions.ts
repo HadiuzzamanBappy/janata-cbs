@@ -1,157 +1,77 @@
 "use client";
 
 import * as React from "react";
-import { type RecordReadResult, readWithoutRecord, useRecordOpener } from "@/components/cbs-screen";
+import { type RecordReadResult, readWithoutRecord, useRecordEditor } from "@/components/cbs-screen";
 import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
-import { reopenFunction } from "@/lib/cbs-record";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
 import { readReplyRecord } from "@/lib/data-parsers";
 import type { FormConfigRecord } from "@/lib/data-schemas";
-import {
-  CBS_EDIT_MODE,
-  CBS_IDLE_MODE,
-  CBS_RECORD_ORIGIN,
-  type CbsOpenFunction,
-  CbsRecordFunction,
-  type CbsRecordOrigin,
-  type CbsScreenMode,
-} from "@/types";
+import { CBS_IDLE_MODE, type CbsOpenFunction, CbsRecordFunction } from "@/types";
+import type { useFormState } from "./use-form-state";
 
 export interface UseFormActionsProps {
   modelCode: string;
+  /** The form's CONFIG.FORM record: its level goes with every write (none = the model's own level) */
+  formName?: string;
   schema: FormConfigRecord | null;
-  searchRecordId: string;
-  setSearchRecordId: (id: string) => void;
-  screenMode: CbsScreenMode;
-  setScreenMode: (mode: CbsScreenMode) => void;
-  recordOrigin: CbsRecordOrigin | null;
-  setRecordOrigin: (origin: CbsRecordOrigin | null) => void;
-  /** The function the open record was read with; re-reads use it */
-  openFunction: CbsOpenFunction | null;
-  setOpenFunction: (openFunction: CbsOpenFunction | null) => void;
-  hydrate: (record: Record<string, unknown>) => void;
-  clearForm: () => void;
-  validate: () => boolean;
+  form: ReturnType<typeof useFormState>;
 }
 
+/** The record is stored as the form holds it. */
+const asStored = (values: Record<string, unknown>) => values;
+
 /**
- * Opens records (Load, Amend, Edit, a typed command, a reopened tab or popup), new IDs and
- * Validate. Every open is one `GET` + its function (`useRecordOpener`): `S` to view, `I` to edit
- * (the core locks the record), `A`, `D` or `R` from a typed letter.
+ * Opens and saves the form's record on `useRecordEditor`. Every open is one `GET` + its function:
+ * `S` to view, `I` to edit (the core locks the record), `A`, `D` or `R` from a typed letter.
  */
-export function useFormActions({
-  modelCode,
-  schema,
-  searchRecordId,
-  setSearchRecordId,
-  screenMode,
-  setScreenMode,
-  recordOrigin,
-  setRecordOrigin,
-  openFunction,
-  setOpenFunction,
-  hydrate,
-  clearForm,
-  validate,
-}: UseFormActionsProps) {
-  // The record last read (or started new), so the mount-time effect never reads it twice
-  const lastLoadedKeyRef = React.useRef<string | null>(null);
-  const keyOf = React.useCallback((id: string) => `${modelCode}:${id}`, [modelCode]);
+export function useFormActions({ modelCode, formName, schema, form }: UseFormActionsProps) {
+  const { persistence, hydrate, startNew, clearForm, validate } = form;
+  const { recordId, setRecordId, mode, openFunction } = persistence;
+  const payloads = React.useMemo(() => cbs.model(modelCode, { formName }), [modelCode, formName]);
 
   /** One `GET` + the function: a found record is hydrated (dates to ISO once, here). */
-  const readRecord = React.useCallback(
-    async (recordId: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
+  const read = React.useCallback(
+    async (id: string, recordFunction: CbsOpenFunction): Promise<RecordReadResult> => {
       if (!schema || !modelCode) return { result: "failed" };
-      lastLoadedKeyRef.current = keyOf(recordId);
       try {
-        const res = await cbs.send<unknown>(
-          cbs.model(modelCode).get(recordId, { recordFunction }),
-          { silent: true },
-        );
+        const res = await cbs.send<unknown>(payloads.get(id, { recordFunction }), { silent: true });
         const found = readReplyRecord(res);
-        if (found) {
-          hydrate(normalizeRecordDates(schema, found.record));
-          if (recordId !== searchRecordId) setSearchRecordId(recordId);
-          return { result: "found" };
-        }
-        return readWithoutRecord(res);
+        if (!found) return readWithoutRecord(res);
+        setRecordId(id);
+        hydrate(normalizeRecordDates(schema, found.record));
+        return { result: "found" };
       } catch {
         // cbs.send already reported it (session expiry) or it was aborted
         return { result: "failed" };
       }
     },
-    [schema, modelCode, keyOf, hydrate, searchRecordId, setSearchRecordId],
+    [schema, modelCode, payloads, setRecordId, hydrate],
   );
 
-  /** An empty form keeping the ID: the start of a new record, or IDLE after a miss. */
-  const emptyWithId = React.useCallback(
-    (recordId: string) => {
-      clearForm();
-      setSearchRecordId(recordId);
-      lastLoadedKeyRef.current = keyOf(recordId);
-    },
-    [clearForm, setSearchRecordId, keyOf],
-  );
-
-  const openRecord = useRecordOpener({
+  const editor = useRecordEditor({
     title: schema?.title ?? modelCode,
-    read: readRecord,
-    setOrigin: setRecordOrigin,
-    setMode: setScreenMode,
-    setOpenFunction,
-    startNew: emptyWithId,
-    onAbsent: emptyWithId,
+    payloads,
+    persistence,
+    read,
+    startNew,
+    resetToIdle: clearForm,
+    validate,
+    toStored: asStored,
+    ready: schema !== null,
   });
-
-  /** The screen's re-read after an action: false only when the core no longer has the record. */
-  const reloadRecord = React.useCallback(
-    async (recordId: string, recordFunction: CbsOpenFunction) =>
-      (await readRecord(recordId, recordFunction)).result !== "missing",
-    [readRecord],
-  );
-
-  // Opened with a record (a typed command, a reopened tab or popup): read it once, with the
-  // function it was opened with (a tab saved without one: `I` in EDIT, `S` otherwise). A new
-  // entry carried in by a remount, pop-out or dock stays as it is: the core has nothing to read.
-  React.useEffect(() => {
-    const cleanId = searchRecordId?.trim();
-    if (!schema || !cleanId || screenMode === CBS_IDLE_MODE) return;
-    const loadKey = keyOf(cleanId);
-    if (lastLoadedKeyRef.current === loadKey) return;
-    lastLoadedKeyRef.current = loadKey;
-    if (recordOrigin === CBS_RECORD_ORIGIN.NEW) return;
-    void openRecord(cleanId, reopenFunction(openFunction, screenMode));
-  }, [schema, searchRecordId, screenMode, keyOf, recordOrigin, openFunction, openRecord]);
 
   // Another window changed this record: show what the core now holds, read the same way
   useRecordMutationSubscriber((mutation) => {
-    if (searchRecordId && mutation.recordId === searchRecordId.trim().toUpperCase()) {
-      void readRecord(searchRecordId.trim(), openFunction ?? CbsRecordFunction.SEE);
+    const openId = recordId.trim().toUpperCase();
+    if (mode !== CBS_IDLE_MODE && mutation.recordId === openId) {
+      void read(openId, openFunction ?? CbsRecordFunction.SEE);
     }
   }, modelCode);
 
-  /** A new record with the ID the core gave (`GET` + `ID`): empty values, origin `new`, EDIT. */
-  const handleCreateNew = React.useCallback(
-    (allocatedId?: string) => {
-      const targetId = (allocatedId || "").trim();
-      if (!schema || !targetId) return;
-      emptyWithId(targetId);
-      setRecordOrigin(CBS_RECORD_ORIGIN.NEW);
-      setOpenFunction(CbsRecordFunction.INPUT);
-      setScreenMode(CBS_EDIT_MODE);
-      toast.add({
-        title: "New Record Entry",
-        description: `New record #${targetId} for ${schema.title}`,
-        type: "info",
-      });
-    },
-    [schema, emptyWithId, setRecordOrigin, setOpenFunction, setScreenMode],
-  );
-
   const handleValidate = React.useMemo(() => {
-    if (screenMode === CBS_IDLE_MODE || !schema) return undefined;
+    if (mode === CBS_IDLE_MODE || !schema) return undefined;
     return () => {
       if (!validate()) return;
       toast.add({
@@ -160,12 +80,7 @@ export function useFormActions({
         type: "success",
       });
     };
-  }, [screenMode, schema, validate]);
+  }, [mode, schema, validate]);
 
-  return {
-    openRecord,
-    reloadRecord,
-    handleCreateNew,
-    handleValidate,
-  };
+  return { ...editor, handleValidate };
 }

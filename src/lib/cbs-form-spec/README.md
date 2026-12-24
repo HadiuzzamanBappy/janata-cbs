@@ -83,7 +83,7 @@ To maintain compact banking density and prevent inputs from stretching across ul
 3. **Numeric Bounds & Digits**: Accepts plain decimals only (`-5`, `12.50`; not `1e3`, `0x10`, `Infinity`), then checks maximum physical digits and `validation.min` / `validation.max` thresholds.
 4. **Temporal Standards**: `record-dates.ts` (`normalizeRecordDates`) converts a loaded record's Date / DateTime fields to ISO once. Dates are ISO only (`Date` / `DateTime`, the CBS wire contract): `20250101`, `01/05/2026` and impossible days such as `2026-02-30` are rejected; and 24-hour time strings (`HH:mm` or `HH:mm:ss`).
 5. **Pattern / Regex**: Safely evaluates custom `matches` regex patterns inside guarded blocks, returning author-defined `validation.message` strings.
-6. **Recursive Sub-Properties (`PROP`)**: Traverses nested object fields (e.g. `AUDIT_DETAILS.reviewer`) and table rows (e.g. `ITEMS.0.code`).
+6. **Recursive Sub-Properties (`PROP`)**: Traverses the rows of an `Array` field (e.g. `ADDRESS.0.city`, `ITEMS.2.code`). Its value is always a list of objects: one for a single group (`S`), any number for a repeating set (`M`).
 7. **Multi-Value Items**: Each filled item of a multi-value (`M`) field meets the single-value rules above.
 8. **Hidden Fields Skipped**: A field hidden by `VISIBLE_WHEN` (the same check `FieldGrid` uses) is not validated, so a required field the operator can't see never blocks a save.
 9. **Widget Constraints**: `resolveFieldDecimals` (`NUMBER_CONFIG` / `RATE_CONFIG` `decimals`) caps decimal places, and `resolveFieldDateRange` turns `DATE_CONFIG` offsets (whole days from today in bank time) into an ISO range. The date widget uses the same range for its picker limits.

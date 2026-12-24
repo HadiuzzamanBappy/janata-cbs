@@ -235,16 +235,11 @@ export function validateFormFields(
 
     // Recursive validation for nested sub-properties (e.g. object field or table sets)
     if (Array.isArray(field.PROP) && field.PROP.length > 0) {
-      if (Array.isArray(val)) {
-        val.forEach((_, idx) => {
-          Object.assign(
-            errors,
-            validateFormFields(field.PROP as FormElement[], currentValues, `${fieldKey}.${idx}`),
-          );
-        });
-      } else if (field.STRUCTURE !== CBS_PROPERTY_STRUCTURE.MULTI) {
-        // A single object group always has its inner fields; a repeating set with no rows has none
-        Object.assign(errors, validateFormFields(field.PROP, currentValues, fieldKey));
+      // A single group always has its one row; a repeating set with no rows has nothing to check
+      const isMulti = field.STRUCTURE === CBS_PROPERTY_STRUCTURE.MULTI;
+      const rowCount = isMulti ? (Array.isArray(val) ? val.length : 0) : 1;
+      for (let idx = 0; idx < rowCount; idx++) {
+        Object.assign(errors, validateFormFields(field.PROP, currentValues, `${fieldKey}.${idx}`));
       }
     }
   }

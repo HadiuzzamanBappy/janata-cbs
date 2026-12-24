@@ -24,16 +24,20 @@ export const CUST_CUSTOMER: Record<string, CustomerRecord> = {
     postalCode: "1230",
     kycStatus: "VERIFIED",
     branchCode: "JB1001",
-    presentAddress: {
-      street: "House 24, Road 7, Sector 3",
-      city: "Uttara, Dhaka",
-      postalCode: "1230",
-    },
-    permanentAddress: {
-      street: "Village: Rampur, Post: Sadar",
-      city: "Cumilla",
-      postalCode: "3500",
-    },
+    presentAddress: [
+      {
+        street: "House 24, Road 7, Sector 3",
+        city: "Uttara, Dhaka",
+        postalCode: "1230",
+      },
+    ],
+    permanentAddress: [
+      {
+        street: "Village: Rampur, Post: Sadar",
+        city: "Cumilla",
+        postalCode: "3500",
+      },
+    ],
     auditData: [
       {
         recordStatus: "",
@@ -66,16 +70,20 @@ export const CUST_CUSTOMER: Record<string, CustomerRecord> = {
     postalCode: "1209",
     kycStatus: "VERIFIED",
     branchCode: "JB1001",
-    presentAddress: {
-      street: "Flat 4A, Green Garden, Dhanmondi 27",
-      city: "Dhaka",
-      postalCode: "1209",
-    },
-    permanentAddress: {
-      street: "House 12, Main Road",
-      city: "Sylhet",
-      postalCode: "3100",
-    },
+    presentAddress: [
+      {
+        street: "Flat 4A, Green Garden, Dhanmondi 27",
+        city: "Dhaka",
+        postalCode: "1209",
+      },
+    ],
+    permanentAddress: [
+      {
+        street: "House 12, Main Road",
+        city: "Sylhet",
+        postalCode: "3100",
+      },
+    ],
     auditData: [
       {
         recordStatus: "",
@@ -115,16 +123,20 @@ export const CUST_CUSTOMER_INAU: Record<string, CustomerRecord> = {
     postalCode: "1213",
     kycStatus: "PENDING",
     branchCode: "JB1001",
-    presentAddress: {
-      street: "House 12, Road 4, Banani",
-      city: "Dhaka",
-      postalCode: "1213",
-    },
-    permanentAddress: {
-      street: "House 12, Road 4, Banani",
-      city: "Dhaka",
-      postalCode: "1213",
-    },
+    presentAddress: [
+      {
+        street: "House 12, Road 4, Banani",
+        city: "Dhaka",
+        postalCode: "1213",
+      },
+    ],
+    permanentAddress: [
+      {
+        street: "House 12, Road 4, Banani",
+        city: "Dhaka",
+        postalCode: "1213",
+      },
+    ],
     auditData: [
       {
         recordStatus: "INAU",

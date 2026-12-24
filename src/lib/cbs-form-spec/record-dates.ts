@@ -26,8 +26,6 @@ function normalizeFields(fields: readonly FormElement[], values: RecordValues): 
     } else if (field.PROP?.length && Array.isArray(current)) {
       const sub = field.PROP;
       next = current.map((row) => (isRecord(row) ? normalizeFields(sub, row) : row));
-    } else if (field.PROP?.length && isRecord(current)) {
-      next = normalizeFields(field.PROP, current);
     }
     if (JSON.stringify(next) !== JSON.stringify(current)) {
       result ??= { ...values };

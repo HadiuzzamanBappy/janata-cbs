@@ -80,10 +80,13 @@ export function isBooleanOn(value: unknown, config?: BooleanWidgetConfig | null)
   );
 }
 
-/** The value stored for on / off: the configured wire values, else `true` / `false`. */
+/**
+ * The value stored for on / off: the configured wire values, else `true` / `false`. With only an on
+ * value configured, off is `undefined`: the record leaves the field out.
+ */
 export function toBooleanValue(on: boolean, config?: BooleanWidgetConfig | null): unknown {
   if (on) return config?.trueValue || true;
-  return config?.falseValue || false;
+  return config?.falseValue || (config?.trueValue ? undefined : false);
 }
 
 /** True when the transform runs on every change; `trim` waits for blur. */

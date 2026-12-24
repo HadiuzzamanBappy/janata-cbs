@@ -60,6 +60,7 @@ export function getFieldValue(
 /**
  * Immutably sets a value at a flat or dot-notated path.
  * Creates intermediate objects or arrays as needed and returns a new cloned record.
+ * `undefined` removes a nested key, so an inner field left out of its group isn't stored at all.
  *
  * @example
  * setFieldValue(record, "CUSTOMER.name", "Jane")
@@ -100,7 +101,12 @@ export function setFieldValue<T extends Record<string, unknown>>(
     current = current[seg] as Record<string, unknown>;
   }
 
-  current[segments[segments.length - 1]] = value;
+  const lastSeg = segments[segments.length - 1];
+  if (value === undefined && !Array.isArray(current)) {
+    delete current[lastSeg];
+  } else {
+    current[lastSeg] = value;
+  }
   return root;
 }
 
@@ -155,7 +161,7 @@ export function deleteFieldValue<T extends Record<string, unknown>>(record: T, p
 
 /**
  * The field spec behind a value key: a top-level `NAME`, or an inner field of an object group
- * (`ADDRESS.city`, or `ITEMS.0.code` for a repeating set; numeric segments are row indexes).
+ * (`ADDRESS.0.city`; numeric segments are row indexes).
  */
 export function findFieldSpecByKey(sections: FormSection[], key: string): FormElement | undefined {
   const fields = sections.flatMap((s) => s.fields ?? []);

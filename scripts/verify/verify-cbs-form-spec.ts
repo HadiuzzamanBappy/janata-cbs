@@ -539,14 +539,16 @@ async function runSuite() {
       ],
     },
   ];
-  const nestedErrors = validateValues(nestedObjSection, {
-    AUDIT_DETAILS: { reviewer: "" },
-  });
+  const nestedErrors = validateValues(nestedObjSection, { AUDIT_DETAILS: [{ reviewer: "" }] });
+  const neverFilled = validateValues(nestedObjSection, {});
+  const nestedFilled = validateValues(nestedObjSection, { AUDIT_DETAILS: [{ reviewer: "R1" }] });
   recordTest(
-    "4.9 Recursively validates nested sub-properties (PROP) in object fields",
-    { data: { AUDIT_DETAILS: { reviewer: "" } } },
-    nestedErrors,
-    nestedErrors["AUDIT_DETAILS.reviewer"] === "Reviewer Name is required",
+    "4.9 Validates the inner fields (PROP) of a single group, a list of one object, even before it is filled",
+    { blank: { AUDIT_DETAILS: [{ reviewer: "" }] }, neverFilled: {}, filled: "R1" },
+    { nestedErrors, neverFilled, nestedFilled },
+    nestedErrors["AUDIT_DETAILS.0.reviewer"] === "Reviewer Name is required" &&
+      neverFilled["AUDIT_DETAILS.0.reviewer"] === "Reviewer Name is required" &&
+      Object.keys(nestedFilled).length === 0,
   );
 
   const conditionalSection = [
@@ -1152,9 +1154,11 @@ async function runSuite() {
     wireOn: toBooleanValue(true, yn),
     wireOff: toBooleanValue(false, yn),
     plainOn: toBooleanValue(true),
+    plainOff: toBooleanValue(false),
+    offWithoutValue: toBooleanValue(false, { trueValue: "Y" }),
   };
   recordTest(
-    "10.6 BOOLEAN_CONFIG wire values are read and written (else true / false)",
+    "10.6 BOOLEAN_CONFIG wire values are read and written (else true / false); with only an on value, off stores nothing",
     { config: yn },
     bool,
     bool.onY &&
@@ -1162,7 +1166,9 @@ async function runSuite() {
       !bool.plainN &&
       bool.wireOn === "Y" &&
       bool.wireOff === "N" &&
-      bool.plainOn === true,
+      bool.plainOn === true &&
+      bool.plainOff === false &&
+      bool.offWithoutValue === undefined,
   );
 
   recordTest(
@@ -1270,13 +1276,13 @@ async function runSuite() {
 
   const specs = {
     top: findFieldSpecByKey(groupSections, "code")?.SN,
-    single: findFieldSpecByKey(groupSections, "addr.city")?.TRANSFORM,
-    repeatingRow: findFieldSpecByKey(groupSections, "addr.0.city")?.SN,
-    missing: findFieldSpecByKey(groupSections, "addr.nope"),
+    single: findFieldSpecByKey(groupSections, "addr.0.city")?.TRANSFORM,
+    repeatingRow: findFieldSpecByKey(groupSections, "addr.2.city")?.SN,
+    missing: findFieldSpecByKey(groupSections, "addr.0.nope"),
   };
   recordTest(
     "11.1 findFieldSpecByKey resolves top-level, inner and repeating-row keys (so inner TRANSFORM / CASCADE / ON_CHANGE run)",
-    { keys: ["code", "addr.city", "addr.0.city", "addr.nope"] },
+    { keys: ["code", "addr.0.city", "addr.2.city", "addr.0.nope"] },
     specs,
     specs.top === "1" &&
       specs.single === "uppercase" &&

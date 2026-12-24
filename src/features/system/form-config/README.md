@@ -48,14 +48,14 @@ Moving fields, cards and tab groups around the canvas uses `@dnd-kit`. Dragging 
 
 A layout can use the 14 widget types in `FORM_WIDGET_TYPES` (`@/lib/data-schemas`). Widget settings (inspector **Widget** tab, `fields/fc-widget-fields.ts`):
 
-| Widget                                                 | Settings                                                                                                     | Engine effect                                         |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `number`, `amount`                                     | `NUMBER_CONFIG.decimals`, `currencyCode` (amount badge, default BDT), `VALIDATION.min` / `max`               | Decimals and range validated; amount badge and format |
-| `rate`                                                 | `RATE_CONFIG.decimals`, `suffix` (default `%`), `VALIDATION.min` / `max`                                     | Decimals and range validated; suffix badge            |
-| `date`, `datetime`                                     | `DATE_CONFIG.minDateOffset` / `maxDateOffset` (whole days from today in bank time)                           | Picker limits and validation                          |
-| `switch`, `checkbox`                                   | `BOOLEAN_CONFIG.activeLabel` / `inactiveLabel`, and for String columns `trueValue` / `falseValue` (e.g. Y/N) | Badge text; value stored (else `true` / `false`)      |
-| `select`, `radio-group`, `segmented`, `checkbox-group` | `PARAMETER`: fixed options (`O`), model lookup (`M`), array lookup (`A`)                                     | Option source                                         |
-| `text`, `textarea`, `time`                             | none (text uses the Rules tab)                                                                               | —                                                     |
+| Widget                                                 | Settings                                                                                                     | Engine effect                                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `number`, `amount`                                     | `NUMBER_CONFIG.decimals`, `currencyCode` (amount badge, default BDT), `VALIDATION.min` / `max`               | Decimals and range validated; amount badge and format                                       |
+| `rate`                                                 | `RATE_CONFIG.decimals`, `suffix` (default `%`), `VALIDATION.min` / `max`                                     | Decimals and range validated; suffix badge                                                  |
+| `date`, `datetime`                                     | `DATE_CONFIG.minDateOffset` / `maxDateOffset` (whole days from today in bank time)                           | Picker limits and validation                                                                |
+| `switch`, `checkbox`                                   | `BOOLEAN_CONFIG.activeLabel` / `inactiveLabel`, and for String columns `trueValue` / `falseValue` (e.g. Y/N) | Badge text; value stored (else `true` / `false`; with only `trueValue`, off stores nothing) |
+| `select`, `radio-group`, `segmented`, `checkbox-group` | `PARAMETER`: fixed options (`O`), model lookup (`M`), array lookup (`A`)                                     | Option source                                                                               |
+| `text`, `textarea`, `time`                             | none (text uses the Rules tab)                                                                               | —                                                                                           |
 
 Basics tab: label, width (**AUTO**, the default, follows the column length and stores no `WIDTH`; a size fixes it), required, read-only, help tooltip, **default value** (filled once on new records) and **fixed value** (always written on input, shown read-only; replaces the default).
 
@@ -71,7 +71,7 @@ Rules tab (`fields/fc-rule-fields.ts`, rows converted by `fields/fc-rule-adapter
 
 Field pickers list only the fields placed on the form. Inspector specs carry no `DEFAULTVALUE` for settings, because opening the inspector must never write into the layout.
 
-**Object groups** (model `Array` properties with `PROP`) drop onto the canvas with all their inner fields, listed inside the group's card (`canvas/canvas-object-fields.tsx`). An inner field is selected, configured (same inspector: label, widget, width, rules), reordered or removed like any field; the palette puts a removed one back. Lookups go through `hooks/fc-field-tree.ts` (inner fields are identified by `SN`). At runtime `ObjectField` evaluates each inner field's `VISIBLE_WHEN` / `DISABLED_WHEN`, and `FormRenderer` finds its `TRANSFORM` / `CASCADE` / `ON_CHANGE` by value key (`findFieldSpecByKey`: `ADDRESS.city`, `ITEMS.0.code`).
+**Object groups** (model `Array` properties with `PROP`) drop onto the canvas with all their inner fields, listed inside the group's card (`canvas/canvas-object-fields.tsx`). An inner field is selected, configured (same inspector: label, widget, width, rules), reordered or removed like any field; the palette puts a removed one back. Lookups go through `hooks/fc-field-tree.ts` (inner fields are identified by `SN`). At runtime `ObjectField` evaluates each inner field's `VISIBLE_WHEN` / `DISABLED_WHEN`, and `FormRenderer` finds its `TRANSFORM` / `CASCADE` / `ON_CHANGE` by value key (`findFieldSpecByKey`: `ADDRESS.0.city`, `ITEMS.2.code`).
 
 Which widgets a field may use depends on its model type. That rule lives in one place, `COMPATIBLE_WIDGETS_FOR_TYPE` in `form-widget-schema.ts` (read through `getCompatibleWidgets()`), and `resolveWidgetType()` in `@/lib/cbs-form-spec` ignores an incompatible choice.
 

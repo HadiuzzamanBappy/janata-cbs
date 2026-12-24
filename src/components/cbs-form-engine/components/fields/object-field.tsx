@@ -3,8 +3,9 @@
  * @module form-engine/object-field
  *
  * Core Invariants:
- * - Renders nested sub-properties (PROP?: FormElement[]) for single objects and repeating table sets.
- * - Dot-notates child field paths (e.g. "CUSTOMER.profile.name" or "ITEMS.0.code").
+ * - Renders nested sub-properties (PROP?: FormElement[]). The value is always a list of objects:
+ *   one for a single group (S), any number for a repeating set (M).
+ * - Dot-notates child field paths with the row index (e.g. "ADDRESS.0.city", "ITEMS.2.code").
  * - Delegates cell widths and value accessors purely to @/lib/cbs-form-spec.
  */
 
@@ -59,15 +60,11 @@ export function ObjectField({
 
   // Retrieve array value using pure dot-path accessor
   const currentArray = useMemo(() => {
-    if (!isMulti) return [];
     const val = getFieldValue(values, groupKey);
-    if (Array.isArray(val)) {
-      return val.length > 0 ? val : [{}];
-    }
-    return [{}];
-  }, [isMulti, values, groupKey]);
+    return Array.isArray(val) && val.length > 0 ? val : [{}];
+  }, [values, groupKey]);
 
-  const setCount = isMulti ? Math.max(currentArray.length, 1) : 1;
+  const setCount = isMulti ? currentArray.length : 1;
 
   const handleAddSet = useCallback(
     (afterIdx?: number) => {
@@ -101,74 +98,12 @@ export function ObjectField({
     });
   }, [setCount, groupKey]);
 
-  // Single Object Mode (S): Renders sub-fields bound to `${groupKey}.${child.NAME}`
-  if (!isMulti) {
-    return (
-      <div className="space-y-1.5 w-full">
-        {/* Group Header Row */}
-        <div
-          className={
-            isStacked
-              ? "flex items-center justify-between w-full pb-0.5"
-              : "flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2"
-          }
-        >
-          <div
-            className={
-              isStacked
-                ? "w-full flex items-center justify-between text-xs select-none"
-                : "w-full sm:w-36 shrink-0 flex items-center justify-between text-xs select-none"
-            }
-          >
-            <span className="truncate font-semibold text-foreground text-xs">{label}</span>
-          </div>
-          {!isStacked && (
-            <span className="hidden sm:inline-block text-muted-foreground/60 font-mono text-xs shrink-0 select-none">
-              :
-            </span>
-          )}
-        </div>
-
-        {/* Sub-Fields */}
-        <div className="space-y-2">
-          {subFields.map((child) => {
-            if (!isChildVisible(child)) return null;
-            const fieldPath = `${groupKey}.${child.NAME}`;
-            const boundChild: FormElement = {
-              ...child,
-              NAME: fieldPath,
-            };
-
-            return (
-              <div
-                key={child.SN || child.NAME}
-                className={getFieldColSpanClass(1, child.WIDTH, child.LENGTH, child.TYPE)}
-              >
-                <UnifiedFieldFactory
-                  field={boundChild}
-                  value={getFieldValue(values, fieldPath)}
-                  onChange={onChange}
-                  error={errors[fieldPath]}
-                  disabled={isChildDisabled(child)}
-                  mode={mode}
-                  allValues={values}
-                  errors={errors}
-                />
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // Multi-Value Mode (M): High-density repeating inline sets
   return (
     <div className="space-y-2 w-full">
       {setEntries.map(({ setIdx, entryId }) => {
         return (
           <div key={entryId} className="space-y-1.5">
-            {/* Inline Group Header: Label + [ - ] [ + ] */}
+            {/* Inline Group Header: Label, and [ - ] [ + ] on a repeating set */}
             <div
               className={
                 isStacked
@@ -184,10 +119,10 @@ export function ObjectField({
                 }
               >
                 <span className="truncate font-semibold text-foreground text-xs">
-                  {label} {setIdx + 1}
+                  {isMulti ? `${label} ${setIdx + 1}` : label}
                 </span>
 
-                {!isReadOnly && (
+                {isMulti && !isReadOnly && (
                   <div className="flex items-center gap-1 shrink-0">
                     {setCount > 1 && (
                       <Button

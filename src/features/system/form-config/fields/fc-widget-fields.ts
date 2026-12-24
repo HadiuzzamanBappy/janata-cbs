@@ -130,7 +130,7 @@ const BOOLEAN_WIDGET_SECTION = settingsSection("sec_boolean_widget_rules", [
     "4",
     "BOOLEAN_CONFIG.falseValue",
     "Stored Value When Off",
-    "Value written to the String column when off (e.g. N). Empty stores false.",
+    "Value written to the String column when off (e.g. N). Empty stores nothing, or false if the on value is empty too.",
     10,
     STRING_COLUMN_ONLY,
   ),

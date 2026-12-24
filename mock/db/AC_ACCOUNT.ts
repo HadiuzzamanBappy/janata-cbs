@@ -24,11 +24,13 @@ export const AC_ACCOUNT: Record<string, AccountRecord> = {
     street: "Road 12, House 45",
     city: "Dhaka",
     postalCode: "1212",
-    presentAddress: {
-      street: "Road 12, House 45",
-      city: "Dhaka",
-      postalCode: "1212",
-    },
+    presentAddress: [
+      {
+        street: "Road 12, House 45",
+        city: "Dhaka",
+        postalCode: "1212",
+      },
+    ],
     pepStatus: "NO",
     taxExempt: false,
     specialInstructions:
@@ -66,11 +68,13 @@ export const AC_ACCOUNT: Record<string, AccountRecord> = {
     street: "Gulshan Avenue 10, Suite 4B",
     city: "Dhaka",
     postalCode: "1212",
-    presentAddress: {
-      street: "Gulshan Avenue 10, Suite 4B",
-      city: "Dhaka",
-      postalCode: "1212",
-    },
+    presentAddress: [
+      {
+        street: "Gulshan Avenue 10, Suite 4B",
+        city: "Dhaka",
+        postalCode: "1212",
+      },
+    ],
     pepStatus: "NO",
     taxExempt: true,
     specialInstructions:
@@ -108,11 +112,13 @@ export const AC_ACCOUNT: Record<string, AccountRecord> = {
     street: "Agrabad Commercial Area 14",
     city: "Chittagong",
     postalCode: "4000",
-    presentAddress: {
-      street: "Agrabad Commercial Area 14",
-      city: "Chittagong",
-      postalCode: "4000",
-    },
+    presentAddress: [
+      {
+        street: "Agrabad Commercial Area 14",
+        city: "Chittagong",
+        postalCode: "4000",
+      },
+    ],
     pepStatus: "NO",
     taxExempt: false,
     specialInstructions:

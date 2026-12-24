@@ -170,7 +170,8 @@ const dateWidgetConfigSchema = z.object({
 
 /**
  * `switch` / `checkbox`: badge labels, and the values written for on / off. Wire values are for
- * String columns (e.g. `Y` / `N`); unset, the field stores `true` / `false`.
+ * String columns (e.g. `Y` / `N`); unset, the field stores `true` / `false`. With only `trueValue`
+ * set, off leaves the field out of the record.
  */
 const booleanWidgetConfigSchema = z.object({
   activeLabel: z.string().optional(),

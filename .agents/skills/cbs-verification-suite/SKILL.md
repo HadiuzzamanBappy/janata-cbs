@@ -17,6 +17,8 @@ The suite list and what each one covers live in `AGENTS.md` §2. This runbook co
 | commands, aliases, the registry        | `verify:command`                                                                |
 | `lib/cbs-client`, the proxy, `infra-*` | `verify:client`, `verify:core`, `verify:redis`, `verify:parsers` + `verify:api` |
 | forms, specs, deltas                   | `verify:form-spec`, `verify:record`                                             |
+| `src/store`                            | `verify:store`                                                                  |
+| `src/hooks`, a record screen's hooks   | `verify:hooks`                                                                  |
 | inquiries                              | `verify:inquiry`                                                                |
 | `mock/`                                | `verify:mock`                                                                   |
 
@@ -30,7 +32,7 @@ Always finish with `pnpm lint:fix`, `pnpm typecheck` and `pnpm verify:all`.
 
 ## 3. Green is not production proof
 
-The offline suites run against the mock, which simplifies the lifecycle (every mutation goes to `LIVE`). Four-Eyes is checked by the proxy, so it holds offline too. Before shipping wire, session or proxy changes, also:
+The offline suites run against the mock, which can do things the real core can't yet (`docs/devs/CORE_CONTRACT.md` §11). Four-Eyes is checked by the proxy, so it holds offline too. Before shipping wire, session or proxy changes, also:
 
 - run `pnpm verify:api` against a live core (read-only; `TEST_USERNAME` / `TEST_PASSWORD` in the environment, `pnpm dev` running for the `/api/proxy` probe);
 - test by hand: pop out → dock, and sign on as the inputter → Authorize is disabled with the Four-Eyes tooltip.

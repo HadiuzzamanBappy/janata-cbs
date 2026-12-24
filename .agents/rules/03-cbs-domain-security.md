@@ -9,7 +9,7 @@ Which modules are `server-only`, and the rule to validate everything from outsid
   2. the auth routes (`/api/login`, `/api/logout`, `/api/session`, `/api/change-password`) via `cbsAuth`;
   3. Server Actions. **A Server Action is a public POST endpoint:** validate every argument, and check the session before returning anything non-public.
 - **No client-supplied paths**: never join a client-supplied string (route slug, action argument) into a filesystem path without checking it against an allowlist first.
-- **Zero Client Trust on Identity**: The proxy unconditionally overwrites `userId`, `branchCode`, and clearance levels with the server-verified session. Client-submitted identities are stripped.
+- **Zero Client Trust on Identity**: The proxy takes `userId` and `branchCode` from the session, never from the browser. The only `authLevel` the browser may send is 0 (a trailing-comma screen).
 - **First-Sign-on Quarantine (`initLogin`)**: Users flagged with `initLogin: true` are blocked from `/api/proxy` (HTTP 403) and restricted exclusively to `/change-password`.
 
 ## 2. Entitlements (`RIDASHL`)
@@ -18,15 +18,15 @@ Each record function is its own right, 1:1 (`CbsRecordFunction`):
 
 - **`S`** See, **`I`** Input (open to edit, locked; the maker), **`L`** List, **`ID`** New ID, **`Q`** Query
 - **`N`** Insert only, **`U`** Update, **`M`** Upsert, **`H`** Hold
-- **`A`** Authorize (the checker), **`D`** Delete, **`R`** Reverse (a reject on a pending copy, a reversal on a live record)
+- **`V`** Verify (a step before Authorize at level 2 or more), **`A`** Authorize (the checker), **`D`** Delete, **`R`** Reverse (a reject on a pending copy, a reversal on a live record)
 
-A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, the open records it acts on, blocked statuses, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. While a record is open every `VIEW` and `EDIT` button shows, disabled with its reason where its row doesn't allow it. Authorize needs a record opened with `A` (`INAU`), Reverse one opened with `R` (`LIVE`) or `A` (`INAU`, a reject), Delete one opened with `D` (`INAU` or `LIVE`) or the maker's own opened with `A`, and Hold is off on `LIVE`. The status is the core's `auditData.recordStatus`; a missing one is `LIVE`, as the core reads it. The core still answers whether the action is allowed.
+A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, the open records it acts on, blocked statuses, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. While a record is open every `VIEW` and `EDIT` button shows, disabled with its reason where its row doesn't allow it. Verify and Authorize need a record opened with `A` (`INAU` or `VERF`), Reverse one opened with `R` (`LIVE`) or `A` (`INAU`, a reject), Delete one opened with `D` (`INAU` or `LIVE`) or the maker's own opened with `A`, and Hold is off on `LIVE`. The status is the core's `auditData.recordStatus`; a missing one is `LIVE`, as the core reads it. The core still answers whether the action is allowed.
 
 ## 3. Four-Eyes (maker ≠ checker)
 
-- The record's inputter (maker) never authorizes, rejects or reverses it.
-- In the UI, `evaluateCbsAccess()` compares the user ID with the record's **inputter** (`isRecordMaker`, trimmed, case-insensitive) and disables Authorize and Reverse for the maker, and for a record that names no maker. The reason (`FOUR_EYES_REASON` / `NO_MAKER_REASON`) is shown in the button's `<Tooltip>`.
-- **On the server**, `/api/proxy` reads the record before every authorize (`GET` + `A`) and reverse (`GET` + `R`) and refuses the maker and a record that names no maker with `FOURZ22` (HTTP 403), and a record it can't read with the read's own code (`FOURZ13` when missing) (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
+- The record's inputter (maker) never verifies, authorizes, rejects or reverses it.
+- In the UI, `evaluateCbsAccess()` compares the user ID with the record's **inputter** (`isRecordMaker`, trimmed, case-insensitive) and disables Verify, Authorize and Reverse for the maker, and for a record that names no maker. The reason (`FOUR_EYES_REASON` / `NO_MAKER_REASON`) is shown in the button's `<Tooltip>`.
+- **On the server**, `/api/proxy` reads the record before every verify and authorize (`GET` + `A`, which `askCore` sends as a plain read of the pending copy) and reverse (`GET` + `R`) and refuses the maker and a record that names no maker with `FOURZ22` (HTTP 403), and a record it can't read with the read's own code (`FOURZ13` when missing) (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
 
 ## 4. Command gateway & Window Security
 

@@ -87,7 +87,7 @@ src/
 - Node.js (v20+)
 - [pnpm](https://pnpm.io/)
 - A running Java Core Banking backend, or the offline simulator (`DATA_SOURCE=static`)
-- Redis (optional locally; in production it holds sessions and the spec cache, and login rate limiting only works while Redis is up)
+- Redis (optional locally; in production it holds sessions, login limits and the spec cache; while it is down, sessions and login limits are kept in each server's memory)
 
 ### Installation & Execution
 
@@ -111,7 +111,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 The project includes specialized verification scripts ensuring that all banking rules, access boundaries, and wire contracts remain intact:
 
 ```bash
-pnpm verify:all         # Runs the 16 offline suites (includes verify:layers)
+pnpm verify:all         # Runs the 18 offline suites (includes verify:layers)
 pnpm verify:access      # Run a single suite; the full list is in AGENTS.md §2
 pnpm verify:api         # Live core, read-only; TEST_USERNAME / TEST_PASSWORD (not part of verify:all)
 ```

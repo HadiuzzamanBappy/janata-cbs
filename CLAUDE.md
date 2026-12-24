@@ -11,16 +11,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `.claude/skills/*` are pointers: each one loads the matching `.agents/skills/*/SKILL.md`. Edit the `.agents` file, never the pointer.
 - `.agents/rules/*` are not imported: Read the matching file before touching its area (layers, Next.js, security, styling).
 - New here? `docs/devs/PROJECT_ROADMAP.md` is the reading order; levels 5 (request path) and 6 (schema-driven forms) are the heart of the system.
+- A layer-by-layer review is under way. `docs/devs/LAYER_REVIEW.md` §15 holds its status and the deferred findings: check there before reporting or fixing something you noticed in passing, since a deferred finding waits for its layer's turn.
 
 ### Running the gates
 
 - On Windows the PowerShell tool is 5.1, which has no `&&`: run gate chains (`pnpm lint:fix && pnpm typecheck && pnpm verify:all`) in the Bash tool, or chain with `;` / `if ($?) { … }` in PowerShell.
-- `verify:all` runs the suites one after another and prints a failing suite's full output, so read that before rerunning anything. While fixing, run only that suite (`pnpm verify:<name>`, or `pnpm exec tsx scripts/verify/<file>.ts`). The suites are plain `tsx` scripts with no watch mode and no per-case filter.
+- `verify:all` runs the suites one after another and prints a failing suite's full output, so read that before rerunning anything. While fixing, run only that suite (`pnpm verify:<name>`, or `pnpm exec tsx scripts/verify/<file>.ts`). The suites are plain `tsx` scripts with no watch mode and no per-case filter; they don't depend on each other, so several can run at once.
 - A `pnpm lint` failure can be a layer violation, not a style one: `biome.json` mirrors the `LAYERS` ranks as per-directory `noRestrictedImports` overrides (L0 contracts, `core-*`/`infra-*`, `lib/cbs-*`, `store`, `hooks`, `components`). Fix the import direction or notify upward via the adapter bus — never relax `biome.json` or the `verify:layers` table.
 - Biome skips `src/components/ui/`, `src/hooks/use-mobile.ts`, `*.css` and `mock/db/.rawResponse`, so a clean `pnpm lint` says nothing about those. Add primitives with `pnpm ui:add`, never by hand.
-- After deleting or adding exports, run `pnpm knip` (unused files/exports/deps) and `pnpm deprecated` — they back the "no dead code" and "zero legacy" rules that `verify:all` can't see.
+- After deleting or adding exports, run `pnpm knip` (unused files/exports/deps) and `pnpm deprecated` — they back the "no dead code" and "zero legacy" rules that `verify:all` can't see. `pnpm deprecated` already exits 1 on three known uses of `priority` (deferred finding D6 in `docs/devs/LAYER_REVIEW.md` §15); only a new one is yours.
 - **Check `DATA_SOURCE` in `.env.local` before `pnpm dev`.** The file is gitignored and the owner switches it between the mock and a live core; with `rest`, every save, authorize or delete you try is a real write on that core. To work offline, leave the file alone and override it in the shell, which wins over `.env.local`: `DATA_SOURCE=static CACHE_ENABLED=false pnpm dev` (Bash tool). Sign on with a user from `mock/db/SC_USER.ts`.
-- The other env files: `.env` (also gitignored) is what Docker Compose reads. `verify:api` reads `.env.local` itself, so it signs on at whatever `CORE_URL` is there. `cache:clear` and `cache:inspect` read neither file: they use `REDIS_URL` / `REDIS_KEY_PREFIX` from the shell, or `redis://127.0.0.1:6379` and `cbs`.
+- The other env files: `.env` (also gitignored) is what Docker Compose reads. `verify:api` reads `.env.local` itself, so it signs on at whatever `CORE_URL` is there. `cache:clear` and `cache:inspect` read neither file: they use `REDIS_URL` / `REDIS_KEY_PREFIX` from the shell, or `redis://127.0.0.1:6379` and `cbs`. `cache:clear` removes only spec and menu keys, never sessions; `cache:inspect` prints every key, sessions included, so treat its output as sensitive.
 
 ### Conventions Claude tends to get wrong here
 

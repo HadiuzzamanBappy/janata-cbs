@@ -12,7 +12,7 @@ Zero legacy applies **inside the code**: no shims, deprecated aliases, fallback 
 
 ## 2. Domain rules
 
-- **Four-Eyes**: the record's inputter never authorizes it. Enforced in the UI (`evaluateCbsAccess`) and again in `/api/proxy` (`verifyFourEyes` loads the pending record before every authorize, and fails closed). Never weaken either check.
+- **Four-Eyes**: the record's inputter never verifies, authorizes or reverses it. Enforced in the UI (`evaluateCbsAccess`) and again in `/api/proxy` (`verifyFourEyes` loads the record before every verify, authorize and reverse, and fails closed). Never weaken either check.
 - **Mutation Idempotency**: every state-changing mutation must use `useIdempotentSend().sendMutation()` with a UUIDv4 key to eliminate double-posting and double-debit risks.
 - **Append-only schema**: a committed Model Config property is never deleted; only properties added in the current draft may be removed (`removeDraftField`).
 - **RIDASHL**: every action button's state comes from `useCbsAccess()` / `resolveCbsActionBar()`.
@@ -21,13 +21,13 @@ Zero legacy applies **inside the code**: no shims, deprecated aliases, fallback 
 - **Cross-window messages** use `CBS_SCREEN_MESSAGE` names and are validated on receipt. An opener window never purges a staged draft until the detached window confirms receipt or re-docks.
 - **Storage keys** are declared in `clientConfig.storage` (cookie names in `clientConfig.storage.cookies`) and accessed only through `cbsStorage`.
 - **Thin CRUD client**: the core owns record locking, pending copies and stale or redundant data. The frontend sends CRUD requests and picks the buttons; don't build handling for those cases here.
-- **Auth level fields**: `AUTHLEVEL` and `authNumber` are stored by the core and always kept; the frontend only shows and saves them. Never propose removing them.
+- **Auth level fields**: `AUTHLEVEL` (a model's, 0 to 5) and `authNumber` (a form's, 1 to 5, or empty for the model's) are stored by the core and always kept. Never propose removing them. A write carries `authLevel` 0 from a trailing-comma screen, the form's `authNumber` from a form, and none otherwise, so the core uses the model's. The proxy reads the form's level itself (`resolveAuthLevel`); the browser only ever sends 0. The core applies the lower of the level sent and the model's.
 - **Contract fields**: never remove a core contract field on your own. Propose it with the reason, using the frontend's field names, and wait for the owner's yes.
 
 ## 3. Form state
 
 - **Keystroke Decoupling**: Keystrokes never re-render the workbench. Form values live in one place: `useCbsPersistence` holds `formData` for the screen, so a keystroke re-renders the form only, and it writes `formData` and `isDirty` to the tab debounced by 400 ms.
-- **Immutable State**: Never mutate record state or nested objects in-place. All updates must be immutable to preserve Zustand selector memoization and `diffRecord` delta tracking.
+- **Immutable State**: Never mutate record state or nested objects in-place. All updates must be immutable to preserve Zustand selector memoization and the unsaved-changes check (`evaluateDirty`).
 - **Hydration Safety**: Browser storage (`cbsStorage`) and window APIs are accessed only after mount (client-only), ensuring zero Next.js SSR hydration mismatches. Infrastructure modules (`@/lib/infra-core`, `ioredis`) remain sealed behind `"server-only"`.
 
 ## 4. Naming & UI

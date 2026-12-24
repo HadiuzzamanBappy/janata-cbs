@@ -13,7 +13,7 @@ Banking forms are never hand-coded. The core sends a **Model Config** (data sche
 ## 1. Form state (no keystroke thrashing)
 
 1. **One store**: `useCbsPersistence` (`@/components/cbs-screen`) holds the screen's `formData`. A keystroke re-renders the form, never the workbench.
-2. **Tab writes are debounced**: it writes `formData` and `isDirty` to the workbench tab **debounced by 400 ms**, and also on `hydrate`, `rebaseline` and `reset`.
+2. **Tab writes are debounced**: it writes `formData` and `isDirty` to the workbench tab **debounced by 400 ms**, and at once on `hydrate` and `reset`.
 3. Never write to the workbench store per keystroke, and never add a new Zustand store for form data.
 
 `isDirty` comes from `evaluateDirty(baseline, formData)` in `@/lib/cbs-record`, so reverting an edit makes the form clean again.
@@ -22,33 +22,39 @@ Banking forms are never hand-coded. The core sends a **Model Config** (data sche
 
 `FormRenderer` runs, for each change: the field's `TRANSFORM` → its `CASCADE` patch → its `ON_CHANGE` rule. It calls `onChange(key, value)` for every field it sets, then emits the full next values once through `onRecordChange`. Visibility and disabled rules (`VISIBLE_WHEN` / `DISABLED_WHEN`) are evaluated by `FieldGrid`. Every setting the FORM.CONFIG inspector offers must have an engine effect, and the reverse (see `src/features/system/form-config/README.md`). Add new behaviour to these rule types (`field-rules.ts`), not to a screen.
 
-## 3. Saving
+## 3. Opening and saving
 
 ```typescript
-import { useRecordLifecycle } from "@/components/cbs-screen";
+import { useRecordEditor } from "@/components/cbs-screen";
 
-const { commit, hold } = useRecordLifecycle({
-  payloads: cbs.model(modelCode),
+const editor = useRecordEditor({
   title,
-  origin /* … */,
+  payloads: cbs.model(modelCode),
+  persistence, // the screen's useCbsPersistence
+  read, // GET + the open function: setRecordId(id), then hydrate(record)
+  startNew, // the empty record of a new entry
+  resetToIdle,
+  validate, // Commit only; Hold parks the draft as it is
+  toStored, // the record as the core stores it
 });
 
-await commit(recordId, values); // PUT + N (new) or U (loaded), the whole record; then re-read with S (VIEW)
-await hold(recordId, values); // PUT + H, the whole draft; then re-read with I (EDIT goes on)
+editor.openRecord(id, CbsRecordFunction.INPUT); // one GET + I, then EDIT
+editor.handleSubmit(); // PUT + N (new) or U (loaded), the whole record; then re-read with S (VIEW)
+editor.handleHold(); // PUT + H, the whole draft; then re-read with I (EDIT goes on)
 ```
 
-This is `useFormMutations` (`src/features/operations/forms/hooks/use-form-mutations.ts`). Reuse it rather than writing another save path.
+`OpsForm` (`use-form-actions.ts`) and every designer (`use-<x>.ts`) run on it: the first read of a reopened tab, opening, new entries, Commit, Hold, Verify, Authorize, Delete, Reverse and each re-read are written there once. A screen passes only what is its own, never another open or save path. `verify:hooks` runs the same steps on all five.
 
 - Validate before saving with `validateValues(spec, values)` from `@/lib/cbs-form-spec`, and surface the errors in the validation checklist (`focusFormField` jumps to the field).
-- After a successful action, `useRecordLifecycle` (`@/components/cbs-screen`, shared by `OpsForm` and every designer) runs the screen's `onSuccess` (broadcast) and re-reads the record: with `S` (VIEW) after a save or action, with `I` (EDIT goes on) after Hold. The re-read becomes the new baseline.
+- After a successful action, `useRecordEditor` tells the other windows, runs the screen's `onSuccess` (refetch what depends on the record) and re-reads the record: with `S` (VIEW) after a save or action, with `A` after Verify, with `I` (EDIT goes on) after Hold. The re-read becomes the new baseline.
 - Record IDs come from the operator or from the core (`getNewId()`, `GET` + `ID`), never from a timestamp.
 
 ## 4. Lifecycle
 
-`PUT` + `N` / `U` → `INAU` (pending) → `PUT` + `A` → `LIVE` (`""`); `PUT` + `H` → `IHLD` (held); `DEL` + `D` drops a pending copy or deletes a live record; `REV` + `R` rejects a pending copy or reverses a live one (`REVE`). The status is the core's `auditData.recordStatus`, a missing one `LIVE`. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
+`PUT` + `N` / `U` → `INAU` (pending) → `PUT` + `A` → `LIVE` (`""`); at level 2 or more, other users first verify it with `PUT` + `V` (`VERF`); `PUT` + `H` → `IHLD` (held); `DEL` + `D` drops a pending copy or deletes a live record; `REV` + `R` rejects a pending copy or reverses a live one (`REVE`). The status is the core's `auditData.recordStatus`, a missing one `LIVE`. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
 
 > [!WARNING]
-> Offline (`DATA_SOURCE=static`), the mock writes every mutation straight into `LIVE` and never fills history or the deleted bucket (`mock/db/README.md`). Don't treat offline behaviour as proof of the real lifecycle.
+> Offline (`DATA_SOURCE=static`), the mock keeps a save pending until it is authorized, but never writes history (`mock/db/README.md`). Hold, delete and reverse work offline but not on the real core yet (`docs/devs/CORE_CONTRACT.md` §11).
 
 ## 5. Compatibility & UI
 
@@ -61,4 +67,5 @@ This is `useFormMutations` (`src/features/operations/forms/hooks/use-form-mutati
 pnpm verify:form-spec
 pnpm verify:record
 pnpm verify:screen
+pnpm verify:hooks
 ```

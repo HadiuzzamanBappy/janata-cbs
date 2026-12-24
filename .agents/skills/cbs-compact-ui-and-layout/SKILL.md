@@ -50,7 +50,7 @@ Screen layouts must never allow the entire browser page to scroll away from the 
 
 ### Invariant 2: Predictable 12-Column Responsive Form Grids
 
-Engine-rendered forms already take their widths from the field config (`TOKEN_TO_COL_SPAN` in `@/lib/cbs-form-spec`), so never add `col-span` classes to them. For **hand-built** layouts (designers, dialogs), use the 12-column grid (`grid grid-cols-12 gap-3`):
+Engine-rendered forms already take their widths from the field config (`getFieldColSpanClass` in `@/lib/cbs-form-spec`), so never add `col-span` classes to them. For **hand-built** layouts (designers, dialogs), use the 12-column grid (`grid grid-cols-12 gap-3`):
 
 - **Full-width fields (Descriptions, textareas, notes):**
   `col-span-12`
@@ -95,7 +95,7 @@ Semantic classes only (`bg-card`, `text-muted-foreground`, `border-border`, `rin
 
 ## 5. Screen scaffold
 
-Every banking screen renders through `CbsScreenScaffold` (`@/components/cbs-screen`). Pass `title`, `commandCode`, `recordId`, `mode`, `isDirty`, `submitting`, `auditContext` (`readAuditStamp(record.auditData)`, which drives access) and `tabs` (`{ id, label, content }[]`), plus the action handlers (`onSubmit`, `onValidate`, `onHold`, `onDelete`, `onAuthorizeReverse`, …). The scaffold owns the header, action bar, hotkeys and scroll area, so never rebuild them in a screen.
+Every banking screen renders through `CbsScreenScaffold` (`@/components/cbs-screen`). Pass `title`, `commandCode`, `recordId`, `mode`, `isDirty`, `submitting`, `auditContext` (`readAuditStamp(record.auditData)`, which drives access) and `tabs` (`{ id, label, content }[]`), plus the action handlers (`onSubmit`, `onValidate`, `onHold`, `onDelete`, `onVerify`, `onAuthorize`, `onReverse`, …). The scaffold owns the header, action bar, hotkeys and scroll area, so never rebuild them in a screen.
 
 ---
 

@@ -57,7 +57,7 @@ A file may import its own rank or lower, never higher.
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
 | `pnpm lint`       | Biome: formatting, `noConsole`, restricted imports                                                           |
 | `pnpm typecheck`  | the types hold                                                                                               |
-| `pnpm verify:all` | the 16 suites, `verify:layers` among them (ranks, barrels, server boundary)                                  |
+| `pnpm verify:all` | the 18 suites, `verify:layers` among them (ranks, barrels, server boundary)                                  |
 | `pnpm knip`       | no unused files, exports or dependencies                                                                     |
 | `pnpm deprecated` | no use of `@deprecated` symbols                                                                              |
 | `pnpm build`      | the production build compiles                                                                                |
@@ -241,6 +241,8 @@ Suites: `verify:access`, `verify:client`, `verify:command`, `verify:form-spec`, 
 grep -rnE 'fetch\(|cbs\.send' src/store
 ```
 
+Suites: `verify:store`, `verify:hooks`.
+
 ---
 
 ## 8. L4: components and engines
@@ -288,7 +290,7 @@ grep -rn 'addEventListener("keydown"' src --include=*.ts --include=*.tsx | grep 
 **Correct**
 
 - [ ] Screens open only through `cbsCommand.execute("…")` or `data-cbs-command`, never `<Link href="/screen/…">`, `router.push()` or `router.replace()`.
-- [ ] A record opens through `useRecordOpener`, and every action runs through `useRecordLifecycle`, the same for the form and every designer.
+- [ ] A record opens and every action runs through `useRecordEditor`, the same for the form and every designer.
 - [ ] Sibling features import each other only through their barrels.
 
 **Scales**
@@ -298,15 +300,15 @@ grep -rn 'addEventListener("keydown"' src --include=*.ts --include=*.tsx | grep 
 
 **Maintainable**
 
-- [ ] Every designer has the same inner shape: `sys-<x>.tsx`, `hooks/use-<x>.ts` (load, validate, wire), the actions hook, the validation mapper, the persistence hook, `fields/`, `components/`. The same **shape** is good: a reader knows where to look. The same **code** in several designers is not: when two designers' actions, persistence or validation-mapping hooks differ only in names, that wiring belongs in one shared unit (`src/components/cbs-screen` or `src/lib/cbs-screen`), and each designer keeps only what is its own.
+- [ ] Every designer has the same inner shape: `sys-<x>.tsx`, `hooks/use-<x>.ts` (read, validate, wire to `useRecordEditor`), the validation mapper, the persistence hook, `fields/`, `components/`. The same **shape** is good: a reader knows where to look. The same **code** in several designers is not: when two designers' persistence or validation-mapping hooks differ only in names, that wiring belongs in one shared unit (`src/components/cbs-screen` or `src/lib/cbs-screen`), and each designer keeps only what is its own.
 - [ ] A designer that grows its own rule for rights, dirty state or lifecycle is a finding.
 
-The command below compares the actions, persistence and validation hooks of every pair of designers, with each designer's prefix and name masked (`fc` form-config, `ic` inquiry-config, `md` menu-designer, `mc` model-config; a new designer adds its prefix to both lists). It prints the share of lines that differ, most alike first. Read any pair under about 40% side by side: what they share is wiring that belongs in one unit.
+The command below compares the persistence and validation hooks of every pair of designers, with each designer's prefix and name masked (`fc` form-config, `ic` inquiry-config, `md` menu-designer, `mc` model-config; a new designer adds its prefix to both lists). It prints the share of lines that differ, most alike first. Read any pair under about 40% side by side: what they share is wiring that belongs in one unit.
 
 ```bash
 # Designer hooks that repeat each other (a low share of differing lines = shared code)
 mask() { sed -E 's/\b(fc|ic|md|mc|Fc|Ic|Md|Mc|FC|IC|MD|MC)([A-Z_]|\b)/X\2/g; s/(Form|Inquiry|Model)Config|MenuDesigner|(form|inquiry|model)Config|menuDesigner|(FORM|INQUIRY|MODEL)_CONFIG|MENU_TREE/X/g' "$1"; }
-for kind in use-%-actions use-%-persistence %-validation; do
+for kind in use-%-persistence %-validation; do
   for a in fc ic md mc; do for b in fc ic md mc; do [[ "$a" < "$b" ]] || continue
     fa=$(ls src/features/system/*/hooks/${kind//%/$a}.ts); fb=$(ls src/features/system/*/hooks/${kind//%/$b}.ts)
     d=$(diff <(mask "$fa") <(mask "$fb") | grep -c '^[<>]'); t=$(cat "$fa" "$fb" | wc -l)
@@ -466,7 +468,7 @@ Gate baseline after L1 `data-parsers` (`42b82d84`, rerun 2026-12-20): `lint`, `t
 - [ ] Rerun the gates (section 2): clean except the 3 `priority` uses.
 - [ ] Open the menu designer: dragging a catalog item onto the tree and onto a folder still works.
 - [ ] Open the form designer: dragging fields and containers still works.
-- [ ] Open a model in Model Config: the Authorization Level help text reads "0 to 9".
+- [ ] Open a model in Model Config: the Authorization Level help text reads "0 to 5".
 - [ ] Mark L0 done in the status table.
 
 ### L0 second pass (`190d43d4`, `987d5964`)
@@ -518,7 +520,7 @@ A file-by-file pass over `src/types`, `src/lib/data-schemas` and the env setup (
 - [ ] Read the diff: `git diff 190d43d4 -- src/types src/lib/data-schemas scripts/verify src/app/api/proxy/route.ts src/lib/cbs-inquiry-spec/criteria-mapper.ts src/lib/data-parsers/menu-designer-parser.ts src/features/system/menu-designer`.
 - [ ] Rerun the L0 commands (section 4) and the gates (section 2).
 - [ ] Menu designer: Validate flags an empty folder, a command placed twice and a fifth level. The mock `MENU.ONE` places `INQ USER.MGT.NAU.LIST` twice: remove one copy, then save.
-- [ ] Form designer: an Authorization Level of 0 or 10 can't be saved; clearing it saves 1.
+- [ ] Form designer: an Authorization Level of 0 or 6 can't be saved; clearing it saves none, so the model's level applies.
 - [ ] Run an inquiry with filters: results come back and the request body carries no mirror key.
 - [ ] Mark L0 done in the status table.
 
@@ -543,7 +545,7 @@ An owner-led pass over every `data-schemas` file for keys that claim something u
 
 **What changed: the config families**
 
-- One stored auth level reader, `storedAuthLevelSchema` (blank reads as 1), for a model's `AUTHLEVEL` and a form's `authNumber` (the schema part of D1).
+- One stored auth level reader, `storedAuthLevelSchema` (blank reads as 1), for a model's `AUTHLEVEL` and a form's `authNumber` (the schema part of D1). Later the form got its own, `storedFormAuthLevelSchema`: a blank one stays blank, and the model's level applies.
 - Inquiry text settings are trimmed once in the read schema; the save rules no longer trim each one (the readers above L0 are D17).
 - The widget helpers take `PropertyType` / `FormWidgetType` only; their callers already normalise. `resolvePhysicalLength` lost the `fallback` every caller filled with the default.
 - `orderIndex` is gone from menu items: the array order is the menu order. The designer, parser and mock menu no longer write it.
@@ -598,7 +600,7 @@ The L0 owner-led method, one file at a time, in the order of the **Next step**. 
 
 - **Merged into `form-config-parser.ts`**, as the model, inquiry and menu files keep their read and save code together. The read path already ran the sanitizer, so the split didn't match the code; callers import through the barrel and didn't change.
 - **Bug**: a field with no SN was saved as SN `"1"`, so two such fields shared one ID in Form Design (`SN || NAME`) after a reload. The SN is kept as given.
-- **Types that tell the truth**: the record-level keys are always written (`title`, `description`, `authNumber`, the three routine lists, `frmElements`), so the read path no longer hands Form Design and the compiler a record without them. Sections and fields stay sparse: their keys are optional, and unset means "use the model's value". A cleared auth level reads as `DEFAULT_AUTH_LEVEL`, as on the model.
+- **Types that tell the truth**: the record-level keys are always written (`title`, `description`, the three routine lists, `frmElements`), so the read path no longer hands Form Design and the compiler a record without them. Sections and fields stay sparse: their keys are optional, and unset means "use the model's value". A cleared auth level is left out, and the model's applies.
 - **D12** (this file's part) and the dead fallbacks on typed values are gone: `frmRoutine` / `frmElements` guards, `|| []`, `TYPE || "String"`, `action || "copy"`, `containerType || "card"`, `String(...)` around typed strings, `opt.label ?? opt.code`, `Array.isArray` on optional arrays. The validation bounds still accept numbers only (a number input can hand over text).
 
 **What changed: inquiry-config-parser**

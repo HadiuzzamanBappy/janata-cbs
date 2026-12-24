@@ -20,7 +20,7 @@ cbsCommand.execute("CUSTOMER S 9001", { target: "popup" }); // detached window
 const parsed = cbsCommand.parse("ACCOUNT,1.0.0 I 1001"); // no side effects (previews, autocomplete)
 
 // Declarative: WorkbenchShell delegates clicks on any element with data-cbs-command
-<button data-cbs-command="SC.MENU.DESIGN" data-cbs-label="Menu Designer">
+<button data-cbs-command="MENU.DESIGN" data-cbs-label="Menu Designer">
   Menu Designer
 </button>;
 ```
@@ -29,17 +29,17 @@ const parsed = cbsCommand.parse("ACCOUNT,1.0.0 I 1001"); // no side effects (pre
 
 ## 2. Grammar (what `cbsCommand.parse()` returns)
 
-| Command                                                      | Result                                                                     |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `ACCOUNT`                                                    | mode `IDLE` (record search)                                                |
-| `ACCOUNT,`                                                   | mode `IDLE`, `authLevel: 0` (zero-auth entry)                              |
-| `CUSTOMER,KYC`                                               | version `KYC`                                                              |
-| `ACCOUNT 1001`                                               | record `1001`, mode `S`                                                    |
-| `ACCOUNT S\|I\|A\|D\|R\|H 1001`                              | that function's mode                                                       |
-| `ACCOUNT L`                                                  | function `L`, mode `IDLE`                                                  |
-| `INQ GET.EMP.INFO` / `INQ S …` / `INQUIRY …`                 | inquiry, mode `S`                                                          |
-| `MD`, `MC`, `FC`, `IC`                                       | `SC.MENU.DESIGN`, `SC.MODEL.CONFIG`, `SC.FORM.CONFIG`, `SC.INQUIRY.CONFIG` |
-| `SETTINGS`, `SETTINGS:<tab>`, `PROFILE`, `THEME`, `SECURITY` | settings dialog (`profile`, `appearance`, `security`)                      |
+| Command                                                      | Result                                                         |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| `ACCOUNT`                                                    | mode `IDLE` (record search)                                    |
+| `ACCOUNT,`                                                   | mode `IDLE`, `authLevel: 0` (zero-auth entry)                  |
+| `CUSTOMER,KYC`                                               | version `KYC`                                                  |
+| `ACCOUNT 1001`                                               | record `1001`, mode `VIEW`                                     |
+| `ACCOUNT S\|I\|A\|D\|R\|H 1001`                              | `I` opens in `EDIT`, the others in `VIEW`                      |
+| `ACCOUNT L`                                                  | function `L`, mode `IDLE`                                      |
+| `INQ GET.EMP.INFO` / `INQ S …` / `INQUIRY …`                 | inquiry, mode `VIEW`                                           |
+| `MD`, `MC`, `FC`, `IC`                                       | `MENU.DESIGN`, `MODEL.CONFIG`, `FORM.CONFIG`, `INQUIRY.CONFIG` |
+| `SETTINGS`, `SETTINGS:<tab>`, `PROFILE`, `THEME`, `SECURITY` | settings dialog (`profile`, `appearance`, `security`)          |
 
 There are no `DARK`, `LOGOUT` or other "quick action" commands: unknown words parse as form screens. The security check (`validateSecurityPermissions`) requires a signed-in user, rejects users with `commandLine === false`, and requires the RIDASHL right for any function code.
 
@@ -55,8 +55,8 @@ There are no `DARK`, `LOGOUT` or other "quick action" commands: unknown words pa
 
    ```tsx
    const BESPOKE_SCREENS: Record<string, CbsScreenComponent> = {
-     "SC.MENU.DESIGN": SysMenuDesigner,
-     "SC.MY.TOOL": SysMyTool, // new
+     // loaded only when opened
+     "MY.TOOL": dynamic(() => import("@/features/system/my-tool").then((m) => m.SysMyTool)),
    };
    ```
 4. Add grammar or alias cases to `scripts/verify/verify-cbs-command.ts`.

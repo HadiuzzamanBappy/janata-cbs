@@ -7,7 +7,13 @@ import {
   type ParsedUserAuthResult,
   parseAuthWirePayload,
 } from "@/lib/data-parsers";
-import { type CoreReply, type CurrentUser, isReplyDone, type LoginInput } from "@/lib/data-schemas";
+import {
+  type CoreReply,
+  type CurrentUser,
+  isRecordMissing,
+  isReplyDone,
+  type LoginInput,
+} from "@/lib/data-schemas";
 import { restLogin, restLogout } from "@/lib/infra-core";
 import { createSession, destroySession, getFromSession } from "@/lib/infra-redis";
 import { CoreStatus } from "@/types";
@@ -22,7 +28,8 @@ export type LoginResult =
 
 /**
  * Signs in at the core (`CORE_URL`, or the mock core with `DATA_SOURCE=static`) and creates the
- * session. The core's refusal (`FOURZ1` wrong credentials, an outage) is passed on as it came; a
+ * session. An unknown user (the core's 413) and a wrong password get the very same `FOURZ1`, so the
+ * answer never tells which user names exist; any other refusal is passed on as it came. A
  * user the core signs in but marks unauthenticated or inactive is `FOURZ19` (user disabled), and a
  * login reply without the user, branch or token is `FIVEZ0`, since that is the core's fault.
  */
@@ -31,7 +38,11 @@ export async function loginUser(input: LoginInput): Promise<LoginResult> {
   const res = await restLogin(input);
   if (!isReplyDone(res)) {
     log.warn(`Login refused for user "${input.username}" (${res.statusCode}): ${res.message}`);
-    return { ok: false, reply: res };
+    const wrongCredentials = isRecordMissing(res) || res.statusCode === CoreStatus.FOURZ1.code;
+    return {
+      ok: false,
+      reply: wrongCredentials ? failedReply(CoreStatus.FOURZ1, CoreStatus.FOURZ1.meaning) : res,
+    };
   }
 
   let parsed: ParsedUserAuthResult;

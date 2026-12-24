@@ -111,7 +111,7 @@ export function AuthSplitCard({ currentDate, children }: AuthSplitCardProps) {
 
         {/* Bottom Security Notice */}
         <footer className="pt-4 border-t border-border/50">
-          <p className="text-3xs leading-relaxed text-muted-foreground">
+          <p className="text-3xs leading-relaxed text-muted-foreground text-center">
             Authorised use only. Activity is logged and monitored. © {new Date().getFullYear()}{" "}
             Janata Bank PLC.
           </p>

@@ -39,7 +39,7 @@ export function useCommandGuide({
         c.aliases?.some((a) => a.toUpperCase() === firstToken),
     );
 
-    // Recognize dotted/comma CBS app identifiers (e.g. "SC.MODEL.CONFIG", "ACCOUNT,V")
+    // Recognize dotted/comma CBS app identifiers (e.g. "MODEL.CONFIG", "ACCOUNT,V")
     // or an explicit RIDASH function token after the app name
     const looksLikeCbsApp = firstToken.includes(".") || firstToken.includes(",");
     const secondTokenUpper = tokens[1]?.toUpperCase();

@@ -64,7 +64,7 @@ export function isSystemScreen(command: string): boolean {
 /**
  * Universal Screen Resolver.
  * Resolves screens strictly through canonical domain rules:
- * 1. Bespoke system screen registry (e.g. SC.MODEL.CONFIG, SC.FORM.CONFIG).
+ * 1. Bespoke system screen registry (e.g. MODEL.CONFIG, FORM.CONFIG).
  * 2. Dynamic Inquiry screen (`OpsInquiry`) when prefixed with INQ or INQUIRY.
  * 3. Dynamic Form screen (`OpsForm`) for all transactional CBS records.
  */

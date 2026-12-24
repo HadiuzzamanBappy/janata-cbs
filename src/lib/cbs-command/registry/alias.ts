@@ -21,7 +21,7 @@ export function registerDynamicAliases(controls: readonly ControlCommand[]): voi
     }
   }
 
-  // Guarantee that static master definitions (e.g. SC.MODEL.CONFIG, SC.MENU.DESIGN)
+  // Guarantee that static master definitions (e.g. MODEL.CONFIG, MENU.DESIGN)
   // always take precedence and cannot be overwritten by dynamic controls
   for (const cmd of MASTER_COMMAND_DEFINITIONS) {
     const keys = [cmd.command, ...(cmd.aliases || [])];

@@ -2,7 +2,7 @@
 
 A pure, deterministic compiler, fallback layout synthesizer, and headless runtime rules engine for the **Janata Core Banking Workbench**.
 
-It bridges backend data schemas defined in **Model Config** (`SC.MODEL.CONFIG`) and visual presentation layouts created in **Form Config Designer** (`SC.FORM.CONFIG`), compiling them into a canonical `FormConfigRecord` consumed by `FormRenderer`, `OpsForm`, and banking form state hooks.
+It bridges backend data schemas defined in **Model Config** (`MODEL.CONFIG`) and visual presentation layouts created in **Form Config Designer** (`FORM.CONFIG`), compiling them into a canonical `FormConfigRecord` consumed by `FormRenderer`, `OpsForm`, and banking form state hooks.
 
 ---
 
@@ -10,13 +10,13 @@ It bridges backend data schemas defined in **Model Config** (`SC.MODEL.CONFIG`) 
 
 ```text
 ┌─────────────────────────────────┐
-│     Model Config (SC.MODEL)     │  <── Sole Authority on Data Schema
+│   Model Config (MODEL.CONFIG)   │  <── Sole Authority on Data Schema
 │  (Properties, Types, DB Limits) │      (Physical DDL: String, Number, Boolean, Date, DateTime, Time, Array)
 └────────────────┬────────────────┘
                  │
                  ▼
 ┌─────────────────────────────────┐
-│     Form Config (SC.FORM)       │  <── Pure Presentation Layer
+│    Form Config (FORM.CONFIG)    │  <── Pure Presentation Layer
 │   (Sections, Widgets, Grid)     │      (Visual styling; cannot fabricate database columns)
 └────────────────┬────────────────┘
                  │

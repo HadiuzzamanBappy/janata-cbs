@@ -47,7 +47,7 @@ Writing (inside a component or hook):
 ```typescript
 const { sendMutation } = useIdempotentSend();
 
-await sendMutation(cbs.model("CUSTOMER").save(formData, { recordId }), {
+await sendMutation(cbs.model("CUSTOMER").update(formData, { recordId }), {
   successMessage: "Customer record saved",
 });
 await sendMutation(cbs.model("CUSTOMER").authorize(recordId));

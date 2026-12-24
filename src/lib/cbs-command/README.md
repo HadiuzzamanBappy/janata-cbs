@@ -9,7 +9,7 @@ Layer L2: every banking screen opens from a command string, typed in the search 
 ```text
 "ACCOUNT I 1001"
    │
-   ▼ 1. registry/   resolveCommandAlias(): "MD" → "SC.MENU.DESIGN" (master catalog + aliases loaded from menus)
+   ▼ 1. registry/   resolveCommandAlias(): "MD" → "MENU.DESIGN" (master catalog + aliases loaded from menus)
    ▼ 2. engine/grammar.ts + handlers/   first handler whose canHandle() matches → ParsedCommand
    │       settings-handler  SETTINGS, SETTINGS:<tab>, SETTINGS <tab>
    │       inquiry-handler   INQ … / INQUIRY …
@@ -34,12 +34,12 @@ These results come from `cbsCommand.parse()`:
 | `ACCOUNT`                                                        | form `ACCOUNT`, mode `IDLE` (record search)                                                   |
 | `ACCOUNT,`                                                       | mode `IDLE`, `authLevel: 0` (zero-auth entry: a trailing comma; see below)                    |
 | `CUSTOMER,KYC`                                                   | version `KYC` of the `CUSTOMER` screen                                                        |
-| `ACCOUNT 1001`                                                   | record `1001` in mode `S` (a record with no function opens read-only)                         |
-| `ACCOUNT S 1001` / `I` / `A` / `D` / `R` / `H`                   | record `1001` in that function's mode                                                         |
+| `ACCOUNT 1001`                                                   | record `1001` in mode `VIEW` (a record with no function opens read-only)                      |
+| `ACCOUNT S 1001` / `I` / `A` / `D` / `R` / `H`                   | record `1001`: `I` in mode `EDIT`, the others in `VIEW`                                       |
 | `ACCOUNT L`                                                      | function `L`, mode `IDLE`                                                                     |
 | `ACCOUNT S 1001;2`                                               | composite record ID `1001;2`                                                                  |
-| `INQ GET.EMP.INFO`, `INQ S GET.EMP.INFO`, `INQUIRY GET.EMP.INFO` | inquiry `GET.EMP.INFO`, mode `S`                                                              |
-| `MD`, `MC`, `FC`, `IC`                                           | `SC.MENU.DESIGN`, `SC.MODEL.CONFIG`, `SC.FORM.CONFIG`, `SC.INQUIRY.CONFIG`                    |
+| `INQ GET.EMP.INFO`, `INQ S GET.EMP.INFO`, `INQUIRY GET.EMP.INFO` | inquiry `GET.EMP.INFO`, mode `VIEW`                                                           |
+| `MD`, `MC`, `FC`, `IC`                                           | `MENU.DESIGN`, `MODEL.CONFIG`, `FORM.CONFIG`, `INQUIRY.CONFIG`                                |
 | `SETTINGS`, `SETTINGS:SECURITY`, `PROFILE`, `THEME`, `SECURITY`  | settings dialog on that tab (`profile`, `appearance`, `security`)                             |
 | `ACCOUNT X 1`                                                    | invalid: `Unrecognized function code "X". Valid CBS function codes are: S, I, D, A, R, H, L.` |
 

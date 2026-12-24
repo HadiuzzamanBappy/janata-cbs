@@ -49,15 +49,16 @@ Client Request via /api/proxy (HTTP JSON)
 
 ## 📨 The REST request
 
-`dispatch(request, token)` posts the request as it is: the core's REST body, `{ context, data }` (CORE_CONTRACT §3). The browser sends it in that shape, checked by `cbsWirePayloadSchema` (its `data` per record function), and `buildCoreRequest()` (`src/app/api/_lib/core-request.ts`) adds `userId`, `branchCode`, `authLevel` (when missing), `channel` (`CLIENT_ID`), `dateTime` and `ip` on the server, so the browser can't supply them. `data` depends on the record function:
+`dispatch(request, token)` posts the request as it is: the core's REST body, `{ context, data }` (CORE_CONTRACT §3). Routes call it through `askCore()` (`src/app/api/_lib/ask-core.ts`), which first turns the app's request into the core's terms where the two differ (CORE_CONTRACT §11). The browser sends it in that shape, checked by `cbsWirePayloadSchema` (its `data` per record function), and `buildCoreRequest()` (`src/app/api/_lib/core-request.ts`) adds `userId`, `branchCode`, `channel` (`CLIENT_ID`), `dateTime` and `ip` on the server, so the browser can't supply them. `authLevel` is 0 from a zero-auth screen, or the saved form's level (`resolveAuthLevel()`, `src/app/api/_lib/auth-level.ts`); any other request has none, and the core uses the model's. `data` depends on the record function:
 
-| Record function                  | `data`                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| `S`, `I`, `A`, `D`, `R`          | `{ recordId }`                                                           |
-| `L`                              | `{ queryData: { listMode, idQuery, perPage, curPage } }`                 |
-| `ID`                             | `{ recordId }`: the typed candidate, or `""`                             |
-| `Q`                              | the search the proxy built from the saved inquiry                        |
-| `N`, `U`, `M` (save), `H` (hold) | `{ recordId, record }`; the record's `auditData` is dropped by the proxy |
+| Record function                  | `data`                                                                                                          |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `S`, `I`, `D`, `R`               | `{ recordId }`                                                                                                  |
+| `V`, `A` (`PUT`)                 | `{ recordId, record: {} }`                                                                                      |
+| `L`                              | `{ queryData: { listMode, idQuery, perPage, curPage } }`                                                        |
+| `ID`                             | `{ recordId }`: the typed candidate, or `""`                                                                    |
+| `Q`                              | the search the proxy built from the saved inquiry, with the core's operators; one with no condition goes as `L` |
+| `N`, `U`, `M` (save), `H` (hold) | `{ recordId, record }`; the record's `auditData` is dropped by the proxy                                        |
 
 **Idempotency keys (UUIDv4):** generated at the UI origin by `useIdempotentSend()` (reused across retries after a network failure, an outage (`SYSTEM` codes) or a `204` still in progress; rotated on any other answer or a payload change), enforced on mutations by `cbsWirePayloadSchema` and `/api/proxy`, and forwarded untouched on `PUT`, `DEL` and `REV`. Reads carry none.
 
@@ -65,17 +66,17 @@ Client Request via /api/proxy (HTTP JSON)
 
 ## 🚀 How to Use
 
-### 1. Dispatching a Banking Transaction via `dispatch()`
+### 1. Sending a Banking Transaction
 
-Used inside Next.js API routes (e.g. `/api/proxy`). Never build the request's session fields by hand:
+Used inside Next.js API routes (e.g. `/api/proxy`). Go through `askCore()`, never `dispatch()` directly: sent as it is, the app's `GET` + `A` would authorize the record on the core. Never build the request's session fields by hand:
 
 ```typescript
-import { dispatch } from "@/lib/infra-core";
+import { askCore } from "../_lib/ask-core";
 import { getClientIp } from "../_lib/response";
 import { buildCoreRequest } from "../_lib/core-request";
 
 const request = buildCoreRequest(session, body, getClientIp(req)); // body: the validated cbsWirePayload
-const response = await dispatch(request, session.token);
+const response = await askCore(request, session.token);
 ```
 
 ### 2. Service Routing via `servicePath`

@@ -47,7 +47,7 @@ export type PropertyStructure = z.infer<typeof propertyStructureSchema>;
 /** Types whose length is fixed. `String` and `Number` take the length set on the column. */
 export const FIXED_PROPERTY_LENGTHS: Readonly<Partial<Record<PropertyType, number>>> = {
   Date: 10,
-  DateTime: 19,
+  DateTime: 20,
   Time: 8,
   Boolean: 1,
   Array: 0,

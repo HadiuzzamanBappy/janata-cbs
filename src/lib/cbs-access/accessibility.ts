@@ -40,6 +40,14 @@ export function isAuthorizeRequest(requestType: string, recordFunction?: string 
   );
 }
 
+/** A verify, the step before an authorize on level 2 or more: `PUT` + `V`. */
+export function isVerifyRequest(requestType: string, recordFunction?: string | null): boolean {
+  return (
+    normalized(requestType) === CbsRequestType.PUT &&
+    normalized(recordFunction) === CbsRecordFunction.VERIFY
+  );
+}
+
 /** A reverse, or a reject of a pending copy (the core knows which): `REV` + `R`. */
 export function isReverseRequest(requestType: string, recordFunction?: string | null): boolean {
   return (

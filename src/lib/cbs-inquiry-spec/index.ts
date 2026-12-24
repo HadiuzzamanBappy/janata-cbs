@@ -24,5 +24,6 @@ export {
   buildDefaultCriteria,
   composeInquiryQuery,
   serializeCriteriaToWire,
+  toCoreQueryData,
 } from "./criteria-mapper";
 export { type InquirySort, nextInquirySort, sortInquiryRows } from "./row-sorter";

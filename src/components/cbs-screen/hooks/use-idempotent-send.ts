@@ -27,8 +27,8 @@ function buildPayloadFingerprint({ context, data }: CbsWirePayload): string {
  * Manages attempt-scoped UUIDv4 idempotency keys for banking mutations at the UI origin.
  * Reuses the exact same UUID across retries after network/5xx failures on unchanged payloads,
  * and rotates/clears the key once a definitive outcome arrives or the payload changes.
- * Every mutation carries the screen's authorization level (`useCbsAuthLevel`), so a zero-auth
- * screen (trailing comma) is honoured by the core without per-screen code.
+ * On a zero-auth screen (trailing comma, `useCbsAuthLevel`) every mutation carries `authLevel` 0,
+ * without per-screen code. Any other screen sends none: the level is the form's or the model's.
  */
 export function useIdempotentSend() {
   const attemptRef = React.useRef<PendingAttempt | null>(null);
@@ -61,7 +61,7 @@ export function useIdempotentSend() {
           ...payload,
           context: {
             ...payload.context,
-            authLevel: payload.context.authLevel ?? authLevel,
+            ...(authLevel === 0 ? { authLevel } : {}),
             idempotencyKey,
           },
         },

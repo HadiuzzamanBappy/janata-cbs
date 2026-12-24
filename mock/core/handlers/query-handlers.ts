@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CoreWireReply } from "@/lib/data-schemas";
-import { CbsListMode, CbsRecordFunction, CoreStatus } from "@/types";
+import { CbsAssociation, CbsListMode, CbsRecordFunction, CoreStatus } from "@/types";
 import { type ResolvedTable, resolveTable, toCoreRecord } from "../database-router";
 import { coreFail, coreSuccess } from "../response-factory";
 import { type MockTransaction, recordIdOf } from "../transaction";
@@ -25,7 +25,8 @@ export const recordNotFound = (recordId: string, table: ResolvedTable): CoreWire
 /**
  * `GET` + `S`, `I`, `A`, `D` or `R`: one record in the copy for that function. `S` reads the live
  * copy (a record never authorized has only its unauthorized copy); the others read the
- * unauthorized copy first, as the core returns the copy to edit, authorize, delete or reject.
+ * unauthorized copy first, as the core returns the copy to edit, authorize, delete or reject. An
+ * `association` names the one copy to read, as the proxy does (`askCore`).
  * No record is `FOURZ13`, except on `GET` + `I` of a table with user-defined IDs: the typed ID is
  * free, `TWOZ7`.
  */
@@ -35,9 +36,9 @@ export function handleRead(request: MockTransaction): CoreWireReply {
   const recordId = recordIdOf(request);
   if (!recordId) return recordIdRequired();
 
-  const { recordFunction } = request.context;
-  const live = table.LIVE[recordId];
-  const pending = table.INAU[recordId];
+  const { recordFunction, association } = request.context;
+  const live = association === CbsAssociation.UNA ? undefined : table.LIVE[recordId];
+  const pending = association === CbsAssociation.LIVE ? undefined : table.INAU[recordId];
   const stored = recordFunction === CbsRecordFunction.SEE ? (live ?? pending) : (pending ?? live);
   if (stored) return coreSuccess(toCoreRecord(recordId, stored));
   return recordFunction === CbsRecordFunction.INPUT && table.model?.USERDEFINEID
@@ -64,14 +65,17 @@ export function pageOf<T>(items: T[], query: Record<string, unknown>): T[] {
 
 /**
  * `GET` + `L`: one page of whole records (`RECORDS`) or of IDs (`IDS`), filtered by `idQuery`
- * (contained in the ID; Temenos wildcard dots ignored).
+ * (contained in the ID; Temenos wildcard dots ignored). `association` `UNA` lists only the
+ * unauthorized copies.
  */
 export function handleList(request: MockTransaction): CoreWireReply {
   const table = tableOf(request.context.controlName);
   if (isReply(table)) return table;
   const query = (request.data.queryData ?? {}) as Record<string, unknown>;
   const pattern = String(query.idQuery ?? "").replace(/\.+/g, "");
-  const matched = allRecords(table).filter(([id]) => !pattern || id.includes(pattern));
+  const rows =
+    request.context.association === CbsAssociation.UNA ? table.entries("INAU") : allRecords(table);
+  const matched = rows.filter(([id]) => !pattern || id.includes(pattern));
   const page = pageOf(matched, query);
   const data =
     query.listMode === CbsListMode.IDS

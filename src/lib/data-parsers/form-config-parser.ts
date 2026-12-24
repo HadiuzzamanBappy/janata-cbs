@@ -11,7 +11,7 @@ import {
   resolvePhysicalLength,
   resolvePhysicalStructure,
   staticOptionsOf,
-  storedAuthLevelSchema,
+  storedFormAuthLevelSchema,
 } from "@/lib/data-schemas";
 import { sanitizeModelConfigRecord } from "./model-config-parser";
 
@@ -201,16 +201,17 @@ const namedRoutines = (routines: FormRoutines): FormRoutines =>
 
 /**
  * The record ready for the wire, and as the designer and compiler read it: every record-level key
- * written (an empty title, description or routine list too), a cleared auth level read as
- * `DEFAULT_AUTH_LEVEL`, tabs grouped, and sections and fields sparse (unset there means "use the
+ * written (an empty title, description or routine list too) except a cleared auth level, tabs
+ * grouped, and sections and fields sparse (unset there, as for the auth level, means "use the
  * model's value").
  */
 export function sanitizeFormConfigRecord(record: FormConfigRecord): FormConfigRecord {
   const { frmRoutine, frmElements } = record;
+  const authNumber = storedFormAuthLevelSchema.parse(record.authNumber);
   return {
     title: record.title.trim(),
     description: record.description.trim(),
-    authNumber: storedAuthLevelSchema.parse(record.authNumber),
+    ...(authNumber === undefined ? {} : { authNumber }),
     ...(record.auditData ? { auditData: record.auditData } : {}),
     frmRoutine: {
       rtnValidate: namedRoutines(frmRoutine.rtnValidate),

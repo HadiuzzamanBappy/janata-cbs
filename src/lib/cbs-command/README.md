@@ -47,7 +47,7 @@ These results come from `cbsCommand.parse()`:
 
 1. `cbsCommand.parse(command).authLevel` is the only parse.
 2. `ScreenLoader` wraps every screen in `CbsAuthLevelProvider` (`@/components/cbs-screen`).
-3. `useIdempotentSend().sendMutation()` stamps that `authLevel` on every mutation, and `CbsFormHeader` shows the warning-coloured `,` marker. Screens never read or pass the level themselves.
+3. `useIdempotentSend().sendMutation()` stamps `authLevel` 0 on every mutation of such a screen, and `CbsFormHeader` shows the warning-coloured `,` marker. Screens never read or pass the level themselves. Without the comma nothing is stamped: the level is the form's or the model's (`resolveAuthLevel` in the proxy).
 
 The core decides what level 0 means for the request. The offline mock saves straight to `LIVE` (`""`).
 

@@ -130,7 +130,7 @@ export type InquiryConfigRecord = z.infer<typeof inquiryConfigRecordSchema>;
 /** Filter field of branch-wise inquiries. `/api/proxy` adds it, pinned to the session's branch. */
 export const INQUIRY_BRANCH_FIELD = "branchCode";
 
-/** One condition of an inquiry search (`data.queryData` of `GET` + `Q`), as the core reads it. */
+/** One condition of an inquiry search, in the app's operands; `toCoreQueryData` gives the core's. */
 export interface InquiryQueryCriterion {
   readonly queryField: string;
   /** Lowercase (`eq`, `ne`, …). */

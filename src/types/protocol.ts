@@ -8,7 +8,7 @@ import { CbsRecordFunction } from "./access";
 export const CbsRequestType = {
   /** Read: one record (`S`, `I`, `A`, `D`, `R`), a list (`L`), a new record ID (`ID`) or an inquiry search (`Q`) */
   GET: "GET",
-  /** Write: save the whole record (`N`, `U`, `M`), hold it (`H`) or authorize it (`A`) */
+  /** Write: save the whole record (`N`, `U`, `M`), hold it (`H`), verify it (`V`) or authorize it (`A`) */
   PUT: "PUT",
   /** Delete an unauthorized record (`D`) */
   DEL: "DEL",
@@ -51,6 +51,7 @@ export const CBS_REQUEST_PAIRS = {
     CbsRecordFunction.UPDATE,
     CbsRecordFunction.UPSERT,
     CbsRecordFunction.HOLD,
+    CbsRecordFunction.VERIFY,
     CbsRecordFunction.AUTHORIZE,
   ],
   [CbsRequestType.DEL]: [CbsRecordFunction.DELETE],
@@ -82,6 +83,14 @@ export const CbsListMode = {
   IDS: "IDS",
 } as const;
 export type CbsListMode = (typeof CbsListMode)[keyof typeof CbsListMode];
+
+/** Which copy of a record the core reads (`association`). */
+export const CbsAssociation = {
+  LIVE: "LIVE",
+  /** The unauthorized copy */
+  UNA: "UNA",
+} as const;
+export type CbsAssociation = (typeof CbsAssociation)[keyof typeof CbsAssociation];
 
 /** The `MENU.TREE` record everyone's menu is read from (one menu for everyone, for now). */
 export const CBS_MAIN_MENU_ID = "MENU.ONE";

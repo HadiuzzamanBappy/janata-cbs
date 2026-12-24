@@ -307,17 +307,17 @@ const authorizeCases = {
   aPending: opened(A, INAU).can(CBS_RECORD_ACTION.AUTHORIZE),
   aNoStatus: opened(A).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
   aLive: opened(A, LIVE).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
-  aVerifying: opened(A, VERF).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
+  aVerifying: opened(A, VERF).can(CBS_RECORD_ACTION.AUTHORIZE),
   seePending: opened(S, INAU).getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
 };
 recordTest(
-  "3.4 Authorize only on a record opened with 'A' that is pending 'INAU'; a missing status is LIVE, as the core reads it, and a status that doesn't match is named (VERF has no rule yet)",
+  "3.4 Authorize only on a record opened with 'A' that is pending 'INAU' or in verification 'VERF'; a missing status is LIVE, as the core reads it, and a status that doesn't match is named",
   "opened with A / S, status INAU / none / LIVE / VERF",
   authorizeCases,
   authorizeCases.aPending &&
     (authorizeCases.aNoStatus ?? "").includes("Record status is 'LIVE'") &&
     (authorizeCases.aLive ?? "").includes("Record status is 'LIVE'") &&
-    (authorizeCases.aVerifying ?? "").includes("Record status is 'VERF'") &&
+    authorizeCases.aVerifying &&
     (authorizeCases.seePending ?? "").includes("opened with 'A'"),
 );
 const reverseCases = {

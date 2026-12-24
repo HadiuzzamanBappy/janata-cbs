@@ -80,11 +80,10 @@ export const CoreStatus = {
     category: TRANSACTION,
     meaning: "Same idempotency key, still in progress",
   },
-  /** Not in `Status.java` on the core branch yet: HTTP 500 and `TRANSACTION` are assumed */
   TWOZ7: {
     name: "TWOZ7",
     code: 207,
-    http: 500,
+    http: 202,
     category: TRANSACTION,
     meaning: "New ID provided: the typed ID is free",
   },

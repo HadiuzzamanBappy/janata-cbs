@@ -58,7 +58,51 @@ type ComposedInquiryQuery =
 
 const refuse = (error: string): ComposedInquiryQuery => ({ ok: false, error });
 
-/** One condition in the core's shape: field, lowercase operator, value. */
+/** The two values of a "Between" (`from,to`), or null when it doesn't have exactly two. */
+function rangeOf(value: string): [string, string] | null {
+  const [from, to, ...rest] = value.split(",").map((part) => part.trim());
+  return from && to && rest.length === 0 ? [from, to] : null;
+}
+
+/** One condition of a search as the core reads it (`data.queryData` of `GET` + `Q`). */
+interface CoreQueryCriterion extends Omit<InquiryQueryCriterion, "queryValue"> {
+  /** A list of two values for `bt` */
+  readonly queryValue: string | readonly [string, string];
+}
+
+/**
+ * The conditions with the core's operators. It has no `rg`, `ct`, `sw` or `ew`: "Between" is `bt`
+ * with a list of two values, and the text patterns are `lk`, whose wildcard is `%` (the screen's is
+ * `*`). The core has no way to escape a `%` or `_` in the text, so there they match anything.
+ */
+export function toCoreQueryData(
+  conditions: readonly InquiryQueryCriterion[],
+): CoreQueryCriterion[] {
+  return conditions.map((condition) => {
+    const { queryOperator, queryValue } = condition;
+    const like = (pattern: string) => ({
+      ...condition,
+      queryOperator: "lk",
+      queryValue: pattern,
+    });
+    switch (queryOperator) {
+      case "rg":
+        return { ...condition, queryOperator: "bt", queryValue: rangeOf(queryValue) ?? queryValue };
+      case "ct":
+        return like(`%${queryValue}%`);
+      case "sw":
+        return like(`${queryValue}%`);
+      case "ew":
+        return like(`%${queryValue}`);
+      case "lk":
+        return like(queryValue.replaceAll("*", "%"));
+      default:
+        return condition;
+    }
+  });
+}
+
+/** One condition as the proxy sends it on: field, lowercase operand, value. */
 const toQueryCriterion = (c: InquiryOperatorCriterion): InquiryQueryCriterion => ({
   queryField: c.selectFieldName,
   queryOperator: c.selectFieldOperator.toLowerCase(),
@@ -66,12 +110,12 @@ const toQueryCriterion = (c: InquiryOperatorCriterion): InquiryQueryCriterion =>
 });
 
 /**
- * Server side of an inquiry run: the core's `queryData` (`queryField`, lowercase `queryOperator`,
- * `queryValue`), built from the saved inquiry and the operator's filters, in this order: the
+ * Server side of an inquiry run: its `queryData` (`queryField`, lowercase `queryOperator`,
+ * `queryValue`; `toCoreQueryData` gives the core's operators), built from the saved inquiry and the operator's filters, in this order: the
  * branch filter (branch-wise inquiries, pinned to the session branch), the fixed selection, then
  * the operator's filters. It refuses (never drops) anything that could widen the result: an invalid fixed selection, a filter the inquiry doesn't
  * define, a filter the fixed selection or the branch already sets, a changed locked operand, a
- * pattern operand on a non-text filter, or a missing required filter.
+ * pattern operand on a non-text filter, a "Between" without two values, or a missing required filter.
  */
 export function composeInquiryQuery(
   config: InquiryConfigRecord,
@@ -131,6 +175,13 @@ export function composeInquiryQuery(
     return refuse(
       `Required filter missing: ${missing.map((f) => f.selectFieldDisplay || f.selectFieldName).join(", ")}`,
     );
+  }
+
+  const badRange = [...fixed.criteria, ...operatorCriteria].find(
+    (c) => c.selectFieldOperator === "RG" && !rangeOf(c.selectFieldValue),
+  );
+  if (badRange) {
+    return refuse(`"${badRange.selectFieldName}" is a Between: give two values, from,to`);
   }
 
   const branchCriteria: InquiryOperatorCriterion[] = info.showBranchWise

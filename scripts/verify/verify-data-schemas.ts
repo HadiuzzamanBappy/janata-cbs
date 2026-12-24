@@ -460,6 +460,22 @@ async function runSuite() {
       JSON.stringify(ghostConfig) === JSON.stringify({ variant: "ghost" }),
   );
 
+  // 5b2. A form's level: an empty one saves as none, so it never lowers a stricter model unasked
+  const savedLevel = (authNumber?: unknown) => {
+    const parsed = formConfigSaveSchema.safeParse({ ...sampleForm, authNumber });
+    return parsed.success
+      ? (parsed.data.authNumber ?? "none")
+      : parsed.error.issues.map((i) => i.path.join(".")).join();
+  };
+  const formLevels = [undefined, "", null, 1, 5, 0, 6, 1.5].map(savedLevel);
+  recordTest(
+    "5b2. Form level on save: missing or cleared stays none (the model's level applies), 1 to 5 is kept, anything else is refused",
+    [undefined, "", null, 1, 5, 0, 6, 1.5].map(String),
+    formLevels,
+    JSON.stringify(formLevels) ===
+      JSON.stringify(["none", "none", "none", 1, 5, "authNumber", "authNumber", "authNumber"]),
+  );
+
   // 5c. Untitled cards save, tabs need a title, a cleared date offset is unset, a text offset fails
   const untitledCard = formConfigSaveSchema.safeParse({
     ...sampleForm,
@@ -728,7 +744,7 @@ async function runSuite() {
         lowerGet.success &&
         `${lowerGet.data.context.requestType} ${lowerGet.data.context.recordFunction}`,
     },
-    allowedPairs.length === 15 &&
+    allowedPairs.length === 16 &&
       allowedAccepted.every(Boolean) &&
       refusedAccepted.every((ok) => !ok) &&
       lowerGet.success &&

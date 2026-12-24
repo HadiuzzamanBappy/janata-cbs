@@ -179,7 +179,6 @@ export function compileFormSpec(
     return {
       title: model.DESCRIPTION || modelCode,
       description: `Default specification for ${modelCode}`,
-      authNumber: 1,
       frmRoutine: {
         rtnValidate: [],
         rtnBeforeAuth: [],

@@ -14,22 +14,34 @@ import {
   coreOutcome,
 } from "@/types";
 
-/** Highest authorization level a record can need (`0` = no authorization). */
-export const MAX_AUTH_LEVEL = 9;
+/** Highest authorization level the core takes (`0` = no authorization); it can't load a model above it. */
+export const MAX_AUTH_LEVEL = 5;
 
-/** The authorization level of a config record that sets none. */
+/** The authorization level of a model that sets none. */
 export const DEFAULT_AUTH_LEVEL = 1;
 
 /** A request's `authLevel` and a model's `AUTHLEVEL`: a whole number from 0 to `MAX_AUTH_LEVEL`. */
 export const authLevelSchema = z.number().int().min(0).max(MAX_AUTH_LEVEL);
 
+/** A cleared stored level (`""`, `null`) is a missing one. */
+const clearedToMissing = (value: unknown) => (value === "" || value === null ? undefined : value);
+
 /**
- * A stored auth level as a config record holds it (a model's `AUTHLEVEL`, a form's `authNumber`):
- * missing or cleared (`""`, `null`) reads as `DEFAULT_AUTH_LEVEL`. The save rules check the range.
+ * A model's stored `AUTHLEVEL`: missing or cleared reads as `DEFAULT_AUTH_LEVEL`, as the core can't
+ * load a model without one. The save rules check the range.
  */
 export const storedAuthLevelSchema = z.preprocess(
-  (v) => (v === "" || v === null ? undefined : v),
+  clearedToMissing,
   z.coerce.number().default(DEFAULT_AUTH_LEVEL),
+);
+
+/**
+ * A form's stored `authNumber`: missing or cleared stays missing, so the model's level applies. A
+ * default here would lower a stricter model without anyone choosing it. The save rules check the range.
+ */
+export const storedFormAuthLevelSchema = z.preprocess(
+  clearedToMissing,
+  z.coerce.number().optional(),
 );
 
 /** The core's `servicePath`. Reserved: it always routes to `CORE_URL`. */

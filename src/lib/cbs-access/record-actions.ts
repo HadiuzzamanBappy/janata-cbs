@@ -25,7 +25,9 @@ export const CBS_RECORD_ACTION = {
   FIND: "find",
   /** IDLE: a new ID (`GET` + `ID`), then `EDIT` with a new record. */
   NEW_ID: "newId",
-  /** VIEW, opened with `A` on a pending (`INAU`) record: `PUT` + `A`. */
+  /** VIEW, opened with `A` on a pending record: `PUT` + `V`, a step before Authorize on level 2 or more. */
+  VERIFY: "verify",
+  /** VIEW, opened with `A` on a pending (`INAU` or, once verified, `VERF`) record: `PUT` + `A`. */
   AUTHORIZE: "authorize",
   /** VIEW: `REV` + `R`; opened with `R` on a live (`LIVE`) record, or a reject opened with `A` on `INAU`. */
   REVERSE: "reverse",
@@ -73,6 +75,15 @@ export interface RecordActionRow {
   /** Statuses it is disabled on */
   readonly blockedStatuses?: readonly CbsRecordStatus[];
 }
+
+/**
+ * The pending record a checker verifies or authorizes. Which of the two comes next depends on the
+ * record's authorization level, which only the core knows for certain, so it answers.
+ */
+const CHECKED_RECORD: RecordActionCase = {
+  openedWith: CbsRecordFunction.AUTHORIZE,
+  statuses: [CbsRecordStatus.INAU, CbsRecordStatus.VERF],
+};
 
 /**
  * Every button of a form: the state it works in, the right that enables it, the function it opens
@@ -143,10 +154,17 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
   },
   {
     state: CBS_VIEW_MODE,
+    action: CBS_RECORD_ACTION.VERIFY,
+    right: CbsRecordFunction.VERIFY,
+    fourEyes: true,
+    cases: [CHECKED_RECORD],
+  },
+  {
+    state: CBS_VIEW_MODE,
     action: CBS_RECORD_ACTION.AUTHORIZE,
     right: CbsRecordFunction.AUTHORIZE,
     fourEyes: true,
-    cases: [{ openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.INAU] }],
+    cases: [CHECKED_RECORD],
   },
   {
     state: CBS_VIEW_MODE,

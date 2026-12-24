@@ -7,6 +7,9 @@
  * 2. Service Routing & REST request (the core at CORE_URL, SERVICE_<NAME>_URL, { context, data }
  *    posted as the proxy built it, the core's envelope read with null as missing and error details
  *    dropped, unknown / bad / down services, bare 401 / 403)
+ * 3. Asking the core (askCore: an opened authorize only reads, the copy to view, the empty record of
+ *    an authorize or verify, model saves, inquiry searches in the core's terms)
+ * 4. Authorization level of a write (resolveAuthLevel: the saved form's, 0 kept, none when empty)
  * 5. Inquiry resolution (resolveInquiryRequest: the search built from the saved inquiry, the
  *    branch pinned, tampering refused)
  * 6. BFF reply HTTP status (httpStatusOf) and JSON body parsing (parseJsonBody)
@@ -19,7 +22,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { CoreContext, CoreRequest } from "@/lib/data-schemas";
-import { CoreStatus } from "@/types";
+import { CbsControlTable, CoreStatus } from "@/types";
 
 // Pre-empt server-only in require.cache for standalone Node test runner
 try {
@@ -83,7 +86,8 @@ const cbsReply = (data: unknown, extra: Record<string, unknown> = {}) =>
  * Local core (`/finx/transaction`) and microservice (`/finxurm/transaction`): records what
  * dispatch() sends. The core answers by `context.controlName`: `BARE401` / `BARE403` with a
  * bare status, `TOKEN` with the core's 404 (FOURZ4, token not valid), `MISSING` with the core's
- * 413 (FOURZ13) carrying a stack trace in its error, anything else one record with nulls.
+ * 413 (FOURZ13) carrying a stack trace in its error, `NEVERLIVE` the same for its live copy only,
+ * anything else one record with nulls.
  * Any other path answers HTTP 500 text.
  */
 async function startRestServer(): Promise<{
@@ -100,7 +104,10 @@ async function startRestServer(): Promise<{
     req.on("end", () => {
       const body = JSON.parse(raw || "{}") as Record<string, unknown>;
       received.push({ url: req.url ?? "", auth: req.headers.authorization ?? "", body });
-      const control = (body.context as Record<string, unknown> | undefined)?.controlName;
+      const context = body.context as Record<string, unknown> | undefined;
+      const control = context?.controlName;
+      const isMissing =
+        control === "MISSING" || (control === "NEVERLIVE" && context?.association === "LIVE");
       const json = (status: number, text: string) => {
         res.writeHead(status, { "Content-Type": "application/json" });
         res.end(text);
@@ -108,10 +115,7 @@ async function startRestServer(): Promise<{
       if (req.url === "/finx/transaction" && (control === "BARE401" || control === "BARE403")) {
         res.writeHead(control === "BARE401" ? 401 : 403, { "Content-Type": "text/plain" });
         res.end("Refused");
-      } else if (
-        req.url === "/finx/transaction" &&
-        (control === "TOKEN" || control === "MISSING")
-      ) {
+      } else if (req.url === "/finx/transaction" && (control === "TOKEN" || isMissing)) {
         const token = control === "TOKEN";
         json(
           token ? 401 : 404,
@@ -375,7 +379,6 @@ async function runSuite() {
     token: await failureOf("default", "TOKEN"),
   };
   const missing = await dispatch(readC1({ controlName: "MISSING" }), "tok");
-  rest.close();
   recordTest(
     "2.7 Failures, always in the core's envelope: an answer that isn't one is FIVEZ0 (500), an unreachable service FIVEZ3 (503), a bare 401 FOURZ4 (the proxy then ends the session), a bare 403 FOURZ22; the core's own refusal keeps its code (404 token not valid)",
     {
@@ -398,6 +401,211 @@ async function runSuite() {
       missing.message === "Record not found" &&
       missing.data === undefined &&
       JSON.stringify(missing.errors) === JSON.stringify([{ code: "FOURZ13" }]),
+  );
+
+  // ── 3. Asking the core (askCore: the app's request in the core's own terms) ──
+  console.log("\n── 3. Asking the Core (app/api/_lib/ask-core) ──");
+  const { askCore } = await import("../../src/app/api/_lib/ask-core");
+  /** What one request puts on the wire, each as `TYPE FUNCTION [copy] table data`, and the answer. */
+  const ask = async (context: Partial<CoreContext>, data: Record<string, unknown>) => {
+    rest.received.length = 0;
+    const reply = await askCore({ context: { ...baseContext, ...context }, data }, "tok");
+    const sent = rest.received.map(({ body }) => {
+      const wire = body as unknown as CoreRequest;
+      const { requestType, recordFunction, association, controlName } = wire.context;
+      const copy = association ? ` ${association}` : "";
+      return `${requestType} ${recordFunction}${copy} ${controlName} ${JSON.stringify(wire.data)}`;
+    });
+    return { sent, statusCode: reply.statusCode };
+  };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const ref = { recordId: "C1" };
+  const refText = JSON.stringify(ref);
+
+  const openToAuthorize = await ask({ recordFunction: "A" }, ref);
+  recordTest(
+    "3.1 Opening a record to authorize it only reads its unauthorized copy: GET + A, which authorizes the record on the core, never leaves the server",
+    "GET A",
+    openToAuthorize,
+    same(openToAuthorize.sent, [`GET S UNA CUSTOMER ${refText}`]),
+  );
+
+  const views = {
+    live: await ask({}, ref),
+    neverLive: await ask({ controlName: "NEVERLIVE" }, ref),
+    missing: await ask({ controlName: "MISSING" }, ref),
+    refused: await ask({ controlName: "TOKEN" }, ref),
+  };
+  recordTest(
+    "3.2 A view reads the live copy, and the unauthorized one only when there is no live one; a record in neither is 413, and any other refusal is answered at once",
+    "GET S: a live record, one never authorized, a missing one, a token the core refuses",
+    views,
+    same(views.live, { sent: [`GET S LIVE CUSTOMER ${refText}`], statusCode: 200 }) &&
+      same(views.neverLive, {
+        sent: [`GET S LIVE NEVERLIVE ${refText}`, `GET S UNA NEVERLIVE ${refText}`],
+        statusCode: 200,
+      }) &&
+      same(views.missing, {
+        sent: [`GET S LIVE MISSING ${refText}`, `GET S UNA MISSING ${refText}`],
+        statusCode: 413,
+      }) &&
+      same(views.refused, { sent: [`GET S LIVE TOKEN ${refText}`], statusCode: 404 }),
+  );
+
+  const write = (recordFunction: string, data: Record<string, unknown>, controlName = "CUSTOMER") =>
+    ask({ requestType: "PUT", recordFunction, controlName, idempotencyKey: randomUUID() }, data);
+  const model = CbsControlTable.MODEL_DEFINITION;
+  const savedText = JSON.stringify(saved);
+  const writes = {
+    authorize: (await write("A", ref)).sent,
+    verify: (await write("V", ref)).sent,
+    insert: (await write("N", saved)).sent,
+    update: (await write("U", saved)).sent,
+    newModel: (await write("N", saved, model)).sent,
+    editedModel: (await write("U", saved, model)).sent,
+    heldModel: (await write("H", saved, model)).sent,
+  };
+  recordTest(
+    "3.3 An authorize or verify carries the empty record the core insists on; a model, new or edited, is saved with M (there N saves nothing and U loses the audit stamp), while its hold and every other table's save go as they are",
+    "PUT A, V, N, U on CUSTOMER; PUT N, U, H on the model table",
+    writes,
+    same(writes, {
+      authorize: ['PUT A CUSTOMER {"recordId":"C1","record":{}}'],
+      verify: ['PUT V CUSTOMER {"recordId":"C1","record":{}}'],
+      insert: [`PUT N CUSTOMER ${savedText}`],
+      update: [`PUT U CUSTOMER ${savedText}`],
+      newModel: [`PUT M ${model} ${savedText}`],
+      editedModel: [`PUT M ${model} ${savedText}`],
+      heldModel: [`PUT H ${model} ${savedText}`],
+    }),
+  );
+
+  const paging = { inqType: "DFT", perPage: 30, curPage: 1 };
+  const where = (queryField: string, queryOperator: string, queryValue: string) => ({
+    queryField,
+    queryOperator,
+    queryValue,
+  });
+  const searches = {
+    operators: await ask(
+      { recordFunction: "Q", controlName: "USERS$UNA" },
+      {
+        ...paging,
+        queryData: [
+          where("type", "eq", "A"),
+          where("age", "rg", "18, 60"),
+          where("name", "ct", "ali"),
+          where("name", "sw", "ali"),
+          where("name", "ew", "ali"),
+          where("name", "lk", "a*i"),
+        ],
+      },
+    ),
+    noCondition: await ask(
+      { recordFunction: "Q", controlName: "USERS" },
+      { ...paging, queryData: [] },
+    ),
+  };
+  recordTest(
+    "3.4 An inquiry search takes the core's operators (bt with two values, lk with % for the text patterns) and names the unauthorized copies by association, not by a $UNA table; with no condition it goes as a list, as the core refuses it as a search",
+    "GET Q on USERS$UNA: eq, rg, ct, sw, ew, lk; GET Q on USERS with no condition",
+    { operators: searches.operators.sent, noCondition: searches.noCondition.sent },
+    same(searches.operators.sent, [
+      `GET Q USERS ${JSON.stringify({
+        ...paging,
+        association: "UNA",
+        queryData: [
+          where("type", "eq", "A"),
+          { queryField: "age", queryOperator: "bt", queryValue: ["18", "60"] },
+          where("name", "lk", "%ali%"),
+          where("name", "lk", "ali%"),
+          where("name", "lk", "%ali"),
+          where("name", "lk", "a%i"),
+        ],
+      })}`,
+    ]) &&
+      same(searches.noCondition.sent, [
+        `GET L USERS ${JSON.stringify({
+          queryData: { listMode: "RECORDS", idQuery: "", perPage: 30, curPage: 1 },
+        })}`,
+      ]),
+  );
+  rest.close();
+
+  // ── 4. Authorization level of a write (resolveAuthLevel: the saved form's own level) ──
+  console.log("\n── 4. Authorization Level of a Write (app/api/_lib/auth-level) ──");
+  const { resolveAuthLevel } = await import("../../src/app/api/_lib/auth-level");
+  const formReads: string[] = [];
+  /** The level a write is sent with ("none" = the model's own), or the code it is refused with. */
+  const levelOf = async (
+    form: Record<string, unknown> | null,
+    {
+      formName = "CUSTOMER,KYC",
+      context = {},
+    }: { formName?: string | null; context?: Partial<CoreContext> } = {},
+  ) => {
+    const { authLevel: _level, ...plain } = baseContext;
+    const resolved = await resolveAuthLevel(
+      { context: { ...plain, requestType: "PUT", recordFunction: "U", ...context }, data: saved },
+      formName ?? undefined,
+      async ({ context: read, data }) => {
+        formReads.push(
+          `${read.requestType} ${read.recordFunction} ${read.controlName} ${data.recordId}`,
+        );
+        return form
+          ? {
+              status: "SUCCESS",
+              statusCode: 200,
+              data: { recordId: "F", record: form },
+              timestamp: "",
+            }
+          : { status: "FAILED", statusCode: CoreStatus.FOURZ13.code, timestamp: "" };
+      },
+    );
+    return resolved.ok
+      ? (resolved.request.context.authLevel ?? "none")
+      : resolved.refusal.status.name;
+  };
+  const live = (authNumber?: unknown) => ({ authNumber, auditData: [{ recordStatus: "" }] });
+  const levels = {
+    ofTheForm: await levelOf(live(2)),
+    storedAsText: await levelOf(live("3")),
+    formSetsNone: await levelOf(live()),
+    formCleared: await levelOf(live("")),
+    pendingForm: await levelOf({ authNumber: 1, auditData: [{ recordStatus: "INAU" }] }),
+    zero: await levelOf(live(0)),
+    aboveMax: await levelOf(live(6)),
+    formMissing: await levelOf(null),
+  };
+  const reads = [...new Set(formReads)];
+  formReads.length = 0;
+  const withoutRead = {
+    otherTable: await levelOf(live(1), { formName: "ACCOUNT,KYC" }),
+    zeroAuth: await levelOf(live(2), { context: { authLevel: 0 } }),
+    noForm: await levelOf(live(2), { formName: null }),
+    read: await levelOf(live(2), { context: { requestType: "GET", recordFunction: "S" } }),
+  };
+  recordTest(
+    "4.1 A form's write carries the level of its saved form; a form that sets none, or that itself waits for approval, sends none, so the model's stricter level holds; a level outside 1 to 5 or a form that can't be read refuses the write",
+    "CUSTOMER,KYC saved with: 2, '3', nothing, '', 1 but INAU, 0, 6; and no such form",
+    { levels, reads },
+    same(levels, {
+      ofTheForm: 2,
+      storedAsText: 3,
+      formSetsNone: "none",
+      formCleared: "none",
+      pendingForm: "none",
+      zero: "FOURZ37",
+      aboveMax: "FOURZ37",
+      formMissing: "FOURZ13",
+    }) && same(reads, [`GET S ${CbsControlTable.FORM_CONFIG} CUSTOMER,KYC`]),
+  );
+  recordTest(
+    "4.2 A form of another table is refused (FOURZ0), a zero-auth write keeps its 0, and a write without a form or a read carries none; none of them reads a form",
+    "ACCOUNT,KYC writing CUSTOMER; authLevel 0; no formName; GET S",
+    { withoutRead, reads: formReads },
+    same(withoutRead, { otherTable: "FOURZ0", zeroAuth: 0, noForm: "none", read: "none" }) &&
+      formReads.length === 0,
   );
 
   // ── 5. Inquiry Resolution (resolveInquiryRequest: the GET + Q search sent to the core) ──

@@ -23,6 +23,7 @@ export interface ParsedCommand {
   readonly type: CommandType;
   readonly application: string;
   readonly title: string;
+  /** `0` for a trailing comma (zero-auth), else `1`: the level the form or the model defines */
   readonly authLevel: number;
   readonly functionCode?: CbsCommandLetter;
   readonly screenMode: CbsScreenMode;

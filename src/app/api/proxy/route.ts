@@ -19,7 +19,6 @@ import {
   modelConfigSaveSchema,
   requestRecordId,
 } from "@/lib/data-schemas";
-import { dispatch } from "@/lib/infra-core";
 import {
   autoInvalidateOnMutation,
   destroySession,
@@ -36,6 +35,8 @@ import {
   CoreStatus,
   coreOutcome,
 } from "@/types";
+import { askCore } from "../_lib/ask-core";
+import { resolveAuthLevel } from "../_lib/auth-level";
 import { buildCoreRequest } from "../_lib/core-request";
 import { resolveInquiryRequest } from "../_lib/inquiry";
 import {
@@ -156,12 +157,12 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
 
     // 3. The request for the core: the browser's call, with user, branch, channel, time and
     // address from the session. The wire schema let through only the core's `data` for the
-    // function (authorize, delete and reverse carry `{ recordId }` alone, so a crafted call can't
+    // function (verify, authorize, delete and reverse carry `{ recordId }` alone, so a crafted call can't
     // slip a record through them). A save or hold forwards its record without `auditData`, which
     // the core stamps itself, and a checked config record as parsed, so keys its schema strips
     // never reach the core.
     const checkedRecord = recordCheck ? (recordCheck.data as Record<string, unknown>) : record;
-    const requested = buildCoreRequest(
+    const built = buildCoreRequest(
       session,
       {
         context,
@@ -173,7 +174,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
     );
 
     // 4. Dispatch with read-through caching; replies pass on exactly as the core sent them
-    const dispatchFresh: StoredRecordLoader = (target) => dispatch(target, token);
+    const dispatchFresh: StoredRecordLoader = (target) => askCore(target, token);
     // One dispatch per miss: concurrent callers share its result; failures and pending copies
     // are never cached.
     const dispatchCached = (target: CoreRequest): Promise<CoreReply> => {
@@ -183,11 +184,16 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
         : dispatchFresh(target);
     };
 
-    // Rules checked against the stored record, read fresh: Four-Eyes on every authorize and
+    // A form's own authorization level, from its saved config
+    const leveled = await resolveAuthLevel(built, context.formName, dispatchCached);
+    const requested = leveled.ok ? leveled.request : built;
+
+    // Rules checked against the stored record, read fresh: Four-Eyes on every verify, authorize and
     // reverse, and the saved table and columns on a MODEL.DEFINITION save
-    const refusal =
-      (await verifyFourEyes(requested, dispatchFresh)) ??
-      (await verifySavedModel(requested, dispatchFresh));
+    const refusal = leveled.ok
+      ? ((await verifyFourEyes(requested, dispatchFresh)) ??
+        (await verifySavedModel(requested, dispatchFresh)))
+      : leveled.refusal;
     if (refusal) {
       proxyLogger.warn(`Request refused: ${refusal.message}`, {
         requestType: context.requestType,

@@ -5,8 +5,14 @@
  */
 
 import { z } from "zod";
-import { CbsListMode, CbsRecordFunction, isAllowedPair, isCbsMutationRequest } from "@/types";
-import { authLevelSchema, SERVICE_NAME_PATTERN } from "./common-schema";
+import {
+  CbsAssociation,
+  CbsListMode,
+  CbsRecordFunction,
+  isAllowedPair,
+  isCbsMutationRequest,
+} from "@/types";
+import { SERVICE_NAME_PATTERN } from "./common-schema";
 import { inquiryRunDataSchema } from "./inquiry-config-schema";
 
 /** A code or ID as the core reads it: trimmed and upper-cased here, the one place that does it. */
@@ -33,6 +39,7 @@ const recordDataSchema = z.strictObject({
 const CORE_DATA_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   [CbsRecordFunction.SEE]: recordRefDataSchema,
   [CbsRecordFunction.INPUT]: recordRefDataSchema,
+  [CbsRecordFunction.VERIFY]: recordRefDataSchema,
   [CbsRecordFunction.AUTHORIZE]: recordRefDataSchema,
   [CbsRecordFunction.DELETE]: recordRefDataSchema,
   [CbsRecordFunction.REVERSE]: recordRefDataSchema,
@@ -69,7 +76,12 @@ const cbsWireContextSchema = z.strictObject({
     .optional(),
   requestType: upperCodeSchema,
   recordFunction: upperCodeSchema,
-  authLevel: authLevelSchema.optional(),
+  /** Only `0`, a write from a zero-auth screen; any other level is the form's or the model's own */
+  authLevel: z.literal(0).optional(),
+  /** On a write from an operational form: its CONFIG.FORM record, whose level the proxy sends */
+  formName: upperCodeSchema.min(1).optional(),
+  /** On a list (`L`): the records waiting for approval instead of the live ones */
+  association: z.literal(CbsAssociation.UNA).optional(),
   /** Writes only (`PUT`, `DEL`, `REV`), where it is required */
   idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
 });
@@ -91,6 +103,13 @@ export const cbsWirePayloadSchema = z
         code: "custom",
         path: ["context", "recordFunction"],
         message: `Request type ${context.requestType} can't carry record function '${context.recordFunction}'`,
+      });
+    }
+    if (context.association && context.recordFunction !== CbsRecordFunction.LIST) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["context", "association"],
+        message: "Only a list names an association",
       });
     }
     if (isCbsMutationRequest(context.requestType) && !context.idempotencyKey) {
@@ -126,7 +145,10 @@ export interface CoreContext {
   readonly recordFunction: string;
   readonly userId: string;
   readonly branchCode: string;
-  readonly authLevel: number;
+  /** `0` (zero-auth) or the form's level (`resolveAuthLevel`); missing = the model's own level */
+  readonly authLevel?: number;
+  /** Which copy to read; missing = the core's own order (`askCore` names it for one record) */
+  readonly association?: CbsAssociation;
   readonly channel: string;
   readonly dateTime: string;
   readonly ip: string;

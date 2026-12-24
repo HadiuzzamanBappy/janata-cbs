@@ -3,6 +3,7 @@ import {
   isAuthorizeRequest,
   isRecordMaker,
   isReverseRequest,
+  isVerifyRequest,
 } from "@/lib/cbs-access";
 import {
   extractRecordInputter,
@@ -40,8 +41,8 @@ export interface GuardRefusal {
 export type StoredRecordLoader = (request: CoreRequest) => Promise<CoreReply>;
 
 /**
- * The same record, read with `GET` + a function (no key, only its ID): the copy the core returns
- * for that function (`S` the copy to view, `A` the copy to authorize, `R` the copy to reverse).
+ * The same record, read with `GET` + a function (no key, only its ID): the copy for that function
+ * (`S` the copy to view, `A` the unauthorized copy, `R` the copy to reverse). `askCore` sends it.
  */
 const readOf = (request: CoreRequest, recordFunction: CbsOpenFunction): CoreRequest => {
   const { idempotencyKey: _key, ...context } = request.context;
@@ -59,12 +60,13 @@ export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Four-Eyes, enforced here and not only in the screen: an authorize (`PUT` + `A`), and a reverse
+ * Four-Eyes, enforced here and not only in the screen: a verify (`PUT` + `V`), an authorize (`PUT` +
+ * `A`), and a reverse
  * (`REV` + `R`: a reversal of a live record or a reject of a pending one), is refused when the
- * session user is the record's maker. One read with the action's own function (`GET` + `A`, or
- * `GET` + `R`) returns the copy the action works on; whether the action is allowed on that copy
+ * session user is the record's maker. One read (`GET` + `A` for the first two, `GET` + `R` for a
+ * reverse) returns the copy the action works on; whether the action is allowed on that copy
  * is the core's answer. It fails closed: when the record can't be read (`failedReadStatus`), or
- * names no maker, nobody can authorize or reverse it; the maker is refused with `FOURZ22`.
+ * names no maker, nobody can verify, authorize or reverse it; the maker is refused with `FOURZ22`.
  */
 export async function verifyFourEyes(
   request: CoreRequest,
@@ -72,8 +74,9 @@ export async function verifyFourEyes(
 ): Promise<GuardRefusal | null> {
   const { requestType, recordFunction } = request.context;
   const isReverse = isReverseRequest(requestType, recordFunction);
-  if (!isReverse && !isAuthorizeRequest(requestType, recordFunction)) return null;
-  const verb = isReverse ? "reverse" : "authorize";
+  const isVerify = isVerifyRequest(requestType, recordFunction);
+  if (!isReverse && !isVerify && !isAuthorizeRequest(requestType, recordFunction)) return null;
+  const verb = isReverse ? "reverse" : isVerify ? "verify" : "authorize";
   const recordId = requestRecordId(request);
 
   const res = await load(
@@ -102,7 +105,9 @@ export async function verifyFourEyes(
 /**
  * A save (`PUT` + `N` / `U` / `M`) to MODEL.DEFINITION must keep the saved model's table and columns
  * (`savedModelIssues`), read with `GET` + `S`. A hold is not checked: it parks work in progress.
- * A model the core doesn't have yet (`isRecordMissing`) is new and has nothing to keep; a read
+ * A model the core doesn't have yet (`isRecordMissing`) is new and has nothing to keep. A new model
+ * (`N`) under an ID that is taken is refused here, because the save goes to the core as an upsert
+ * (`askCore`); a read
  * failure or a saved model that fails its schema refuses the save, because the rules couldn't be
  * checked. A save that drops a saved table or column is `FOURZ37` (invalid data).
  */
@@ -126,6 +131,12 @@ export async function verifySavedModel(
     return {
       status: failedReadStatus(res),
       message: `Cannot save #${recordId}: the saved model could not be loaded to check its columns.`,
+    };
+  }
+  if (recordFunction === CbsRecordFunction.INSERT_ONLY) {
+    return {
+      status: CoreStatus.FOURZ37,
+      message: `Model #${recordId} already exists. Open it with Edit to change it.`,
     };
   }
   const saved = parseModelConfigRecord(readCoreRecord(res.data)?.record);

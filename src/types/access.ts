@@ -15,6 +15,8 @@ export const CbsRecordFunction = {
   DELETE: "D",
   /** Authorize a pending record (the checker, never its maker) */
   AUTHORIZE: "A",
+  /** Verify a pending record: a step before Authorize on an authorization level of 2 or more */
+  VERIFY: "V",
   /** Reverse a live record, or reject a pending one */
   REVERSE: "R",
   /** Save a draft to finish later */
@@ -51,7 +53,7 @@ export type CbsOpenFunction = (typeof CBS_OPEN_FUNCTIONS)[number];
 /**
  * The letters a typed command accepts (`CUSTOMER I 123`). `S`, `I`, `A`, `D` and `R` open the
  * record with that function; `H` and `L` open it for viewing (`openFunctionOfLetter`). `ID`,
- * `Q`, `N`, `U` and `M` are sent by the app only, never typed.
+ * `Q`, `N`, `U`, `M` and `V` are sent by the app only, never typed.
  */
 export const CBS_COMMAND_LETTERS = [
   CbsRecordFunction.SEE,

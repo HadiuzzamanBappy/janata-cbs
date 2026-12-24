@@ -12,6 +12,7 @@ import {
 import { lookupQueries } from "./queries/lookups";
 import {
   buildOperationalForm,
+  formConfigRecordId,
   ModelConfigNotFoundError,
   modelConfigRecordKey,
   SCHEMA_ROOT_KEYS,
@@ -22,7 +23,7 @@ import { type SendCbsOptions, sendCbsRequest } from "./transport/proxy-client";
 
 export type { CbsModelPayloadFactory } from "./payloads/base-model";
 export type { SendCbsOptions };
-export { buildOperationalForm, cbsAuth, ModelConfigNotFoundError };
+export { buildOperationalForm, cbsAuth, formConfigRecordId, ModelConfigNotFoundError };
 
 /**
  * Unified TanStack v5 queryOptions facade:

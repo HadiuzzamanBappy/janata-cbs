@@ -13,7 +13,7 @@ const ROUTINE_GROUPS = [
 ] as const;
 
 /** A form's level: a whole number from 1 to `MAX_AUTH_LEVEL` (0 is the model's "no authorization"). */
-const formAuthLevelSchema = authLevelSchema.min(1);
+export const formAuthLevelSchema = authLevelSchema.min(1);
 
 /** Condition targets are form fields (first path segment) or the record's audit block. */
 const AUDIT_PATH_PREFIX = `${AUDIT_COLUMN}.`;
@@ -53,8 +53,11 @@ export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ct
 
   if (!form.title.trim()) issue(["title"], "Form title is required");
 
-  if (!formAuthLevelSchema.safeParse(form.authNumber).success) {
-    issue(["authNumber"], `Authorization Level must be a whole number from 1 to ${MAX_AUTH_LEVEL}`);
+  if (!formAuthLevelSchema.optional().safeParse(form.authNumber).success) {
+    issue(
+      ["authNumber"],
+      `Authorization Level must be a whole number from 1 to ${MAX_AUTH_LEVEL}, or empty for the model's level`,
+    );
   }
 
   for (const { key, label } of ROUTINE_GROUPS) {

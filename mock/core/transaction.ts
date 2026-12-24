@@ -9,7 +9,10 @@ export interface MockContext {
   readonly recordFunction: string;
   readonly userId: string;
   readonly branchCode: string;
-  readonly authLevel: number;
+  /** Missing = the model's own level */
+  readonly authLevel?: number;
+  /** Which copy a read or a list wants: `LIVE` or `UNA` */
+  readonly association?: string;
   readonly channel?: string;
   readonly idempotencyKey?: string;
 }
@@ -40,7 +43,8 @@ export const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * Reads a `/transaction` body as the core does: no `context` or `data` object is `FOURZ16` (body
- * missing), an empty mandatory field or no numeric `authLevel` is `FOURZ18` (mandatory field empty).
+ * missing), an empty mandatory field or an `authLevel` that isn't a number is `FOURZ18` (mandatory
+ * field empty). No `authLevel` at all is fine: the model's own applies.
  */
 export function readTransaction(body: unknown): ReadTransaction {
   const context = isObject(body) ? body.context : undefined;
@@ -49,7 +53,9 @@ export function readTransaction(body: unknown): ReadTransaction {
     return { ok: false, reply: coreFail(CoreStatus.FOURZ16, "Request body is missing") };
   }
   const empty: string[] = MANDATORY_CONTEXT.filter((field) => !text(context[field]));
-  if (typeof context.authLevel !== "number") empty.push("authLevel");
+  const { authLevel } = context;
+  const hasLevel = typeof authLevel === "number";
+  if (authLevel !== undefined && !hasLevel) empty.push("authLevel");
   if (empty.length > 0) {
     return {
       ok: false,
@@ -58,6 +64,7 @@ export function readTransaction(body: unknown): ReadTransaction {
   }
   const key = text(context.idempotencyKey);
   const channel = text(context.channel);
+  const association = text(context.association);
   return {
     ok: true,
     request: {
@@ -67,7 +74,8 @@ export function readTransaction(body: unknown): ReadTransaction {
         recordFunction: text(context.recordFunction),
         userId: text(context.userId),
         branchCode: text(context.branchCode),
-        authLevel: context.authLevel as number,
+        ...(hasLevel ? { authLevel } : {}),
+        ...(association ? { association } : {}),
         ...(channel ? { channel } : {}),
         ...(key ? { idempotencyKey: key } : {}),
       },

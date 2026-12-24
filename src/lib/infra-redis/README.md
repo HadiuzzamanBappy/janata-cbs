@@ -77,7 +77,7 @@ import {
   resolveCacheDescriptor,
 } from "@/lib/infra-redis";
 
-const dispatchFresh = () => dispatch(request, token); // the reply exactly as the core sent it
+const dispatchFresh = () => askCore(request, token); // src/app/api/_lib/ask-core.ts; the reply exactly as the core sent it
 const cacheDesc = resolveCacheDescriptor(request); // null when the request must not be cached
 const response = cacheDesc
   ? await getOrSet(cacheDesc.key, dispatchFresh, cacheDesc.ttl, isCacheableReply) // failures and pending copies are never cached

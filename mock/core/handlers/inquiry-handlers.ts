@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { CoreWireReply } from "@/lib/data-schemas";
+import { CbsAssociation } from "@/types";
 import { toCoreRecord } from "../database-router";
 import { coreSuccess } from "../response-factory";
 import type { MockTransaction } from "../transaction";
@@ -8,11 +9,12 @@ import { isReply, pageOf, tableOf } from "./query-handlers";
 
 type Row = Record<string, unknown>;
 
-/** One condition of the search the proxy built (`resolveInquiryRequest`). */
+/** One condition of the search, as the proxy sends it to the core (`toCoreQueryData`). */
 interface QueryCondition {
   queryField: string;
   queryOperator: string;
-  queryValue: string;
+  /** A list of two values for `bt` */
+  queryValue: string | [string, string];
 }
 
 /** A row's value for a field: exact key, then case-insensitive, then a dotted path (a list by its first item). */
@@ -33,11 +35,11 @@ function compare(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-/** The core's operands (lowercase on the wire), applied as an operator reads them. */
+/** The core's operators, applied as an operator reads them (values ignore case). */
 function matches(row: Row, { queryField, queryOperator, queryValue }: QueryCondition): boolean {
   const raw = fieldValue(row, queryField);
   const cell = raw === undefined || raw === null ? "" : String(raw).toLowerCase();
-  const value = queryValue.toLowerCase();
+  const [value = "", to = ""] = [queryValue].flat().map((v) => String(v).toLowerCase());
   switch (queryOperator.toLowerCase()) {
     case "eq":
       return cell === value;
@@ -51,18 +53,10 @@ function matches(row: Row, { queryField, queryOperator, queryValue }: QueryCondi
       return compare(cell, value) < 0;
     case "le":
       return compare(cell, value) <= 0;
-    case "rg": {
-      const [from = "", to = ""] = value.split(",").map((v) => v.trim());
-      return compare(cell, from) >= 0 && compare(cell, to) <= 0;
-    }
-    case "ct":
-      return cell.includes(value);
-    case "sw":
-      return cell.startsWith(value);
-    case "ew":
-      return cell.endsWith(value);
+    case "bt":
+      return compare(cell, value) >= 0 && compare(cell, to) <= 0;
     case "lk": {
-      const pattern = value.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+      const pattern = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*");
       return new RegExp(`^${pattern}$`).test(cell);
     }
     default:
@@ -72,8 +66,8 @@ function matches(row: Row, { queryField, queryOperator, queryValue }: QueryCondi
 
 /**
  * `GET` + `Q`: the search `/api/proxy` built from the saved inquiry. `controlName` is the
- * controller's table (`MODEL$UNA` reads its unauthorized copies) and `data.queryData` the full
- * filter (branch pin, fixed selection, operator filters). One page of `{ records }`.
+ * controller's table (`data.association` `UNA`, or `MODEL$UNA`, reads its unauthorized copies) and
+ * `data.queryData` the full filter (branch pin, fixed selection, operator filters). One page of `{ records }`.
  */
 export function handleQuery(request: MockTransaction): CoreWireReply {
   const { controlName } = request.context;
@@ -83,7 +77,8 @@ export function handleQuery(request: MockTransaction): CoreWireReply {
   const conditions = Array.isArray(request.data.queryData)
     ? (request.data.queryData as QueryCondition[])
     : [];
-  const unauthorized = controlName.endsWith("$UNA");
+  const unauthorized =
+    request.data.association === CbsAssociation.UNA || controlName.endsWith("$UNA");
   const matched = table
     .entries(unauthorized ? "INAU" : "LIVE")
     .filter(([id, stored]) => conditions.every((c) => matches({ recordId: id, ...stored }, c)));

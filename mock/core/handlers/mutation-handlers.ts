@@ -59,9 +59,45 @@ function writeCopy(
   return coreSuccess(toCoreRecord(recordId, stored), DONE_MESSAGE, context.idempotencyKey);
 }
 
+/** How many users must verify a record first: its level less one, the level being the lower of the model's and the request's. */
+const verifiersNeeded = (table: ResolvedTable, { context }: MockTransaction): number => {
+  const own = table.model?.AUTHLEVEL ?? 1;
+  return Math.max(0, Math.min(own, context.authLevel ?? own) - 1);
+};
+
+const verifiersOf = (stored: StoredRecord): StoredRecord[] => {
+  const { verifiers } = stampOf(stored);
+  return Array.isArray(verifiers) ? verifiers : [];
+};
+
+/** `PUT` + `V`: adds the verifier to the pending copy, which stays pending as `VERF`; one too many, or a second time, is `FOURZ37`. */
+function verify(table: ResolvedTable, request: MockTransaction, recordId: string): CoreWireReply {
+  const pending = table.INAU[recordId];
+  if (!pending) return coreFail(CoreStatus.FOURZ13, `No pending copy of ${recordId}`);
+  const { userId, channel, idempotencyKey } = request.context;
+  const verifiers = verifiersOf(pending);
+  if (verifiers.length >= verifiersNeeded(table, request)) {
+    return coreFail(CoreStatus.FOURZ37, `${recordId} needs no further verification`);
+  }
+  if (verifiers.some(({ verifier }) => verifier === userId)) {
+    return coreFail(CoreStatus.FOURZ37, "A user cannot verify the same record more than once.");
+  }
+  const stored = stamped(pending, {
+    ...stampOf(pending),
+    recordStatus: CbsRecordStatus.VERF,
+    verifiers: [
+      ...verifiers,
+      { verifier: userId, verifiedDateTime: nowIsoDateTime(), verificationChannel: channel },
+    ],
+  });
+  table.INAU[recordId] = stored;
+  return coreSuccess(toCoreRecord(recordId, stored), DONE_MESSAGE, idempotencyKey);
+}
+
 /**
  * `PUT` + `A`: the pending copy goes live with the checker's stamp. No pending copy is `FOURZ13`;
- * a held draft can't be authorized (`TWOZ1`, transaction failed).
+ * a held draft can't be authorized (`TWOZ1`, transaction failed), nor one still to be verified, nor
+ * by one of its verifiers (`FOURZ37`).
  */
 function authorize(
   table: ResolvedTable,
@@ -72,6 +108,16 @@ function authorize(
   if (!pending) return coreFail(CoreStatus.FOURZ13, `No pending copy of ${recordId}`);
   if (stampOf(pending).recordStatus === CbsRecordStatus.IHLD) {
     return coreFail(CoreStatus.TWOZ1, `${recordId} is held: commit it before authorizing`);
+  }
+  const verifiers = verifiersOf(pending);
+  if (verifiers.length < verifiersNeeded(table, request)) {
+    return coreFail(
+      CoreStatus.FOURZ37,
+      "The record has not completed all required verification steps.",
+    );
+  }
+  if (verifiers.some(({ verifier }) => verifier === request.context.userId)) {
+    return coreFail(CoreStatus.FOURZ37, "A verifier cannot authorise the same record.");
   }
   const stored = stamped(pending, {
     ...stampOf(pending),
@@ -108,8 +154,8 @@ function remove(table: ResolvedTable, request: MockTransaction, recordId: string
 
 /**
  * Every write: `PUT` + `N` (an ID no record has), `U` (one that exists, live or unauthorized),
- * `M` (either), `H` (hold the whole draft), `A` (authorize), `DEL` + `D`, `REV` + `R`. Four-Eyes
- * isn't checked here: `/api/proxy` refuses the maker before a request reaches the core.
+ * `M` (either), `H` (hold the whole draft), `V` (verify), `A` (authorize), `DEL` + `D`, `REV` + `R`.
+ * The maker isn't checked here: `/api/proxy` refuses them before a request reaches the core.
  */
 export function handleWrite(request: MockTransaction): CoreWireReply {
   const table = tableOf(request.context.controlName);
@@ -131,6 +177,8 @@ export function handleWrite(request: MockTransaction): CoreWireReply {
       return writeCopy(table, request, recordId, CbsRecordStatus.INAU);
     case CbsRecordFunction.HOLD:
       return writeCopy(table, request, recordId, CbsRecordStatus.IHLD);
+    case CbsRecordFunction.VERIFY:
+      return verify(table, request, recordId);
     case CbsRecordFunction.AUTHORIZE:
       return authorize(table, request, recordId);
     case CbsRecordFunction.DELETE:

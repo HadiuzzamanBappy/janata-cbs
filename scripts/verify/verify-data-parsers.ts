@@ -359,11 +359,20 @@ async function runSuite() {
   };
   const sanitizedForm = sanitizeFormConfigRecord(dirtyForm);
 
+  // A cleared number input holds "", which the designer sends as no level at all
+  const cleared = sanitizeFormConfigRecord({ ...dirtyForm, authNumber: "" as unknown as number });
+
   recordTest(
-    "5. Form Config Sanitizer: Trims whitespace and purges empty layout structures",
-    { rawTitle: dirtyForm.title },
-    { sanitizedTitle: sanitizedForm?.title },
-    sanitizedForm?.title === "Account Form",
+    "5. Form Config Sanitizer: Trims whitespace, purges empty layout structures and leaves out a cleared auth level",
+    { rawTitle: dirtyForm.title, authNumber: [1, ""] },
+    {
+      sanitizedTitle: sanitizedForm?.title,
+      kept: sanitizedForm.authNumber,
+      clearedHasKey: "authNumber" in cleared,
+    },
+    sanitizedForm?.title === "Account Form" &&
+      sanitizedForm.authNumber === 1 &&
+      !("authNumber" in cleared),
   );
 
   // 5b. Loose fields: stored bare in `elements`, read as one-field "field" sections, written back

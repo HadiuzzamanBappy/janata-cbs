@@ -2,7 +2,6 @@ import type { NextRequest, NextResponse } from "next/server";
 import { logger } from "@/lib/core-logger";
 import { readReplyRecord, toBranchItem } from "@/lib/data-parsers";
 import { type CoreReply, updateBranchSessionSchema } from "@/lib/data-schemas";
-import { dispatch } from "@/lib/infra-core";
 import {
   getFromSession,
   getSession,
@@ -10,6 +9,7 @@ import {
   updateBranchCodeAndName,
 } from "@/lib/infra-redis";
 import { CbsControlTable, CbsRecordFunction, CbsRequestType, CoreStatus } from "@/types";
+import { askCore } from "../_lib/ask-core";
 import { buildCoreRequest } from "../_lib/core-request";
 import { getClientIp, parseJsonBody, sendDone, sendFailed } from "../_lib/response";
 
@@ -55,7 +55,7 @@ async function resolveBranchName(
     },
     clientIp,
   );
-  const res = await dispatch(request, session.token);
+  const res = await askCore(request, session.token);
   const branch = readReplyRecord(res);
   return branch ? toBranchItem(branch).name : null;
 }

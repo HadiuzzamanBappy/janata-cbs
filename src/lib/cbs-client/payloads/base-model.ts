@@ -1,11 +1,13 @@
 import { clientConfig } from "@/lib/core-config";
 import type { CbsWirePayload } from "@/lib/data-schemas";
 import {
+  CbsAssociation,
   type CbsControlTable,
   CbsListMode,
   type CbsOpenFunction,
   CbsRecordFunction,
   CbsRequestType,
+  isCbsMutationRequest,
 } from "@/types";
 
 export interface ModelOptions {
@@ -26,6 +28,8 @@ export interface ListOptions extends ModelOptions {
   curPage?: number;
   /** Record IDs starting with this ("" for all) */
   idQuery?: string;
+  /** The records waiting for approval instead of the live ones */
+  pending?: boolean;
 }
 
 /**
@@ -53,6 +57,8 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
   update: (data: TData, options: ModelOptions & { recordId: string }) => CbsWirePayload;
   /** `PUT` + `H`: hold the whole draft. */
   hold: (recordId: string, data: TData, options?: ModelOptions) => CbsWirePayload;
+  /** `PUT` + `V`: verify, a step before authorize on level 2 or more. */
+  verify: (recordId: string, options?: ModelOptions) => CbsWirePayload;
   /** `PUT` + `A`: authorize. */
   authorize: (recordId: string, options?: ModelOptions) => CbsWirePayload;
   /** `DEL` + `D`: delete. */
@@ -64,13 +70,15 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
 /**
  * The requests for one table, each the core's `{ context, data }` minus what the proxy adds from
  * the session (user, branch, channel, time, address). `cbsWirePayloadSchema` trims and upper-cases
- * the IDs once, so nothing here does.
+ * the IDs once, so nothing here does. An operational form passes its CONFIG.FORM record as
+ * `formName`, sent on its writes, so the proxy sends the core that form's authorization level.
  */
 export function createModelPayloads<TData = Record<string, unknown>>(
   controlName: CbsControlTable | string,
-  defaultOptions?: ModelOptions,
+  defaultOptions?: ModelOptions & { readonly formName?: string },
 ): CbsModelPayloadFactory<TData> {
   const servicePath = defaultOptions?.servicePath?.trim() || undefined;
+  const formName = defaultOptions?.formName?.trim() || undefined;
 
   const toPayload = (
     requestType: string,
@@ -83,13 +91,14 @@ export function createModelPayloads<TData = Record<string, unknown>>(
       servicePath: opts?.servicePath?.trim() || servicePath,
       requestType,
       recordFunction,
+      ...(formName && isCbsMutationRequest(requestType) ? { formName } : {}),
       idempotencyKey: opts?.idempotencyKey,
     },
     data,
   });
 
-  const listOf = (listMode: CbsListMode, opts?: ListOptions): CbsWirePayload =>
-    toPayload(
+  const listOf = (listMode: CbsListMode, opts?: ListOptions): CbsWirePayload => {
+    const payload = toPayload(
       CbsRequestType.GET,
       CbsRecordFunction.LIST,
       {
@@ -102,6 +111,9 @@ export function createModelPayloads<TData = Record<string, unknown>>(
       },
       opts,
     );
+    if (!opts?.pending) return payload;
+    return { ...payload, context: { ...payload.context, association: CbsAssociation.UNA } };
+  };
 
   /** A save or hold: the whole record under its ID */
   const saved = (recordId: string, data: TData) => ({
@@ -146,6 +158,9 @@ export function createModelPayloads<TData = Record<string, unknown>>(
 
     hold: (id, data, opts) =>
       toPayload(CbsRequestType.PUT, CbsRecordFunction.HOLD, saved(id, data), opts),
+
+    verify: (id, opts) =>
+      toPayload(CbsRequestType.PUT, CbsRecordFunction.VERIFY, { recordId: id }, opts),
 
     authorize: (id, opts) =>
       toPayload(CbsRequestType.PUT, CbsRecordFunction.AUTHORIZE, { recordId: id }, opts),

@@ -56,7 +56,7 @@ export function modelConfigRecordKey(modelId: string) {
  * The CONFIG.FORM record of a command: `ACCOUNT` and `ACCOUNT,` read "ACCOUNT"; `ACCOUNT,1.0.0`
  * reads that version. Its model is the part before the comma.
  */
-function formConfigRecordId(command: string): string {
+export function formConfigRecordId(command: string): string {
   const [app = "", version = ""] = (command || "")
     .trim()
     .toUpperCase()

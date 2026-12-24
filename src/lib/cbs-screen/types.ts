@@ -83,6 +83,7 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   onSubmit?: () => void;
   onHold?: () => void;
   onDelete?: () => void;
+  onVerify?: () => void;
   onAuthorize?: () => void;
   onReverse?: () => void;
   submitting?: boolean;

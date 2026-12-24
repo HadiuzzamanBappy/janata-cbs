@@ -20,15 +20,15 @@ export function isRecordEditable(mode: CbsScreenMode): boolean {
   return mode === CBS_EDIT_MODE;
 }
 
-/** Why the maker can't authorize or reverse: the button's tooltip and the proxy's 403 message. */
-export const FOUR_EYES_REASON = "The maker can't authorize or reverse their own record.";
+/** Why the maker can't verify, authorize or reverse: the button's tooltip and the proxy's 403 message. */
+export const FOUR_EYES_REASON = "The maker can't verify, authorize or reverse their own record.";
 
-/** Why a record with no maker can't be authorized or reversed (the proxy refuses it with 409). */
+/** Why a record with no maker can't be verified, authorized or reversed (the proxy refuses it too). */
 export const NO_MAKER_REASON = "The record names no maker.";
 
 /**
  * Four-Eyes: true when `userId` is the record's maker (`inputter`), compared without case or
- * spaces. The screen uses it to disable Authorize and Reverse, and `/api/proxy` to refuse them.
+ * spaces. The screen uses it to disable Verify, Authorize and Reverse, and `/api/proxy` to refuse them.
  */
 export function isRecordMaker(userId?: string | null, recordInputter?: string | null): boolean {
   return Boolean(
@@ -89,7 +89,7 @@ function openRecordReason(
   return null;
 }
 
-/** Why a row can't run in this state: Commit, Validate and Hold need EDIT; Delete, Authorize and Reverse VIEW. */
+/** Why a row can't run in this state: Commit, Validate and Hold need EDIT; the others VIEW. */
 function stateReason(row: RecordActionRow, mode?: CbsScreenMode): string | null {
   if (!mode || row.state === mode) return null;
   return row.state === CBS_EDIT_MODE
@@ -100,7 +100,7 @@ function stateReason(row: RecordActionRow, mode?: CbsScreenMode): string | null 
 /**
  * Whether each button of `RECORD_ACTIONS` is enabled for this user and record, in this order: its
  * right, the open record its row acts on (open function and status), its state, then Four-Eyes
- * for Authorize and Reverse. The core still answers whether the action is allowed.
+ * for Verify, Authorize and Reverse. The core still answers whether the action is allowed.
  */
 export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResult {
   const { user, recordInputter, recordOrigin, mode, openFunction } = context;

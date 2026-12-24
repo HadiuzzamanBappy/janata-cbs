@@ -91,3 +91,12 @@ Only for a concern shared across screens, such as an offline sync queue:
 2. Create `<domain>-provider.tsx`: make the store with `useLazyStore(create…)`, put it in a context, and expose `use<Domain>Store(selector?)` through `useScopedStore(context, "<Domain>Store", selector)`.
 3. Add the provider to `CbsAppStoreProvider` in `root-provider.tsx`.
 4. Export it from `index.ts`.
+5. Add its cases to `scripts/verify/verify-store.ts`.
+
+---
+
+## 🧪 Verification
+
+```bash
+pnpm verify:store
+```

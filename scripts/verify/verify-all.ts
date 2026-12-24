@@ -80,6 +80,14 @@ const SUITES = [
     title: "16. Architectural Layer & Barrel Boundaries (src/**)",
     command: "pnpm exec tsx scripts/verify/verify-layers.ts",
   },
+  {
+    title: "17. Client Stores & Providers (@/store)",
+    command: "pnpm exec tsx scripts/verify/verify-store.ts",
+  },
+  {
+    title: "18. React Hooks & Record Screens (@/hooks, @/components/cbs-screen)",
+    command: "pnpm exec tsx scripts/verify/verify-hooks.ts",
+  },
 ];
 
 console.log("\n================================================================================");

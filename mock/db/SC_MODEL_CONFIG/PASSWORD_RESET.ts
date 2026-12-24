@@ -12,7 +12,7 @@ export const PASSWORD_RESET: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: false,
-  ASSOCIATES: ["UNA"],
+  ASSOCIATES: [{ UNA: "UNA" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "finxurm",
   IDDEF: {

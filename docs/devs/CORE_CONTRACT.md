@@ -233,6 +233,19 @@ The frontend reads these shapes as they come, with nothing reshaped on the way: 
 
 ---
 
+### `Array` columns
+
+An `Array` column has its own fields in `PROP`. The form engine reads and writes it as a list of objects, and `STRUCTURE` says how many:
+
+| `STRUCTURE`  | Value                          | On the form                                          |
+| ------------ | ------------------------------ | ---------------------------------------------------- |
+| `S` (single) | `[{ "city": "Dhaka" }]`        | One group of fields                                  |
+| `M` (multi)  | `[{ "city": "Dhaka" }, { … }]` | One group per object, with buttons to add and remove |
+
+The core itself isn't consistent. Its model of `MODEL.SCHEMA` declares three `S` columns, and each holds something else: `auditData` a list of one, `IDDEF` a plain object, `PROPERTIES` a list of many. A form built on a column that holds a plain object shows it empty. Section 12, question 14.
+
+---
+
 ## 8. Record statuses
 
 `RecordStatus` is stored in the record's `auditData.recordStatus`. The frontend's `CbsRecordStatus` (`src/types/status.ts`) uses the same values:
@@ -336,6 +349,16 @@ Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. F
 
 So on `MODEL.SCHEMA` only `M` saves a model properly today, and the proxy sends every model save as `M` (`askCore`). This follows the core's source and has not been tried on a running core. A model saved there isn't used by the core until it is also in `MODEL.DEFINITION`. Which table Model Config should write is section 12, question 2.
 
+**The copies a model keeps (`ASSOCIATES`, "Other Tables" on the screen).** Shaped like a single (`S`) `Array` column (section 7): a list with one object, each key naming its own copy. `LIVE` is always there and needn't be named:
+
+```json
+"ASSOCIATES": [{ "UNA": "UNA", "HIS": "HIS", "DEL": "DEL" }]
+```
+
+- A ticked copy is sent with its value. An unticked one is left out: with only `UNA` and `HIS` ticked, the core gets `[{ "UNA": "UNA", "HIS": "HIS" }]`.
+- The frontend refuses `true` and `false` as values. The core counts only text and would skip them, and a model without `UNA` saves straight to `LIVE`.
+- Some models still hold the older plain list, `["UNA", "HIS", "DEL"]`. The core still reads it, and so does the frontend, so their forms open. Model Config can't show it: every box looks unticked until the core rewrites the model (section 12, question 13).
+
 Each action, the core's answer, and what the frontend does with it today:
 
 | Action                              | Request                                               | Core answers                                                                    | Frontend today                                                                                          |
@@ -403,6 +426,8 @@ The frontend is ready for these, or can't settle them alone. Keep the code, but 
 10. **Readable errors.** Can `errors[].message` carry a short message instead of a stack trace, and can a refusal have its own code and message instead of 500 "Internal Server Error!"?
 11. **A record ID that is already taken.** `PUT` + `N` answers 500 "Database operation failed.", or saves a pending copy with version 1 when only a live copy exists. Can it have a code of its own?
 12. **Total count.** Can `L` and `Q` return how many records there are, so a table can show its last page?
+13. **Models with the old `ASSOCIATES` list.** Can they be rewritten to the object shape (section 10)? After that the frontend stops reading the list.
+14. **Single `Array` columns.** What does an `S` column of type `Array`, such as an address, hold: a list with one object, as `auditData` does, or a plain object, as `IDDEF` does (section 7)?
 
 ### Answered by the core's source
 

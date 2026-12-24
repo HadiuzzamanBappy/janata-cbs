@@ -10,7 +10,7 @@ export const LOOKUP: StoredConfig<ModelConfigRecord> = {
   PREFIX: "SC",
   USERDEFINEID: false,
   ACCESS: "G",
-  ASSOCIATES: ["UNA", "HIS", "DEL"],
+  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   SERVICEPATH: "default",
   READONLY: false,
   SEARCHABLE: false,

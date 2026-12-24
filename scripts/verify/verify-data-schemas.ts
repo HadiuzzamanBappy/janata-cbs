@@ -372,6 +372,35 @@ async function runSuite() {
       guardReads.every((read) => read === `GET/S/${CbsControlTable.MODEL_DEFINITION}`),
   );
 
+  // 4e. ASSOCIATES goes to the core as read: the save schema's output is what the proxy forwards
+  const withAssociates = (ASSOCIATES: unknown) => {
+    const model = { ...sampleModel, SERVICEPATH: "default", ASSOCIATES };
+    const read = modelConfigRecordSchema.safeParse(model);
+    const save = modelConfigSaveSchema.safeParse(model);
+    return { read: read.data?.ASSOCIATES ?? "refused", save: save.data?.ASSOCIATES ?? "refused" };
+  };
+  const coreShape = [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }];
+  const associatesCases = {
+    coreShape: withAssociates(coreShape),
+    unticked: withAssociates([{ UNA: "UNA" }]),
+    oldList: withAssociates(["UNA", "HIS"]),
+    trueValue: withAssociates([{ UNA: true }]),
+    falseValue: withAssociates([{ UNA: "UNA", DEL: false }]),
+  };
+  recordTest(
+    "4e. Model ASSOCIATES: the core's object shape passes unchanged, with or without every copy, a plain list still reads, and true or false, which the core would skip, is refused",
+    { shapes: ["[{ UNA: 'UNA', … }]", "['UNA', 'HIS']", "[{ UNA: true }]", "[{ DEL: false }]"] },
+    associatesCases,
+    JSON.stringify(associatesCases) ===
+      JSON.stringify({
+        coreShape: { read: coreShape, save: coreShape },
+        unticked: { read: [{ UNA: "UNA" }], save: [{ UNA: "UNA" }] },
+        oldList: { read: ["UNA", "HIS"], save: ["UNA", "HIS"] },
+        trueValue: { read: "refused", save: "refused" },
+        falseValue: { read: "refused", save: "refused" },
+      }),
+  );
+
   // 5. Versioned Form Presentation Specification Contract
   const sampleForm = {
     title: "Test Form",

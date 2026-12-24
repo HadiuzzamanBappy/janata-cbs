@@ -8,7 +8,8 @@
  * 2. Shared screen hooks: tab persistence, idempotency keys, the unsaved-changes guard, record lookup
  * 3. useRecordEditor on a form (OpsForm): opening, new entries, every action and its re-read, failures
  * 4. useRecordEditor on the four designers: the same steps, so no screen drifts from the others
- * 5. The audit panel on each designer's General tab: the open record's own stamp, NEW for a new one
+ * 5. Each designer's General tab: the audit panel (the open record's own stamp, NEW for a new one)
+ *    and Model Config's Other Tables
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-hooks.ts
@@ -860,7 +861,7 @@ async function runSuite() {
     );
   }
 
-  // ── 5. The audit panel on each designer's General tab ──
+  // ── 5. Each designer's General tab ──
   /** What a designer hands its scaffold, as far as these cases use it. */
   interface DesignerView {
     readonly tabs: readonly { readonly content: React.ReactNode }[];
@@ -869,14 +870,17 @@ async function runSuite() {
     readonly onCreateNew: (id: string) => unknown;
   }
   const PANEL_ROWS = ["Record Status", "Inputter", "Input Time", "Authorizer", "Authorizer Time"];
-  /** The panel's values as the operator reads them, from the drawn General tab (the first one). */
-  const readPanel = (view: DesignerView): (string | undefined)[] => {
+  /** The texts the operator reads on the drawn General tab (the first one), from `start` on. */
+  const readTexts = (view: DesignerView, start: string): string[] => {
     const html = renderToStaticMarkup(React.createElement(Stores, null, view.tabs[0].content));
-    const texts = html
-      .slice(html.indexOf("Audit Trail"))
+    return html
+      .slice(html.indexOf(start))
       .split(/<[^>]*>/)
       .map((text) => text.trim())
       .filter((text) => text && text !== ":");
+  };
+  const readPanel = (view: DesignerView): (string | undefined)[] => {
+    const texts = readTexts(view, "Audit Trail");
     return PANEL_ROWS.map((label) => texts[texts.indexOf(label) + 1]);
   };
   const NONE = "—";
@@ -943,6 +947,37 @@ async function runSuite() {
         same(seen.fresh, ["NEW", NONE, NONE, NONE, NONE]),
     );
   }
+
+  // Model Config's Other Tables: the copies the open model keeps, read from the core's object shape
+  restoreTab(null);
+  const modelScreen = await renderHook(
+    () => (SysModelConfig({ command: MODEL_DEFINITION }) as React.ReactElement<DesignerView>).props,
+    Stores,
+  );
+  const tablesAfterOpening = async (id: string) => {
+    await act(() => modelScreen.current.onOpen(id, SEE));
+    await act();
+    const texts = readTexts(modelScreen.current, "Other Tables");
+    // The heading is the label alone: a single group has no row number
+    return [
+      texts[0],
+      ...["HIS", "UNA", "DEL"].map((copy) => `${copy} ${texts[texts.indexOf(copy) + 1]}`),
+    ];
+  };
+  const tables = {
+    account: await tablesAfterOpening("ACCOUNT"),
+    passwordReset: await tablesAfterOpening("PASSWORD.RESET"),
+  };
+  await modelScreen.unmount();
+  check(
+    "5.5 Model Config's Other Tables shows each copy the open model keeps, as one group",
+    "ACCOUNT: [{ UNA, HIS, DEL }] · PASSWORD.RESET: [{ UNA }], both open with S",
+    tables,
+    same(tables, {
+      account: ["Other Tables", "HIS Yes", "UNA Yes", "DEL Yes"],
+      passwordReset: ["Other Tables", `HIS ${NONE}`, "UNA Yes", `DEL ${NONE}`],
+    }),
+  );
 
   finish();
 }

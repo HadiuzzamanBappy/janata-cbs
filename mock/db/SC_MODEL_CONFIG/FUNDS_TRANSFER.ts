@@ -12,7 +12,7 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
   ACCESS: "B",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: ["HIS", "UNA", "DEL"],
+  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
   IDDEF: {

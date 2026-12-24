@@ -12,7 +12,7 @@ export const MODEL_DEFINITION: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: ["HIS", "DEL", "UNA"],
+  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
   IDDEF: {

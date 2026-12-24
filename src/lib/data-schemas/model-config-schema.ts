@@ -88,8 +88,8 @@ export const baseFieldSchema = z.object({
     .trim()
     .min(1, "Property name is required")
     .regex(
-      /^[a-zA-Z][a-zA-Z0-9_]*$/,
-      "Property name must start with a letter and contain only letters, numbers and _",
+      /^_?[a-zA-Z][a-zA-Z0-9_]*$/,
+      "Property name must start with a letter, or _ and a letter, and contain only letters, numbers and _",
     ),
   TYPE: propertyTypeSchema.default("String"),
   STRUCTURE: z
@@ -139,6 +139,13 @@ const idDefSchema = z.object({
   IDPATTERN: z.string().default(""),
 });
 
+/**
+ * The copies a model keeps besides `LIVE`: `[{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }]`, without the
+ * unticked ones. Text only: the core skips `true`, and a model without `UNA` saves without approval.
+ * The plain list (`["UNA", "HIS"]`) is how the core still sends the models saved before this shape.
+ */
+const associatesSchema = z.array(z.union([z.record(z.string(), z.string()), z.string()]));
+
 /** A `MODEL.DEFINITION` record: one table and its columns. */
 export const modelConfigRecordSchema = z.object({
   _DEVBY: z.string().default(""),
@@ -151,7 +158,7 @@ export const modelConfigRecordSchema = z.object({
   ACCESS: z.enum(["G", "B"], "Table Type must be G (Global) or B (Branch)."),
   READONLY: z.boolean().default(false),
   SEARCHABLE: z.boolean().default(false),
-  ASSOCIATES: z.array(z.string()).default([]),
+  ASSOCIATES: associatesSchema.default([]),
   /** 0 (no authorization) to 9 on save. */
   AUTHLEVEL: storedAuthLevelSchema,
   SERVICEPATH: z.string().min(1, "Service Path is required"),

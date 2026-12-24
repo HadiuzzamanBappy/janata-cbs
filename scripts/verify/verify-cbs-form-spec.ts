@@ -22,6 +22,7 @@ import {
   findModelPropDeep,
   updateFieldDeep,
 } from "@/features/system/form-config/hooks/fc-field-tree";
+import { MODEL_CONFIG_SECTIONS } from "@/features/system/model-config/fields/mc-general-fields";
 import {
   applyFieldTransform,
   buildRenderBlocks,
@@ -1342,6 +1343,27 @@ async function runSuite() {
     { field: { SN: "5_2", NAME: "city" } },
     { matchedSn: innerModelProp?.SN, length: innerModelProp?.LENGTH },
     innerModelProp?.SN === "5_2" && innerModelProp?.LENGTH === 30,
+  );
+
+  // Model Config's Other Tables: ticking its boxes through the engine's own readers and writers
+  const tickCopy = (record: Record<string, unknown>, copy: string, on: boolean) => {
+    const key = `ASSOCIATES.0.${copy}`;
+    const config = findFieldSpecByKey(MODEL_CONFIG_SECTIONS, key)?.BOOLEAN_CONFIG;
+    return setFieldValue(record, key, toBooleanValue(on, config));
+  };
+  const allTicked = ["UNA", "HIS", "DEL"].reduce<Record<string, unknown>>(
+    (record, copy) => tickCopy(record, copy, true),
+    { ASSOCIATES: [] },
+  );
+  const delUnticked = tickCopy(allTicked, "DEL", false);
+  const [keptCopies] = delUnticked.ASSOCIATES as Record<string, unknown>[];
+  recordTest(
+    "11.5 Model Config's Other Tables (a single Array field of checkboxes) writes the core's ASSOCIATES shape: a ticked copy with its value, an unticked one left out",
+    { from: "ASSOCIATES: []", tick: ["UNA", "HIS", "DEL"], untick: "DEL" },
+    { allTicked, delUnticked },
+    JSON.stringify(allTicked) === '{"ASSOCIATES":[{"UNA":"UNA","HIS":"HIS","DEL":"DEL"}]}' &&
+      JSON.stringify(delUnticked) === '{"ASSOCIATES":[{"UNA":"UNA","HIS":"HIS"}]}' &&
+      !("DEL" in keptCopies),
   );
 
   // Consolidated Summary

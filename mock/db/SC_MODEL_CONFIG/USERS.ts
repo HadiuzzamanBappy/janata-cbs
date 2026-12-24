@@ -12,7 +12,7 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
   READONLY: false,
   SEARCHABLE: true,
   AUTHLEVEL: 1,
-  ASSOCIATES: ["HIS", "UNA", "DEL"],
+  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   _DEVBY: "AVIJIT SAHA",
   _DEVDATE: "2026-01-19",
   IDDEF: {

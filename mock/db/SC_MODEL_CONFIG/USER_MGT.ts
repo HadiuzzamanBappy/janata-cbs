@@ -12,7 +12,7 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: false,
-  ASSOCIATES: ["HIS", "UNA", "DEL"],
+  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "finxurm",
   IDDEF: {

@@ -34,7 +34,10 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
     handleCreateNew,
     handleValidate,
     handleSubmit,
+    handleHold,
     handleAuthorize,
+    handleDelete,
+    handleReverse,
     validationErrors,
     resetToIdle,
     isDirty,
@@ -126,7 +129,10 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
       }
       onValidate={handleValidate}
       onSubmit={handleSubmit}
+      onHold={handleHold}
+      onDelete={handleDelete}
       onAuthorize={handleAuthorize}
+      onReverse={handleReverse}
       submitting={submitting || loading}
       availableItems={[]}
       variant="system"

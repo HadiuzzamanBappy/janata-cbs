@@ -176,17 +176,18 @@ export function useMenuDesigner(tabId?: string) {
     setValidationErrors([]);
   }, [reset]);
 
-  const { submitting, handleSubmit, handleAuthorize } = useMdActions({
-    formData,
-    recordId,
-    recordOrigin,
-    setRecordOrigin,
-    setMode,
-    setOpenFunction,
-    handleValidate,
-    reloadTree,
-    resetToIdle,
-  });
+  const { submitting, handleSubmit, handleHold, handleAuthorize, handleDelete, handleReverse } =
+    useMdActions({
+      formData,
+      recordId,
+      recordOrigin,
+      setRecordOrigin,
+      setMode,
+      setOpenFunction,
+      handleValidate,
+      reloadTree,
+      resetToIdle,
+    });
 
   /** A new tree with the ID the core gave (`GET` + `ID`): origin `new`, EDIT. */
   const handleCreateNew = React.useCallback(
@@ -222,7 +223,10 @@ export function useMenuDesigner(tabId?: string) {
     handleCreateNew,
     handleValidate,
     handleSubmit,
+    handleHold,
     handleAuthorize,
+    handleDelete,
+    handleReverse,
     validationErrors,
     resetToIdle,
   };

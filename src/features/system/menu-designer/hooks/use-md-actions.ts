@@ -21,7 +21,10 @@ export interface UseMdActionsOptions {
   resetToIdle: () => void;
 }
 
-/** Commit (the whole sanitized tree) and Authorize on `useRecordLifecycle`; the sidebar refetches. */
+/**
+ * Commit (the whole sanitized tree), Hold, Authorize, Delete and Reverse on `useRecordLifecycle`;
+ * the sidebar refetches after each.
+ */
 export function useMdActions({
   formData,
   recordId,
@@ -38,7 +41,7 @@ export function useMdActions({
     void queryClient.invalidateQueries({ queryKey: cbsQueries.menuTree.active().queryKey });
   }, [queryClient]);
 
-  const { submitting, commit, authorize } = useRecordLifecycle({
+  const { submitting, commit, hold, authorize, remove, reverse } = useRecordLifecycle({
     payloads: cbs.menuTree,
     title: "MENU.TREE",
     origin: recordOrigin,
@@ -52,14 +55,19 @@ export function useMdActions({
 
   return React.useMemo(() => {
     const id = recordId.trim().toUpperCase();
+    const withId = (action: (target: string) => Promise<boolean>) => async () => {
+      if (id) await action(id);
+    };
     return {
       submitting,
       handleSubmit: async () => {
         if (id && handleValidate()) await commit(id, sanitizeMenuTreeRecord(formData));
       },
-      handleAuthorize: async () => {
-        if (id) await authorize(id);
-      },
+      // Hold parks the work in progress: the draft is sent unvalidated
+      handleHold: withId((target) => hold(target, sanitizeMenuTreeRecord(formData))),
+      handleAuthorize: withId(authorize),
+      handleDelete: withId(remove),
+      handleReverse: withId(reverse),
     };
-  }, [recordId, submitting, handleValidate, commit, formData, authorize]);
+  }, [recordId, submitting, handleValidate, commit, formData, hold, authorize, remove, reverse]);
 }

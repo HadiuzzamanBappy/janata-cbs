@@ -62,6 +62,7 @@ export function CbsFormHeader({
   const [inputVal, setInputVal] = React.useState(recordId);
   const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
   const [hasSearched, setHasSearched] = React.useState(false);
+  const [pendingOnly, setPendingOnly] = React.useState(false);
 
   // Record ID lookup (GET + L) and new ID (GET + ID)
   const {
@@ -87,13 +88,17 @@ export function CbsFormHeader({
     (open: boolean) => {
       setIsDropdownOpen(open);
       if (open && canFind) {
-        fetchRecordList(inputVal.trim());
+        fetchRecordList(inputVal.trim(), pendingOnly);
       }
     },
-    [canFind, fetchRecordList, inputVal],
+    [canFind, fetchRecordList, inputVal, pendingOnly],
   );
+  const handlePendingOnlyChange = (pending: boolean) => {
+    setPendingOnly(pending);
+    if (canFind) fetchRecordList(inputVal.trim(), pending);
+  };
 
-  const itemsToDisplay = lookupItems.length > 0 ? lookupItems : availableItems;
+  const itemsToDisplay = lookupItems.length > 0 || pendingOnly ? lookupItems : availableItems;
 
   // Action 1: Typing Record ID + Enter -> the screen loads the record
   const handlePerformSearch = (e?: React.SubmitEvent<HTMLFormElement>) => {
@@ -227,6 +232,8 @@ export function CbsFormHeader({
               matchingItems={itemsToDisplay}
               isDropdownOpen={isDropdownOpen}
               onDropdownOpenChange={handleDropdownOpenChange}
+              pendingOnly={pendingOnly}
+              onPendingOnlyChange={handlePendingOnlyChange}
               hasSearched={hasSearched}
               submitting={submitting}
               loadingItems={lookupLoading}

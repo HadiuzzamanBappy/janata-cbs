@@ -44,8 +44,8 @@ function answeredRecordId(data: unknown): string {
 /**
  * The record actions of a form, written once for `OpsForm` and every designer. Each sends one
  * request through `useIdempotentSend().sendMutation()`. On success it shows the core's message,
- * marks the record `loaded` and re-reads it: with `I` after Hold (EDIT goes on), with `S`
- * after anything else (VIEW). When the record no longer exists, the origin is cleared and
+ * marks the record `loaded` and re-reads it: with `I` after Hold (EDIT goes on), with `A` after
+ * Verify (the pending copy, still to authorize), with `S` after anything else (VIEW). When the record no longer exists, the origin is cleared and
  * `onGone` runs. A failure changes nothing (its toast comes from `cbs.send()`).
  */
 export function useRecordLifecycle<TData>({
@@ -111,6 +111,9 @@ export function useRecordLifecycle<TData>({
       /** Hold: `PUT` + `H`, the whole draft; re-read with `I`, so the form stays in EDIT */
       hold: (recordId: string, values: TData) =>
         run(recordId, payloads.hold(recordId, values), "Held", CbsRecordFunction.INPUT),
+      /** Verify: `PUT` + `V`; the pending copy stays open, now with this verifier */
+      verify: (recordId: string) =>
+        run(recordId, payloads.verify(recordId), "Verified", CbsRecordFunction.AUTHORIZE),
       authorize: (recordId: string) =>
         run(recordId, payloads.authorize(recordId), "Authorized", CbsRecordFunction.SEE),
       /** Reverse: the core treats it as a reject on a pending copy, a reversal on a live record */

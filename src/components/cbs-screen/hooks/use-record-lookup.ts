@@ -35,16 +35,17 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
 
   /**
    * Action 2: one page of record IDs from the core (`searchIds`, `GET` + `L`).
-   * The core handles prefix matching and sorting.
+   * The core handles prefix matching and sorting. `pending` lists the records waiting for approval
+   * instead of the live ones, for a checker to find.
    */
   const fetchRecordList = React.useCallback(
-    async (query?: string) => {
+    async (query?: string, pending = false) => {
       if (!cleanControl || loading) return;
 
       setLoading(true);
 
       try {
-        const payload = cbs.model(cleanControl).searchIds({ idQuery: query });
+        const payload = cbs.model(cleanControl).searchIds({ idQuery: query, pending });
         const res = await cbs.send<unknown>(payload, { silent: true });
         const mapped: RecordLookupItem[] = isReplyDone(res)
           ? readCoreRecordIds(res.data)
@@ -52,7 +53,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
               .filter(Boolean)
               .map((id) => ({ id }))
           : [];
-        setItems(mapped.length > 0 ? mapped : (staticItems ?? []));
+        setItems(mapped.length > 0 || pending ? mapped : (staticItems ?? []));
       } catch (err: unknown) {
         logger
           .withContext("RECORD_LOOKUP")

@@ -53,6 +53,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
   onValidate,
   onHold,
   onDelete,
+  onVerify,
   onAuthorize,
   onReverse,
 
@@ -126,6 +127,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
     [CBS_RECORD_ACTION.LOAD]: openShown(CBS_RECORD_ACTION.LOAD),
     [CBS_RECORD_ACTION.AMEND]: openShown(CBS_RECORD_ACTION.AMEND),
     [CBS_RECORD_ACTION.MANAGE]: openShown(CBS_RECORD_ACTION.MANAGE),
+    [CBS_RECORD_ACTION.VERIFY]: onVerify,
     [CBS_RECORD_ACTION.AUTHORIZE]: onAuthorize,
     [CBS_RECORD_ACTION.REVERSE]: confirmFirst(CBS_RECORD_ACTION.REVERSE, onReverse),
     [CBS_RECORD_ACTION.DELETE]: confirmFirst(CBS_RECORD_ACTION.DELETE, onDelete),

@@ -18,6 +18,7 @@ export interface ActionBtnProps {
 /**
  * Universal atomic action button for CBS screen headers.
  * Standardizes button sizing (h-7 w-9), accessible tooltips, and disabled states.
+ * A disabled button stays focusable (`aria-disabled`), so its tooltip can say why it is disabled.
  * Connects to AppTargetPreview via data-cbs-preview and flags data-cbs-link-handled to avoid hijacking onClick.
  */
 export function ActionBtn({
@@ -40,9 +41,10 @@ export function ActionBtn({
             size="icon-sm"
             onClick={onClick}
             disabled={!enabled}
+            focusableWhenDisabled
             data-cbs-preview={enabled && commandPreview ? commandPreview : undefined}
             data-cbs-link-handled="true"
-            className={`h-7 w-9 shadow-xs shrink-0 disabled:opacity-40 ${className || ""}`.trim()}
+            className={`h-7 w-9 shadow-xs shrink-0 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed ${className || ""}`.trim()}
           >
             {children}
           </Button>

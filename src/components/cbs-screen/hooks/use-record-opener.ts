@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
-import { resolveLoadedState } from "@/lib/cbs-record";
+import { openPurpose, resolveLoadedState } from "@/lib/cbs-record";
 import { type CoreReply, isNewIdOffered, isRecordMissing } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
@@ -106,8 +106,10 @@ export function useRecordOpener({
           type: "warning",
         });
       } else {
+        const purpose = openPurpose(openFunction);
+        const viewing = purpose ? `Opened for ${purpose}` : "Viewing Record";
         toast.add({
-          title: state.mode === CBS_EDIT_MODE ? "Editing Record" : "Viewing Record",
+          title: state.mode === CBS_EDIT_MODE ? "Editing Record" : viewing,
           description: `Loaded record #${id} for ${title}.`,
           type: "success",
         });

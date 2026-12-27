@@ -7,7 +7,8 @@
  * 1. One right per record function (no mapping; 'I' opens a record for input)
  * 2. RECORD_ACTIONS row by row: each button enabled by its right on the record it acts on (Commit: N new, U loaded)
  * 3. Four-Eyes: the maker and a record with no maker can't authorize or reverse; the maker withdraws
- *    their pending record; the open record (function, status) and the state enable each button
+ *    their pending record; the open record (function, status) and the state enable each button; Hold
+ *    works on a new record; with no record loaded only Return does
  * 4. The record status the panel shows (resolveRecordStatus)
  * 5. Only EDIT unlocks fields (isRecordEditable, isReadOnly)
  * 6. hasAccessibilityRight Predicate Helper
@@ -378,6 +379,53 @@ recordTest(
     (stateCases.deleteInEdit ?? "").includes("editing") &&
     !stateCases.authorizeInEdit &&
     stateCases.returnInBoth,
+);
+
+/** Every button enabled in `mode` for a user with all rights */
+const enabledIn = (mode: CbsScreenMode, recordOrigin: CbsRecordOrigin | null) => {
+  const access = evaluateCbsAccess({
+    userId: "CHECKER",
+    recordOrigin,
+    openFunction: mode === CBS_EDIT_MODE ? I : D,
+    mode,
+    grantedRights: allRights,
+  });
+  // Return has a row for VIEW and one for EDIT
+  const actions = [...new Set(RECORD_ACTIONS.map(({ action }) => action))];
+  return {
+    enabled: actions.filter((action) => access.can(action)),
+    deleteReason: access.getDisableReason(CBS_RECORD_ACTION.DELETE),
+    commitReason: access.getDisableReason(CBS_RECORD_ACTION.COMMIT),
+  };
+};
+const newEntry = enabledIn(CBS_EDIT_MODE, CBS_RECORD_ORIGIN.NEW).enabled;
+recordTest(
+  "3.8 Hold, Commit and Validate work on a new record: it is NEW, not LIVE, though it has no status",
+  "recordOrigin NEW, no status, EDIT",
+  newEntry,
+  newEntry.includes(CBS_RECORD_ACTION.HOLD) &&
+    newEntry.includes(CBS_RECORD_ACTION.COMMIT) &&
+    newEntry.includes(CBS_RECORD_ACTION.VALIDATE),
+);
+const notLoaded = {
+  view: enabledIn(CBS_VIEW_MODE, null),
+  edit: enabledIn(CBS_EDIT_MODE, null),
+  idle: enabledIn(CBS_IDLE_MODE, null).enabled,
+};
+const idleActions = RECORD_ACTIONS.filter(({ state }) => state === CBS_IDLE_MODE);
+recordTest(
+  "3.9 With no record loaded (its read failed), only Return works in VIEW and EDIT and the others say why; the IDLE buttons are not affected",
+  "recordOrigin null: VIEW opened with D · EDIT opened with I · IDLE",
+  notLoaded,
+  [notLoaded.view, notLoaded.edit].every(
+    ({ enabled, deleteReason, commitReason }) =>
+      enabled.length === 1 &&
+      enabled[0] === CBS_RECORD_ACTION.RETURN &&
+      (deleteReason ?? "").includes("No record is loaded") &&
+      (commitReason ?? "").includes("No record is loaded"),
+  ) &&
+    idleActions.length > 0 &&
+    idleActions.every(({ action }) => notLoaded.idle.includes(action)),
 );
 
 // --- 4. The record status the panel shows (resolveRecordStatus) ---

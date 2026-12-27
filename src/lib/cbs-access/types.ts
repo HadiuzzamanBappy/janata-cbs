@@ -17,7 +17,10 @@ export interface CbsAccessContext {
   readonly grantedRights?: readonly string[];
   /** User ID of the record's maker (`auditData.inputter`), for Four-Eyes */
   readonly recordInputter?: string;
-  /** Where the open record came from: Commit needs `N` for a new record, `U` for a loaded one */
+  /**
+   * Where the open record came from: Commit needs `N` for a new record, `U` for a loaded one.
+   * `null`: no record is loaded (its read failed or hasn't answered), so only Return works.
+   */
   readonly recordOrigin?: CbsRecordOrigin | null;
   /** Current form state */
   readonly mode?: CbsScreenMode;

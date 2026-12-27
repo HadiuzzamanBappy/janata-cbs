@@ -1,5 +1,6 @@
 import {
   CBS_EDIT_MODE,
+  CBS_FUNCTION_DEFINITIONS,
   CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
   CBS_VIEW_MODE,
@@ -12,6 +13,18 @@ import {
 /** The state a record opened with a function shows: EDIT for `I`, VIEW for the others. */
 export function modeOfOpenFunction(openFunction: CbsOpenFunction): CbsScreenMode {
   return openFunction === CbsRecordFunction.INPUT ? CBS_EDIT_MODE : CBS_VIEW_MODE;
+}
+
+/**
+ * What a record was opened to do (`Authorize`, `Delete`, `Reverse`), for the message on opening;
+ * `null` for `S` and `I`, which have their own, and with no record.
+ */
+export function openPurpose(openFunction?: CbsOpenFunction | null): string | null {
+  if (!openFunction) return null;
+  if (openFunction === CbsRecordFunction.SEE || openFunction === CbsRecordFunction.INPUT) {
+    return null;
+  }
+  return CBS_FUNCTION_DEFINITIONS[openFunction].label;
 }
 
 /**

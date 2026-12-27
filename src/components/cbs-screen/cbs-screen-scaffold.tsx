@@ -3,7 +3,12 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCbsAccess } from "@/hooks";
-import { CBS_RECORD_ACTION, type CbsRecordAction, recordActionRow } from "@/lib/cbs-access";
+import {
+  CBS_RECORD_ACTION,
+  type CbsRecordAction,
+  recordActionRow,
+  resolveRecordStatus,
+} from "@/lib/cbs-access";
 import { useCbsHotkeys } from "@/lib/cbs-hotkeys";
 import { type CbsScreenScaffoldProps, resolveCbsActionBar } from "@/lib/cbs-screen";
 import { CBS_IDLE_MODE, CBS_INQUIRY_STEP } from "@/types";
@@ -195,6 +200,8 @@ export function CbsScreenScaffold<TTab extends string = string>({
           onReset={onReset}
           actionHandlers={actionHandlers}
           mode={mode}
+          openFunction={openFunction}
+          recordStatus={recordOrigin ? resolveRecordStatus(auditContext, recordOrigin) : undefined}
           submitting={submitting}
           access={access}
           availableItems={availableItems}

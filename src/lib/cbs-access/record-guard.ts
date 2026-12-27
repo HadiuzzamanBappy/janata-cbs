@@ -1,12 +1,14 @@
 import { type AuditStamp, recordStatusOf } from "@/lib/data-schemas";
 import {
   CBS_EDIT_MODE,
+  CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
   CbsRecordStatus,
   type CbsScreenMode,
   recordStatusName,
 } from "@/types";
 import {
+  CBS_RECORD_ACTION,
   type CbsRecordAction,
   type RecordActionCase,
   type RecordActionRow,
@@ -25,6 +27,9 @@ export const FOUR_EYES_REASON = "The maker can't verify, authorize or reverse th
 
 /** Why a record with no maker can't be verified, authorized or reversed (the proxy refuses it too). */
 export const NO_MAKER_REASON = "The record names no maker.";
+
+/** Why no record button works when the read failed or hasn't answered: there is nothing to act on. */
+const NOT_LOADED_REASON = "No record is loaded. Return, then open it again.";
 
 /**
  * Four-Eyes: true when `userId` is the record's maker (`inputter`), compared without case or
@@ -99,12 +104,16 @@ function stateReason(row: RecordActionRow, mode?: CbsScreenMode): string | null 
 
 /**
  * Whether each button of `RECORD_ACTIONS` is enabled for this user and record, in this order: its
- * right, the open record its row acts on (open function and status), its state, then Four-Eyes
+ * right, a loaded record, the one its row acts on (open function and status), its state, then Four-Eyes
  * for Verify, Authorize and Reverse. The core still answers whether the action is allowed.
  */
 export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResult {
   const { user, recordInputter, recordOrigin, mode, openFunction } = context;
-  const status = (context.recordStatus ?? "").trim().toUpperCase();
+  // A record never saved has no status from the core, and must not read as LIVE
+  const status =
+    recordOrigin === CBS_RECORD_ORIGIN.NEW
+      ? CbsRecordStatus.NEW
+      : (context.recordStatus ?? "").trim().toUpperCase();
   const userId = context.userId ?? user?.userId;
   const grantedRights = (context.grantedRights ??
     user?.accessibility ??
@@ -121,6 +130,8 @@ export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResu
     if (right && !hasFunctionRight(right)) {
       return `Access Denied: Missing '${right}' capability in user profile.`;
     }
+    const actsOnRecord = row.state !== CBS_IDLE_MODE && action !== CBS_RECORD_ACTION.RETURN;
+    if (recordOrigin === null && actsOnRecord) return NOT_LOADED_REASON;
     const refused =
       openRecordReason(row, { openFunction, status, isMaker: isFourEyesViolation }) ??
       stateReason(row, mode);

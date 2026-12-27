@@ -7,7 +7,14 @@ import { CBS_RECORD_ACTION, type CbsAccessResult, type CbsRecordAction } from "@
 import type { CbsScreenValidationError, MoreActionItem, RecordLookupItem } from "@/lib/cbs-screen";
 import { CBS_SCREEN_EVENT, resolveMoreActions } from "@/lib/cbs-screen";
 import { logger } from "@/lib/core-logger";
-import { CBS_EDIT_MODE, CBS_IDLE_MODE, type CbsScreenMode } from "@/types";
+import {
+  CBS_EDIT_MODE,
+  CBS_IDLE_MODE,
+  type CbsOpenFunction,
+  type CbsRecordStatus,
+  type CbsScreenMode,
+  recordStatusName,
+} from "@/types";
 import { useCbsAuthLevel } from "../cbs-auth-level";
 import { useRecordLookup } from "../hooks/use-record-lookup";
 import { ActionBtn } from "./action-btn";
@@ -27,6 +34,10 @@ export interface CbsFormHeaderProps {
   actionHandlers: Partial<Record<CbsRecordAction, () => void>>;
   onCreateNew?: (newId?: string) => void;
   mode?: CbsScreenMode;
+  /** The function the open record was read with, and its status: one badge each */
+  openFunction?: CbsOpenFunction | null;
+  /** None while no record is loaded */
+  recordStatus?: CbsRecordStatus;
   submitting?: boolean;
   access: CbsAccessResult;
   moreActions?: MoreActionItem[];
@@ -50,6 +61,8 @@ export function CbsFormHeader({
   actionHandlers,
   onCreateNew,
   mode = CBS_IDLE_MODE,
+  openFunction,
+  recordStatus,
   submitting = false,
   access,
   moreActions = [],
@@ -59,6 +72,13 @@ export function CbsFormHeader({
   className = "",
 }: CbsFormHeaderProps) {
   const authLevel = useCbsAuthLevel();
+  const recordBadges = [
+    { title: "Record function", value: openFunction },
+    {
+      title: "Record status",
+      value: recordStatus === undefined ? undefined : recordStatusName(recordStatus),
+    },
+  ].filter(({ value }) => value);
   const [inputVal, setInputVal] = React.useState(recordId);
   const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
   const [hasSearched, setHasSearched] = React.useState(false);
@@ -251,9 +271,15 @@ export function CbsFormHeader({
                       ? `[${commandCode}]`
                       : "---")}
               </span>
-              <span className="text-3xs font-mono px-1 py-0 rounded-xs bg-primary/10 text-primary border border-primary/20 shrink-0 font-medium">
-                {mode}
-              </span>
+              {recordBadges.map(({ title: badgeTitle, value }) => (
+                <span
+                  key={badgeTitle}
+                  title={badgeTitle}
+                  className="text-3xs font-mono px-1 py-0 rounded-xs bg-primary/10 text-primary border border-primary/20 shrink-0 font-medium"
+                >
+                  {value}
+                </span>
+              ))}
             </div>
           )}
 

@@ -10,6 +10,7 @@
  * 4. useRecordEditor on the four designers: the same steps, so no screen drifts from the others
  * 5. Each designer's General tab: the audit panel (the open record's own stamp, NEW for a new one)
  *    and Model Config's Other Tables
+ * 6. The form header: the function and status badges, a tab whose first read failed, a disabled button
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-hooks.ts
@@ -527,7 +528,7 @@ async function runSuite() {
     return [recordId, mode, recordOrigin, openFunction, dirty];
   };
   const { LOADED, NEW } = CBS_RECORD_ORIGIN;
-  const { SEE, INPUT, AUTHORIZE } = CbsRecordFunction;
+  const { SEE, INPUT, AUTHORIZE, DELETE, REVERSE } = CbsRecordFunction;
 
   let form = await mountForm();
   const opens: AnyRecord = {};
@@ -762,6 +763,33 @@ async function runSuite() {
       same(reread, ["GET+I ACCOUNT AC7001"]),
   );
 
+  form = await mountForm();
+  const openedFor: AnyRecord = {};
+  for (const withFunction of [AUTHORIZE, DELETE, REVERSE]) {
+    await act(() => form.current.openRecord("AC1002", withFunction));
+    openedFor[withFunction] = [...stateOf(form), since()];
+  }
+  await form.unmount();
+  check(
+    "3.6 A record opened with A, D or R is in VIEW, keeps that function, and the message names what it was opened for",
+    "AC1002 with A · with D · with R",
+    openedFor,
+    [
+      [AUTHORIZE, "Authorize"],
+      [DELETE, "Delete"],
+      [REVERSE, "Reverse"],
+    ].every(([withFunction, purpose]) =>
+      same(openedFor[withFunction], [
+        "AC1002",
+        CBS_VIEW_MODE,
+        LOADED,
+        withFunction,
+        false,
+        { sent: [`GET+${withFunction} ACCOUNT AC1002`], toasts: [`Opened for ${purpose}`] },
+      ]),
+    ),
+  );
+
   // ── 4. useRecordEditor on the four designers ──
   const { MODEL_DEFINITION, FORM_CONFIG, INQUIRY_CONFIG, MENU_TREE } = CbsControlTable;
   /** Each designer with a small edit of its own. */
@@ -976,6 +1004,119 @@ async function runSuite() {
     same(tables, {
       account: ["Other Tables", "HIS Yes", "UNA Yes", "DEL Yes"],
       passwordReset: ["Other Tables", `HIS ${NONE}`, "UNA Yes", `DEL ${NONE}`],
+    }),
+  );
+
+  // ── 6. The form header ──
+  const draw = (element: React.ReactElement) =>
+    renderToStaticMarkup(React.createElement(Stores, null, element));
+  /** The header's badges, each as "title: text", in the order drawn. */
+  const readBadges = (element: React.ReactElement) =>
+    [...draw(element).matchAll(/title="(Record [^"]*)"[^>]*>([^<]*)</g)].map(
+      ([, title, text]) => `${title}: ${text}`,
+    );
+  const header = (view: Partial<React.ComponentProps<typeof screen.CbsScreenScaffold>>) =>
+    React.createElement(screen.CbsScreenScaffold, {
+      title: "Account",
+      commandCode: "ACCOUNT",
+      recordId: "AC1001",
+      ...view,
+    });
+  const badges = {
+    pending: readBadges(
+      header({
+        mode: CBS_VIEW_MODE,
+        recordOrigin: LOADED,
+        openFunction: AUTHORIZE,
+        auditContext: { recordStatus: CbsRecordStatus.INAU },
+      }),
+    ),
+    live: readBadges(
+      header({
+        mode: CBS_EDIT_MODE,
+        recordOrigin: LOADED,
+        openFunction: INPUT,
+        auditContext: { recordStatus: CbsRecordStatus.LIVE },
+      }),
+    ),
+    fresh: readBadges(header({ mode: CBS_EDIT_MODE, recordOrigin: NEW, openFunction: INPUT })),
+    idle: readBadges(header({ mode: CBS_IDLE_MODE })),
+  };
+  check(
+    "6.1 The header shows the function the record was opened with and its status as two badges, the core's own values (a blank status is LIVE), never the screen mode; IDLE shows none",
+    "INAU opened with A · blank status opened with I · new entry · IDLE",
+    badges,
+    same(badges, {
+      pending: ["Record function: A", "Record status: INAU"],
+      live: ["Record function: I", "Record status: LIVE"],
+      fresh: ["Record function: I", "Record status: NEW"],
+      idle: [],
+    }),
+  );
+
+  // Model Config reads nothing before its record, so the outage meets the record's own read
+  restoreTab({ searchRecordId: "ACCOUNT", screenMode: CBS_VIEW_MODE, openFunction: DELETE });
+  since();
+  nextStatus = CoreStatus.FIVEZ3;
+  const unread = await renderHook(() => {
+    const element = SysModelConfig({
+      command: MODEL_DEFINITION,
+      tabId: TAB,
+    }) as React.ReactElement<React.ComponentProps<typeof screen.CbsScreenScaffold>>;
+    const { mode, recordOrigin, openFunction } = element.props;
+    const access = hooks.useCbsAccess({ mode, recordOrigin, openFunction });
+    return { element, mode, recordOrigin, access };
+  }, Stores);
+  // The query tries once more before it gives up, so the core stays down until the screen says so
+  await waitFor(() => {
+    nextStatus = CoreStatus.FIVEZ3;
+    return toasts.length > 0;
+  });
+  nextStatus = null;
+  const failedRead = {
+    ...since(),
+    mode: unread.current.mode,
+    recordOrigin: unread.current.recordOrigin,
+    badges: readBadges(unread.current.element),
+    deleteReason: unread.current.access.getDisableReason(CBS_RECORD_ACTION.DELETE),
+    canReturn: unread.current.access.can(CBS_RECORD_ACTION.RETURN),
+  };
+  await unread.unmount();
+  check(
+    "6.2 A reopened tab whose first read fails has no record loaded: no status badge, Delete disabled with the reason, Return still works",
+    "MODEL.DEFINITION ACCOUNT reopened with D, the core down",
+    failedRead,
+    failedRead.sent.every((line) => line === `GET+D ${MODEL_DEFINITION} ACCOUNT`) &&
+      same(failedRead.toasts, ["Record Could Not Be Loaded"]) &&
+      failedRead.mode === CBS_VIEW_MODE &&
+      failedRead.recordOrigin === null &&
+      same(failedRead.badges, ["Record function: D"]) &&
+      (failedRead.deleteReason ?? "").includes("No record is loaded") &&
+      failedRead.canReturn,
+  );
+
+  const button = (enabled: boolean) => {
+    const html = draw(
+      React.createElement(screen.ActionBtn, {
+        enabled,
+        defaultTooltip: "Authorize",
+        children: "x",
+      }),
+    );
+    const tag = html.match(/<button[^>]*>/)?.[0] ?? "";
+    return {
+      ariaDisabled: tag.includes('aria-disabled="true"'),
+      nativeDisabled: / disabled(=|>|\s)/.test(tag),
+    };
+  };
+  const buttons = { enabled: button(true), disabled: button(false) };
+  check(
+    "6.3 A disabled toolbar button is only aria-disabled, so it still takes the pointer and focus and its tooltip can say why",
+    "ActionBtn enabled · disabled",
+    buttons,
+    same(buttons, {
+      enabled: { ariaDisabled: false, nativeDisabled: false },
+      disabled: { ariaDisabled: true, nativeDisabled: false },
     }),
   );
 

@@ -44,9 +44,10 @@ A form has three states (`CBS_SCREEN_MODES`): `IDLE` (no record), `VIEW` (read-o
 `IDLE` shows its own buttons. While a record is open (`VIEW` or `EDIT`) **every `VIEW` and `EDIT` button shows** (`shownStates`), and each is enabled only where its row allows it. `evaluateCbsAccess()` checks, in this order:
 
 1. **Right**: the button's record function (`Missing 'X' capability`).
-2. **Open record**: a row with cases (Delete, Verify, Authorize, Reverse) needs a record opened with one of its functions, with one of its statuses. The status is `auditData.recordStatus` as the core sent it; a missing one is `LIVE` (`""`), as the core reads it. On `VERF` (in verification) only Verify and Authorize work, and which of the two comes next is the core's answer, because it depends on the record's level. `HNAU` (history restored) is in no case yet. A row's blocked statuses disable it (Hold on `LIVE`).
-3. **State**: Commit, Validate and Hold need `EDIT`; Delete, Verify, Authorize and Reverse need `VIEW`. Edit is an `IDLE` button only: to edit a record shown in `VIEW`, return and open it with Edit (`I`).
-4. **Four-Eyes**: Verify, Authorize and Reverse are disabled for the record's maker (`FOUR_EYES_REASON`) and for a record that names no maker (`NO_MAKER_REASON`), as the proxy refuses both.
+2. **A loaded record**: with `recordOrigin` `null` (the read failed or hasn't answered) only Return works.
+3. **Open record**: a row with cases (Delete, Verify, Authorize, Reverse) needs a record opened with one of its functions, with one of its statuses. The status is `auditData.recordStatus` as the core sent it; a missing one is `LIVE` (`""`), as the core reads it, and a record never saved is `NEW`, so it can be held. On `VERF` (in verification) only Verify and Authorize work, and which of the two comes next is the core's answer, because it depends on the record's level. `HNAU` (history restored) is in no case yet. A row's blocked statuses disable it (Hold on `LIVE`).
+4. **State**: Commit, Validate and Hold need `EDIT`; Delete, Verify, Authorize and Reverse need `VIEW`. Edit is an `IDLE` button only: to edit a record shown in `VIEW`, return and open it with Edit (`I`).
+5. **Four-Eyes**: Verify, Authorize and Reverse are disabled for the record's maker (`FOUR_EYES_REASON`) and for a record that names no maker (`NO_MAKER_REASON`), as the proxy refuses both.
 
 The core still answers whether the action is allowed on that record, and the screen shows its answer. `getDisableReason(action)` returns the sentence for the button's tooltip, or `null` when it is enabled. `isReadOnly` is true unless the form is in `EDIT`.
 

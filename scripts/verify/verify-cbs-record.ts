@@ -10,7 +10,7 @@
  * 5. Reversible Keystroke Dirty Tracking (evaluateDirty: returns to clean when value is reverted)
  * 6. Baseline Snapshot & Rebaseline Lifecycle (createBaseline & rebaseline)
  * 7. Line-by-Line Myers Text Diff (computeLineDiff: insert, delete, equal with line counts)
- * 8. Loaded State (resolveLoadedState: the open function and the read decide the origin and the state; reopenFunction)
+ * 8. Loaded State (resolveLoadedState: the open function and the read decide the origin and the state; reopenFunction; openPurpose)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-record.ts
@@ -21,6 +21,7 @@ import {
   computeLineDiff,
   createBaseline,
   evaluateDirty,
+  openPurpose,
   rebaseline,
   reopenFunction,
   resolveLoadedState,
@@ -243,6 +244,26 @@ async function runSuite() {
     reopened.saved === CbsRecordFunction.AUTHORIZE &&
       reopened.oldEditTab === CbsRecordFunction.INPUT &&
       reopened.oldViewTab === CbsRecordFunction.SEE,
+  );
+
+  const purposes = {
+    A: openPurpose(CbsRecordFunction.AUTHORIZE),
+    D: openPurpose(CbsRecordFunction.DELETE),
+    R: openPurpose(CbsRecordFunction.REVERSE),
+    S: openPurpose(CbsRecordFunction.SEE),
+    I: openPurpose(CbsRecordFunction.INPUT),
+    none: openPurpose(null),
+  };
+  recordTest(
+    "7.6 openPurpose names what a record was opened for with A, D or R; S, I and no function have none",
+    "A · D · R · S · I · null",
+    purposes,
+    purposes.A === "Authorize" &&
+      purposes.D === "Delete" &&
+      purposes.R === "Reverse" &&
+      purposes.S === null &&
+      purposes.I === null &&
+      purposes.none === null,
   );
 
   // Consolidated Summary

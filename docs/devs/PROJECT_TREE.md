@@ -202,4 +202,4 @@ janata-cbs/
 | **Screen Lifecycle**          | `src/components/cbs-screen/`, `src/lib/cbs-screen/`         | Standard action headers, persistence workflows, cross-tab bus sync.                                                     |
 | **MDI Workbench Shell**       | `src/components/layout/`, `src/store/workbench/`            | Multi-tab bar, detached popup windows, and navigation sidebar.                                                          |
 | **Mock Core Simulator**       | `mock/core/`, `mock/db/`                                    | Offline simulated core banking protocol handlers and DB fixtures.                                                       |
-| **Verification Test Suite**   | `scripts/verify/`                                           | 17 standalone tsx suites (16 in `pnpm verify:all`, plus the live `verify:api`).                                         |
+| **Verification Test Suite**   | `scripts/verify/`                                           | 19 standalone tsx suites (18 in `pnpm verify:all`, plus the live `verify:api`).                                         |

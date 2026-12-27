@@ -49,7 +49,7 @@ pnpm install            # Node 20+
 cp .env.example .env.local  # offline: DATA_SOURCE=static + CACHE_ENABLED=false
 pnpm dev                # dev server
 pnpm build              # production build
-pnpm start              # serve the production build
+pnpm start              # next start; warns it does not support output: "standalone" (production runs .next/standalone/server.js)
 pnpm lint               # Biome check only (no writes)
 pnpm lint:fix           # Biome format + safe fixes
 pnpm format             # Biome format only (writes)

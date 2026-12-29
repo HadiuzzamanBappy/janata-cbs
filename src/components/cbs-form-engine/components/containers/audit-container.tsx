@@ -1,7 +1,7 @@
 /**
  * @fileoverview Fixed banking audit trailer container for CBS dynamic forms.
  * Displays every field of the core's audit stamp (status, revision, branch, maker, checker,
- * auditor and verifiers) using standard FieldRow components.
+ * auditor, deleter and verifiers) using standard FieldRow components.
  *
  * @module form-engine/containers/audit-container
  */
@@ -116,6 +116,22 @@ const AUDIT_FIELD_SPECS: readonly AuditFieldSpec<AuditFieldKey>[] = [
     key: "auditChannel",
     label: "Audit Channel",
     enrichText: "Channel the auditor reviewed the record through.",
+  },
+  {
+    key: "deletedBy",
+    label: "Deleted By",
+    enrichText: "User ID of the user who deleted the record.",
+  },
+  {
+    key: "deleteDateTime",
+    label: "Delete Time",
+    enrichText: "Server timestamp when the record was deleted.",
+    isTime: true,
+  },
+  {
+    key: "deleteChannel",
+    label: "Delete Channel",
+    enrichText: "Channel the record was deleted through.",
   },
 ];
 

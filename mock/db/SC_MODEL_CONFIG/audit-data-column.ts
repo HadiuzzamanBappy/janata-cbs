@@ -17,7 +17,7 @@ const auditColumn = (
   PROP,
 });
 
-/** The column the core adds to every model: its audit stamp (the core's `AuditDataField`). */
+/** The column the core adds to every model: its audit stamp. */
 export const AUDIT_DATA_COLUMN = auditColumn("0", "auditData", "Array", 0, [
   auditColumn("0_1", "recordStatus", "String", 4),
   auditColumn("0_2", "currNumber", "Number", 8),
@@ -38,4 +38,7 @@ export const AUDIT_DATA_COLUMN = auditColumn("0", "auditData", "Array", 0, [
   auditColumn("0_13", "branchCode", "String", 9),
   auditColumn("0_14", "department", "String", 9),
   auditColumn("0_15", "orgUnit", "String", 9),
+  auditColumn("0_16", "deletedBy", "String", 65),
+  auditColumn("0_17", "deleteDateTime", "DateTime", 20),
+  auditColumn("0_18", "deleteChannel", "String", 65),
 ]);

@@ -135,11 +135,11 @@ function authorize(
  * `DEL` + `D` and `REV` + `R`. A delete drops the user's own held draft when there is one,
  * otherwise the live record leaves for the `DEL` bucket at once (the core will ask for approval
  * first, but has no way to mark that yet). A reject drops the unauthorized copy; with none, the
- * live record leaves stamped `REVE` (the core has no deleted status, so a deleted record keeps
- * its own).
+ * live record leaves stamped `REVE`. The core has no deleted status, so a deleted record keeps its
+ * own, with who deleted it, when and through which channel.
  */
 function remove(table: ResolvedTable, request: MockTransaction, recordId: string): CoreWireReply {
-  const { recordFunction, userId } = request.context;
+  const { recordFunction, userId, channel } = request.context;
   const isReversal = recordFunction === CbsRecordFunction.REVERSE;
   const pending = table.INAU[recordId];
   const stamp = stampOf(pending);
@@ -148,9 +148,12 @@ function remove(table: ResolvedTable, request: MockTransaction, recordId: string
     delete table.INAU[recordId];
   } else if (table.LIVE[recordId]) {
     const live = table.LIVE[recordId];
-    table.DEL[recordId] = isReversal
-      ? stamped(live, { ...stampOf(live), recordStatus: CbsRecordStatus.REVE })
-      : live;
+    table.DEL[recordId] = stamped(live, {
+      ...stampOf(live),
+      ...(isReversal
+        ? { recordStatus: CbsRecordStatus.REVE }
+        : { deletedBy: userId, deleteDateTime: nowIsoDateTime(), deleteChannel: channel }),
+    });
     delete table.LIVE[recordId];
   } else {
     return recordNotFound(recordId, table);

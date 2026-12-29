@@ -191,7 +191,7 @@ const auditVerifierSchema = z.object({
 export type AuditVerifier = z.infer<typeof auditVerifierSchema>;
 
 /**
- * A record's audit stamp: every field of the core's `AuditDataField`, in its names. Each may be
+ * A record's audit stamp: every sub-column of the core's `auditData` column, in its names. Each may be
  * missing or `null` (read as missing). Times are as the core sent them, with or without an offset
  * (`toIsoDateTime` reads both).
  */
@@ -211,6 +211,9 @@ export const auditStampSchema = z.object({
   auditChannel: shownAuditText,
   department: shownAuditText,
   orgUnit: shownAuditText,
+  deletedBy: shownAuditText,
+  deleteDateTime: shownAuditText,
+  deleteChannel: shownAuditText,
 });
 export type AuditStamp = z.infer<typeof auditStampSchema>;
 

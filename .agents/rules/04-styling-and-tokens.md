@@ -17,7 +17,7 @@
 
 - Use Base UI primitives and `src/components/ui/` components directly (`Input`, `Select`, `Button`, `Dialog`, `Table`, `Badge`, `Alert`).
 - **Trigger Pattern:** In Base UI components, use `render={<Component />}` rather than `asChild` to preserve exact TypeScript prop types.
-- **CTA Uniformity:** Screen header actions always use `ActionBtn` (`src/components/cbs-screen/header/action-btn.tsx`): an icon button (`h-7 w-9`) whose `defaultTooltip` names the action and whose `reason` explains why it's disabled. Never hand-style a screen action button.
+- **CTA Uniformity:** Screen header actions always use `ActionBtn` (`src/components/cbs-screen/header/action-btn.tsx`): an icon button (`h-7 w-9`) whose `defaultTooltip` names the action; a disabled one has no tooltip. Never hand-style a screen action button.
 - **Vendored primitives:** `src/components/ui/` is shadcn / Base UI as shipped. Don't hand-edit it; re-add a primitive with `pnpm ui:add <name>`.
 
 ## 4. Class Merging & Layout Density

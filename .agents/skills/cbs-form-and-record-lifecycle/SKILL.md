@@ -39,11 +39,11 @@ const editor = useRecordEditor({
 });
 
 editor.openRecord(id, CbsRecordFunction.INPUT); // one GET + I, then EDIT
-editor.handleSubmit(); // PUT + N (new) or U (loaded), the whole record; then re-read with S (VIEW)
-editor.handleHold(); // PUT + H, the whole draft; then re-read with I (EDIT goes on)
+editor.recordActions.commit(); // PUT + N (new) or U (loaded), the whole record; then re-read with S (VIEW)
+editor.recordActions.hold(); // PUT + H, the whole draft; then re-read with I (EDIT goes on)
 ```
 
-`OpsForm` (`use-form-actions.ts`) and every designer (`use-<x>.ts`) run on it: the first read of a reopened tab, opening, new entries, Commit, Hold, Verify, Authorize, Delete, Reverse and each re-read are written there once. A screen passes only what is its own, never another open or save path. `verify:hooks` runs the same steps on all five.
+`OpsForm` (`use-form-actions.ts`) and every designer (`use-<x>.ts`) run on it: the first read of a reopened tab, opening, new entries, Validate, Commit, Hold, Verify, Authorize, Reject, Delete and each re-read are written there once, and `recordActions` goes to `CbsScreenScaffold` whole. A screen passes only what is its own, never another open or save path. `verify:hooks` runs the same steps on all five.
 
 - Validate before saving with `validateValues(spec, values)` from `@/lib/cbs-form-spec`, and surface the errors in the validation checklist (`focusFormField` jumps to the field).
 - After a successful action, `useRecordEditor` tells the other windows, runs the screen's `onSuccess` (refetch what depends on the record) and re-reads the record: with `S` (VIEW) after a save or action, with `A` after Verify, with `I` (EDIT goes on) after Hold. The re-read becomes the new baseline.
@@ -51,10 +51,10 @@ editor.handleHold(); // PUT + H, the whole draft; then re-read with I (EDIT goes
 
 ## 4. Lifecycle
 
-`PUT` + `N` / `U` → `INAU` (pending) → `PUT` + `A` → `LIVE` (`""`); at level 2 or more, other users first verify it with `PUT` + `V` (`VERF`); `PUT` + `H` → `IHLD` (held); `DEL` + `D` drops a pending copy or deletes a live record; `REV` + `R` rejects a pending copy or reverses a live one (`REVE`). The status is the core's `auditData.recordStatus`, a missing one `LIVE`. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
+`PUT` + `N` / `U` → `INAU` (pending) → `PUT` + `A` → `LIVE` (`""`); at level 2 or more, other users first verify it with `PUT` + `V` (`VERF`); `PUT` + `H` → `IHLD` (held); `REV` + `R` rejects a pending copy; `DEL` + `D` deletes the live record or discards one's own held draft (the core picks the copy). The status is the core's `auditData.recordStatus`, a missing one `LIVE`. Which actions are allowed when is decided by `@/lib/cbs-access` (see the access-control skill).
 
 > [!WARNING]
-> Offline (`DATA_SOURCE=static`), the mock keeps a save pending until it is authorized, but never writes history (`mock/db/README.md`). Hold, delete and reverse work offline but not on the real core yet (`docs/devs/CORE_CONTRACT.md` §11).
+> Offline (`DATA_SOURCE=static`), the mock keeps a save pending until it is authorized, but never writes history (`mock/db/README.md`). Hold, delete and reject work offline but not on the real core yet (`docs/devs/CORE_CONTRACT.md` §11).
 
 ## 5. Compatibility & UI
 

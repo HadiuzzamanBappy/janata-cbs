@@ -35,4 +35,4 @@ Always finish with `pnpm lint:fix`, `pnpm typecheck` and `pnpm verify:all`.
 The offline suites run against the mock, which can do things the real core can't yet (`docs/devs/CORE_CONTRACT.md` §11). Four-Eyes is checked by the proxy, so it holds offline too. Before shipping wire, session or proxy changes, also:
 
 - run `pnpm verify:api` against a live core (read-only; `TEST_USERNAME` / `TEST_PASSWORD` in the environment, `pnpm dev` running for the `/api/proxy` probe);
-- test by hand: pop out → dock, and sign on as the inputter → Authorize is disabled with the Four-Eyes tooltip.
+- test by hand: pop out → dock, and sign on as the inputter → Authorize is disabled.

@@ -18,15 +18,16 @@ Each record function is its own right, 1:1 (`CbsRecordFunction`):
 
 - **`S`** See, **`I`** Input (open to edit, locked; the maker), **`L`** List, **`ID`** New ID, **`Q`** Query
 - **`N`** Insert only, **`U`** Update, **`M`** Upsert, **`H`** Hold
-- **`V`** Verify (a step before Authorize at level 2 or more), **`A`** Authorize (the checker), **`D`** Delete, **`R`** Reverse (a reject on a pending copy, a reversal on a live record)
+- **`V`** Verify (a step before Authorize at level 2 or more), **`A`** Authorize (the checker), **`D`** Delete (a live record, or one's own held draft), **`R`** Reject (a pending record; the core calls it reverse)
 
-A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, the open records it acts on, blocked statuses, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. While a record is open every `VIEW` and `EDIT` button shows, disabled with its reason where its row doesn't allow it. Verify and Authorize need a record opened with `A` (`INAU` or `VERF`), Reverse one opened with `R` (`LIVE`) or `A` (`INAU`, a reject), Delete one opened with `D` (`INAU` or `LIVE`) or the maker's own opened with `A`, and Hold is off on `LIVE`. The status is the core's `auditData.recordStatus`; a missing one is `LIVE`, as the core reads it. The core still answers whether the action is allowed.
+A request needs exactly the right of the function it sends; there is no mapping. Buttons are rows of `RECORD_ACTIONS` (state, right, the open records it acts on, blocked statuses, Four-Eyes), checked through `useCbsAccess()` / `evaluateCbsAccess()`. While a record is open every `VIEW` and `EDIT` button shows, disabled where its row doesn't allow it. Verify and Authorize need a record opened with `A` (`INAU` or `VERF`), Reject works wherever Authorize does (or on one opened with `R`), Delete needs a `LIVE` one opened with `S` or `D`, or the maker's own held draft (`IHLD`), and Hold is off on `LIVE`. The status is the core's `auditData.recordStatus`; a missing one is `LIVE`, as the core reads it. The core still answers whether the action is allowed.
 
 ## 3. Four-Eyes (maker ≠ checker)
 
-- The record's inputter (maker) never verifies, authorizes, rejects or reverses it.
-- In the UI, `evaluateCbsAccess()` compares the user ID with the record's **inputter** (`isRecordMaker`, trimmed, case-insensitive) and disables Verify, Authorize and Reverse for the maker, and for a record that names no maker. The reason (`FOUR_EYES_REASON` / `NO_MAKER_REASON`) is shown in the button's `<Tooltip>`.
-- **On the server**, `/api/proxy` reads the record before every verify and authorize (`GET` + `A`, which `askCore` sends as a plain read of the pending copy) and reverse (`GET` + `R`) and refuses the maker and a record that names no maker with `FOURZ22` (HTTP 403), and a record it can't read with the read's own code (`FOURZ13` when missing) (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
+- The record's inputter (maker) never verifies, authorizes or rejects it.
+- In the UI, `evaluateCbsAccess()` compares the user ID with the record's **inputter** (`isRecordMaker`, trimmed, case-insensitive) and disables Verify, Authorize and Reject for the maker, and for a record that names no maker. A disabled toolbar button has no tooltip; `getDisableReason` still gives the reason (`FOUR_EYES_REASON` / `NO_MAKER_REASON`).
+- **On the server**, `/api/proxy` reads the pending copy before every verify, authorize and reject (`GET` + `A`, which `askCore` sends as a plain read) and refuses the maker and a record that names no maker with `FOURZ22` (HTTP 403), and a record it can't read with the read's own code (`FOURZ13` when missing) (`verifyFourEyes` in `src/app/api/_lib/record-guards.ts`). Never weaken either check.
+- **A held draft is the opposite**: only its maker discards it (`DEL` + `D`). The button is disabled for anyone else (`DRAFT_OWNER_REASON`). The proxy doesn't check it: a delete names no copy, so only the core knows whether it discards a draft.
 
 ## 4. Command gateway & Window Security
 

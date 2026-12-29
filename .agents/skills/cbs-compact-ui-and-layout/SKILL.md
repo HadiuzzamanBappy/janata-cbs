@@ -46,7 +46,7 @@ Screen layouts must never allow the entire browser page to scroll away from the 
 - Use `h-full flex flex-col overflow-hidden` on the screen container.
 - `CbsScreenScaffold` already keeps the header fixed; don't add another one.
 - Wrap form bodies or data tables in an explicit `flex-1 overflow-y-auto` viewport.
-- This ensures operators at **768px vertical height** can always access action buttons (`Submit`, `Authorize`, `Reverse`, `Search`) without scrolling to the bottom.
+- This ensures operators at **768px vertical height** can always access action buttons (`Submit`, `Authorize`, `Reject`, `Search`) without scrolling to the bottom.
 
 ### Invariant 2: Predictable 12-Column Responsive Form Grids
 
@@ -95,7 +95,7 @@ Semantic classes only (`bg-card`, `text-muted-foreground`, `border-border`, `rin
 
 ## 5. Screen scaffold
 
-Every banking screen renders through `CbsScreenScaffold` (`@/components/cbs-screen`). Pass `title`, `commandCode`, `recordId`, `mode`, `isDirty`, `submitting`, `auditContext` (`readAuditStamp(record.auditData)`, which drives access) and `tabs` (`{ id, label, content }[]`), plus the action handlers (`onSubmit`, `onValidate`, `onHold`, `onDelete`, `onVerify`, `onAuthorize`, `onReverse`, …). The scaffold owns the header, action bar, hotkeys and scroll area, so never rebuild them in a screen.
+Every banking screen renders through `CbsScreenScaffold` (`@/components/cbs-screen`). Pass `title`, `commandCode`, `recordId`, `mode`, `isDirty`, `submitting`, `auditContext` (`readAuditStamp(record.auditData)`, which drives access) and `tabs` (`{ id, label, content }[]`), plus `recordActions` from `useRecordEditor` (what each button on the open record runs) and the navigation handlers (`onOpen`, `onCreateNew`, `onReturnToSearch`). The scaffold owns the header, action bar, hotkeys and scroll area, so never rebuild them in a screen.
 
 ---
 

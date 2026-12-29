@@ -45,18 +45,18 @@ A token lasts 24 hours and can't be refreshed. A user has one session at the cor
 
 The browser sends the request in this shape, `{ context, data }`, without the session fields. `/api/proxy` checks it (`cbsWirePayloadSchema`, `src/lib/data-schemas/request-schema.ts`: both objects strict, `data` by record function, record IDs and control names trimmed and upper-cased), adds the user, branch, channel, time and address from the server session and config (`buildCoreRequest`, `src/app/api/_lib/core-request.ts`), never from the browser, and posts it as it is.
 
-| Field                  | Value                                                                                                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controlName`          | The table (model), for example `USERS`. For Model Config see section 10                                                                                                                     |
-| `servicePath`          | `default` (the core) or a microservice name                                                                                                                                                 |
-| `requestType`          | `GET`, `PUT`, `DEL` or `REV` (section 4)                                                                                                                                                    |
-| `recordFunction`       | A record function code (section 4)                                                                                                                                                          |
-| `userId`, `branchCode` | From the session                                                                                                                                                                            |
-| `authLevel`            | 0 from a trailing-comma screen, the form's level on a form's write, else left out. The core uses the lower of this and the model's, 0 to 5 (section 8)                                      |
-| `channel`              | `CLIENT_ID` from the environment                                                                                                                                                            |
-| `dateTime`, `ip`       | Request time and client address                                                                                                                                                             |
-| `idempotencyKey`       | Writes only (`PUT`, `DEL`, `REV`): a UUIDv4 from `sendMutation()`. The core requires it but doesn't check it for repeats yet (section 6)                                                    |
-| `association`          | Optional: which copy to read, `LIVE`, `UNA` (pending), `HIS` (history) or `DEL` (deleted). For `S`, `I` and `L`; on `Q` it goes in `data`. The frontend sends `LIVE` and `UNA` (section 11) |
+| Field                  | Value                                                                                                                                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controlName`          | The table (model), for example `USERS`. For Model Config see section 10                                                                                                                                                                            |
+| `servicePath`          | `default` (the core) or a microservice name                                                                                                                                                                                                        |
+| `requestType`          | `GET`, `PUT`, `DEL` or `REV` (section 4)                                                                                                                                                                                                           |
+| `recordFunction`       | A record function code (section 4)                                                                                                                                                                                                                 |
+| `userId`, `branchCode` | From the session                                                                                                                                                                                                                                   |
+| `authLevel`            | 0 from a trailing-comma screen, the form's level on a form's write, else left out. The core uses the lower of this and the model's, 0 to 5 (section 8)                                                                                             |
+| `channel`              | `CLIENT_ID` from the environment                                                                                                                                                                                                                   |
+| `dateTime`, `ip`       | Request time and client address                                                                                                                                                                                                                    |
+| `idempotencyKey`       | Writes only (`PUT`, `DEL`, `REV`): a UUIDv4 from `sendMutation()`. The core requires it but doesn't check it for repeats yet (section 6)                                                                                                           |
+| `association`          | Which copy of the record: `LIVE`, `UNA` (pending), `HIS` (history) or `DEL` (deleted). Optional on `S`, `I` and `L`; on `Q` it goes in `data`. The frontend sends only `LIVE` and `UNA`, and only to read (section 11); a write never names a copy |
 
 The core refuses a request without `controlName`, `servicePath`, `requestType`, `recordFunction`, `channel` or `ip` (400), one without `userId` (418), and one whose `userId` isn't the token's user (422).
 
@@ -79,7 +79,7 @@ The core refuses a request without `controlName`, `servicePath`, `requestType`, 
 
 - **Pages** (`L` and `Q`): `curPage` starts at 1, `perPage` is at most 2000, both are numbers, and the reply carries no total count.
 - **`idQuery`** (`L`) matches anywhere in the record ID, not only at its start.
-- **Pending records** are listed only with `association: "UNA"`. The record finder's "Show pending" sends it; the proxy refuses an `association` from the browser on anything but `L`, and any value but `UNA`.
+- **Pending records** are listed only with `association: "UNA"`. The record finder's "Show pending" sends it; the proxy refuses an `association` from the browser on anything but `L`, and any value but `UNA`. On a model without `UNA` the core refuses the list, and the finder says it could not load it.
 - **`queryData`** (`Q`) needs at least one condition, and a record must meet all of them. A condition is on a single-value column or on an `auditData` field (`auditData.recordStatus`).
 
 | `queryOperator`                    | `queryValue`                                                            |
@@ -132,6 +132,11 @@ The core also takes `GET` + `V`, which verifies the record like `PUT` + `V`; the
 > `GET` + `A` is a write. It was a read when this page was first written; since 22 December 2026 the core authorizes the record on it. To read a pending record without changing it, send `GET` + `S` with `association: "UNA"`: the pending copy, or 413 when there is none. The frontend does this: its own `GET` + `A` never reaches the core as that (`askCore`, section 11).
 
 The frontend's rule is that a read is always `GET`, and a submit is the request type of what it changes: `GET` + `A`, `GET` + `D` and `GET` + `R` to open the record for that action, then `PUT` + `V`, `PUT` + `A`, `PUT` + `H`, `DEL` + `D` and `REV` + `R` when the operator submits. The core doesn't follow that rule for `A` and `V`, and doesn't have hold, delete or reverse yet.
+
+What the frontend means by the last two:
+
+- **`REV` + `R` is a reject.** It drops the pending copy (`INAU` or `VERF`), and a live record stays as it is. The frontend never sends it to reverse a live record.
+- **`DEL` + `D` carries only the record ID.** The core picks the copy: the frontend doesn't know which copies a model keeps. The Delete button sends it on a live record, and as "Discard Draft" on a held one (`IHLD`), where the screen enables it for the maker only.
 
 ---
 
@@ -250,14 +255,14 @@ The core itself isn't consistent. Its model of `MODEL.SCHEMA` declares three `S`
 
 `RecordStatus` is stored in the record's `auditData.recordStatus`. The frontend's `CbsRecordStatus` (`src/types/status.ts`) uses the same values:
 
-| Value  | Core name | Meaning (from the core)                               | Frontend buttons (`RECORD_ACTIONS`)                                        |
-| ------ | --------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| `INAU` | `INAU`    | Awaiting authorisation                                | Verify, Authorize, reject (`REV` + `R`); Delete (also by its maker on `A`) |
-| `VERF` | `VERF`    | Undergoing one or more verification steps             | Verify, Authorize                                                          |
-| `IHLD` | `IHLD`    | Held, can't go through normal processing              | Commit or hold again; not Authorize                                        |
-| `HNAU` | `HNAU`    | A historical record restored for lifecycle processing | None: nothing in the core sets it yet                                      |
-| `REVE` | `REVE`    | Reversal                                              | None                                                                       |
-| `""`   | `LIVE`    | Fully authorised, the live record                     | Delete, Reverse; not Hold                                                  |
+| Value  | Core name | Meaning (from the core)                               | Frontend buttons (`RECORD_ACTIONS`)                                           |
+| ------ | --------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `INAU` | `INAU`    | Awaiting authorisation                                | Verify, Authorize, Reject (`REV` + `R`)                                       |
+| `VERF` | `VERF`    | Undergoing one or more verification steps             | Verify, Authorize, Reject                                                     |
+| `IHLD` | `IHLD`    | Held, can't go through normal processing              | Commit or hold again; Discard Draft by its maker (`DEL` + `D`); not Authorize |
+| `HNAU` | `HNAU`    | A historical record restored for lifecycle processing | None: nothing in the core sets it yet                                         |
+| `REVE` | `REVE`    | Reversal                                              | None                                                                          |
+| `""`   | `LIVE`    | Fully authorised, the live record                     | Delete (`DEL` + `D`); not Hold                                                |
 
 The core reads a `null`, blank or missing status as `LIVE` (`RecordStatus.fromValue`), and so does the frontend (`recordStatusOf`). `INAU`, `VERF`, `IHLD` and `HNAU` are the core's pending (unauthorized) statuses: the proxy never caches a copy in one of them, or one whose audit it can't read (`isPendingCopy`). The core has no deleted status; the frontend's `DEL` and `NEW` are screen-only (`NEW` is a record not saved yet). Nothing in the core sets `IHLD`, `HNAU` or `REVE` yet.
 
@@ -406,9 +411,11 @@ The frontend is ready for these, or can't settle them alone. Keep the code, but 
 | Using a model saved in Model Config                      | The core doesn't run on `MODEL.SCHEMA`       | 2                     |
 | Editing a model that an earlier `U` left without a stamp | `M` is refused, 500                          | 1, 2                  |
 | Editing a record of a model without `UNA` (`GET` + `I`)  | 500                                          | 4                     |
-| Hold, delete, reverse, reject                            | Refused (400) or not handled (500)           | 5                     |
+| Hold, reject, delete, discarding a held draft            | Refused (400) or not handled (500)           | 5                     |
+| Approving a delete before it happens                     | Nothing marks a pending delete               | 5                     |
 | Editing a record that is still pending                   | 413 (437 on `MODEL.SCHEMA`)                  | 6                     |
 | A safe retry of a save                                   | Runs the write again                         | 8                     |
+| Checking a record without saving it (Validate)           | No request does it                           | 15                    |
 
 ---
 
@@ -418,7 +425,7 @@ The frontend is ready for these, or can't settle them alone. Keep the code, but 
 2. **`MODEL.SCHEMA` or `MODEL.DEFINITION`.** Which one should Model Config write? How does a model get from `MODEL.SCHEMA` into the table the core runs on, and will `PUT` + `N` on `MODEL.SCHEMA` save?
 3. **`GET` + `A` and `GET` + `V` change data.** Is that meant to stay, next to `PUT` + `A` and `PUT` + `V`? A `GET` that writes is easy to send by accident.
 4. **A missing record.** Can `GET` + `S` without an `association` answer 413, as `GET` + `I` does, instead of 500? And can it skip an association the model doesn't list, instead of failing on it?
-5. **Hold, delete, reverse, reject, restore.** Which request pairs will they use, and when? How should the frontend read the record first (`GET` + `D` and `GET` + `R` are refused today)? Does `REV` + `R` on an `INAU` record discard the pending copy? The Workbench sends it both to reverse a `LIVE` record and to reject an `INAU` one.
+5. **Hold, delete, reverse, reject, restore.** Which request pairs will they use, and when? How should the frontend read the record first (`GET` + `D` and `GET` + `R` are refused today)? The Workbench sends `REV` + `R` only to reject: will it discard an `INAU` or `VERF` copy and leave the live one? It sends `DEL` + `D` with only the record ID, to delete a live record or to discard the user's own held draft: will the core refuse to drop another user's draft? The proxy can't check that. The request doesn't say which of the two the user meant, so two cases need an answer. (a) The record has both, and the user deletes the live one: if the core drops the draft first, the live record stays although the user asked to delete it. (b) The user discards a draft that is already gone, for example discarded in another window: the same request would delete the live record. How will the core tell a discard from a delete, or refuse when it can't? A delete of a live record should wait for approval as a save does: how will the pending copy say that it is a delete and not an edit (a status of its own, for example), so the checker knows what they approve?
 6. **Correcting a pending record.** How does a maker fix a record that is still `INAU`? `U` answers 413 when there is no live copy, and changes the live copy when there is one.
 7. **Trust.** The core takes `authLevel` from the request, so a caller that sends 0 skips approval, and it checks no user rights. Will it check both itself, or is the frontend's proxy the only guard? It also works the level out again on every step and doesn't keep the one the record was entered with, so a checker whose request carries a lower level skips the verifiers. Will it store the level with the pending record?
 8. **Repeated requests.** When will the core check the idempotency key? How do 202, 203 and 204 differ, and does 202 carry the original `data`?
@@ -428,6 +435,7 @@ The frontend is ready for these, or can't settle them alone. Keep the code, but 
 12. **Total count.** Can `L` and `Q` return how many records there are, so a table can show its last page?
 13. **Models with the old `ASSOCIATES` list.** Can they be rewritten to the object shape (section 10)? After that the frontend stops reading the list.
 14. **Single `Array` columns.** What does an `S` column of type `Array`, such as an address, hold: a list with one object, as `auditData` does, or a plain object, as `IDDEF` does (section 7)?
+15. **Validate without saving.** Validate should run the frontend's rules, then the core's. The core has an empty `validate` hook (`RecordLifecycle`) that nothing calls, and no request pair for it. Which pair will check a whole record without writing it, and how will the reply name the field of each error, so the form can mark it? Until then Validate runs only the frontend's rules ("Form Check Passed"), and the core first checks a record when it is saved.
 
 ### Answered by the core's source
 

@@ -137,7 +137,7 @@ Login always goes to the core. Spec reads (forms, models, inquiries) from a micr
 
 - Before deploying: `pnpm lint`, `pnpm typecheck`, `pnpm verify:all` and `pnpm build`.
 - Against a staging core, with dev dependencies installed: `TEST_USERNAME=… TEST_PASSWORD=… pnpm verify:api` (credentials only from the environment). It reads `.env.local` itself, so it signs on at the `CORE_URL` set there. It is read-only: it signs on, reads the main menu, lists, a new ID, optionally one screen's model and form (`TEST_SCREEN`) and one inquiry (`TEST_INQUIRY`), checks that a refused token comes back with a sign-in failure code (category `AUTHENTICATION`), signs out, and checks that `http://localhost:3000/api/proxy` answers 401 without a session when `pnpm dev` is running.
-- By hand: sign on, open a form and an inquiry, pop a screen out and dock it back, and sign on as a record's inputter to confirm Authorize is disabled with the Four-Eyes tooltip.
+- By hand: sign on, open a form and an inquiry, pop a screen out and dock it back, and sign on as a record's inputter to confirm Authorize is disabled.
 
 ---
 

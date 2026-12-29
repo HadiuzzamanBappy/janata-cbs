@@ -36,8 +36,8 @@ Janata Core Banking operates **strictly at the Presentation/Frontend Layer** of 
 
 - **Dynamic Schema Engine (Model & Form Config):** Forms are not hardcoded. Screen configurations are fetched dynamically, validated against Zod schemas, and rendered across a responsive 12-column high-density layout.
 - **Banking Access Control (`RIDASHL`):** Comprehensive entitlement system controlling rights:
-  - one right per record function: `S` (See), `I` (Input/Maker), `L` (List), `ID` (New ID), `Q` (Query), `N` / `U` / `M` (Insert, Update, Upsert), `H` (Hold), `A` (Authorize/Checker), `D` (Delete), `R` (Reverse).
-- **Four-Eyes Principle (Maker-Checker):** Built-in guard preventing the record inputter (`Maker`) from authorizing the same transaction (`Maker !== Checker`).
+  - one right per record function: `S` (See), `I` (Input/Maker), `L` (List), `ID` (New ID), `Q` (Query), `N` / `U` / `M` (Insert, Update, Upsert), `H` (Hold), `V` (Verify), `A` (Authorize/Checker), `D` (Delete), `R` (Reject).
+- **Four-Eyes Principle (Maker-Checker):** Built-in guard preventing the record inputter (`Maker`) from verifying, authorizing or rejecting the same transaction (`Maker !== Checker`).
 - **CBS Command Gateway & Fast Navigation:** Universal command input supporting banking shorthand (e.g., `ACCOUNT I 1001`, `USER,`, `INQ GET.EMP.INFO`, `SC.MENU.DESIGN`) with canonical alias resolution.
 - **Unified Workbench & Multitask Tabs:** Preserves state across open tabs and supports split views and popup window instances via Zustand stores.
 - **Server-Only Security Boundary:** The core transport, core and service URLs, and Redis connection details remain strictly server-side using `import "server-only"`.

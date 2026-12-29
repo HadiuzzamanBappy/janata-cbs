@@ -14,14 +14,14 @@ What you can do on each screen depends on the rights your administrator gives yo
 | ---------------- | --------------------------------------------------------------------------------- |
 | See / View       | Open and read a record                                                            |
 | Insert / Update  | Create a new record or change an existing one                                     |
-| Delete           | Delete a pending or an approved record (screen opened in Delete mode)             |
+| Delete           | Delete an approved record, or discard a draft you put on hold                     |
 | Authorize        | Approve a colleague's record                                                      |
 | Verify           | Check a colleague's record before it can be approved, where your bank requires it |
-| Reverse          | Reverse an approved record, or reject a pending one while authorizing             |
+| Reject           | Reject a colleague's record that is waiting for approval                          |
 | Hold / Park      | Save an unfinished record to complete later                                       |
 | List / Directory | Browse lists of records                                                           |
 
-If a button is greyed out, hold the mouse over it to see why.
+A greyed-out button can't be used on this record now: you don't have the right, or the record's status doesn't allow it.
 
 ## 3. Prerequisites
 
@@ -59,19 +59,20 @@ You can also type a screen code with an action and a record number. For example,
 ### 4.3 Work with a record
 
 1. Type the record number in the **Record ID...** box, or select **Create New Record** (**F2**) to start a new one.
-2. Choose **Edit Record** to change it, **View Details** to read it only, or **Manage Record** to verify, authorize, reject or withdraw a pending record. To find records waiting for approval, open the list beside the **Record ID...** box and select **Show pending**.
+2. Choose **Edit Record** to change it, **View Details** to read it only, or **Manage Record** to verify, authorize or reject a pending record. To find records waiting for approval, open the list beside the **Record ID...** box and select **Show pending**.
 3. Fill in the fields, then use the buttons at the top of the screen. The buttons are icons; hold the mouse over one to see its name.
 
-| Button                     | Key | What it does                                                                     |
-| -------------------------- | --- | -------------------------------------------------------------------------------- |
-| Validate Rules & Integrity | F7  | Checks the record for errors without saving it                                   |
-| Save / Commit Record       | F5  | Saves the record and sends it for approval                                       |
-| Hold Draft                 | F6  | Saves an unfinished record to complete later                                     |
-| Delete / Reverse Record    | F10 | Deletes the record: in Delete mode, or your own pending record in Authorize mode |
-| Authorize Record           | F8  | Approves a colleague's record                                                    |
-| Verify Record              | —   | Confirms a colleague's record as one of the checks before approval               |
-| Authorize Reversal (✕✓)    | —   | Reverses an approved record; while authorizing, rejects the pending request      |
-| —                          | Esc | Returns to the record search                                                     |
+| Button                     | Key | What it does                                                                                                        |
+| -------------------------- | --- | ------------------------------------------------------------------------------------------------------------------- |
+| Validate Rules & Integrity | F7  | Checks the form for errors without saving it. The system checks the record again when you save                      |
+| Save / Commit Record       | F5  | Saves the record and sends it for approval                                                                          |
+| Hold Draft                 | F6  | Saves an unfinished record to complete later                                                                        |
+| Delete Record              | F10 | Asks to delete an approved record you opened with **View Details**. Your bank may require a colleague to approve it |
+| Discard Draft              | F10 | The same button on a record you put on hold: removes your unfinished draft. Only you can do this                    |
+| Authorize Record           | F8  | Approves a colleague's record                                                                                       |
+| Verify Record              | —   | Confirms a colleague's record as one of the checks before approval                                                  |
+| Reject Record (✕✓)         | —   | Turns down a colleague's change, also after it was verified. An approved record stays as it was                     |
+| —                          | Esc | Returns to the record search                                                                                        |
 
 **Expected result:** after **Save / Commit Record**, the record's status becomes **Pending Approval** until a colleague with the Authorize right approves it. It then becomes **Authorized**. Some records must first be verified by one or more other colleagues; the status is then **In Verification**. Someone who verified a record can't also approve it.
 
@@ -104,14 +105,14 @@ In a popped-out window, select the **Back to tab bar** button (the arrow at the 
 
 ## 5. Troubleshooting & Validation Errors
 
-| You see                                                            | What it means                                                                           | What to do                                                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **The maker can't verify, authorize or reverse their own record.** | You entered or changed this record, so you can't verify, approve, reject or reverse it. | Ask a colleague with the Verify, Authorize or Reverse right to do it.                           |
-| A greyed-out button                                                | You don't have the right for that action, or the record's status doesn't allow it.      | Hold the mouse over the button to see the reason. Ask your administrator if you need the right. |
-| **Inactivity Timeout Warning** with a countdown                    | You have been inactive. You'll be signed out when the 60-second countdown ends.         | Select **Stay Logged In** to continue.                                                          |
-| **Active in Another Tab**                                          | The Workbench is open in another browser tab. Only one tab may be active at a time.     | Select **Take Over Session Here** to work in this tab. Your unsaved work in this tab is kept.   |
-| **Session Inactive** in a popped-out window                        | Your session ended while the window was open.                                           | Sign on again in your main Workbench tab, then select **Check Session & Refresh**.              |
-| **Invalid command syntax.** in the search box                      | The screen code was typed incorrectly.                                                  | Check the code and try again, or search by the screen's name.                                   |
+| You see                                                           | What it means                                                                       | What to do                                                                                    |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **The maker can't verify, authorize or reject their own record.** | You entered or changed this record, so you can't verify, approve or reject it.      | Ask a colleague with the Verify, Authorize or Reject right to do it.                          |
+| A greyed-out button                                               | You don't have the right for that action, or the record's status doesn't allow it.  | Check the record's status in the header. Ask your administrator if you need the right.        |
+| **Inactivity Timeout Warning** with a countdown                   | You have been inactive. You'll be signed out when the 60-second countdown ends.     | Select **Stay Logged In** to continue.                                                        |
+| **Active in Another Tab**                                         | The Workbench is open in another browser tab. Only one tab may be active at a time. | Select **Take Over Session Here** to work in this tab. Your unsaved work in this tab is kept. |
+| **Session Inactive** in a popped-out window                       | Your session ended while the window was open.                                       | Sign on again in your main Workbench tab, then select **Check Session & Refresh**.            |
+| **Invalid command syntax.** in the search box                     | The screen code was typed incorrectly.                                              | Check the code and try again, or search by the screen's name.                                 |
 
 ## 6. Related Tasks
 

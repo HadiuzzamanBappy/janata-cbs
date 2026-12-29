@@ -259,7 +259,7 @@ Suites: `verify:store`, `verify:hooks`.
 **Scales**
 
 - [ ] A rendering bug is fixed in the compiler or engine, never for one screen. One engine draws the running forms and the inspectors of every designer.
-- [ ] Screen header buttons use `ActionBtn`, with the disabled reason in its tooltip.
+- [ ] Screen header buttons use `ActionBtn`; a disabled one has no tooltip.
 
 **Maintainable (styling)**
 
@@ -335,7 +335,7 @@ grep -rnE 'router\.(push|replace)\([^)]*screen|href=\{?["`]/screen' src --includ
 - [ ] Every body and parameter is checked with a schema (Server Actions: section 3).
 - [ ] User, branch and channel come from the session and config, never from the browser (`buildCoreRequest`).
 - [ ] `authLevel` is the one value the browser chooses: `sendMutation()` stamps it from the command (`0` for a trailing-comma screen). A level-0 mutation authorizes the record in the same step, so the proxy's `verifyZeroAuthAccess` refuses it with 403 unless the user also holds `A`. Never weaken it.
-- [ ] Four-Eyes holds on the server: before every authorize and reverse, the proxy reads the record and refuses its maker, and any record it can't read or that names no maker (`verifyFourEyes`). Never weaken it.
+- [ ] Four-Eyes holds on the server: before every verify, authorize and reject, the proxy reads the pending copy and refuses its maker, and any record it can't read or that names no maker (`verifyFourEyes`). Never weaken it.
 
 **Scales**
 
@@ -366,17 +366,17 @@ grep -rn 'searchParams' src/app src/features --include=*.ts --include=*.tsx | gr
 
 Ask how many places a common change touches. If it needs more than the table says, a rule is duplicated somewhere: find it and move it to its home.
 
-| Change                     | Should touch                                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------------------------- |
-| A new data screen (form)   | No code: a Model Config record and a Form Design record, both authorized                       |
-| A new inquiry              | No code: an inquiry record                                                                     |
-| A new bespoke screen       | Its feature, a `MASTER_COMMAND_DEFINITIONS` entry and a `BESPOKE_SCREENS` entry                |
-| A new microservice         | One `SERVICE_<NAME>_URL` line                                                                  |
-| A new record function      | `CbsRecordFunction` and `CBS_REQUEST_PAIRS`, plus a payload factory method if the app sends it |
-| A new toolbar button       | One `RECORD_ACTIONS` row, its look in the header (`LOOKS`) and its handler in the scaffold     |
-| A new save rule for config | The save schema, which the screen and the proxy share                                          |
-| A new browser storage key  | `clientConfig` and `cbsStorage`                                                                |
-| A new offline table        | `mock/db/`, then `verify:mock`                                                                 |
+| Change                     | Should touch                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| A new data screen (form)   | No code: a Model Config record and a Form Design record, both authorized                        |
+| A new inquiry              | No code: an inquiry record                                                                      |
+| A new bespoke screen       | Its feature, a `MASTER_COMMAND_DEFINITIONS` entry and a `BESPOKE_SCREENS` entry                 |
+| A new microservice         | One `SERVICE_<NAME>_URL` line                                                                   |
+| A new record function      | `CbsRecordFunction` and `CBS_REQUEST_PAIRS`, plus a payload factory method if the app sends it  |
+| A new toolbar button       | One `RECORD_ACTIONS` row, its look in the header (`LOOKS`) and its handler in `useRecordEditor` |
+| A new save rule for config | The save schema, which the screen and the proxy share                                           |
+| A new browser storage key  | `clientConfig` and `cbsStorage`                                                                 |
+| A new offline table        | `mock/db/`, then `verify:mock`                                                                  |
 
 ---
 

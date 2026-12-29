@@ -12,18 +12,18 @@ Every decision about what a user may do with a record comes from **one** evaluat
 
 ## 1. RIDASHL
 
-| Code | Label (`CBS_FUNCTION_DEFINITIONS` in `@/types`) | Button enabled on (opened with: status)                            |
-| :--: | ----------------------------------------------- | ------------------------------------------------------------------ |
-| `R`  | Reverse                                         | `R`: `LIVE` (a reversal); `A`: `INAU` (a reject)                   |
-| `I`  | Input                                           | opens the record to edit (Amend); the form is read-only without it |
-| `D`  | Delete                                          | `D`: `INAU` or `LIVE`; `A`: `INAU`, by its maker                   |
-| `V`  | Verify                                          | `A`: `INAU` or `VERF`, **and** the user isn't its inputter         |
-| `A`  | Authorize                                       | `A`: `INAU` or `VERF`, **and** the user isn't its inputter         |
-| `S`  | See / View                                      | always                                                             |
-| `H`  | Hold                                            | any status but `LIVE`                                              |
-| `L`  | List                                            | always                                                             |
+| Code | Label (`CBS_FUNCTION_DEFINITIONS` in `@/types`) | Button enabled on (opened with: status)                                        |
+| :--: | ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| `R`  | Reject                                          | `A` or `R`: `INAU` or `VERF`, **and** the user isn't its inputter              |
+| `I`  | Input                                           | opens the record to edit (Amend); the form is read-only without it             |
+| `D`  | Delete                                          | `S` or `D`: `LIVE`; a held draft (`IHLD`): only by its inputter, to discard it |
+| `V`  | Verify                                          | `A`: `INAU` or `VERF`, **and** the user isn't its inputter                     |
+| `A`  | Authorize                                       | `A`: `INAU` or `VERF`, **and** the user isn't its inputter                     |
+| `S`  | See / View                                      | always                                                                         |
+| `H`  | Hold                                            | any status but `LIVE`                                                          |
+| `L`  | List                                            | always                                                                         |
 
-The status is the core's `auditData.recordStatus`: `""` (`LIVE`), `INAU`, `IHLD`, `REVE`, `VERF` or `HNAU`, and a missing one is `LIVE`, as the core reads it. `NEW` and `DEL` are screen-only. Delete and Reverse stay disabled on `VERF`, and `HNAU` is in no rule yet.
+The status is the core's `auditData.recordStatus`: `""` (`LIVE`), `INAU`, `IHLD`, `REVE`, `VERF` or `HNAU`, and a missing one is `LIVE`, as the core reads it. `NEW` and `DEL` are screen-only. Delete stays disabled on every pending status but the maker's own `IHLD`, and `HNAU` is in no rule yet.
 
 `D`, `H`, `V`, `A` and `R` are never available in `IDLE` mode. The user's rights are `user.accessibility` (an array of codes) from the session.
 
@@ -46,7 +46,6 @@ const access = useCbsAccess({
 
 <ActionBtn
   enabled={access.can(CBS_RECORD_ACTION.AUTHORIZE)}
-  reason={access.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) ?? undefined}
   defaultTooltip="Authorize Record (✓✓)"
   onClick={onAuthorize}
 >
@@ -63,11 +62,11 @@ const access = useCbsAccess({
 
 ## 3. Four-Eyes (Maker-Checker)
 
-> **The record's inputter can NEVER verify, authorize or reverse that same record.**
+> **The record's inputter can NEVER verify, authorize or reject that same record.**
 
-- `isRecordMaker(userId, recordInputter)` compares the two trimmed and case-insensitive, and a match disables Verify, Authorize and Reverse.
-- Keep the Authorize button **visible but disabled**, with `getDisableReason(CBS_RECORD_ACTION.AUTHORIZE)` as its tooltip. The text is `FOUR_EYES_REASON`: _"The maker can't verify, authorize or reverse their own record."_ A user without the `A` right sees it disabled too.
-- **Enforced in the UI and on the server.** Before every verify (`PUT` + `V`), authorize (`PUT` + `A`) and reverse (`REV` + `R`), `/api/proxy` reads the record and `verifyFourEyes` refuses with `FOURZ22` (HTTP 403) when the session user is its maker. It fails closed: a record it can't read is refused with the read's code (`FOURZ13` missing, an outage `FIVEZ3`), and one that names no maker with `FOURZ22`. Never remove or weaken either check.
+- `isRecordMaker(userId, recordInputter)` compares the two trimmed and case-insensitive, and a match disables Verify, Authorize and Reject.
+- Keep the Authorize button **visible but disabled**, with no tooltip. `getDisableReason(CBS_RECORD_ACTION.AUTHORIZE)` returns `FOUR_EYES_REASON`: _"The maker can't verify, authorize or reject their own record."_ A user without the `A` right sees it disabled too.
+- **Enforced in the UI and on the server.** Before every verify (`PUT` + `V`), authorize (`PUT` + `A`) and reject (`REV` + `R`), `/api/proxy` reads the pending copy and `verifyFourEyes` refuses with `FOURZ22` (HTTP 403) when the session user is its maker. It fails closed: a record it can't read is refused with the read's code (`FOURZ13` missing, an outage `FIVEZ3`), and one that names no maker with `FOURZ22`. Never remove or weaken either check.
 
 ---
 

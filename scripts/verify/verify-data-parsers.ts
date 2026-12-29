@@ -6,7 +6,7 @@
  * 1. Core Record Readers (readCoreRecord / readCoreRecords / readCoreRecordIds: `data` as sent)
  * 2. Audit Stamp and Maker (readAuditStamp, extractRecordInputter: record.auditData.inputter)
  * 3. Operator Auth Response Parsing (parseAuthWirePayload: the REST login reply to the session user)
- * 4. Form Parsing from its two records (parseFormConfig: model + CONFIG.FORM layout, none = new)
+ * 4. Form Parsing from its two records (parseFormConfig: model + FORM.SCHEMA layout, none = new)
  * 5. Form Config Spec Sanitization (sanitizeFormConfigRecord: cleans sparse database wire layout)
  * 6. Model Config Spec Sanitization (sanitizeModelConfigRecord: cleans table metadata)
  * 7. Inquiry Result Rows (readCoreRecords: the rows of a GET + Q reply, keyed by the core's recordId)
@@ -273,7 +273,7 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 4. Form Parser: the model (MODEL.DEFINITION) and the layout (CONFIG.FORM), read separately
+  // 4. Form Parser: the model (MODEL.DEFINITION) and the layout (FORM.SCHEMA), read separately
   // ----------------------------------------------------------------------------
   const gfcRaw = {
     TABLENAME: "TEST_TABLE",

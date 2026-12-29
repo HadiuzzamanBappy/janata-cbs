@@ -23,7 +23,7 @@ export interface ParsedFormConfig {
 
 /**
  * A form from its two records: the model (`MODEL.DEFINITION`, already parsed by the model query)
- * and its stored layout (`CONFIG.FORM`, the flat `data` of a `GET` reply; `null` when the core has
+ * and its stored layout (`FORM.SCHEMA`, the flat `data` of a `GET` reply; `null` when the core has
  * none). Every stored layout passed the proxy's save or hold check, so one that fails the read
  * schema came from outside the app and is fixed at the core; it is never treated as new, so a
  * blank draft can't overwrite it.

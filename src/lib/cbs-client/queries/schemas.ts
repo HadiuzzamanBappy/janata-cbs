@@ -53,7 +53,7 @@ export function modelConfigRecordKey(modelId: string) {
 }
 
 /**
- * The CONFIG.FORM record of a command: `ACCOUNT` and `ACCOUNT,` read "ACCOUNT"; `ACCOUNT,1.0.0`
+ * The FORM.SCHEMA record of a command: `ACCOUNT` and `ACCOUNT,` read "ACCOUNT"; `ACCOUNT,1.0.0`
  * reads that version. Its model is the part before the comma.
  */
 export function formConfigRecordId(command: string): string {
@@ -82,12 +82,12 @@ export function buildOperationalForm(
   const { model, form } = parsed.data;
   if (!form) {
     throw new Error(
-      `Form "${formId}" has no layout in CONFIG.FORM. Create it in Form Design (FC).`,
+      `Form "${formId}" has no layout in ${CbsControlTable.FORM_CONFIG}. Create it in Form Design (FC).`,
     );
   }
   if (!form.frmElements.sections.length) {
     throw new Error(
-      `Form "${formId}" in CONFIG.FORM has no sections. Add them in Form Design (FC).`,
+      `Form "${formId}" in ${CbsControlTable.FORM_CONFIG} has no sections. Add them in Form Design (FC).`,
     );
   }
   return compileFormSpec(model, form);
@@ -148,7 +148,7 @@ export const schemaQueries = {
   },
 
   /**
-   * An operational form's layout: its CONFIG.FORM record (`GET` + `S`). No record means no form:
+   * An operational form's layout: its FORM.SCHEMA record (`GET` + `S`). No record means no form:
    * nothing is built from the model alone. `useFormSchema` reads the model beside it and builds
    * the form with `buildOperationalForm`.
    */
@@ -163,11 +163,15 @@ export const schemaQueries = {
           silent: true,
         });
         if (isRecordMissing(res)) {
-          throw new Error(`No form "${formId}" in CONFIG.FORM. Create it in Form Design (FC).`);
+          throw new Error(
+            `No form "${formId}" in ${CbsControlTable.FORM_CONFIG}. Create it in Form Design (FC).`,
+          );
         }
         const layout = readReplyRecord(res)?.record;
         if (!layout) {
-          throw new Error(res.message || `Failed to load form "${formId}" from CONFIG.FORM`);
+          throw new Error(
+            res.message || `Failed to load form "${formId}" from ${CbsControlTable.FORM_CONFIG}`,
+          );
         }
         return layout;
       },

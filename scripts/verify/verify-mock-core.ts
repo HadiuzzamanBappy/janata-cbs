@@ -13,6 +13,7 @@
  * 7. Lifecycle: PUT N / U / H / A, DEL D, REV R, stamped from the request context
  * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table, a body read strictly
  * 9. End to end through dispatch (static): the core's record shape the screens read, any servicePath
+ * 10. A model's IDDEF: a list of one from the read to the save and back, a plain object read as one
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-mock-core.ts
@@ -67,7 +68,9 @@ async function runSuite() {
     parseMNU,
     parseModelConfigRecord,
     readCoreRecord,
+    sanitizeModelConfigRecord,
   } = await import("@/lib/data-parsers");
+  const { modelConfigSaveSchema } = await import("@/lib/data-schemas");
   const { dispatch } = await import("@/lib/infra-core");
   const { CbsControlTable, CbsCorePath, CbsRecordStatus, CoreStatus } = await import("@/types");
 
@@ -167,7 +170,7 @@ async function runSuite() {
   const configs = {
     menu: tx("GET", "S", "MENU.TREE", { recordId: "MENU.ONE" }).status,
     model: tx("GET", "S", CbsControlTable.MODEL_DEFINITION, { recordId: "ACCOUNT" }).status,
-    form: tx("GET", "S", "CONFIG.FORM", { recordId: "ACCOUNT" }).status,
+    form: tx("GET", "S", CbsControlTable.FORM_CONFIG, { recordId: "ACCOUNT" }).status,
     inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
   };
   const missing = tx("GET", "S", "ACCOUNT", { recordId: "AC9999" });
@@ -176,7 +179,7 @@ async function runSuite() {
   const freeError = freeId.errors?.[0];
   recordTest(
     '3. GET + S answers one record as { recordId, record } with the audit list inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data on a table with user-defined IDs, and FOURZ13 on one whose IDs the core makes',
-    "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · CONFIG.FORM · INQUIRY · GET S / I AC9999 · GET I BRANCH JB7777",
+    "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · FORM.SCHEMA · INQUIRY · GET S / I AC9999 · GET I BRANCH JB7777",
     {
       keys: Object.keys(dataOf(account)),
       configs,
@@ -448,7 +451,7 @@ async function runSuite() {
   });
   const menu = await dispatch(read("MENU.TREE", "MENU.ONE"), TOKEN);
   const model = await dispatch(read(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), TOKEN);
-  const form = await dispatch(read("CONFIG.FORM", "ACCOUNT"), TOKEN);
+  const form = await dispatch(read(CbsControlTable.FORM_CONFIG, "ACCOUNT"), TOKEN);
   const viaService = await dispatch(read("ACCOUNT", "AC1001", "finxurm"), TOKEN);
   const parsedMenu = parseMNU(readCoreRecord(menu.data)?.record);
   const accountModel = parseModelConfigRecord(readCoreRecord(model.data)?.record);
@@ -458,7 +461,7 @@ async function runSuite() {
   const serviceRecord = readCoreRecord(viaService.data);
   recordTest(
     "9. Through dispatch the replies come back as the core sends them ({ recordId, record }): the menu tree (its `menuTree` nodes) and the ACCOUNT form parse from record; a microservice's request is answered offline too",
-    "dispatch GET S MENU.TREE · MODEL.DEFINITION + CONFIG.FORM ACCOUNT · ACCOUNT via finxurm",
+    "dispatch GET S MENU.TREE · MODEL.DEFINITION + FORM.SCHEMA ACCOUNT · ACCOUNT via finxurm",
     {
       menu: parsedMenu.success
         ? parsedMenu.data.map((node) => [node.label, node.children.length])
@@ -474,6 +477,47 @@ async function runSuite() {
       viaService.status === "SUCCESS" &&
       serviceRecord?.recordId === "AC1001" &&
       "accountTitle" in serviceRecord.record,
+  );
+
+  // ── 10. A model's IDDEF, a single Array column: a list of one all the way ──
+  const storedModel = readCoreRecord(model.data)?.record ?? {};
+  const [storedRules] = storedModel.IDDEF as Record<string, unknown>[];
+  const readRules = (IDDEF: unknown) => parseModelConfigRecord({ ...storedModel, IDDEF })?.IDDEF;
+  const emptyRules = [
+    { IDPREFIX: "", SEQUENCELENGTH: "", SEQUENCERESET: false, SEQRESETPERIOD: "", IDPATTERN: "" },
+  ];
+  // As a save goes: the screen's record, checked by the proxy, which forwards it as parsed
+  const toSave = modelConfigSaveSchema.parse(
+    sanitizeModelConfigRecord({
+      ...modelConfigSaveSchema.parse(storedModel),
+      IDDEF: [{ ...modelConfigSaveSchema.parse(storedModel).IDDEF[0], IDPREFIX: "ZX" }],
+    }),
+  );
+  const { MODEL_DEFINITION } = CbsControlTable;
+  const savedModel = tx("PUT", "M", MODEL_DEFINITION, { recordId: "LIST.TEST", record: toSave });
+  const reopened = tx("GET", "I", MODEL_DEFINITION, { recordId: "LIST.TEST" });
+  const idRules = {
+    stored: storedModel.IDDEF,
+    list: readRules([storedRules]),
+    object: readRules(storedRules),
+    missing: readRules(undefined),
+    emptyList: readRules([]),
+    two: readRules([storedRules, storedRules]),
+    saved: savedModel.status,
+    reopened: readCoreRecord(reopened.data)?.record.IDDEF,
+  };
+  const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  recordTest(
+    "10. A model's IDDEF is a list of one from the read to the save and back; the plain object of an older model is read as that list, a missing or empty one as empty rules, and two sets are refused",
+    "GET S ACCOUNT's model; IDDEF as [rules], rules, missing, [], [rules, rules]; PUT M then GET I LIST.TEST with prefix ZX",
+    idRules,
+    sameJson(idRules.list, [storedRules]) &&
+      sameJson(idRules.object, [storedRules]) &&
+      sameJson(idRules.missing, emptyRules) &&
+      sameJson(idRules.emptyList, emptyRules) &&
+      idRules.two === undefined &&
+      idRules.saved === "SUCCESS" &&
+      sameJson(idRules.reopened, [{ ...storedRules, IDPREFIX: "ZX" }]),
   );
 
   // ── Summary ──

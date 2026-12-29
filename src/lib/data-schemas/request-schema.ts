@@ -78,7 +78,7 @@ const cbsWireContextSchema = z.strictObject({
   recordFunction: upperCodeSchema,
   /** Only `0`, a write from a zero-auth screen; any other level is the form's or the model's own */
   authLevel: z.literal(0).optional(),
-  /** On a write from an operational form: its CONFIG.FORM record, whose level the proxy sends */
+  /** On a write from an operational form: its FORM.SCHEMA record, whose level the proxy sends */
   formName: upperCodeSchema.min(1).optional(),
   /** On a list (`L`): the records waiting for approval instead of the live ones */
   association: z.literal(CbsAssociation.UNA).optional(),

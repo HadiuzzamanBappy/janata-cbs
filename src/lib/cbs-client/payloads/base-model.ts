@@ -70,7 +70,7 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
 /**
  * The requests for one table, each the core's `{ context, data }` minus what the proxy adds from
  * the session (user, branch, channel, time, address). `cbsWirePayloadSchema` trims and upper-cases
- * the IDs once, so nothing here does. An operational form passes its CONFIG.FORM record as
+ * the IDs once, so nothing here does. An operational form passes its FORM.SCHEMA record as
  * `formName`, sent on its writes, so the proxy sends the core that form's authorization level.
  */
 export function createModelPayloads<TData = Record<string, unknown>>(

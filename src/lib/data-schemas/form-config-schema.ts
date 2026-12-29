@@ -1,5 +1,5 @@
 /**
- * A CONFIG.FORM record (one designed form) and the drag payloads of its designer. The layout is in
+ * A FORM.SCHEMA record (one designed form) and the drag payloads of its designer. The layout is in
  * form-engine-schema, the save rules in form-config-save-schema.
  */
 import { z } from "zod";

@@ -17,7 +17,7 @@ import {
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { serializeFormConfigRecord } from "@/lib/data-parsers";
 import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
-import type { CbsOpenFunction } from "@/types";
+import { CbsControlTable, type CbsOpenFunction } from "@/types";
 import { readFormRecords } from "./fc-record-read";
 import { type FormConfigValidationError, validateFormConfig } from "./fc-validation";
 import { useFcFieldOps } from "./use-fc-field-ops";
@@ -134,7 +134,7 @@ export function useFormConfig(tabId?: string) {
   // A carried-in new layout is read too, since the palette needs its model; its draft survives that
   // first read (`useCbsPersistence`)
   const editor = useRecordEditor({
-    title: "CONFIG.FORM",
+    title: CbsControlTable.FORM_CONFIG,
     payloads: cbs.formConfig,
     persistence,
     read,

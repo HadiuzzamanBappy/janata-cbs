@@ -24,7 +24,7 @@ import { USERS } from "./USERS";
 export const SC_MODEL_CONFIG: Record<string, StoredConfig<ModelConfigRecord>> = {
   ACCOUNT,
   BRANCH,
-  "CONFIG.FORM": CONFIG_FORM,
+  "FORM.SCHEMA": CONFIG_FORM,
   CONTROL,
   CUSTOMER,
   "FUNDS.TRANSFER": FUNDS_TRANSFER,

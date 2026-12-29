@@ -11,7 +11,7 @@ import {
   getDefaultMoreActions,
 } from "@/lib/cbs-screen";
 import { readAuditStamp } from "@/lib/data-parsers";
-import { CBS_EDIT_MODE } from "@/types";
+import { CBS_EDIT_MODE, CbsControlTable } from "@/types";
 import { FormSkeleton } from "./components/form-skeleton";
 import { useFormActions } from "./hooks/use-form-actions";
 import { useFormSchema } from "./hooks/use-form-schema";
@@ -56,7 +56,7 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
     return (
       <CbsErrorState
         title="Failed to Resolve Form Specification"
-        message={error || `No form for command "${command}" in CONFIG.FORM`}
+        message={error || `No form for command "${command}" in ${CbsControlTable.FORM_CONFIG}`}
         command={command}
         onRetry={refetch}
       />

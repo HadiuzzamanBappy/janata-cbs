@@ -27,7 +27,7 @@ export type FormRecordsRead =
 
 /**
  * The model (MODEL.DEFINITION, `GET` + `S`, read fresh; no model, no form) and the layout
- * (CONFIG.FORM, `GET` + the function it is opened with; a 207 permits a new one). `raw` is the
+ * (FORM.SCHEMA, `GET` + the function it is opened with; a 207 permits a new one). `raw` is the
  * layout reply's `data` as the core sent it. A failure keeps its message (none: already reported).
  */
 export async function readFormRecords(

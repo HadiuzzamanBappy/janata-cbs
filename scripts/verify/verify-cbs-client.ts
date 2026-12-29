@@ -11,7 +11,7 @@
  * 4. cbs.inquiry - Runtime inquiry search (GET + Q)
  * 6. cbs.send - Universal transport dispatcher (pre-flight validation, HTTP dispatch, 401 handling, cancellation,
  *    single notification per failure, one toast per outcome of the core's code), and form loading
- *    (one CONFIG.FORM read per form, no model-only form)
+ *    (one FORM.SCHEMA read per form, no model-only form)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-client.ts
@@ -236,7 +236,7 @@ async function runSuite() {
     inquiryGet: cbs.inquiryConfig.get("TODAY.TXN.ENTRY"),
   };
   recordTest(
-    "3.1 MODEL.DEFINITION, CONFIG.FORM and INQUIRY are plain model factories: GET S reads, PUT U saves, PUT H holds the draft",
+    "3.1 MODEL.DEFINITION, FORM.SCHEMA and INQUIRY are plain model factories: GET S reads, PUT U saves, PUT H holds the draft",
     Object.keys(configs),
     Object.fromEntries(
       Object.entries(configs).map(([name, p]) => [
@@ -452,7 +452,7 @@ async function runSuite() {
         htmlNotices[0] === "Service Unavailable",
     );
 
-    // F. An operational form's layout is its CONFIG.FORM record (GET + S); the model is read
+    // F. An operational form's layout is its FORM.SCHEMA record (GET + S); the model is read
     // beside it, and no layout means no form (never a model-only form)
     const formLayout = {
       title: "Account Maintenance",
@@ -501,7 +501,7 @@ async function runSuite() {
       r.sent[0].context.controlName === CbsControlTable.FORM_CONFIG;
     const idOf = (r: { sent: CbsWirePayload[] }) => (r.sent[0] ? requestRecordId(r.sent[0]) : "");
     recordTest(
-      "6.7 cbsQueries.formConfig.schema: one GET S on CONFIG.FORM per form, keyed by the form ID; no record fails (no model-only form)",
+      "6.7 cbsQueries.formConfig.schema: one GET S on FORM.SCHEMA per form, keyed by the form ID; no record fails (no model-only form)",
       ["ACCOUNT,1.0.0", "ACCOUNT", "ACCOUNT,", "NOPE (not found)"],
       {
         versioned: [idOf(versioned), versioned.title],
@@ -515,7 +515,8 @@ async function runSuite() {
         idOf(trailingComma) === "ACCOUNT" &&
         versioned.title === "Account Maintenance" &&
         bare.title === "Account Maintenance" &&
-        notFound.error === 'No form "NOPE" in CONFIG.FORM. Create it in Form Design (FC).',
+        notFound.error ===
+          `No form "NOPE" in ${CbsControlTable.FORM_CONFIG}. Create it in Form Design (FC).`,
     );
 
     // G. One toast per outcome of the core's code; a free ID offered as a new record has none

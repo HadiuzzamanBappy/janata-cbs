@@ -1,5 +1,5 @@
 /**
- * The form layout (`frmElements` of a CONFIG.FORM record): its fields, the cards and tabs that
+ * The form layout (`frmElements` of a FORM.SCHEMA record): its fields, the cards and tabs that
  * group them, and the rules that make a field react to the others.
  */
 import { z } from "zod";

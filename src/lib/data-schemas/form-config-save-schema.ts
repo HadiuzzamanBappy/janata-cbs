@@ -1,4 +1,4 @@
-/** The save rules (PUT) of a CONFIG.FORM record, on top of its read schema. */
+/** The save rules (PUT) of a FORM.SCHEMA record, on top of its read schema. */
 import { AUDIT_COLUMN, authLevelSchema, MAX_AUTH_LEVEL } from "./common-schema";
 import { formConfigRecordSchema } from "./form-config-schema";
 import type { FieldVisibilityCondition, FormElement } from "./form-engine-schema";
@@ -46,7 +46,7 @@ type FieldCheck = {
  * The record schema plus the designer's save rules. Reads (GET) and holds stay on
  * `formConfigRecordSchema`, so a draft can be held before these rules pass (every placed field
  * still needs a name). Used by the FORM.CONFIG designer before saving and by `/api/proxy` on every
- * save (PUT) to CONFIG.FORM. Field names are already trimmed and non-empty (the read schema).
+ * save (PUT) to FORM.SCHEMA. Field names are already trimmed and non-empty (the read schema).
  */
 export const formConfigSaveSchema = formConfigRecordSchema.superRefine((form, ctx) => {
   const issue = (path: Path, message: string) => ctx.addIssue({ code: "custom", path, message });

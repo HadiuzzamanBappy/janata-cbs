@@ -12,7 +12,7 @@ import type { useFormState } from "./use-form-state";
 
 export interface UseFormActionsProps {
   modelCode: string;
-  /** The form's CONFIG.FORM record: its level goes with every write (none = the model's own level) */
+  /** The form's FORM.SCHEMA record: its level goes with every write (none = the model's own level) */
   formName?: string;
   schema: FormConfigRecord | null;
   form: ReturnType<typeof useFormState>;

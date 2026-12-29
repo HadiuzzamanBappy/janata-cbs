@@ -15,13 +15,15 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "finxurm",
-  IDDEF: {
-    IDPREFIX: "UM",
-    SEQUENCELENGTH: "5",
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "PF#JD#BS",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "UM",
+      SEQUENCELENGTH: "5",
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "PF#JD#BS",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

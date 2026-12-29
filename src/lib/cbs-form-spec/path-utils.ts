@@ -6,10 +6,32 @@
  * Core Invariants:
  * - Pure, non-mutating record accessors for flat keys ("AC_NO") and nested dot-paths ("CUSTOMER.profile.name").
  * - Returns a new object reference on writes/deletions without mutating source records.
- * - Safely handles intermediate arrays and missing objects during traversal.
+ * - A list met with a name instead of a row number is read at its first item, on reads and writes:
+ *   the core keeps every `Array` column as a list, a single (`S`) one as a list of one, so
+ *   `IDDEF.IDPREFIX` is `IDDEF[0].IDPREFIX` and `auditData.inputter` the stamp's maker.
  */
 
 import type { FormElement, FormSection } from "@/lib/data-schemas";
+
+const ROW_INDEX = /^\d+$/;
+
+/** The steps of a path through `values`, with the `0` of the first item where it names none. */
+function pathSegments(values: unknown, path: string): string[] {
+  const segments: string[] = [];
+  let current = values;
+  for (const segment of path.split(".")) {
+    if (Array.isArray(current) && !ROW_INDEX.test(segment)) {
+      segments.push("0");
+      current = current[0];
+    }
+    segments.push(segment);
+    current =
+      current && typeof current === "object"
+        ? (current as Record<string, unknown>)[segment]
+        : undefined;
+  }
+  return segments;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Value Readers
@@ -20,7 +42,7 @@ import type { FormElement, FormSection } from "@/lib/data-schemas";
  * Checks for direct flat hit first, then performs dotted path traversal.
  *
  * @example
- * getFieldValue(values, "IDDEF.IDPREFIX") // values.IDDEF?.IDPREFIX ?? values["IDDEF.IDPREFIX"]
+ * getFieldValue(values, "IDDEF.IDPREFIX") // values["IDDEF.IDPREFIX"] ?? values.IDDEF?.[0]?.IDPREFIX
  *
  * @param values Source dictionary or record state.
  * @param path Direct key or dot-notated nested path.
@@ -37,9 +59,9 @@ export function getFieldValue(
     return values[path];
   }
 
-  // 2. Nested path resolution (e.g. "IDDEF.IDPREFIX" -> values?.IDDEF?.IDPREFIX)
+  // 2. Nested path resolution (e.g. "CUSTOMER.name" -> values?.CUSTOMER?.name)
   if (path.includes(".")) {
-    const segments = path.split(".");
+    const segments = pathSegments(values, path);
     let current: unknown = values;
     for (const seg of segments) {
       if (current === null || current === undefined || typeof current !== "object") {
@@ -81,14 +103,14 @@ export function setFieldValue<T extends Record<string, unknown>>(
     return { ...record, [path]: value };
   }
 
-  const segments = path.split(".");
+  const segments = pathSegments(record, path);
   const root = { ...record };
   let current: Record<string, unknown> = root;
 
   for (let i = 0; i < segments.length - 1; i++) {
     const seg = segments[i];
     const nextSeg = segments[i + 1];
-    const isNextNumeric = /^\d+$/.test(nextSeg);
+    const isNextNumeric = ROW_INDEX.test(nextSeg);
 
     const nextVal = current[seg];
     if (Array.isArray(nextVal)) {
@@ -127,7 +149,7 @@ export function deleteFieldValue<T extends Record<string, unknown>>(record: T, p
     return next;
   }
 
-  const segments = path.split(".");
+  const segments = pathSegments(record, path);
   const root = { ...record };
   let current: Record<string, unknown> = root;
 

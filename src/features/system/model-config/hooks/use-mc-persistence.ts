@@ -23,13 +23,15 @@ export const INITIAL_MODEL: ModelConfigRecord = {
   ASSOCIATES: [],
   _DEVBY: "",
   _DEVDATE: "",
-  IDDEF: {
-    IDPREFIX: "",
-    IDPATTERN: "",
-    SEQUENCELENGTH: "",
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "",
+      IDPATTERN: "",
+      SEQUENCELENGTH: "",
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+    },
+  ],
   PROPERTIES: [],
 };
 

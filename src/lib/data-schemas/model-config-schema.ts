@@ -140,6 +140,19 @@ const idDefSchema = z.object({
 });
 
 /**
+ * `IDDEF` as the core stores it: a list of one, like every single (`S`) `Array` column. The core still
+ * sends a plain object for the models saved before that rule; it is read as the list, which a save
+ * then writes. A missing or empty one is one set of empty ID rules.
+ */
+const storedIdDefSchema = z.preprocess(
+  (val) => {
+    const list = Array.isArray(val) ? val : [val ?? {}];
+    return list.length > 0 ? list : [{}];
+  },
+  z.tuple([idDefSchema]),
+);
+
+/**
  * The copies a model keeps besides `LIVE`: `[{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }]`, without the
  * unticked ones. Text only: the core skips `true`, and a model without `UNA` saves without approval.
  * The plain list (`["UNA", "HIS"]`) is how the core still sends the models saved before this shape.
@@ -162,7 +175,7 @@ export const modelConfigRecordSchema = z.object({
   /** 0 (no authorization) to 9 on save. */
   AUTHLEVEL: storedAuthLevelSchema,
   SERVICEPATH: z.string().min(1, "Service Path is required"),
-  IDDEF: z.preprocess((val) => val ?? {}, idDefSchema),
+  IDDEF: storedIdDefSchema,
   PROPERTIES: z.array(modelPropertySchema).default([]),
   auditData: auditDataSchema,
 });

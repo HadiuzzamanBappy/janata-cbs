@@ -15,13 +15,15 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: {
-    IDPREFIX: "JB",
-    SEQUENCELENGTH: 4,
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "JB{SEQ:4}",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "JB",
+      SEQUENCELENGTH: 4,
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "JB{SEQ:4}",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

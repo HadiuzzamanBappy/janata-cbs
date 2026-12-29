@@ -15,13 +15,15 @@ export const USER: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: {
-    IDPREFIX: "ZZ",
-    SEQUENCELENGTH: "",
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "ZZ",
+      SEQUENCELENGTH: "",
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

@@ -15,13 +15,15 @@ export const PASSWORD_RESET: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "finxurm",
-  IDDEF: {
-    IDPREFIX: "PR",
-    SEQUENCELENGTH: 5,
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "PR#JD#BS",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "PR",
+      SEQUENCELENGTH: 5,
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "PR#JD#BS",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

@@ -15,13 +15,15 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: {
-    IDPREFIX: "AC",
-    SEQUENCELENGTH: 4,
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "PF#IS",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "AC",
+      SEQUENCELENGTH: 4,
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "PF#IS",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

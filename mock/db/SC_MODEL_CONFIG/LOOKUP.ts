@@ -15,13 +15,15 @@ export const LOOKUP: StoredConfig<ModelConfigRecord> = {
   READONLY: false,
   SEARCHABLE: false,
   AUTHLEVEL: 1,
-  IDDEF: {
-    IDPREFIX: "",
-    SEQUENCELENGTH: "0",
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "",
+      SEQUENCELENGTH: "0",
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "",
+    },
+  ],
   PROPERTIES: [
     {
       NAME: "itemArray",

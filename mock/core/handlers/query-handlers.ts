@@ -105,7 +105,7 @@ export function handleNewId(request: MockTransaction): CoreWireReply {
   }
   if (table.model?.USERDEFINEID) return recordIdRequired();
 
-  const prefix = table.model?.IDDEF?.IDPREFIX || table.model?.PREFIX || table.name.slice(0, 2);
+  const prefix = table.model?.IDDEF?.[0]?.IDPREFIX || table.model?.PREFIX || table.name.slice(0, 2);
   let next = 1001;
   while (exists(`${prefix}${next}`)) next += 1;
   return coreSuccess({ recordId: `${prefix}${next}` });

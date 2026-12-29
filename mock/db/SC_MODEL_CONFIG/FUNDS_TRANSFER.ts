@@ -15,13 +15,15 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: {
-    IDPREFIX: "FT",
-    SEQUENCELENGTH: 6,
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "PF#IS",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "FT",
+      SEQUENCELENGTH: 6,
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "PF#IS",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

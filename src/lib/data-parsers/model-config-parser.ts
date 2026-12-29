@@ -50,7 +50,7 @@ function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
  * preview and the JSON tab; the proxy drops it before a save or hold reaches the core.
  */
 export function sanitizeModelConfigRecord(record: ModelConfigRecord): ModelConfigRecord {
-  const { IDDEF } = record;
+  const [idDef] = record.IDDEF;
   return {
     _DEVBY: record._DEVBY,
     _DEVDATE: record._DEVDATE,
@@ -64,14 +64,16 @@ export function sanitizeModelConfigRecord(record: ModelConfigRecord): ModelConfi
     ASSOCIATES: record.ASSOCIATES,
     AUTHLEVEL: storedAuthLevelSchema.parse(record.AUTHLEVEL),
     SERVICEPATH: record.SERVICEPATH.trim(),
-    IDDEF: {
-      IDPREFIX: IDDEF.IDPREFIX.trim(),
-      // The core stores 0 for no sequence length
-      SEQUENCELENGTH: IDDEF.SEQUENCELENGTH || "",
-      SEQUENCERESET: IDDEF.SEQUENCERESET,
-      SEQRESETPERIOD: IDDEF.SEQRESETPERIOD,
-      IDPATTERN: IDDEF.IDPATTERN.trim(),
-    },
+    IDDEF: [
+      {
+        IDPREFIX: idDef.IDPREFIX.trim(),
+        // A number column: no sequence length ("", "0") is stored as 0
+        SEQUENCELENGTH: Number(idDef.SEQUENCELENGTH) === 0 ? 0 : idDef.SEQUENCELENGTH,
+        SEQUENCERESET: idDef.SEQUENCERESET,
+        SEQRESETPERIOD: idDef.SEQRESETPERIOD,
+        IDPATTERN: idDef.IDPATTERN.trim(),
+      },
+    ],
     PROPERTIES: record.PROPERTIES.map((prop) => sanitizeModelProperty(prop)),
     ...(record.auditData ? { auditData: record.auditData } : {}),
   };

@@ -15,13 +15,15 @@ export const MENU_TREE: StoredConfig<ModelConfigRecord> = {
   ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
   AUTHLEVEL: 0,
   SERVICEPATH: "default",
-  IDDEF: {
-    IDPREFIX: "SC",
-    SEQUENCELENGTH: "",
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-    IDPATTERN: "",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "SC",
+      SEQUENCELENGTH: "",
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+      IDPATTERN: "",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",

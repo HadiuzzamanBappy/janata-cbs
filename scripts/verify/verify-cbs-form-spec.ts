@@ -93,13 +93,15 @@ const testModel: ModelConfigRecord = {
   ASSOCIATES: [],
   _DEVBY: "SYSTEM",
   _DEVDATE: "2026-10-20",
-  IDDEF: {
-    IDPREFIX: "AC",
-    IDPATTERN: "AC{YYYY}{SEQ:6}",
-    SEQUENCELENGTH: 6,
-    SEQUENCERESET: false,
-    SEQRESETPERIOD: "",
-  },
+  IDDEF: [
+    {
+      IDPREFIX: "AC",
+      IDPATTERN: "AC{YYYY}{SEQ:6}",
+      SEQUENCELENGTH: 6,
+      SEQUENCERESET: false,
+      SEQRESETPERIOD: "",
+    },
+  ],
   PROPERTIES: [
     {
       SN: "1",
@@ -987,6 +989,51 @@ async function runSuite() {
       }) &&
       !("nominees.0.nomineeName" in innerEdit) &&
       loadedWithGroup.nominees[0].nomineeName === "OLD",
+  );
+
+  // The core keeps every Array column as a list, a single (S) one as a list of one: a path that
+  // gives no row number is its first item, for reads, writes, deletes and conditions alike.
+  const listed = {
+    IDDEF: [{ IDPREFIX: "AC", IDPATTERN: "PF#IS" }],
+    auditData: [{ inputter: "MAKER01" }],
+    nominees: loadedWithGroup.nominees,
+    EMPTY: [] as Record<string, unknown>[],
+  };
+  const firstItem = {
+    read: getFieldValue(listed, "IDDEF.IDPREFIX"),
+    secondRow: getFieldValue(listed, "nominees.1.nomineeName"),
+    empty: getFieldValue(listed, "EMPTY.city"),
+    written: setFieldValue(listed, "IDDEF.IDPREFIX", "ZX").IDDEF,
+    writtenEmpty: setFieldValue(listed, "EMPTY.city", "Dhaka").EMPTY,
+    otherRows: setFieldValue(listed, "nominees.nomineeName", "NEW").nominees,
+    deleted: deleteFieldValue(listed, "IDDEF.IDPATTERN").IDDEF,
+    condition: evaluateFieldCondition(
+      { field: "auditData.inputter", operator: "eq", value: "MAKER01" },
+      listed,
+    ),
+  };
+  recordTest(
+    "9.5 A path into a list without a row number is its first item (read, write, delete, condition): the column stays a list, its other rows and the source are untouched, and an empty list gets its first item",
+    "IDDEF.IDPREFIX, nominees.1.nomineeName, EMPTY.city, auditData.inputter",
+    firstItem,
+    JSON.stringify(firstItem) ===
+      JSON.stringify({
+        read: "AC",
+        secondRow: "SECOND",
+        // `empty` is undefined, so it isn't in the text
+        written: [{ IDPREFIX: "ZX", IDPATTERN: "PF#IS" }],
+        writtenEmpty: [{ city: "Dhaka" }],
+        otherRows: [
+          { nomineeName: "NEW", share: 60 },
+          { nomineeName: "SECOND", share: 40 },
+        ],
+        deleted: [{ IDPREFIX: "AC" }],
+        condition: true,
+      }) &&
+      firstItem.empty === undefined &&
+      listed.IDDEF[0].IDPREFIX === "AC" &&
+      listed.IDDEF[0].IDPATTERN === "PF#IS" &&
+      listed.EMPTY.length === 0,
   );
 
   // Regression: a lookup condition in an unsupported form was skipped, so the dropdown showed every

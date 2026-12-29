@@ -133,7 +133,7 @@ export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, 
     );
   }
   // The core stores 0 or "0" for no sequence length
-  const sequenceLength = data.IDDEF.SEQUENCELENGTH;
+  const sequenceLength = data.IDDEF[0].SEQUENCELENGTH;
   if (Number(sequenceLength) !== 0 && !isPositiveInteger(sequenceLength)) {
     issue(["IDDEF", "SEQUENCELENGTH"], "Sequence Length must be a whole number greater than 0.");
   }

@@ -8,13 +8,12 @@
  * - Evaluates declarative value transforms and cascading default updates upon field modification.
  */
 
-import {
-  AUDIT_COLUMN,
-  type BooleanWidgetConfig,
-  type FieldCascadeRule,
-  type FieldTransform,
-  type FieldVisibilityCondition,
-  type FormElement,
+import type {
+  BooleanWidgetConfig,
+  FieldCascadeRule,
+  FieldTransform,
+  FieldVisibilityCondition,
+  FormElement,
 } from "@/lib/data-schemas";
 import { getFieldValue } from "./path-utils";
 
@@ -138,16 +137,6 @@ export function evaluateFieldCascade(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The value a condition tests. `auditData.*` names a field of the record's audit stamp, which the
- * core keeps as the one item of the `auditData` list; any other path is read as it is.
- */
-function conditionTarget(values: Record<string, unknown>, path: string): unknown {
-  const audit = values[AUDIT_COLUMN];
-  const inStamp = path.startsWith(`${AUDIT_COLUMN}.`) && Array.isArray(audit);
-  return getFieldValue(inStamp ? { [AUDIT_COLUMN]: audit[0] } : values, path);
-}
-
-/**
  * Evaluates dynamic conditions (VISIBLE_WHEN, DISABLED_WHEN)
  * against the current form values state.
  *
@@ -181,7 +170,7 @@ export function evaluateFieldCondition(
 
   // 3. Single field condition
   if ("field" in condition && typeof condition.field === "string") {
-    const targetVal = conditionTarget(currentValues, condition.field);
+    const targetVal = getFieldValue(currentValues, condition.field);
     const op = condition.operator || "eq";
     const expected = condition.value;
 

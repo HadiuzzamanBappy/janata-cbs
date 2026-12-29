@@ -38,6 +38,6 @@ The rules it applies (columns, filters, commands, sorting) live in [`@/lib/cbs-i
 ## Rules
 
 - **Paging**: by `INQInfo.perpageItem` when `showPagination` is on, and always above `INQUIRY_UNPAGED_MAX_ROWS` rows. Sorting covers the whole result and resets to page 1; exports use the same order.
-- **Row actions**: `resolveRowActions()` gives each button its command and function code. A button is disabled, with the reason in its tooltip, when the row can't fill the command or when `evaluateCbsAccess` denies the function (rights, Four-Eyes on `A`, and status rules on the row's `auditData.recordStatus`, a missing one `LIVE`). Commands run through `cbsCommand.execute`, never `router.push`.
+- **Row actions**: `resolveRowActions()` gives each button its command and function code. A button is disabled, with no tooltip, when the row can't fill the command or the user lacks the right of the function it opens the record with. The screen it opens applies its own rights and Four-Eyes. Commands run through `cbsCommand.execute`, never `router.push`.
 - **Filters** offer only the operands valid for the field type, keep a locked operand, and mark required filters (checked again by the proxy).
 - **Preview**: the query is always the saved, live inquiry. When the draft differs (unsaved, or not authorized) the preview says so; save and authorize to preview changes to the target, fixed selection or filters.

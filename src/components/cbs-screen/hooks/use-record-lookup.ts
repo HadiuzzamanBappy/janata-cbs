@@ -5,7 +5,7 @@ import { cbs } from "@/lib/cbs-client";
 import type { RecordLookupItem } from "@/lib/cbs-screen";
 import { logger } from "@/lib/core-logger";
 import { readCoreRecordIds } from "@/lib/data-parsers";
-import { isReplyDone } from "@/lib/data-schemas";
+import { isRecordMissing, isReplyDone } from "@/lib/data-schemas";
 
 /**
  * The record finder (`GET` + `L`, IDs only) and new record IDs (`GET` + `ID`) of a form.
@@ -19,7 +19,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
   const [items, setItems] = React.useState<RecordLookupItem[]>(staticItems ?? []);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [generatingId, setGeneratingId] = React.useState<boolean>(false);
-  const [hasFetched, setHasFetched] = React.useState<boolean>(false);
+  const [failed, setFailed] = React.useState<boolean>(false);
   const prevControlRef = React.useRef(cleanControl);
 
   // Reset when control/screen changes
@@ -27,7 +27,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
     if (prevControlRef.current !== cleanControl) {
       prevControlRef.current = cleanControl;
       setItems(staticItems ?? []);
-      setHasFetched(false);
+      setFailed(false);
       setLoading(false);
       setGeneratingId(false);
     }
@@ -36,7 +36,8 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
   /**
    * Action 2: one page of record IDs from the core (`searchIds`, `GET` + `L`).
    * The core handles prefix matching and sorting. `pending` lists the records waiting for approval
-   * instead of the live ones, for a checker to find.
+   * instead of the live ones, for a checker to find. `failed` says the core didn't answer the
+   * list (some models keep no pending copies), so an empty list isn't read as "nothing there".
    */
   const fetchRecordList = React.useCallback(
     async (query?: string, pending = false) => {
@@ -54,14 +55,15 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
               .map((id) => ({ id }))
           : [];
         setItems(mapped.length > 0 || pending ? mapped : (staticItems ?? []));
+        setFailed(!isReplyDone(res) && !isRecordMissing(res));
       } catch (err: unknown) {
         logger
           .withContext("RECORD_LOOKUP")
           .warn(`Failed to fetch records for ${cleanControl}`, err);
-        setItems(staticItems ?? []);
+        setItems(pending ? [] : (staticItems ?? []));
+        setFailed(true);
       } finally {
         setLoading(false);
-        setHasFetched(true);
       }
     },
     [cleanControl, loading, staticItems],
@@ -98,7 +100,7 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
     items,
     loading,
     generatingId,
-    hasFetched,
+    failed,
     fetchRecordList,
     fetchNewRecordId,
   };

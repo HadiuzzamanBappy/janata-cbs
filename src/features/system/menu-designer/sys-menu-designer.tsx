@@ -32,13 +32,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
     treeOps,
     openRecord,
     handleCreateNew,
-    handleValidate,
-    handleSubmit,
-    handleHold,
-    handleVerify,
-    handleAuthorize,
-    handleDelete,
-    handleReverse,
+    recordActions,
     validationErrors,
     resetToIdle,
     isDirty,
@@ -136,13 +130,7 @@ export function SysMenuDesigner({ tabId }: ScreenProps) {
           ? () => openRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
-      onValidate={handleValidate}
-      onSubmit={handleSubmit}
-      onHold={handleHold}
-      onDelete={handleDelete}
-      onVerify={handleVerify}
-      onAuthorize={handleAuthorize}
-      onReverse={handleReverse}
+      recordActions={recordActions}
       submitting={submitting || loading}
       availableItems={[]}
       variant="system"

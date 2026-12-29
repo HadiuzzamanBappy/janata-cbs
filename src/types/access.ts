@@ -11,13 +11,13 @@ export const CbsRecordFunction = {
   SEE: "S",
   /** Open a record to edit it; the core locks it and returns the copy to edit (the maker) */
   INPUT: "I",
-  /** Delete an unauthorized record */
+  /** Delete a live record, or discard one's own held draft */
   DELETE: "D",
   /** Authorize a pending record (the checker, never its maker) */
   AUTHORIZE: "A",
   /** Verify a pending record: a step before Authorize on an authorization level of 2 or more */
   VERIFY: "V",
-  /** Reverse a live record, or reject a pending one */
+  /** Reject a pending record (the core's name for `R` is reverse) */
   REVERSE: "R",
   /** Save a draft to finish later */
   HOLD: "H",
@@ -112,8 +112,8 @@ export const CBS_FUNCTION_DEFINITIONS = {
   },
   [CbsRecordFunction.REVERSE]: {
     code: CbsRecordFunction.REVERSE,
-    label: "Reverse",
-    description: "Open to reverse",
+    label: "Reject",
+    description: "Open to reject",
   },
   [CbsRecordFunction.HOLD]: {
     code: CbsRecordFunction.HOLD,

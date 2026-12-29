@@ -22,18 +22,21 @@ export function isRecordEditable(mode: CbsScreenMode): boolean {
   return mode === CBS_EDIT_MODE;
 }
 
-/** Why the maker can't verify, authorize or reverse: the button's tooltip and the proxy's 403 message. */
-export const FOUR_EYES_REASON = "The maker can't verify, authorize or reverse their own record.";
+/** Why the maker can't verify, authorize or reject: the proxy's 403 message. */
+export const FOUR_EYES_REASON = "The maker can't verify, authorize or reject their own record.";
 
-/** Why a record with no maker can't be verified, authorized or reversed (the proxy refuses it too). */
+/** Why a record with no maker can't be verified, authorized or rejected (the proxy refuses it too). */
 export const NO_MAKER_REASON = "The record names no maker.";
+
+/** Why another user can't discard a held draft: only the screen checks it, the core decides. */
+export const DRAFT_OWNER_REASON = "Only the user who held this draft can discard it.";
 
 /** Why no record button works when the read failed or hasn't answered: there is nothing to act on. */
 const NOT_LOADED_REASON = "No record is loaded. Return, then open it again.";
 
 /**
  * Four-Eyes: true when `userId` is the record's maker (`inputter`), compared without case or
- * spaces. The screen uses it to disable Verify, Authorize and Reverse, and `/api/proxy` to refuse them.
+ * spaces. The screen uses it to disable Verify, Authorize and Reject, and `/api/proxy` to refuse them.
  */
 export function isRecordMaker(userId?: string | null, recordInputter?: string | null): boolean {
   return Boolean(
@@ -52,12 +55,13 @@ export function resolveRecordStatus(
   return origin === CBS_RECORD_ORIGIN.NEW ? CbsRecordStatus.NEW : recordStatusOf(stamp);
 }
 
-/** `'A' ('INAU'), or 'R' ('LIVE')`: the open records a row's cases name, for its disable reason. */
+/** `'S' or 'D' ('LIVE')`: the open records a row's cases name, for its disable reason. */
 function describeCases(cases: readonly RecordActionCase[]): string {
+  const anyOf = (names: readonly string[]) => names.map((name) => `'${name}'`).join(" or ");
   return cases
     .map(({ openedWith, statuses, makerOnly }) => {
-      const list = statuses.map((status) => `'${recordStatusName(status)}'`).join(" or ");
-      return `'${openedWith}' (${list}${makerOnly ? ", by its maker" : ""})`;
+      const list = anyOf(statuses.map(recordStatusName));
+      return `${anyOf(openedWith)} (${list}${makerOnly ? ", by its maker" : ""})`;
     })
     .join(", or ");
 }
@@ -73,17 +77,15 @@ function openRecordReason(
 ): string | null {
   const { openFunction, status, isMaker } = context;
   if (row.cases) {
-    const matches = row.cases.some(
-      (c) =>
-        c.openedWith === openFunction &&
-        (c.statuses as readonly string[]).includes(status) &&
-        (!c.makerOnly || isMaker),
+    const ownCases = row.cases.filter((c) =>
+      (c.openedWith as readonly (string | null | undefined)[]).includes(openFunction),
     );
-    if (!matches) {
-      const ownCases = row.cases.filter((c) => c.openedWith === openFunction);
-      const wrongStatus =
-        ownCases.length > 0 &&
-        !ownCases.some((c) => (c.statuses as readonly string[]).includes(status));
+    const matches = ownCases.filter((c) => (c.statuses as readonly string[]).includes(status));
+    if (matches.length > 0 && !matches.some((c) => !c.makerOnly || isMaker)) {
+      return DRAFT_OWNER_REASON;
+    }
+    if (matches.length === 0) {
+      const wrongStatus = ownCases.length > 0;
       const prefix = wrongStatus ? `Record status is '${recordStatusName(status)}'. ` : "";
       return `${prefix}Only on a record opened with ${describeCases(row.cases)}.`;
     }
@@ -105,7 +107,7 @@ function stateReason(row: RecordActionRow, mode?: CbsScreenMode): string | null 
 /**
  * Whether each button of `RECORD_ACTIONS` is enabled for this user and record, in this order: its
  * right, a loaded record, the one its row acts on (open function and status), its state, then Four-Eyes
- * for Verify, Authorize and Reverse. The core still answers whether the action is allowed.
+ * for Verify, Authorize and Reject. The core still answers whether the action is allowed.
  */
 export function evaluateCbsAccess(context: CbsAccessContext = {}): CbsAccessResult {
   const { user, recordInputter, recordOrigin, mode, openFunction } = context;

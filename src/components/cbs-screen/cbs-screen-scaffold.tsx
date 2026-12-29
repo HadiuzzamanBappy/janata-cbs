@@ -14,6 +14,7 @@ import { type CbsScreenScaffoldProps, resolveCbsActionBar } from "@/lib/cbs-scre
 import { CBS_IDLE_MODE, CBS_INQUIRY_STEP } from "@/types";
 import { CbsFormHeader } from "./header/cbs-form-header";
 import { CbsInquiryHeader } from "./header/cbs-inquiry-header";
+import { type ConfirmedAction, confirmationOf } from "./header/record-actions";
 import { useGuardedAction } from "./hooks/use-guarded-action";
 import { CbsIdleState } from "./states/cbs-idle-state";
 
@@ -26,12 +27,9 @@ import { CbsIdleState } from "./states/cbs-idle-state";
  *    opens a record through `onOpen` with the function the button's row names.
  * 2. Wires minimal banking terminal hotkeys (F2, Esc, F5, F6, F7, F8, F10) via `useCbsHotkeys`,
  *    each only when its toolbar button is enabled.
- * 3. Intercepts navigation when dirty via `useGuardedAction`, and asks before Delete and Reverse.
+ * 3. Intercepts navigation when dirty via `useGuardedAction`, and asks before Delete and Reject.
  * 4. Adapts layout between Form Tabs, Tabular Inquiries, and Dynamic Form Grids.
  */
-/** The actions that ask before they run. */
-type ConfirmedAction = typeof CBS_RECORD_ACTION.DELETE | typeof CBS_RECORD_ACTION.REVERSE;
-
 export function CbsScreenScaffold<TTab extends string = string>({
   // 1. Screen Identity & Mode
   title,
@@ -53,14 +51,8 @@ export function CbsScreenScaffold<TTab extends string = string>({
   onReturnToSearch,
   onReset,
 
-  // 4. Banking Mutation Callbacks (RIDASHL)
-  onSubmit,
-  onValidate,
-  onHold,
-  onDelete,
-  onVerify,
-  onAuthorize,
-  onReverse,
+  // 4. What each button on the open record runs (RIDASHL)
+  recordActions = {},
 
   // 5. Lookup & Toolbar Extras
   availableItems = [],
@@ -122,23 +114,24 @@ export function CbsScreenScaffold<TTab extends string = string>({
     return open && recordId.trim() ? () => open(recordId.trim()) : undefined;
   };
 
-  // Delete and Reverse ask first: no mode chosen on purpose stands in front of them any more
+  // Delete and Reject ask first: no mode chosen on purpose stands in front of them any more
   const [pendingConfirm, setPendingConfirm] = React.useState<ConfirmedAction | null>(null);
-  const confirmFirst = (action: ConfirmedAction, run?: () => void) =>
-    run ? () => setPendingConfirm(action) : undefined;
-  const confirmedRun = pendingConfirm === CBS_RECORD_ACTION.DELETE ? onDelete : onReverse;
+  const confirmFirst = (action: ConfirmedAction) =>
+    recordActions[action] ? () => setPendingConfirm(action) : undefined;
+  const recordStatus = recordOrigin ? resolveRecordStatus(auditContext, recordOrigin) : undefined;
+  const confirmation = confirmationOf(
+    pendingConfirm ?? CBS_RECORD_ACTION.DELETE,
+    recordId,
+    recordStatus,
+  );
 
   const actionHandlers: Partial<Record<CbsRecordAction, () => void>> = {
+    ...recordActions,
     [CBS_RECORD_ACTION.LOAD]: openShown(CBS_RECORD_ACTION.LOAD),
     [CBS_RECORD_ACTION.AMEND]: openShown(CBS_RECORD_ACTION.AMEND),
     [CBS_RECORD_ACTION.MANAGE]: openShown(CBS_RECORD_ACTION.MANAGE),
-    [CBS_RECORD_ACTION.VERIFY]: onVerify,
-    [CBS_RECORD_ACTION.AUTHORIZE]: onAuthorize,
-    [CBS_RECORD_ACTION.REVERSE]: confirmFirst(CBS_RECORD_ACTION.REVERSE, onReverse),
-    [CBS_RECORD_ACTION.DELETE]: confirmFirst(CBS_RECORD_ACTION.DELETE, onDelete),
-    [CBS_RECORD_ACTION.COMMIT]: onSubmit,
-    [CBS_RECORD_ACTION.VALIDATE]: onValidate,
-    [CBS_RECORD_ACTION.HOLD]: onHold,
+    [CBS_RECORD_ACTION.REJECT]: confirmFirst(CBS_RECORD_ACTION.REJECT),
+    [CBS_RECORD_ACTION.DELETE]: confirmFirst(CBS_RECORD_ACTION.DELETE),
     [CBS_RECORD_ACTION.RETURN]: onReturnToSearch ? handleGuardedReturn : undefined,
   };
 
@@ -154,13 +147,12 @@ export function CbsScreenScaffold<TTab extends string = string>({
   const whenEnabled = (action: CbsRecordAction) =>
     enabledActions.has(action) ? actionHandlers[action] : undefined;
   useCbsHotkeys({
-    enabled: true,
     handlers: {
       onCreateNew: handleGuardedCreateNew,
       onCommit: whenEnabled(CBS_RECORD_ACTION.COMMIT),
       onHold: whenEnabled(CBS_RECORD_ACTION.HOLD),
       onValidate: whenEnabled(CBS_RECORD_ACTION.VALIDATE),
-      // F8 authorizes only; it never turns into Reverse
+      // F8 authorizes only; it never turns into Reject
       onAuthorize: whenEnabled(CBS_RECORD_ACTION.AUTHORIZE),
       onDelete: whenEnabled(CBS_RECORD_ACTION.DELETE),
       onReturn: handleGuardedReturn,
@@ -201,7 +193,7 @@ export function CbsScreenScaffold<TTab extends string = string>({
           actionHandlers={actionHandlers}
           mode={mode}
           openFunction={openFunction}
-          recordStatus={recordOrigin ? resolveRecordStatus(auditContext, recordOrigin) : undefined}
+          recordStatus={recordStatus}
           submitting={submitting}
           access={access}
           availableItems={availableItems}
@@ -294,24 +286,20 @@ export function CbsScreenScaffold<TTab extends string = string>({
         onConfirm={guarded.confirmPending}
       />
 
-      {/* 4.4 DELETE / REVERSE CONFIRMATION */}
+      {/* 4.4 DELETE / DISCARD / REJECT CONFIRMATION */}
       <ConfirmDialog
         open={pendingConfirm !== null}
         onOpenChange={(open) => {
           if (!open) setPendingConfirm(null);
         }}
-        title={pendingConfirm === CBS_RECORD_ACTION.DELETE ? "Delete record?" : "Reverse record?"}
-        description={
-          pendingConfirm === CBS_RECORD_ACTION.DELETE
-            ? `Delete #${recordId}? The core decides whether it can be deleted.`
-            : `Reverse #${recordId}? A pending copy is rejected; a live record is reversed.`
-        }
+        title={confirmation.title}
+        description={confirmation.description}
         variant="destructive"
-        confirmText={pendingConfirm === CBS_RECORD_ACTION.DELETE ? "Delete" : "Reverse"}
+        confirmText={confirmation.confirmText}
         cancelText="Cancel"
         onConfirm={() => {
           setPendingConfirm(null);
-          confirmedRun?.();
+          if (pendingConfirm) recordActions[pendingConfirm]?.();
         }}
       />
     </div>

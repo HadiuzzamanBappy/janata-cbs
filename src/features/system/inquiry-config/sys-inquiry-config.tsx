@@ -35,13 +35,7 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
     resetToIdle,
     handleCreateNew,
     openRecord,
-    handleValidate,
-    handleSubmit,
-    handleHold,
-    handleDelete,
-    handleVerify,
-    handleAuthorize,
-    handleReverse,
+    recordActions,
     filterOps,
     columnOps,
     actionOps,
@@ -175,13 +169,7 @@ export function SysInquiryConfig({ tabId }: CbsScreenProps) {
           ? () => openRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
-      onValidate={handleValidate}
-      onSubmit={handleSubmit}
-      onHold={handleHold}
-      onDelete={handleDelete}
-      onVerify={handleVerify}
-      onAuthorize={handleAuthorize}
-      onReverse={handleReverse}
+      recordActions={recordActions}
       submitting={submitting || loading}
       availableItems={[]}
       variant="system"

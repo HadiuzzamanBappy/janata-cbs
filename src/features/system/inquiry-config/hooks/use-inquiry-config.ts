@@ -8,7 +8,6 @@ import {
   toastValidationIssues,
   useRecordEditor,
 } from "@/components/cbs-screen";
-import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import {
@@ -79,15 +78,6 @@ export function useInquiryConfig(tabId?: string) {
     return issues.length === 0;
   }, [formData]);
 
-  const handleValidate = React.useCallback(() => {
-    if (!checkInquiry()) return;
-    toast.add({
-      title: "Validation Successful",
-      description: "All inquiry specifications, criteria, and column definitions verified (✓).",
-      type: "success",
-    });
-  }, [checkInquiry]);
-
   const onSuccess = React.useCallback(
     () => void queryClient.invalidateQueries({ queryKey: cbsQueries.inquiryConfig.schemaRootKey }),
     [queryClient],
@@ -101,6 +91,7 @@ export function useInquiryConfig(tabId?: string) {
     startNew,
     resetToIdle,
     validate: checkInquiry,
+    validMessage: "All inquiry specifications, criteria, and column definitions verified (✓).",
     toStored: sanitizeInquiryConfigRecord,
     onSuccess,
   });
@@ -116,7 +107,6 @@ export function useInquiryConfig(tabId?: string) {
     rawRecord,
     validationErrors,
     resetToIdle,
-    handleValidate,
     filterOps,
     columnOps,
     actionOps,

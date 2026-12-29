@@ -359,6 +359,46 @@ async function runSuite() {
       stampOf(table?.DEL[reversedId]).recordStatus === CbsRecordStatus.REVE,
   );
 
+  // ── 7b. A delete picks its own copy ──
+  const bothId = "AC8886";
+  const asMaker = { userId: "MAKER01" };
+  const asOther = { userId: "MAKER02" };
+  tx(
+    "PUT",
+    "N",
+    "ACCOUNT",
+    { recordId: bothId, record: { accountTitle: "LIVE" } },
+    { authLevel: 0 },
+  );
+  const holdDraft = () =>
+    tx("PUT", "H", "ACCOUNT", { recordId: bothId, record: { accountTitle: "DRAFT" } }, asMaker)
+      .statusCode;
+  const copiesOf = (id: string) => [Boolean(table?.LIVE[id]), Boolean(table?.INAU[id])];
+  const removeAs = (user: { userId: string }) => [
+    tx("DEL", "D", "ACCOUNT", { recordId: bothId }, user).statusCode,
+    ...copiesOf(bothId),
+  ];
+  const picked = {
+    held: [holdDraft(), ...copiesOf(bothId)],
+    byOwner: removeAs(asMaker),
+    heldAgain: holdDraft(),
+    byOther: removeAs(asOther),
+    draftLeft: removeAs(asOther),
+  };
+  recordTest(
+    "7b. DEL + D drops the user's own held draft first and leaves the live record; another user's delete removes the live record, never that draft (FOURZ13)",
+    "live + held · DEL by its maker · H · DEL by another user · DEL by another user",
+    picked,
+    JSON.stringify(picked) ===
+      JSON.stringify({
+        held: [200, true, true],
+        byOwner: [200, true, false],
+        heldAgain: 200,
+        byOther: [200, false, true],
+        draftLeft: [413, false, true],
+      }),
+  );
+
   // ── 8. Refusals ──
   const transact = (body: unknown) => mockCore(CbsCorePath.TRANSACTION, body, TOKEN).reply;
   const refusals = {

@@ -88,6 +88,7 @@ export function CbsFormHeader({
   const {
     items: lookupItems,
     loading: lookupLoading,
+    failed: lookupFailed,
     generatingId,
     fetchRecordList,
     fetchNewRecordId,
@@ -181,6 +182,7 @@ export function CbsFormHeader({
             mode={mode}
             command={commandCode}
             recordId={mode === CBS_IDLE_MODE ? inputVal : recordId || inputVal}
+            recordStatus={recordStatus}
             submitting={submitting}
             access={access}
             handlers={actionHandlers}
@@ -257,6 +259,7 @@ export function CbsFormHeader({
               hasSearched={hasSearched}
               submitting={submitting}
               loadingItems={lookupLoading}
+              loadFailed={lookupFailed}
               generatingId={generatingId}
               canCreate={access.can(CBS_RECORD_ACTION.NEW_ID)}
             />

@@ -58,13 +58,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
     reorderSections,
     convertSectionZone,
     mergeTabGroups,
-    handleValidate,
-    handleSubmit,
-    handleVerify,
-    handleAuthorize,
-    handleHold,
-    handleDelete,
-    handleReverse,
+    recordActions,
     resetToIdle,
     openRecord,
   } = useFormConfig(tabId);
@@ -205,13 +199,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
           ? () => openRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
-      onValidate={handleValidate}
-      onSubmit={handleSubmit}
-      onHold={handleHold}
-      onDelete={handleDelete}
-      onVerify={handleVerify}
-      onAuthorize={handleAuthorize}
-      onReverse={handleReverse}
+      recordActions={recordActions}
       submitting={submitting || loading}
       availableItems={[]}
       moreActions={createCopyPasteActions({

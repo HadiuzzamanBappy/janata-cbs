@@ -48,7 +48,7 @@ export function isVerifyRequest(requestType: string, recordFunction?: string | n
   );
 }
 
-/** A reverse, or a reject of a pending copy (the core knows which): `REV` + `R`. */
+/** A reject of a pending copy: `REV` + `R`, the core's reverse. */
 export function isReverseRequest(requestType: string, recordFunction?: string | null): boolean {
   return (
     normalized(requestType) === CbsRequestType.REV &&

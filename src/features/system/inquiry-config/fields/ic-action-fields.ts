@@ -31,7 +31,7 @@ export function getActionInspectorSections(targetModel = "ACCOUNT"): FormSection
               { code: "I", label: "Edit (I)" },
               { code: "A", label: "Auth (A)" },
               { code: "D", label: "Delete (D)" },
-              { code: "R", label: "Reverse (R)" },
+              { code: "R", label: "Reject (R)" },
               { code: "H", label: "History (H)" },
               { code: "CUSTOM", label: "Custom (*)" },
             ],
@@ -41,7 +41,7 @@ export function getActionInspectorSections(targetModel = "ACCOUNT"): FormSection
             { when: "I", set: { cmdButton: "Edit", cmdFor: `${model} I recordId` } },
             { when: "A", set: { cmdButton: "Auth", cmdFor: `${model} A recordId` } },
             { when: "D", set: { cmdButton: "Delete", cmdFor: `${model} D recordId` } },
-            { when: "R", set: { cmdButton: "Reverse", cmdFor: `${model} R recordId` } },
+            { when: "R", set: { cmdButton: "Reject", cmdFor: `${model} R recordId` } },
             { when: "H", set: { cmdButton: "History", cmdFor: `${model} H recordId` } },
           ],
           ENRICHTEXT:

@@ -7,7 +7,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 export interface ActionBtnProps {
   onClick?: () => void;
   enabled?: boolean;
-  reason?: string;
   defaultTooltip: string;
   commandPreview?: string;
   variant?: "default" | "destructive" | "ghost";
@@ -18,13 +17,12 @@ export interface ActionBtnProps {
 /**
  * Universal atomic action button for CBS screen headers.
  * Standardizes button sizing (h-7 w-9), accessible tooltips, and disabled states.
- * A disabled button stays focusable (`aria-disabled`), so its tooltip can say why it is disabled.
+ * A disabled button has no tooltip; it stays focusable (`aria-disabled`), so sending doesn't lose the focus.
  * Connects to AppTargetPreview via data-cbs-preview and flags data-cbs-link-handled to avoid hijacking onClick.
  */
 export function ActionBtn({
   onClick,
   enabled = true,
-  reason,
   defaultTooltip,
   commandPreview,
   variant = "default",
@@ -32,7 +30,7 @@ export function ActionBtn({
   children,
 }: ActionBtnProps) {
   return (
-    <Tooltip>
+    <Tooltip disabled={!enabled}>
       <TooltipTrigger
         render={
           <Button
@@ -50,7 +48,7 @@ export function ActionBtn({
           </Button>
         }
       />
-      <TooltipContent className="text-xs">{reason || defaultTooltip}</TooltipContent>
+      <TooltipContent className="text-xs">{defaultTooltip}</TooltipContent>
     </Tooltip>
   );
 }

@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { type RecordReadResult, readWithoutRecord, useRecordEditor } from "@/components/cbs-screen";
-import { toast } from "@/components/ui/toast";
 import { cbs } from "@/lib/cbs-client";
 import { normalizeRecordDates } from "@/lib/cbs-form-spec";
 import { useRecordMutationSubscriber } from "@/lib/cbs-screen";
@@ -50,18 +49,6 @@ export function useFormActions({ modelCode, formName, schema, form }: UseFormAct
     [schema, modelCode, payloads, setRecordId, hydrate],
   );
 
-  const editor = useRecordEditor({
-    title: schema?.title ?? modelCode,
-    payloads,
-    persistence,
-    read,
-    startNew,
-    resetToIdle: clearForm,
-    validate,
-    toStored: asStored,
-    ready: schema !== null,
-  });
-
   // Another window changed this record: show what the core now holds, read the same way
   useRecordMutationSubscriber((mutation) => {
     const openId = recordId.trim().toUpperCase();
@@ -70,17 +57,16 @@ export function useFormActions({ modelCode, formName, schema, form }: UseFormAct
     }
   }, modelCode);
 
-  const handleValidate = React.useMemo(() => {
-    if (mode === CBS_IDLE_MODE || !schema) return undefined;
-    return () => {
-      if (!validate()) return;
-      toast.add({
-        title: "Validation Check Passed",
-        description: `All rules validated for ${schema.title}`,
-        type: "success",
-      });
-    };
-  }, [mode, schema, validate]);
-
-  return { ...editor, handleValidate };
+  return useRecordEditor({
+    title: schema?.title ?? modelCode,
+    payloads,
+    persistence,
+    read,
+    startNew,
+    resetToIdle: clearForm,
+    validate,
+    validMessage: `All rules validated for ${schema?.title ?? modelCode}`,
+    toStored: asStored,
+    ready: schema !== null,
+  });
 }

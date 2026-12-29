@@ -4,7 +4,7 @@
 
 /** A form with no record open: the record lookup. */
 export const CBS_IDLE_MODE = "IDLE" as const;
-/** A record open read-only, with the actions that work on it (Edit, Authorize, Reverse, Delete). */
+/** A record open read-only, with the actions that work on it (Verify, Authorize, Reject, Delete). */
 export const CBS_VIEW_MODE = "VIEW" as const;
 /** A record (new or loaded) open for editing, with Commit and Hold. */
 export const CBS_EDIT_MODE = "EDIT" as const;

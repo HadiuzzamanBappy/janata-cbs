@@ -35,6 +35,23 @@ export interface RecordLifecycleOptions<TData> {
   readonly onSuccess?: (recordId: string) => void;
 }
 
+/** What the operator reads once an action went through: the title, and the text when the core sends none. */
+interface DoneMessage {
+  readonly title: string;
+  readonly text: string;
+}
+
+const DONE = {
+  SAVED: { title: "Record Saved", text: "saved" },
+  HELD: { title: "Record Held", text: "held" },
+  VERIFIED: { title: "Record Verified", text: "verified" },
+  AUTHORIZED: { title: "Record Authorized", text: "authorized" },
+  REJECTED: { title: "Record Rejected", text: "rejected" },
+  // Not "Deleted": the core may ask a checker to approve it first
+  DELETE_SENT: { title: "Delete Sent", text: "sent for deletion" },
+  DISCARDED: { title: "Draft Discarded", text: "draft discarded" },
+} as const satisfies Record<string, DoneMessage>;
+
 /** The record ID the core answered with (a new record may get its ID from the core), or "". */
 function answeredRecordId(data: unknown): string {
   const id = data && typeof data === "object" ? (data as { recordId?: unknown }).recordId : "";
@@ -66,7 +83,7 @@ export function useRecordLifecycle<TData>({
     async (
       recordId: string,
       payload: CbsWirePayload,
-      done: string,
+      done: DoneMessage,
       reread: CbsOpenFunction,
     ): Promise<boolean> => {
       setSubmitting(true);
@@ -75,8 +92,8 @@ export function useRecordLifecycle<TData>({
         if (!isReplyDone(res)) return false;
         const resolvedId = answeredRecordId(res.data) || recordId;
         toast.add({
-          title: `Record ${done}`,
-          description: res.message || `Record #${resolvedId} ${done.toLowerCase()} in ${title}.`,
+          title: done.title,
+          description: res.message || `Record #${resolvedId} ${done.text} in ${title}.`,
           type: "success",
         });
         onSuccess?.(resolvedId);
@@ -105,22 +122,28 @@ export function useRecordLifecycle<TData>({
           origin === CBS_RECORD_ORIGIN.NEW
             ? payloads.insert(values, { recordId })
             : payloads.update(values, { recordId }),
-          "Saved",
+          DONE.SAVED,
           CbsRecordFunction.SEE,
         ),
       /** Hold: `PUT` + `H`, the whole draft; re-read with `I`, so the form stays in EDIT */
       hold: (recordId: string, values: TData) =>
-        run(recordId, payloads.hold(recordId, values), "Held", CbsRecordFunction.INPUT),
+        run(recordId, payloads.hold(recordId, values), DONE.HELD, CbsRecordFunction.INPUT),
       /** Verify: `PUT` + `V`; the pending copy stays open, now with this verifier */
       verify: (recordId: string) =>
-        run(recordId, payloads.verify(recordId), "Verified", CbsRecordFunction.AUTHORIZE),
+        run(recordId, payloads.verify(recordId), DONE.VERIFIED, CbsRecordFunction.AUTHORIZE),
       authorize: (recordId: string) =>
-        run(recordId, payloads.authorize(recordId), "Authorized", CbsRecordFunction.SEE),
-      /** Reverse: the core treats it as a reject on a pending copy, a reversal on a live record */
-      reverse: (recordId: string) =>
-        run(recordId, payloads.reverse(recordId), "Reversed", CbsRecordFunction.SEE),
-      remove: (recordId: string) =>
-        run(recordId, payloads.delete(recordId), "Deleted", CbsRecordFunction.SEE),
+        run(recordId, payloads.authorize(recordId), DONE.AUTHORIZED, CbsRecordFunction.SEE),
+      /** Reject: `REV` + `R` drops the pending copy; then the live one shows, if there is one */
+      reject: (recordId: string) =>
+        run(recordId, payloads.reverse(recordId), DONE.REJECTED, CbsRecordFunction.SEE),
+      /** Delete, or discard one's own held draft: `DEL` + `D` for both, the core picks the copy */
+      remove: (recordId: string, isHeldDraft: boolean) =>
+        run(
+          recordId,
+          payloads.delete(recordId),
+          isHeldDraft ? DONE.DISCARDED : DONE.DELETE_SENT,
+          CbsRecordFunction.SEE,
+        ),
     }),
     [run, origin, payloads],
   );

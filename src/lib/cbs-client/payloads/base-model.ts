@@ -61,9 +61,9 @@ export interface CbsModelPayloadFactory<TData = Record<string, unknown>> {
   verify: (recordId: string, options?: ModelOptions) => CbsWirePayload;
   /** `PUT` + `A`: authorize. */
   authorize: (recordId: string, options?: ModelOptions) => CbsWirePayload;
-  /** `DEL` + `D`: delete. */
+  /** `DEL` + `D`: delete the record, or discard one's own held draft; the core picks the copy. */
   delete: (recordId: string, options?: ModelOptions) => CbsWirePayload;
-  /** `REV` + `R`: reverse; the core treats it as a reject on a pending copy. */
+  /** `REV` + `R`: reject the pending copy; a live one stays as it is. */
   reverse: (recordId: string, options?: ModelOptions) => CbsWirePayload;
 }
 

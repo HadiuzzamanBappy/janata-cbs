@@ -8,7 +8,6 @@ import {
   toastValidationIssues,
   useRecordEditor,
 } from "@/components/cbs-screen";
-import { toast } from "@/components/ui/toast";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { parseMenuTreeRecord, readCoreRecord, sanitizeMenuTreeRecord } from "@/lib/data-parsers";
 import { isReplyDone, type MenuItem, menuTreeSaveSchema } from "@/lib/data-schemas";
@@ -91,15 +90,6 @@ export function useMenuDesigner(tabId?: string) {
     return issues.length === 0;
   }, [formData]);
 
-  const handleValidate = React.useCallback(() => {
-    if (!checkTree()) return;
-    toast.add({
-      title: "Hierarchy Validated",
-      description: "Structure, labels, and command bindings verified clean.",
-      type: "success",
-    });
-  }, [checkTree]);
-
   // The sidebar refetches its menu
   const onSuccess = React.useCallback(
     () => void queryClient.invalidateQueries({ queryKey: cbsQueries.menuTree.active().queryKey }),
@@ -114,6 +104,7 @@ export function useMenuDesigner(tabId?: string) {
     startNew,
     resetToIdle,
     validate: checkTree,
+    validMessage: "Structure, labels, and command bindings verified clean.",
     toStored: sanitizeMenuTreeRecord,
     onSuccess,
   });
@@ -125,7 +116,6 @@ export function useMenuDesigner(tabId?: string) {
     catalogItems,
     catalogLoading,
     treeOps,
-    handleValidate,
     validationErrors,
     resetToIdle,
   };

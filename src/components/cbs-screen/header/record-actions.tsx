@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowUp, Check, Eye, Pause, Pencil, Search, Wrench, X } from "lucide-react";
+import { ArrowUp, Check, Pause, Pencil, Play, Search, Wrench, X } from "lucide-react";
 import type * as React from "react";
 import { CBS_RECORD_ACTION, type CbsAccessResult, type CbsRecordAction } from "@/lib/cbs-access";
 import { resolveCbsActionBar } from "@/lib/cbs-screen";
-import { CbsRecordFunction, type CbsScreenMode } from "@/types";
+import { CbsRecordFunction, CbsRecordStatus, type CbsScreenMode } from "@/types";
 import { ActionBtn } from "./action-btn";
 
 export interface RecordActionsProps {
@@ -12,6 +12,8 @@ export interface RecordActionsProps {
   command?: string;
   /** The record ID: typed in the lookup (IDLE) or open (VIEW, EDIT) */
   recordId?: string;
+  /** The open record's status: on a held draft, Delete discards the draft */
+  recordStatus?: CbsRecordStatus;
   submitting?: boolean;
   access: CbsAccessResult;
   handlers: Partial<Record<CbsRecordAction, () => void>>;
@@ -45,17 +47,17 @@ const LOOKS: Partial<Record<CbsRecordAction, ButtonLook>> = {
   },
   [CBS_RECORD_ACTION.MANAGE]: {
     icon: <Wrench className="size-3" />,
-    tooltip: "Manage Record: verify, authorize, reject or withdraw",
+    tooltip: "Manage Record: verify, authorize or reject",
     letter: CbsRecordFunction.AUTHORIZE,
   },
   [CBS_RECORD_ACTION.VERIFY]: {
-    icon: <Eye className="size-3" />,
-    tooltip: "Verify Record: a step before Authorize on level 2 or more",
+    icon: <Play className="size-3 fill-current" />,
+    tooltip: "Verify Record (▶): a step before Authorize on level 2 or more",
   },
   [CBS_RECORD_ACTION.AUTHORIZE]: { icon: glyph("✓✓"), tooltip: "Authorize Record (✓✓)" },
-  [CBS_RECORD_ACTION.REVERSE]: {
+  [CBS_RECORD_ACTION.REJECT]: {
     icon: glyph("✕✓", "text-3xs"),
-    tooltip: "Reverse Record: rejects a pending copy, reverses a live one (✕✓)",
+    tooltip: "Reject Record: drops the pending change (✕✓)",
   },
   [CBS_RECORD_ACTION.DELETE]: {
     icon: <X className="size-3 stroke-[2.5]" />,
@@ -77,11 +79,41 @@ const LOOKS: Partial<Record<CbsRecordAction, ButtonLook>> = {
   },
 };
 
+/** The actions that ask before they run. */
+export type ConfirmedAction = typeof CBS_RECORD_ACTION.DELETE | typeof CBS_RECORD_ACTION.REJECT;
+
+/** What the operator is asked before a Delete, a discarded draft or a Reject. */
+export function confirmationOf(
+  action: ConfirmedAction,
+  recordId: string,
+  recordStatus?: CbsRecordStatus,
+): { readonly title: string; readonly description: string; readonly confirmText: string } {
+  if (action === CBS_RECORD_ACTION.REJECT) {
+    return {
+      title: "Reject record?",
+      description: `Reject #${recordId}? The pending change is dropped; a live record stays as it is.`,
+      confirmText: "Reject",
+    };
+  }
+  return recordStatus === CbsRecordStatus.IHLD
+    ? {
+        title: "Discard draft?",
+        description: `Discard your held draft of #${recordId}?`,
+        confirmText: "Discard Draft",
+      }
+    : {
+        title: "Delete record?",
+        description: `Delete #${recordId}? The core decides whether it needs approval first.`,
+        confirmText: "Delete",
+      };
+}
+
 /** The toolbar of a form state: the buttons `RECORD_ACTIONS` gives that state, in its order. */
 export function RecordActions({
   mode,
   command = "",
   recordId = "",
+  recordStatus,
   submitting = false,
   access,
   handlers,
@@ -92,7 +124,7 @@ export function RecordActions({
 
   return (
     <div className="flex items-center gap-1 shrink-0">
-      {items.map(({ action, enabled, reason }) => {
+      {items.map(({ action, enabled }) => {
         const look = LOOKS[action];
         if (!look) return null;
         const preview =
@@ -106,9 +138,12 @@ export function RecordActions({
             key={action}
             onClick={handlers[action]}
             enabled={enabled}
-            reason={reason}
             commandPreview={preview}
-            defaultTooltip={look.tooltip}
+            defaultTooltip={
+              action === CBS_RECORD_ACTION.DELETE && recordStatus === CbsRecordStatus.IHLD
+                ? "Discard Draft (✕)"
+                : look.tooltip
+            }
             variant={look.destructive ? "destructive" : "default"}
           >
             {look.icon}

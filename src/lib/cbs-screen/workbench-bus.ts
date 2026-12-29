@@ -137,7 +137,7 @@ export function broadcastDockTab(tabId: string, payload: unknown): void {
 }
 
 /**
- * Broadcasts a record mutation event (create, amend, authorize, reverse, delete)
+ * Broadcasts a record mutation event (create, amend, authorize, reject, delete)
  * to all open workbench tabs and popup windows.
  */
 export function broadcastRecordMutation(control: string, recordId: string): void {

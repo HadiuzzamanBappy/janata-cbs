@@ -78,7 +78,7 @@ export async function autoInvalidateOnMutation(target: CoreRequest): Promise<num
   if (!SPEC_POLICIES.has(controlName)) return 0;
   if (!isCbsMutationRequest(requestType)) return 0;
 
-  // A save carries the whole record (`data.record`); authorize, delete and reverse only its ID
+  // A save carries the whole record (`data.record`); authorize, delete and reject only its ID
   const record = target.data.record as Record<string, unknown> | undefined;
   const tableName =
     typeof record?.TABLENAME === "string" ? record.TABLENAME.trim().toUpperCase() : "";

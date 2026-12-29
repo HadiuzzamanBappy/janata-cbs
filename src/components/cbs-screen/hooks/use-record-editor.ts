@@ -2,15 +2,18 @@
 
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
+import { CBS_RECORD_ACTION, resolveRecordStatus } from "@/lib/cbs-access";
 import type { CbsModelPayloadFactory } from "@/lib/cbs-client";
 import { reopenFunction } from "@/lib/cbs-record";
 import { broadcastRecordMutation } from "@/lib/cbs-screen";
+import { readAuditStamp } from "@/lib/data-parsers";
 import {
   CBS_EDIT_MODE,
   CBS_IDLE_MODE,
   CBS_RECORD_ORIGIN,
   type CbsOpenFunction,
   CbsRecordFunction,
+  CbsRecordStatus,
 } from "@/types";
 import type { UseCbsPersistenceReturn } from "./use-cbs-persistence";
 import { useRecordLifecycle } from "./use-record-lifecycle";
@@ -34,6 +37,8 @@ export interface RecordEditorOptions<TRecord, TData> {
   readonly resetToIdle: () => void;
   /** Shows any issues; true when the record may be saved. Hold never asks it. */
   readonly validate: () => boolean;
+  /** What the Validate button says when there are no issues */
+  readonly validMessage: string;
   /** The record as the core stores it, for Commit and Hold */
   readonly toStored: (record: TRecord) => TData;
   /** Runs after every successful action, once other windows were told (refetch what depends on it) */
@@ -46,9 +51,9 @@ export interface RecordEditorOptions<TRecord, TData> {
 
 /**
  * Everything a screen that edits one record does with it, written once for `OpsForm` and every
- * designer: the first read, opening, a new entry, Commit, Hold, Verify, Authorize, Delete, Reverse and the
- * re-read after each. A screen gives only what is its own: how it reads, shows, checks and
- * serializes its record.
+ * designer: the first read, opening, a new entry, and every button on the open record
+ * (`recordActions`, handed whole to `CbsScreenScaffold`), with the re-read after each. A screen
+ * gives only what is its own: how it reads, shows, checks and serializes its record.
  */
 export function useRecordEditor<TRecord extends Record<string, unknown>, TData>({
   title,
@@ -58,6 +63,7 @@ export function useRecordEditor<TRecord extends Record<string, unknown>, TData>(
   startNew,
   resetToIdle,
   validate,
+  validMessage,
   toStored,
   onSuccess,
   ready = true,
@@ -150,7 +156,7 @@ export function useRecordEditor<TRecord extends Record<string, unknown>, TData>(
     });
   };
 
-  const { submitting, commit, hold, verify, authorize, remove, reverse } = useRecordLifecycle({
+  const { submitting, commit, hold, verify, authorize, reject, remove } = useRecordLifecycle({
     payloads,
     title,
     origin: recordOrigin,
@@ -179,17 +185,32 @@ export function useRecordEditor<TRecord extends Record<string, unknown>, TData>(
     });
   };
 
+  /** What each button on the open record runs; a new button is one entry here. */
+  const recordActions = {
+    [CBS_RECORD_ACTION.COMMIT]: onOpenRecord(
+      async (id) => validate() && commit(id, toStored(formData)),
+    ),
+    // The local rules only: the core has no request that checks a record without saving it
+    [CBS_RECORD_ACTION.VALIDATE]: () => {
+      if (!validate()) return;
+      toast.add({ title: "Form Check Passed", description: validMessage, type: "success" });
+    },
+    // Hold parks the work in progress: the draft is sent unvalidated
+    [CBS_RECORD_ACTION.HOLD]: onOpenRecord((id) => hold(id, toStored(formData))),
+    [CBS_RECORD_ACTION.VERIFY]: onOpenRecord(verify),
+    [CBS_RECORD_ACTION.AUTHORIZE]: onOpenRecord(authorize),
+    [CBS_RECORD_ACTION.REJECT]: onOpenRecord(reject),
+    [CBS_RECORD_ACTION.DELETE]: onOpenRecord((id) => {
+      const status = resolveRecordStatus(readAuditStamp(formData.auditData), recordOrigin);
+      return remove(id, status === CbsRecordStatus.IHLD);
+    }),
+  };
+
   return {
     loading,
     submitting,
     openRecord,
     handleCreateNew,
-    handleSubmit: onOpenRecord(async (id) => validate() && commit(id, toStored(formData))),
-    // Hold parks the work in progress: the draft is sent unvalidated
-    handleHold: onOpenRecord((id) => hold(id, toStored(formData))),
-    handleVerify: onOpenRecord(verify),
-    handleAuthorize: onOpenRecord(authorize),
-    handleDelete: onOpenRecord(remove),
-    handleReverse: onOpenRecord(reverse),
+    recordActions,
   };
 }

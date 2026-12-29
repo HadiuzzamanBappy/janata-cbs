@@ -98,7 +98,7 @@ async function runSuite() {
   };
   const sent = Object.fromEntries(Object.entries(methods).map(([name, p]) => [name, pairOf(p)]));
   recordTest(
-    "1.1 Each factory method sends its pair from CBS_REQUEST_PAIRS: get GET S, getNewId GET ID, insert PUT N, update PUT U, hold PUT H, authorize PUT A, delete DEL D, reverse REV R; the ID goes as given and the wire schema trims and upper-cases it once",
+    "1.1 Each factory method sends its pair from CBS_REQUEST_PAIRS: get GET S, getNewId GET ID, insert PUT N, update PUT U, hold PUT H, authorize PUT A, delete DEL D naming no copy, reverse REV R; the ID goes as given and the wire schema trims and upper-cases it once",
     Object.keys(methods),
     sent,
     Object.values(methods).every(inPairs) &&
@@ -113,6 +113,7 @@ async function runSuite() {
           delete: "DEL D",
           reverse: "REV R",
         }) &&
+      methods.delete.context.association === undefined &&
       methods.get.data.recordId === " 10001 " &&
       requestRecordId(wire(methods.get)) === "10001" &&
       Object.values(methods).every((p) => p.context.controlName === "ACCOUNT") &&

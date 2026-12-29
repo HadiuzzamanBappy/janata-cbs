@@ -78,14 +78,8 @@ export function OpsForm({ command, tabId }: CbsScreenProps) {
       onOpen={actions.openRecord}
       onCreateNew={actions.handleCreateNew}
       onReturnToSearch={clearForm}
-      onHold={actions.handleHold}
-      onDelete={actions.handleDelete}
-      onVerify={actions.handleVerify}
-      onAuthorize={actions.handleAuthorize}
-      onReverse={actions.handleReverse}
       onReset={mode === CBS_EDIT_MODE ? revertForm : undefined}
-      onSubmit={actions.handleSubmit}
-      onValidate={actions.handleValidate}
+      recordActions={actions.recordActions}
       submitting={actions.submitting}
       validationErrors={validationErrors}
       availableItems={[]}

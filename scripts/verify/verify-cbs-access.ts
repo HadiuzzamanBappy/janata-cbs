@@ -6,14 +6,14 @@
  *
  * 1. One right per record function (no mapping; 'I' opens a record for input)
  * 2. RECORD_ACTIONS row by row: each button enabled by its right on the record it acts on (Commit: N new, U loaded)
- * 3. Four-Eyes: the maker and a record with no maker can't authorize or reverse; the maker withdraws
- *    their pending record; the open record (function, status) and the state enable each button; Hold
+ * 3. Four-Eyes: the maker and a record with no maker can't authorize or reject; only the maker of a
+ *    held draft discards it; the open record (function, status) and the state enable each button; Hold
  *    works on a new record; with no record loaded only Return does
  * 4. The record status the panel shows (resolveRecordStatus)
  * 5. Only EDIT unlocks fields (isRecordEditable, isReadOnly)
  * 6. hasAccessibilityRight Predicate Helper
  * 11. The proxy's rights gate (verifyUserRecordAccess)
- * 12. Server-side Four-Eyes (verifyFourEyes, one GET + A or GET + R read) and the record a save forwards without its audit (withoutClientAudit)
+ * 12. Server-side Four-Eyes (verifyFourEyes, one GET + A read) and the record a save forwards without its audit (withoutClientAudit)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-access.ts
@@ -21,6 +21,7 @@
 
 import {
   CBS_RECORD_ACTION,
+  DRAFT_OWNER_REASON,
   evaluateCbsAccess,
   FOUR_EYES_REASON,
   hasAccessibilityRight,
@@ -110,15 +111,15 @@ recordTest(
 
 // --- 2. RECORD_ACTIONS, row by row: each button is enabled by its right on the record it acts on ---
 console.log("\n── 2. RECORD_ACTIONS Row by Row ──");
-const otherUser = { userId: "CHECKER", recordInputter: "MAKER" };
 const rowCases = RECORD_ACTIONS.map((row) => {
   const right = recordActionRight(row, CBS_RECORD_ORIGIN.LOADED);
   /** The first open record the row acts on, in its own state (a pending one for a row without cases) */
   const onItsRecord = {
-    ...otherUser,
+    userId: "CHECKER",
+    recordInputter: row.cases?.[0]?.makerOnly ? "CHECKER" : "MAKER",
     recordOrigin: CBS_RECORD_ORIGIN.LOADED,
     mode: row.state,
-    openFunction: row.cases?.[0]?.openedWith,
+    openFunction: row.cases?.[0]?.openedWith[0],
     recordStatus: row.cases?.[0]?.statuses[0] ?? CbsRecordStatus.INAU,
   };
   const withRight = evaluateCbsAccess({ ...onItsRecord, grantedRights: right ? [right] : [] });
@@ -220,7 +221,7 @@ recordTest(
   unpaired.length === 0,
 );
 
-// --- 3. Four-Eyes: the maker never authorizes or reverses; a record with no maker can't be ---
+// --- 3. Four-Eyes: the maker never authorizes or rejects; a record with no maker can't be ---
 console.log("\n── 3. Four-Eyes Maker-Checker ──");
 /** A pending record opened with 'A', as a user with every right */
 const viewAs = (userId: string, recordInputter?: string) =>
@@ -237,33 +238,33 @@ const maker = viewAs(" teller01 ", "TELLER01");
 const checker = viewAs("TELLER02", "TELLER01");
 const noMaker = viewAs("TELLER02", "");
 recordTest(
-  "3.1 On a pending record opened with 'A', the maker (case and spaces ignored) gets Authorize and Reverse disabled with the Four-Eyes reason, and keeps Delete (withdrawing it)",
+  "3.1 On a pending record opened with 'A', the maker (case and spaces ignored) gets Authorize and Reject disabled with the Four-Eyes reason, and Delete too: a pending record is never deleted",
   '{ userId: " teller01 ", recordInputter: "TELLER01" }',
   {
     isFourEyesViolation: maker.isFourEyesViolation,
     authorize: maker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
-    reverse: maker.getDisableReason(CBS_RECORD_ACTION.REVERSE),
-    delete: maker.can(CBS_RECORD_ACTION.DELETE),
+    reject: maker.getDisableReason(CBS_RECORD_ACTION.REJECT),
+    delete: maker.getDisableReason(CBS_RECORD_ACTION.DELETE),
   },
   maker.isFourEyesViolation &&
     maker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) === FOUR_EYES_REASON &&
-    maker.getDisableReason(CBS_RECORD_ACTION.REVERSE) === FOUR_EYES_REASON &&
-    maker.can(CBS_RECORD_ACTION.DELETE),
+    maker.getDisableReason(CBS_RECORD_ACTION.REJECT) === FOUR_EYES_REASON &&
+    (maker.getDisableReason(CBS_RECORD_ACTION.DELETE) ?? "").includes("Record status is 'INAU'"),
 );
 recordTest(
-  "3.2 A record that names no maker gets Authorize and Reverse disabled with the reason; another user may authorize or reject a record with a maker, but not delete it",
+  "3.2 A record that names no maker gets Authorize and Reject disabled with the reason; another user may authorize or reject a record with a maker, but not delete it",
   "recordInputter: '' vs 'TELLER01' (as TELLER02)",
   {
     noMakerAuthorize: noMaker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE),
-    noMakerReverse: noMaker.getDisableReason(CBS_RECORD_ACTION.REVERSE),
+    noMakerReject: noMaker.getDisableReason(CBS_RECORD_ACTION.REJECT),
     checkerAuthorize: checker.can(CBS_RECORD_ACTION.AUTHORIZE),
-    checkerReverse: checker.can(CBS_RECORD_ACTION.REVERSE),
+    checkerReject: checker.can(CBS_RECORD_ACTION.REJECT),
     checkerDelete: checker.getDisableReason(CBS_RECORD_ACTION.DELETE),
   },
   noMaker.getDisableReason(CBS_RECORD_ACTION.AUTHORIZE) === NO_MAKER_REASON &&
-    noMaker.getDisableReason(CBS_RECORD_ACTION.REVERSE) === NO_MAKER_REASON &&
+    noMaker.getDisableReason(CBS_RECORD_ACTION.REJECT) === NO_MAKER_REASON &&
     checker.can(CBS_RECORD_ACTION.AUTHORIZE) &&
-    checker.can(CBS_RECORD_ACTION.REVERSE) &&
+    checker.can(CBS_RECORD_ACTION.REJECT) &&
     !checker.can(CBS_RECORD_ACTION.DELETE),
 );
 recordTest(
@@ -321,62 +322,95 @@ recordTest(
     authorizeCases.aVerifying &&
     (authorizeCases.seePending ?? "").includes("opened with 'A'"),
 );
-const reverseCases = {
-  rLive: opened(R, LIVE).can(CBS_RECORD_ACTION.REVERSE),
-  rNoStatus: opened(R).can(CBS_RECORD_ACTION.REVERSE),
-  rejectPending: opened(A, INAU).can(CBS_RECORD_ACTION.REVERSE),
-  rPending: opened(R, INAU).can(CBS_RECORD_ACTION.REVERSE),
-  seeLive: opened(S, LIVE).can(CBS_RECORD_ACTION.REVERSE),
+const rejectCases = {
+  rLive: opened(R, LIVE).can(CBS_RECORD_ACTION.REJECT),
+  aLive: opened(A, LIVE).can(CBS_RECORD_ACTION.REJECT),
+  aHeld: opened(A, IHLD).can(CBS_RECORD_ACTION.REJECT),
+  seePending: opened(S, INAU).can(CBS_RECORD_ACTION.REJECT),
+  rPending: opened(R, INAU).can(CBS_RECORD_ACTION.REJECT),
 };
+/** On a record opened with 'A', Reject is enabled exactly where Authorize is */
+const pairedWithAuthorize = Object.values(CbsRecordStatus).every(
+  (status) =>
+    opened(A, status).can(CBS_RECORD_ACTION.REJECT) ===
+    opened(A, status).can(CBS_RECORD_ACTION.AUTHORIZE),
+);
+const rejectVerified = opened(A, VERF).can(CBS_RECORD_ACTION.REJECT);
 recordTest(
-  "3.5 Reverse on a LIVE record opened with 'R' (a missing status is LIVE), or rejects a pending 'INAU' one opened with 'A'; not otherwise",
-  "opened with R (LIVE / none / INAU) / A / S",
-  reverseCases,
-  reverseCases.rLive &&
-    reverseCases.rNoStatus &&
-    reverseCases.rejectPending &&
-    !reverseCases.rPending &&
-    !reverseCases.seeLive,
+  "3.5 Reject works wherever Authorize does, on a verified 'VERF' record too, and on a pending one opened with 'R'; never on a LIVE or held one",
+  "opened with A (every status) / R (LIVE, INAU) / S",
+  { ...rejectCases, pairedWithAuthorize, rejectVerified },
+  pairedWithAuthorize &&
+    rejectVerified &&
+    rejectCases.rPending &&
+    !rejectCases.rLive &&
+    !rejectCases.aLive &&
+    !rejectCases.aHeld &&
+    !rejectCases.seePending,
 );
 const deleteCases = {
-  dPending: opened(D, INAU).can(CBS_RECORD_ACTION.DELETE),
   dLive: opened(D, LIVE).can(CBS_RECORD_ACTION.DELETE),
-  dHeld: opened(D, IHLD).can(CBS_RECORD_ACTION.DELETE),
   seeLive: opened(S, LIVE).can(CBS_RECORD_ACTION.DELETE),
-  makerOnA: maker.can(CBS_RECORD_ACTION.DELETE),
-  checkerOnA: checker.can(CBS_RECORD_ACTION.DELETE),
+  seeNoStatus: opened(S).can(CBS_RECORD_ACTION.DELETE),
+  dPending: opened(D, INAU).can(CBS_RECORD_ACTION.DELETE),
+  seePending: opened(S, INAU).can(CBS_RECORD_ACTION.DELETE),
+  makerOnPending: maker.can(CBS_RECORD_ACTION.DELETE),
+  editLive: opened(I, LIVE, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.DELETE),
 };
 recordTest(
-  "3.6 Delete on an 'INAU' or LIVE record opened with 'D' (not a held 'IHLD' one), or by the maker on their pending record opened with 'A'; not on a record opened with 'S'",
-  "opened with D (INAU / LIVE / IHLD) / S / A",
+  "3.6 Delete works on a LIVE record in VIEW, opened with 'S' or 'D' (a missing status is LIVE); never on a pending one, not even for its maker, nor while editing",
+  "opened with S / D (LIVE, none, INAU) · its maker, A · I, EDIT",
   deleteCases,
-  deleteCases.dPending &&
-    deleteCases.dLive &&
-    !deleteCases.dHeld &&
-    !deleteCases.seeLive &&
-    deleteCases.makerOnA &&
-    !deleteCases.checkerOnA,
+  deleteCases.dLive &&
+    deleteCases.seeLive &&
+    deleteCases.seeNoStatus &&
+    !deleteCases.dPending &&
+    !deleteCases.seePending &&
+    !deleteCases.makerOnPending &&
+    !deleteCases.editLive,
+);
+/** A held draft, for the user who held it or for someone else */
+const heldDraft = (userId: string, openFunction: CbsOpenFunction, recordInputter = "MAKER") =>
+  evaluateCbsAccess({
+    userId,
+    recordInputter,
+    recordOrigin: CBS_RECORD_ORIGIN.LOADED,
+    recordStatus: IHLD,
+    openFunction,
+    mode: openFunction === I ? CBS_EDIT_MODE : CBS_VIEW_MODE,
+    grantedRights: allRights,
+  }).getDisableReason(CBS_RECORD_ACTION.DELETE);
+const discardCases = {
+  owner: [I, S, D, A].map((fn) => heldDraft(" maker ", fn)),
+  others: [I, S, D, A].map((fn) => heldDraft("CHECKER", fn)),
+  noMaker: heldDraft("MAKER", I, ""),
+};
+recordTest(
+  "3.6b A held draft: the user who held it may discard it with Delete, in EDIT and in VIEW; anyone else, or a draft that names no maker, is told why not",
+  "IHLD of MAKER, opened with I (EDIT) / S / D / A, as MAKER · as CHECKER · no maker",
+  discardCases,
+  discardCases.owner.every((reason) => reason === null) &&
+    discardCases.others.every((reason) => reason === DRAFT_OWNER_REASON) &&
+    discardCases.noMaker === DRAFT_OWNER_REASON,
 );
 const stateCases = {
   holdPending: opened(I, INAU, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
   holdNoStatus: opened(I, undefined, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.HOLD),
   holdLive: opened(I, LIVE, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.HOLD),
   commitInView: opened(S, LIVE).getDisableReason(CBS_RECORD_ACTION.COMMIT),
-  deleteInEdit: opened(D, INAU, CBS_EDIT_MODE).getDisableReason(CBS_RECORD_ACTION.DELETE),
   authorizeInEdit: opened(A, INAU, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.AUTHORIZE),
   returnInBoth:
     opened(S).can(CBS_RECORD_ACTION.RETURN) &&
     opened(I, INAU, CBS_EDIT_MODE).can(CBS_RECORD_ACTION.RETURN),
 };
 recordTest(
-  "3.7 Hold is disabled on a LIVE record (a missing status is LIVE); Commit, Validate and Hold need EDIT, Delete and Authorize need VIEW; Return works in both",
+  "3.7 Hold is disabled on a LIVE record (a missing status is LIVE); Commit, Validate and Hold need EDIT, Authorize needs VIEW; Return works in both",
   "EDIT and VIEW, status INAU / none / LIVE",
   stateCases,
   stateCases.holdPending &&
     !stateCases.holdNoStatus &&
     (stateCases.holdLive ?? "").includes("'LIVE'") &&
     (stateCases.commitInView ?? "").includes("editing") &&
-    (stateCases.deleteInEdit ?? "").includes("editing") &&
     !stateCases.authorizeInEdit &&
     stateCases.returnInBoth,
 );
@@ -543,7 +577,7 @@ recordTest(
     viewerUpdate?.funcCode === CbsRecordFunction.UPDATE,
 );
 
-// --- 12. Four-Eyes on the server: /api/proxy reads the stored record before every authorize and reverse ---
+// --- 12. Four-Eyes on the server: /api/proxy reads the stored record before every authorize and reject ---
 console.log("\n── 12. Server-side Four-Eyes (verifyFourEyes) ──");
 
 recordTest(
@@ -693,24 +727,23 @@ async function verifyServerFourEyes() {
         ]),
   );
 
-  // 12.2b A reverse (reject of a pending record, or reversal of a live one) gets the same check,
-  // with one GET + R read: the core decides which copy it returns for a reverse.
-  const reverse = (userId: string) =>
-    authorize(userId, { requestType: "REV", recordFunction: "R" });
+  // 12.2b A reject gets the same check, on the pending copy (GET + A): the live copy may have
+  // another maker, who may then reject this change, while this change's own maker may not.
+  const reject = (userId: string) => authorize(userId, { requestType: "REV", recordFunction: "R" });
   reads.length = 0;
   const revResults = {
-    byMaker: (await verifyFourEyes(reverse("TELLER01"), madeByTeller))?.status.name ?? "allowed",
-    byChecker: (await verifyFourEyes(reverse("TELLER02"), madeByTeller))?.status.name ?? "allowed",
-    notFound: (await verifyFourEyes(reverse("TELLER02"), stored(null, NOT_FOUND)))?.status.name,
+    byMaker: (await verifyFourEyes(reject("TELLER01"), madeByTeller))?.status.name ?? "allowed",
+    byChecker: (await verifyFourEyes(reject("TELLER02"), madeByTeller))?.status.name ?? "allowed",
+    notFound: (await verifyFourEyes(reject("TELLER02"), stored(null, NOT_FOUND)))?.status.name,
   };
   recordTest(
-    "12.2b The maker's own reverse gets FOURZ22 (HTTP 403); another user passes; a record that can't be read is refused; one GET + R read each, no second read",
+    "12.2b The maker's own reject gets FOURZ22 (HTTP 403); another user passes; a record that can't be read is refused; one read of the pending copy (GET + A) each",
     { inputter: "teller01", users: ["TELLER01", "TELLER02"] },
     { ...revResults, reads },
     revResults.byMaker === DENIED &&
       revResults.byChecker === "allowed" &&
       revResults.notFound === NOT_FOUND.name &&
-      JSON.stringify(reads) === JSON.stringify(["GET R ACCOUNT", "GET R ACCOUNT", "GET R ACCOUNT"]),
+      JSON.stringify(reads) === JSON.stringify(["GET A ACCOUNT", "GET A ACCOUNT", "GET A ACCOUNT"]),
   );
 
   // 12.3 Regression: config saves forwarded the browser's audit block, so a maker could name

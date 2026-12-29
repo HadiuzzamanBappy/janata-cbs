@@ -492,8 +492,22 @@ async function runSuite() {
   await act(async () => {
     refusedId = await lookup.current.fetchNewRecordId("MY-OWN-ID");
   });
-  await lookup.unmount();
   const lookups = since();
+  const listed: AnyRecord = {};
+  await act(() => lookup.current.fetchRecordList("", true));
+  listed.answered = lookup.current.failed;
+  nextStatus = CoreStatus.FIVEZ3;
+  await act(() => lookup.current.fetchRecordList("", true));
+  listed.down = [lookup.current.failed, lookup.current.items.length];
+  await lookup.unmount();
+  listed.toasts = since().toasts;
+  check(
+    "2.5b A pending list the core doesn't answer is marked failed, so it isn't shown as nothing waiting for approval",
+    "list pending · list pending with the core down",
+    listed,
+    same(listed, { answered: false, down: [true, 0], toasts: [] }),
+  );
+
   check(
     "2.5 useRecordLookup lists the core's IDs and takes a new ID only from the core: a failure gives none, never the typed one",
     "list AC100 · new ID · new ID MY-OWN-ID with the core down",
@@ -584,18 +598,18 @@ async function runSuite() {
 
   const actions: AnyRecord = {};
   await act(() => form.current.form.clearForm());
-  await act(() => form.current.handleHold());
+  await act(() => form.current.recordActions.hold());
   actions.nothingOpen = since();
   await act(() => form.current.openRecord("AC1001", INPUT));
   since();
   await act(() => form.current.form.setValue("city", "Khulna"));
-  await act(() => form.current.handleHold());
+  await act(() => form.current.recordActions.hold());
   actions.hold = [...stateOf(form), since(), form.current.form.values.city];
   await act(() => form.current.form.setValue("city", "Sylhet"));
-  await act(() => form.current.handleSubmit());
+  await act(() => form.current.recordActions.commit());
   actions.commit = [...stateOf(form), since(), form.current.form.values.city];
   nextStatus = CoreStatus.FIVEZ3;
-  await act(() => form.current.handleAuthorize());
+  await act(() => form.current.recordActions.authorize());
   actions.coreDown = [...stateOf(form), since()];
   check(
     "3.2 Hold sends the draft (PUT + H) and stays in EDIT; Commit sends the whole record (PUT + U) and shows what GET + S answers (the live copy until a checker authorizes); a failed action changes nothing",
@@ -633,14 +647,14 @@ async function runSuite() {
   const fresh: AnyRecord = {};
   await act(() => form.current.handleCreateNew(newId));
   fresh.started = [...stateOf(form), since(), form.current.form.values];
-  await act(() => form.current.handleSubmit());
+  await act(() => form.current.recordActions.commit());
   fresh.invalid = [...stateOf(form), since(), Object.keys(form.current.form.errors).length > 0];
-  await act(() => form.current.handleHold());
+  await act(() => form.current.recordActions.hold());
   fresh.held = [...stateOf(form), since()];
-  await act(() => form.current.handleDelete());
+  await act(() => form.current.recordActions.delete());
   fresh.deleted = [...stateOf(form), since()];
   check(
-    "3.3 A new entry starts empty in EDIT; Commit stops on invalid fields and sends nothing, Hold parks it as it is; once deleted, the form is IDLE",
+    "3.3 A new entry starts empty in EDIT; Commit stops on invalid fields and sends nothing, Hold parks it as it is; once the draft is discarded, the form is IDLE",
     `new ${newId} · Commit · Hold · Delete`,
     fresh,
     same(fresh.started, [
@@ -665,7 +679,7 @@ async function runSuite() {
         null,
         null,
         false,
-        { sent: [`DEL+D ACCOUNT ${newId}`, `GET+S ACCOUNT ${newId}`], toasts: ["Record Deleted"] },
+        { sent: [`DEL+D ACCOUNT ${newId}`, `GET+S ACCOUNT ${newId}`], toasts: ["Draft Discarded"] },
       ]),
   );
   await form.unmount();
@@ -711,7 +725,7 @@ async function runSuite() {
     isDirty: true,
   });
   restored.newEntry = [since().sent, form.current.form.persistence.recordOrigin];
-  await act(() => form.current.handleSubmit());
+  await act(() => form.current.recordActions.commit());
   const { values } = form.current.form;
   restored.newEntrySaved = [...stateOf(form), since().sent, Array.isArray(values.auditData)];
   check(
@@ -738,7 +752,7 @@ async function runSuite() {
     const message = event.data as { type: string; payload: unknown };
     if (message.type === CBS_SCREEN_MESSAGE.RECORD_MUTATED) told.push(message.payload);
   });
-  await act(() => form.current.handleHold());
+  await act(() => form.current.recordActions.hold());
   since();
   const elsewhere = (control: string, recordId: string) =>
     act(() =>
@@ -777,7 +791,7 @@ async function runSuite() {
     [
       [AUTHORIZE, "Authorize"],
       [DELETE, "Delete"],
-      [REVERSE, "Reverse"],
+      [REVERSE, "Reject"],
     ].every(([withFunction, purpose]) =>
       same(openedFor[withFunction], [
         "AC1002",
@@ -788,6 +802,49 @@ async function runSuite() {
         { sent: [`GET+${withFunction} ACCOUNT AC1002`], toasts: [`Opened for ${purpose}`] },
       ]),
     ),
+  );
+
+  // A record with both a live copy and this user's held draft
+  const BOTH = "AC7002";
+  const setUp = (recordFunction: string, context: AnyRecord) =>
+    mockCore(
+      CbsCorePath.TRANSACTION,
+      {
+        context: {
+          ...{ requestType: "PUT", recordFunction, controlName: "ACCOUNT", servicePath: "default" },
+          ...{ channel: "web-client", userId: USER.userId, branchCode: USER.branchCode },
+          ...context,
+        },
+        data: { recordId: BOTH, record: complete },
+      },
+      "mock-token-MAKER01",
+    );
+  setUp("N", { authLevel: 0 });
+  setUp("H", {});
+  form = await mountForm();
+  const associations = () => sent.map(({ context }) => context.association ?? null);
+  const removal: AnyRecord = {};
+  await act(() => form.current.openRecord(BOTH, INPUT));
+  since();
+  await act(() => form.current.recordActions.delete());
+  removal.draft = [associations(), stateOf(form).slice(0, 2), since()];
+  await act(() => form.current.recordActions.delete());
+  removal.live = [associations(), stateOf(form).slice(0, 2), since()];
+  await form.unmount();
+  check(
+    "3.7 Delete sends the record ID and never names a copy: on one's own held draft it discards the draft and the live record shows; on that it deletes the record, and the form is IDLE",
+    `${BOTH}, live and held, opened with I · Delete · Delete`,
+    removal,
+    same(removal.draft, [
+      [null, null],
+      [BOTH, CBS_VIEW_MODE],
+      { sent: [`DEL+D ACCOUNT ${BOTH}`, `GET+S ACCOUNT ${BOTH}`], toasts: ["Draft Discarded"] },
+    ]) &&
+      same(removal.live, [
+        [null, null],
+        ["", CBS_IDLE_MODE],
+        { sent: [`DEL+D ACCOUNT ${BOTH}`, `GET+S ACCOUNT ${BOTH}`], toasts: ["Delete Sent"] },
+      ]),
   );
 
   // ── 4. useRecordEditor on the four designers ──
@@ -859,21 +916,26 @@ async function runSuite() {
     };
     await run("edit", () => designer.current.openRecord(id, INPUT));
     await run("change", () => designer.current.change());
-    await run("hold", () => designer.current.handleHold());
-    await run("commit", () => designer.current.handleSubmit());
+    await run("validate", () => designer.current.recordActions.validate());
+    await run("hold", () => designer.current.recordActions.hold());
+    await run("commit", () => designer.current.recordActions.commit());
     await run("return", () => designer.current.resetToIdle());
-    await run("authorize", () => designer.current.handleAuthorize());
+    await run("authorize", () => designer.current.recordActions.authorize());
     await designer.unmount();
     const read = (fn: string) => [...readsFirst, `GET+${fn} ${name} ${id}`];
     check(
-      `4.${index + 1} ${name}: open to edit, change, Hold (stays in EDIT), Commit (goes to VIEW), each showing the core's copy; nothing is sent with no record open`,
-      `${id}: open with I · change · Hold · Commit · Return · Authorize`,
+      `4.${index + 1} ${name}: open to edit, change, Validate (sends nothing), Hold (stays in EDIT), Commit (goes to VIEW), each showing the core's copy; nothing is sent with no record open`,
+      `${id}: open with I · change · Validate · Hold · Commit · Return · Authorize`,
       seen,
       same(seen.edit, [
         [id, CBS_EDIT_MODE, LOADED, false],
         { sent: read("I"), toasts: ["Editing Record"] },
       ]) &&
         same(seen.change, [[id, CBS_EDIT_MODE, LOADED, true], { sent: [], toasts: [] }]) &&
+        same(seen.validate, [
+          [id, CBS_EDIT_MODE, LOADED, true],
+          { sent: [], toasts: ["Form Check Passed"] },
+        ]) &&
         same(seen.hold, [
           [id, CBS_EDIT_MODE, LOADED, false],
           { sent: [`PUT+H ${name} ${id}`, ...read("I")], toasts: ["Record Held"] },
@@ -894,7 +956,7 @@ async function runSuite() {
   interface DesignerView {
     readonly tabs: readonly { readonly content: React.ReactNode }[];
     readonly onOpen: (id: string, withFunction: string) => unknown;
-    readonly onHold: () => unknown;
+    readonly recordActions: Readonly<Record<string, () => unknown>>;
     readonly onCreateNew: (id: string) => unknown;
   }
   const PANEL_ROWS = ["Record Status", "Inputter", "Input Time", "Authorizer", "Authorizer Time"];
@@ -959,7 +1021,7 @@ async function runSuite() {
       held: await panelAfter(async () => {
         await designer.current.onOpen(id, INPUT);
         await act();
-        await designer.current.onHold();
+        await designer.current.recordActions.hold();
       }),
       fresh: await panelAfter(() => designer.current.onCreateNew(newId)),
     };
@@ -1111,7 +1173,7 @@ async function runSuite() {
   };
   const buttons = { enabled: button(true), disabled: button(false) };
   check(
-    "6.3 A disabled toolbar button is only aria-disabled, so it still takes the pointer and focus and its tooltip can say why",
+    "6.3 A disabled toolbar button is only aria-disabled, so it still takes the pointer and focus",
     "ActionBtn enabled · disabled",
     buttons,
     same(buttons, {

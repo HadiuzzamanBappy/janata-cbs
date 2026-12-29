@@ -19,7 +19,7 @@ export const CBS_RECORD_ACTION = {
   LOAD: "load",
   /** IDLE: open the record for input (`GET` + `I`, the core locks it), then `EDIT`. */
   AMEND: "amend",
-  /** IDLE: open the record to manage it (`GET` + `A`, the pending copy), then `VIEW`: authorize, reject or withdraw. */
+  /** IDLE: open the record to manage it (`GET` + `A`, the pending copy), then `VIEW`: verify, authorize or reject. */
   MANAGE: "manage",
   /** IDLE: the record finder (`GET` + `L`); the ID picked or typed opens with `GET` + `I`. */
   FIND: "find",
@@ -29,9 +29,9 @@ export const CBS_RECORD_ACTION = {
   VERIFY: "verify",
   /** VIEW, opened with `A` on a pending (`INAU` or, once verified, `VERF`) record: `PUT` + `A`. */
   AUTHORIZE: "authorize",
-  /** VIEW: `REV` + `R`; opened with `R` on a live (`LIVE`) record, or a reject opened with `A` on `INAU`. */
-  REVERSE: "reverse",
-  /** VIEW: `DEL` + `D`; opened with `D` on `INAU` or `LIVE`, or by the maker opened with `A` on their `INAU`. */
+  /** VIEW: `REV` + `R`: drops a pending record wherever Authorize would approve it; a live copy stays as it is. */
+  REJECT: "reject",
+  /** VIEW: `DEL` + `D` on a live record. VIEW and EDIT: on a held draft, by its maker only, discards the draft. */
   DELETE: "delete",
   /** EDIT: `PUT` + `N` for a new record, `U` for a loaded one. */
   COMMIT: "commit",
@@ -45,14 +45,13 @@ export const CBS_RECORD_ACTION = {
 export type CbsRecordAction = (typeof CBS_RECORD_ACTION)[keyof typeof CBS_RECORD_ACTION];
 
 /**
- * One kind of open record a button acts on: opened with this function (the core returns the copy
- * that function works on: `A` the pending one, `R` the live one, `D` the one to delete), with one
- * of these statuses. A status the core didn't send is `LIVE`.
+ * One kind of open record a button acts on: opened with one of these functions, with one of these
+ * statuses. A status the core didn't send is `LIVE`.
  */
 export interface RecordActionCase {
-  readonly openedWith: CbsOpenFunction;
+  readonly openedWith: readonly CbsOpenFunction[];
   readonly statuses: readonly CbsRecordStatus[];
-  /** Only the record's maker: withdrawing their own pending record */
+  /** Only the record's maker: discarding their own held draft */
   readonly makerOnly?: true;
 }
 
@@ -76,13 +75,16 @@ export interface RecordActionRow {
   readonly blockedStatuses?: readonly CbsRecordStatus[];
 }
 
+/** A record waiting for a checker, who may approve or reject it at any step. */
+const WAITING_STATUSES = [CbsRecordStatus.INAU, CbsRecordStatus.VERF] as const;
+
 /**
  * The pending record a checker verifies or authorizes. Which of the two comes next depends on the
  * record's authorization level, which only the core knows for certain, so it answers.
  */
 const CHECKED_RECORD: RecordActionCase = {
-  openedWith: CbsRecordFunction.AUTHORIZE,
-  statuses: [CbsRecordStatus.INAU, CbsRecordStatus.VERF],
+  openedWith: [CbsRecordFunction.AUTHORIZE],
+  statuses: WAITING_STATUSES,
 };
 
 /**
@@ -142,12 +144,25 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
     right: CbsRecordFunction.DELETE,
     cases: [
       {
-        openedWith: CbsRecordFunction.DELETE,
-        statuses: [CbsRecordStatus.INAU, CbsRecordStatus.LIVE],
+        openedWith: [CbsRecordFunction.SEE, CbsRecordFunction.DELETE],
+        statuses: [CbsRecordStatus.LIVE],
       },
       {
-        openedWith: CbsRecordFunction.AUTHORIZE,
-        statuses: [CbsRecordStatus.INAU],
+        openedWith: [CbsRecordFunction.SEE, CbsRecordFunction.DELETE, CbsRecordFunction.AUTHORIZE],
+        statuses: [CbsRecordStatus.IHLD],
+        makerOnly: true,
+      },
+    ],
+  },
+  {
+    // A held draft opens in EDIT, so its maker discards it there too
+    state: CBS_EDIT_MODE,
+    action: CBS_RECORD_ACTION.DELETE,
+    right: CbsRecordFunction.DELETE,
+    cases: [
+      {
+        openedWith: [CbsRecordFunction.INPUT],
+        statuses: [CbsRecordStatus.IHLD],
         makerOnly: true,
       },
     ],
@@ -168,19 +183,21 @@ export const RECORD_ACTIONS: readonly RecordActionRow[] = [
   },
   {
     state: CBS_VIEW_MODE,
-    action: CBS_RECORD_ACTION.REVERSE,
+    action: CBS_RECORD_ACTION.REJECT,
     right: CbsRecordFunction.REVERSE,
     fourEyes: true,
     cases: [
-      { openedWith: CbsRecordFunction.REVERSE, statuses: [CbsRecordStatus.LIVE] },
-      { openedWith: CbsRecordFunction.AUTHORIZE, statuses: [CbsRecordStatus.INAU] },
+      {
+        openedWith: [CbsRecordFunction.AUTHORIZE, CbsRecordFunction.REVERSE],
+        statuses: WAITING_STATUSES,
+      },
     ],
   },
   { state: CBS_VIEW_MODE, action: CBS_RECORD_ACTION.RETURN, right: null },
   { state: CBS_EDIT_MODE, action: CBS_RECORD_ACTION.RETURN, right: null },
 ];
 
-/** The row of an action: the one for `mode` when given (Return has one per open state), else the first. */
+/** The row of an action: the one for `mode` when given (Return and Delete have one per open state), else the first. */
 export function recordActionRow(
   action: CbsRecordAction,
   mode?: CbsScreenMode,

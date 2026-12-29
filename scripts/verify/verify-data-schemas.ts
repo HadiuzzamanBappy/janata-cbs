@@ -832,6 +832,34 @@ async function runSuite() {
       Object.values(shapeRefused).every((ok) => !ok),
   );
 
+  // 7d. Which copy a write works on is the core's to decide, so only a list may name one
+  const copyOf = (context: Record<string, unknown>, association?: string) =>
+    wire({ ...context, association }, { recordId: "AC1001" }).success;
+  const listCopy = (association: string) =>
+    wire(
+      { requestType: "GET", recordFunction: "L", association },
+      { queryData: { listMode: "IDS", idQuery: "", perPage: 10, curPage: 1 } },
+    ).success;
+  const copies = {
+    delete: copyOf(write("D")),
+    listPending: listCopy("UNA"),
+    refused: [
+      copyOf(write("D"), "LIVE"),
+      copyOf(write("D"), "UNA"),
+      copyOf(write("A"), "UNA"),
+      copyOf(write("R"), "UNA"),
+      copyOf(read, "LIVE"),
+      copyOf({ requestType: "GET", recordFunction: "D" }, "UNA"),
+      listCopy("LIVE"),
+    ],
+  };
+  recordTest(
+    "7d. Wire Schema: only a list names a copy (UNA, the pending records); a delete, any other write and a read of one record never do",
+    "DEL · L UNA · refused: DEL LIVE / UNA, PUT A UNA, REV R UNA, GET S LIVE, GET D UNA, L LIVE",
+    copies,
+    copies.delete && copies.listPending && copies.refused.every((ok) => !ok),
+  );
+
   // 8. Metamodel Inheritance Defense: FormElement inherits baseFieldSchema + presentation overrides
   const formElementSample = {
     SN: "1",

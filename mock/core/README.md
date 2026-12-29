@@ -35,7 +35,8 @@ Like the core, it reads every request strictly and refuses with a code:
 | `PUT` + `H`                | `handleWrite` | `mutation-handlers.ts` | Holds the whole draft as the `IHLD` copy                                                                                                                                                         |
 | `PUT` + `V`                | `handleWrite` | `mutation-handlers.ts` | Adds the verifier to the pending copy (`VERF`); refused (`FOURZ37`) for a second time by the same user or when the level (`AUTHLEVEL`, `authLevel`) needs no more                                |
 | `PUT` + `A`                | `handleWrite` | `mutation-handlers.ts` | The pending copy goes live (`""`) with the checker's stamp; a held copy can't (`TWOZ1`), nor one still to be verified or by one of its verifiers (`FOURZ37`), and no pending copy is `FOURZ13`   |
-| `DEL` + `D`, `REV` + `R`   | `handleWrite` | `mutation-handlers.ts` | Drops the unauthorized copy (a delete, or a reject); otherwise the live record moves to the `DEL` bucket, unchanged on a delete, stamped `REVE` on a reversal                                    |
+| `DEL` + `D`                | `handleWrite` | `mutation-handlers.ts` | Drops the user's own held draft when there is one. Otherwise the live record moves to the `DEL` bucket unchanged, at once: the core has no way yet to mark a delete that waits for approval      |
+| `REV` + `R`                | `handleWrite` | `mutation-handlers.ts` | Drops the unauthorized copy (a reject); with none, the live record moves to the `DEL` bucket stamped `REVE` (the proxy only lets a reject through)                                               |
 
 A table holds a record's live copy (`LIVE`) and at most one unauthorized copy (`INAU`), held or pending, as the plan's "Waiting on the core" assumes.
 

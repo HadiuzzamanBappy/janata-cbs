@@ -260,7 +260,7 @@ async function runSuite() {
     purposes,
     purposes.A === "Authorize" &&
       purposes.D === "Delete" &&
-      purposes.R === "Reverse" &&
+      purposes.R === "Reject" &&
       purposes.S === null &&
       purposes.I === null &&
       purposes.none === null,

@@ -16,7 +16,7 @@ export function modeOfOpenFunction(openFunction: CbsOpenFunction): CbsScreenMode
 }
 
 /**
- * What a record was opened to do (`Authorize`, `Delete`, `Reverse`), for the message on opening;
+ * What a record was opened to do (`Authorize`, `Delete`, `Reject`), for the message on opening;
  * `null` for `S` and `I`, which have their own, and with no record.
  */
 export function openPurpose(openFunction?: CbsOpenFunction | null): string | null {

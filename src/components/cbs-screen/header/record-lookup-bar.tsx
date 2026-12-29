@@ -30,6 +30,8 @@ export interface RecordLookupBarProps {
   hasSearched: boolean;
   submitting?: boolean;
   loadingItems?: boolean;
+  /** The core didn't answer the list */
+  loadFailed?: boolean;
   generatingId?: boolean;
   canCreate?: boolean;
 }
@@ -56,6 +58,7 @@ export function RecordLookupBar({
   hasSearched,
   submitting = false,
   loadingItems = false,
+  loadFailed = false,
   generatingId = false,
   canCreate = true,
 }: RecordLookupBarProps) {
@@ -144,11 +147,13 @@ export function RecordLookupBar({
             </div>
           ) : matchingItems.length === 0 ? (
             <div className="p-2 text-muted-foreground font-mono text-center text-xs">
-              {pendingOnly
-                ? "Nothing waiting for approval"
-                : hasSearched
-                  ? "No matching records"
-                  : "Type to filter"}
+              {loadFailed
+                ? "Could not load the list"
+                : pendingOnly
+                  ? "Nothing waiting for approval"
+                  : hasSearched
+                    ? "No matching records"
+                    : "Type to filter"}
             </div>
           ) : (
             matchingItems.map((item) => (
@@ -171,13 +176,6 @@ export function RecordLookupBar({
       <ActionBtn
         onClick={onCreateNew}
         enabled={canExecuteCreate}
-        reason={
-          generatingId
-            ? "Allocating Sequence (N)..."
-            : !canCreate
-              ? "Requires Input ('I') permission"
-              : undefined
-        }
         defaultTooltip="Create New Record (N / +)"
         className="size-7"
       >

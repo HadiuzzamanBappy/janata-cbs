@@ -157,7 +157,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
 
     // 3. The request for the core: the browser's call, with user, branch, channel, time and
     // address from the session. The wire schema let through only the core's `data` for the
-    // function (verify, authorize, delete and reverse carry `{ recordId }` alone, so a crafted call can't
+    // function (verify, authorize, delete and reject carry `{ recordId }` alone, so a crafted call can't
     // slip a record through them). A save or hold forwards its record without `auditData`, which
     // the core stamps itself, and a checked config record as parsed, so keys its schema strips
     // never reach the core.
@@ -189,7 +189,7 @@ export async function POST(req: NextRequest): Promise<NextResponse<CoreReply>> {
     const requested = leveled.ok ? leveled.request : built;
 
     // Rules checked against the stored record, read fresh: Four-Eyes on every verify, authorize and
-    // reverse, and the saved table and columns on a MODEL.DEFINITION save
+    // reject, and the saved table and columns on a MODEL.DEFINITION save
     const refusal = leveled.ok
       ? ((await verifyFourEyes(requested, dispatchFresh)) ??
         (await verifySavedModel(requested, dispatchFresh)))

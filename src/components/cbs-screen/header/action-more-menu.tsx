@@ -96,13 +96,6 @@ export function ActionMoreMenu({
       <ActionBtn
         onClick={() => selectedAction?.onClick()}
         enabled={isExecutable}
-        reason={
-          !selectedAction
-            ? "Select an operation from the dropdown"
-            : !isAllowed
-              ? `Requires ${selectedAction.requiredRight} right`
-              : undefined
-        }
         defaultTooltip={selectedAction ? `Execute: ${selectedAction.label}` : "Execute Operation"}
       >
         <CheckCircle2 className="size-3.5" />

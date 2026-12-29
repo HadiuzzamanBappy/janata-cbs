@@ -42,7 +42,7 @@ export type StoredRecordLoader = (request: CoreRequest) => Promise<CoreReply>;
 
 /**
  * The same record, read with `GET` + a function (no key, only its ID): the copy for that function
- * (`S` the copy to view, `A` the unauthorized copy, `R` the copy to reverse). `askCore` sends it.
+ * (`S` the copy to view, `A` the unauthorized copy). `askCore` sends it.
  */
 const readOf = (request: CoreRequest, recordFunction: CbsOpenFunction): CoreRequest => {
   const { idempotencyKey: _key, ...context } = request.context;
@@ -61,27 +61,24 @@ export const SAVE_FUNCTIONS: ReadonlySet<string> = new Set([
 
 /**
  * Four-Eyes, enforced here and not only in the screen: a verify (`PUT` + `V`), an authorize (`PUT` +
- * `A`), and a reverse
- * (`REV` + `R`: a reversal of a live record or a reject of a pending one), is refused when the
- * session user is the record's maker. One read (`GET` + `A` for the first two, `GET` + `R` for a
- * reverse) returns the copy the action works on; whether the action is allowed on that copy
- * is the core's answer. It fails closed: when the record can't be read (`failedReadStatus`), or
- * names no maker, nobody can verify, authorize or reverse it; the maker is refused with `FOURZ22`.
+ * `A`) and a reject (`REV` + `R`) are refused when the session user is the record's maker. All
+ * three act on the pending copy, so one read (`GET` + `A`) returns it: the maker of the live copy
+ * may be someone else. Whether the action is allowed on that copy is the core's answer. It fails
+ * closed: when the record can't be read (`failedReadStatus`), or names no maker, nobody can verify,
+ * authorize or reject it; the maker is refused with `FOURZ22`.
  */
 export async function verifyFourEyes(
   request: CoreRequest,
   load: StoredRecordLoader,
 ): Promise<GuardRefusal | null> {
   const { requestType, recordFunction } = request.context;
-  const isReverse = isReverseRequest(requestType, recordFunction);
+  const isReject = isReverseRequest(requestType, recordFunction);
   const isVerify = isVerifyRequest(requestType, recordFunction);
-  if (!isReverse && !isVerify && !isAuthorizeRequest(requestType, recordFunction)) return null;
-  const verb = isReverse ? "reverse" : isVerify ? "verify" : "authorize";
+  if (!isReject && !isVerify && !isAuthorizeRequest(requestType, recordFunction)) return null;
+  const verb = isReject ? "reject" : isVerify ? "verify" : "authorize";
   const recordId = requestRecordId(request);
 
-  const res = await load(
-    readOf(request, isReverse ? CbsRecordFunction.REVERSE : CbsRecordFunction.AUTHORIZE),
-  );
+  const res = await load(readOf(request, CbsRecordFunction.AUTHORIZE));
   const stored = readReplyRecord(res);
   if (!stored) {
     return {

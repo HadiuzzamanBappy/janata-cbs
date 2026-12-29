@@ -14,7 +14,6 @@ import {
   toastValidationIssues,
   useRecordEditor,
 } from "@/components/cbs-screen";
-import { toast } from "@/components/ui/toast";
 import { isRecordEditable } from "@/lib/cbs-access";
 import { cbs, cbsQueries, ModelConfigNotFoundError } from "@/lib/cbs-client";
 import { sanitizeModelConfigRecord } from "@/lib/data-parsers";
@@ -93,16 +92,6 @@ export function useModelConfig(tabId?: string) {
     return errors.length === 0;
   }, [formData, rawRecord]);
 
-  const handleValidate = React.useCallback((): boolean => {
-    if (!checkModel()) return false;
-    toast.add({
-      title: "Validation Successful",
-      description: "All dictionary constraints and required properties verified (✓).",
-      type: "success",
-    });
-    return true;
-  }, [checkModel]);
-
   // The model and every cached form built on it are refetched
   const onSuccess = React.useCallback(
     (id: string) => {
@@ -121,6 +110,7 @@ export function useModelConfig(tabId?: string) {
     startNew,
     resetToIdle,
     validate: checkModel,
+    validMessage: "All dictionary constraints and required properties verified (✓).",
     toStored: sanitizeModelConfigRecord,
     onSuccess,
   });
@@ -135,7 +125,6 @@ export function useModelConfig(tabId?: string) {
     ...propertyOps,
     rawRecord,
     validationErrors,
-    handleValidate,
     resetToIdle,
   };
 }

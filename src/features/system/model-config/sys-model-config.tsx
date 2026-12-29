@@ -40,13 +40,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
     validationErrors,
     committedProperty,
     openRecord,
-    handleValidate,
-    handleSubmit,
-    handleVerify,
-    handleAuthorize,
-    handleHold,
-    handleDelete,
-    handleReverse,
+    recordActions,
     addField,
     addSubField,
     updateField,
@@ -152,13 +146,7 @@ export function SysModelConfig({ tabId }: CbsScreenProps) {
           ? () => openRecord(recordId, CbsRecordFunction.INPUT)
           : undefined
       }
-      onValidate={handleValidate}
-      onSubmit={handleSubmit}
-      onHold={handleHold}
-      onDelete={handleDelete}
-      onVerify={handleVerify}
-      onAuthorize={handleAuthorize}
-      onReverse={handleReverse}
+      recordActions={recordActions}
       submitting={submitting || loading}
       availableItems={[]}
       moreActions={createCopyPasteActions({

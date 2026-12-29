@@ -10,9 +10,9 @@ export const CbsRequestType = {
   GET: "GET",
   /** Write: save the whole record (`N`, `U`, `M`), hold it (`H`), verify it (`V`) or authorize it (`A`) */
   PUT: "PUT",
-  /** Delete an unauthorized record (`D`) */
+  /** Delete (`D`) a record, or discard one's own held draft; the core picks the copy */
   DEL: "DEL",
-  /** Reverse (`R`): a reversal on a live record, a reject on a pending copy; the core decides */
+  /** Reverse (`R`): the app sends it to reject a pending copy */
   REV: "REV",
 } as const;
 
@@ -84,7 +84,7 @@ export const CbsListMode = {
 } as const;
 export type CbsListMode = (typeof CbsListMode)[keyof typeof CbsListMode];
 
-/** Which copy of a record the core reads (`association`). */
+/** Which copy of a record the core reads (`association`); a write never names one. */
 export const CbsAssociation = {
   LIVE: "LIVE",
   /** The unauthorized copy */

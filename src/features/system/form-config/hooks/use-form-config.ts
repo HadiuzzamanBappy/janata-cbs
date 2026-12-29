@@ -14,7 +14,6 @@ import {
   toastValidationIssues,
   useRecordEditor,
 } from "@/components/cbs-screen";
-import { toast } from "@/components/ui/toast";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { serializeFormConfigRecord } from "@/lib/data-parsers";
 import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
@@ -126,15 +125,6 @@ export function useFormConfig(tabId?: string) {
     return issues.length === 0;
   }, [formData, targetModelRecord]);
 
-  const handleValidate = React.useCallback(() => {
-    if (!runValidation()) return;
-    toast.add({
-      title: "Validation Passed",
-      description: "Form layout configuration is completely valid",
-      type: "success",
-    });
-  }, [runValidation]);
-
   // Every cached operational form is rebuilt
   const onSuccess = React.useCallback(
     () => void queryClient.invalidateQueries({ queryKey: cbsQueries.formConfig.schemaRootKey }),
@@ -151,6 +141,7 @@ export function useFormConfig(tabId?: string) {
     startNew,
     resetToIdle,
     validate: runValidation,
+    validMessage: "Form layout configuration is completely valid",
     toStored: serializeFormConfigRecord,
     onSuccess,
     readsNewEntry: true,
@@ -170,7 +161,6 @@ export function useFormConfig(tabId?: string) {
     modelKey,
     rawRecord,
     updateFormRoot,
-    handleValidate,
     resetToIdle,
   };
 }

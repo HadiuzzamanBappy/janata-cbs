@@ -372,7 +372,7 @@ async function runSuite() {
         CBS_RECORD_ACTION.DELETE,
         CBS_RECORD_ACTION.VERIFY,
         CBS_RECORD_ACTION.AUTHORIZE,
-        CBS_RECORD_ACTION.REVERSE,
+        CBS_RECORD_ACTION.REJECT,
         CBS_RECORD_ACTION.RETURN,
       ];
       return (
@@ -452,14 +452,14 @@ async function runSuite() {
   const disabledWhy = (items: ReturnType<typeof barFor>) =>
     items.every((item) => item.enabled || Boolean(item.reason));
   recordTest(
-    "9.5 A checker's VIEW of a pending record opened with 'A' enables Verify, Authorize, Reverse (reject) and Return; an EDIT of a live record opened with 'I' enables Commit, Validate and Return (not Hold); every disabled button says why",
+    "9.5 A checker's VIEW of a pending record opened with 'A' enables Verify, Authorize, Reject and Return; an EDIT of a live record opened with 'I' enables Commit, Validate and Return (not Hold); every disabled button says why",
     "VIEW: GET + A, UA; EDIT: GET + I, AU; every right",
     { pendingView: enabledOf(pendingView), liveEdit: enabledOf(liveEdit) },
     JSON.stringify(enabledOf(pendingView)) ===
       JSON.stringify([
         CBS_RECORD_ACTION.VERIFY,
         CBS_RECORD_ACTION.AUTHORIZE,
-        CBS_RECORD_ACTION.REVERSE,
+        CBS_RECORD_ACTION.REJECT,
         CBS_RECORD_ACTION.RETURN,
       ]) &&
       JSON.stringify(enabledOf(liveEdit)) ===

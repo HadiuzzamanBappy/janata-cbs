@@ -7,6 +7,7 @@
 
 import type * as React from "react";
 import type { z } from "zod";
+import type { CbsRecordAction } from "@/lib/cbs-access";
 import type { AuditStamp } from "@/lib/data-schemas";
 import type {
   CbsInquiryStep,
@@ -64,7 +65,7 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   mode?: CbsScreenMode;
   /** Where the open record came from: Commit needs `N` for a new record, `U` for a loaded one */
   recordOrigin?: CbsRecordOrigin | null;
-  /** The function the open record was read with: Authorize, Reverse and Delete act on it */
+  /** The function the open record was read with: Verify, Authorize, Reject and Delete act on it */
   openFunction?: CbsOpenFunction | null;
   isDirty?: boolean;
   /** The open record's audit stamp (`auditData`): its maker and status decide the buttons */
@@ -79,13 +80,8 @@ export interface CbsScreenScaffoldProps<TTab extends string = string> {
   onCreateNew?: (newId?: string) => void;
   onReturnToSearch?: () => void;
   onReset?: () => void;
-  onValidate?: () => void;
-  onSubmit?: () => void;
-  onHold?: () => void;
-  onDelete?: () => void;
-  onVerify?: () => void;
-  onAuthorize?: () => void;
-  onReverse?: () => void;
+  /** What each button on the open record runs (`useRecordEditor`); one without stays disabled */
+  recordActions?: Partial<Record<CbsRecordAction, () => void>>;
   submitting?: boolean;
   availableItems?: RecordLookupItem[];
   moreActions?: MoreActionItem[];

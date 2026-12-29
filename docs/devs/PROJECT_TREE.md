@@ -125,7 +125,7 @@ janata-cbs/
     │   ├── docs/                              # In-app Markdown/Mermaid docs viewer & PDF compiler
     │   ├── operations/                        # Generic screens (forms/ops-form.tsx, inquiries/ops-inquiry.tsx)
     │   ├── system/                            # Banking System Administration & Visual Designers
-    │   │   ├── form-config/                   # Visual Form Designer (CONFIG.FORM records)
+    │   │   ├── form-config/                   # Visual Form Designer (FORM.SCHEMA records)
     │   │   │   ├── components/designer/       # DnD canvas, field palette, property inspector, 12-col grid
     │   │   │   ├── hooks/                     # use-form-config, use-fc-field-movement, use-fc-persistence
     │   │   │   └── sys-form-config.tsx        # Form Designer screen entrypoint

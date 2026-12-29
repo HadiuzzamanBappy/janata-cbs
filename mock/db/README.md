@@ -35,18 +35,18 @@ A record has the structure the core stores:
 | `FT_FUNDS_TRANSFER` | `FUNDS.TRANSFER`              | `FT260001`                                                    |
 | `SC_BRANCH`         | `BRANCH`                      | `JB0001`                                                      |
 | `SC_CONTROL`        | `CONTROL`                     | `ACCOUNT`, `BRANCH` (command names)                           |
-| `SC_FORM_CONFIG`    | `CONFIG.FORM`                 | `ACCOUNT` (`<MODEL>`), `USER,1.0.0` (`<MODEL>,<VERSION>`)     |
+| `SC_FORM_CONFIG`    | `FORM.SCHEMA`                 | `ACCOUNT` (`<MODEL>`), `USER,1.0.0` (`<MODEL>,<VERSION>`)     |
 | `SC_INQUIRY_CONFIG` | `INQUIRY`                     | `GET.BRANCH`, `GET.EMP.INFO`                                  |
 | `SC_LOOKUP`         | `LOOKUP`                      | `TITLE.MR`, `TITLE.MRS`                                       |
 | `SC_MENU`           | `MENU`                        | `1`, `2`                                                      |
 | `SC_MENU_TREE`      | `MENU.TREE`                   | `MENU.ONE`                                                    |
-| `SC_MODEL_CONFIG`   | `MODEL.DEFINITION`            | `ACCOUNT`, `CONFIG.FORM`, … (one per model)                   |
+| `SC_MODEL_CONFIG`   | `MODEL.DEFINITION`            | `ACCOUNT`, `FORM.SCHEMA`, … (one per model)                   |
 | `SC_USER`           | `USER`                        | `ZZ028459`, `CK028459` (sign-on fixtures with RIDASHL rights) |
 | `UM_USERS`          | `USERS`                       | `ZZ0284590`                                                   |
 | `UM_USER_MGT`       | `USER.MGT`                    | `UM00001`                                                     |
 | `UM_PASSWORD_RESET` | `PASSWORD.RESET`              | `PR00001`                                                     |
 
-The form-layout model key is `CONFIG.FORM` (`CbsControlTable.FORM_CONFIG`), stored in `SC_FORM_CONFIG`.
+The form-layout model key is `FORM.SCHEMA` (`CbsControlTable.FORM_CONFIG`), stored in `SC_FORM_CONFIG`.
 
 ---
 
@@ -55,7 +55,7 @@ The form-layout model key is `CONFIG.FORM` (`CbsControlTable.FORM_CONFIG`), stor
 `getVersionedTable(name)` finds a table in this order:
 
 1. A physical name in `CBS_PHYSICAL_TABLES` (`SC_FORM_CONFIG`).
-2. A model in `SC_MODEL_CONFIG`, by key, by `TABLENAME`, or by `PREFIX_TABLENAME`. The first `.` may also be read as `_`. The model's `PREFIX` + `TABLENAME` names the physical table (`CONFIG.FORM` → `SC_FORM_CONFIG`).
+2. A model in `SC_MODEL_CONFIG`, by key, by `TABLENAME`, or by `PREFIX_TABLENAME`. The first `.` may also be read as `_`. The model's `PREFIX` + `TABLENAME` names the physical table (`FORM.SCHEMA` → `SC_FORM_CONFIG`).
 3. Otherwise `null`: no fuzzy guessing.
 
 A `$` suffix on the name is ignored. `@mock/core` reads tables through `resolveTable()` in `mock/core/database-router.ts`, which wraps this.

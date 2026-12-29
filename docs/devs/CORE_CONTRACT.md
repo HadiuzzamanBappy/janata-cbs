@@ -247,7 +247,7 @@ An `Array` column has its own fields in `PROP`. The form engine reads and writes
 | `S` (single) | `[{ "city": "Dhaka" }]`        | One group of fields                                  |
 | `M` (multi)  | `[{ "city": "Dhaka" }, { … }]` | One group per object, with buttons to add and remove |
 
-The core itself isn't consistent. Its model of `MODEL.SCHEMA` declares three `S` columns, and each holds something else: `auditData` a list of one, `IDDEF` a plain object, `PROPERTIES` a list of many. A form built on a column that holds a plain object shows it empty. Section 12, question 14.
+Every column with fields in `PROP` is an `Array`, and its value is always a list, never a plain object: `auditData`, `ASSOCIATES` and `IDDEF` hold one object, `PROPERTIES` holds many (the core's model of `MODEL.SCHEMA` still declares it `S`). `IDDEF` was a plain object before, and models saved then can still hold it that way: Model Config reads both and writes the list. A path into such a column needs no row number for its first item (`IDDEF.IDPREFIX`, `auditData.inputter`): `path-utils.ts` in `cbs-form-spec` reads and writes it there, for every column. A form built on a column that holds a plain object shows it empty. Section 12, question 14.
 
 ---
 
@@ -281,7 +281,7 @@ Authorizing copies the old live record to history as `<recordId>;<version>`, mov
 **The level the frontend sends** (`resolveAuthLevel`, `src/app/api/_lib/auth-level.ts`):
 
 - A write from a trailing-comma screen (`CUSTOMER,`) carries 0. The core refuses to authorize a pending record at that level (437), so a checker opens it without the comma.
-- A write from a form carries the form's own level, `authNumber` in CONFIG.FORM. The core never reads that field. The browser names its form (`formName`), and the proxy reads the level from the saved form and doesn't pass the name on.
+- A write from a form carries the form's own level, `authNumber` in FORM.SCHEMA. The core never reads that field. The browser names its form (`formName`), and the proxy reads the level from the saved form and doesn't pass the name on.
 - Any other write, and every read, carries none, so the core uses the model's. So does a write from a form whose level is empty, or that is itself waiting for approval. A new form starts empty.
 
 A form can only lower the model's level, never raise it: a form saved with 1 needs one checker even on a model at level 3, so set a form's level only to ask for fewer steps. The core works the level out again on every step, so a record must be verified and authorized through a form with the same level it was saved with.
@@ -290,7 +290,7 @@ A form can only lower the model's level, never raise it: a form saved with 1 nee
 
 ## 9. The audit block
 
-Every model ends with a column `auditData` (`SN` `"0"`, `TYPE` `Array`, `STRUCTURE` `S`) whose sub-columns are the core's `AuditDataField`. None of the values reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`). Whether the core then stamps a new one depends on the save:
+Every model ends with a column `auditData` (`SN` `"0"`, `TYPE` `Array`, `STRUCTURE` `S`) whose sub-columns are the core's `AuditDataField`, plus three for a delete (`0_16` to `0_18`) that the core's model of `MODEL.SCHEMA` declares and the enum doesn't have yet. None of the values reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`). Whether the core then stamps a new one depends on the save:
 
 | Save                                 | Where it goes                             | Audit block                                             |
 | ------------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
@@ -332,6 +332,7 @@ In the table and in a reply, `auditData` is **a list of one stamp** inside `reco
 | `authDateTime` (`0_7`)                                                                                                                                                    | Audit panel                                              |
 | `branchCode` (`0_13`)                                                                                                                                                     | Audit panel                                              |
 | `inputChannel`, `authChannel`, `verifiers[]` (`verifier`, `verifiedDateTime`, `verificationChannel`), `auditor`, `auditDateTime`, `auditChannel`, `department`, `orgUnit` | Audit panel                                              |
+| `deletedBy` (`0_16`), `deleteDateTime` (`0_17`), `deleteChannel` (`0_18`)                                                                                                 | Audit panel                                              |
 
 Dates have up to nine fractional digits. The core normally writes `inputDateTime` in UTC (`2026-12-24T04:55:02.913098882Z`) and the verify and authorize times with the server's offset (`+06:00`); older records can have no offset. The frontend reads all three, a time with no offset as bank time (`toIsoDateTime`), and converts them only to show them in the audit panel.
 
@@ -434,7 +435,7 @@ The frontend is ready for these, or can't settle them alone. Keep the code, but 
 11. **A record ID that is already taken.** `PUT` + `N` answers 500 "Database operation failed.", or saves a pending copy with version 1 when only a live copy exists. Can it have a code of its own?
 12. **Total count.** Can `L` and `Q` return how many records there are, so a table can show its last page?
 13. **Models with the old `ASSOCIATES` list.** Can they be rewritten to the object shape (section 10)? After that the frontend stops reading the list.
-14. **Single `Array` columns.** What does an `S` column of type `Array`, such as an address, hold: a list with one object, as `auditData` does, or a plain object, as `IDDEF` does (section 7)?
+14. **`IDDEF` as a list.** An `Array` column now always holds a list (section 7). In the source we have (24 December 2026), `ModelDefinitionService` still reads the ID prefix, pattern and sequence from a plain object: does the running core read them from the list? And can the models that hold the plain object be rewritten? After that the frontend stops reading it.
 15. **Validate without saving.** Validate should run the frontend's rules, then the core's. The core has an empty `validate` hook (`RecordLifecycle`) that nothing calls, and no request pair for it. Which pair will check a whole record without writing it, and how will the reply name the field of each error, so the form can mark it? Until then Validate runs only the frontend's rules ("Form Check Passed"), and the core first checks a record when it is saved.
 
 ### Answered by the core's source

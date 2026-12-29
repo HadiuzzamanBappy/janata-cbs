@@ -34,7 +34,7 @@ It bridges backend data schemas defined in **Model Config** (`MODEL.CONFIG`) and
 ```
 
 1. **Model Schema Authority**: `ModelConfigRecord` is the sole source of truth for physical data schemas (`TYPE`, `LENGTH`, `STRUCTURE`, `REQUIRED`). The visual presentation form cannot invent physical database columns.
-2. **Model preview only**: `compileFormSpec(model)` with no layout lays out every model field in one card. Only the MODEL.CONFIG preview uses it; an operational screen needs a CONFIG.FORM entry (`formConfigSchema` in `@/lib/cbs-client` fails when there is none).
+2. **Model preview only**: `compileFormSpec(model)` with no layout lays out every model field in one card. Only the MODEL.CONFIG preview uses it; an operational screen needs a FORM.SCHEMA entry (`formConfigSchema` in `@/lib/cbs-client` fails when there is none).
 3. **Pure Execution**: Zero React UI dependencies, zero DOM assumptions, zero side-effects. Executes identically on Node.js server routes, browser clients, and CLI verification test suites.
 4. **Fix rendering here, not per screen**: if a form renders wrong, the fix belongs in this compiler or in the form engine, never in an individual screen.
 
@@ -143,6 +143,10 @@ import { getFieldValue, setFieldValue, deleteFieldValue } from "@/lib/cbs-form-s
 
 // Safely read direct flat keys or nested dot-paths
 const name = getFieldValue(state.values, "CUSTOMER.profile.name");
+
+// A list met with a name instead of a row number is read (and written) at its first item: the
+// core keeps every Array column as a list, a single (S) one as a list of one
+const maker = getFieldValue(state.values, "auditData.inputter"); // auditData[0].inputter
 
 // Immutably assign value without mutating the source record
 const nextValues = setFieldValue(state.values, "CUSTOMER.profile.name", "Jane Doe");

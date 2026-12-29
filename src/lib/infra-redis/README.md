@@ -24,7 +24,7 @@ All key names and TTLs come from `serverConfig.redis` in `@/lib/core-config/serv
 
 | Control (`CbsControlTable`)   | Key               | TTL                       |
 | ----------------------------- | ----------------- | ------------------------- |
-| `CONFIG.FORM` (`FORM_CONFIG`) | `spec:form:<ID>`  | `SPEC_TTL_SECONDS` (3600) |
+| `FORM.SCHEMA` (`FORM_CONFIG`) | `spec:form:<ID>`  | `SPEC_TTL_SECONDS` (3600) |
 | `MODEL.DEFINITION`            | `spec:model:<ID>` | `SPEC_TTL_SECONDS`        |
 | `INQUIRY` (`INQUIRY_CONFIG`)  | `spec:enq:<ID>`   | `SPEC_TTL_SECONDS`        |
 | `MENU.TREE`, `MENU`           | `menu:<ID>`       | `MENU_TTL_SECONDS` (600)  |

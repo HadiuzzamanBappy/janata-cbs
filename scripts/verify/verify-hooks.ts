@@ -5,7 +5,8 @@
  * The screens talk to the offline core (@mock/core), so every record case shows the requests the
  * core really got. Each case shows its Input and Output:
  * 1. @/hooks: access, activity, idle logout, single browser tab, container width
- * 2. Shared screen hooks: tab persistence, idempotency keys, the unsaved-changes guard, record lookup
+ * 2. Shared screen hooks: tab persistence, idempotency keys, the unsaved-changes guard, record
+ *    lookup, hotkeys behind a dialog
  * 3. useRecordEditor on a form (OpsForm): opening, new entries, every action and its re-read, failures
  * 4. useRecordEditor on the four designers: the same steps, so no screen drifts from the others
  * 5. Each designer's General tab: the audit panel (the open record's own stamp, NEW for a new one)
@@ -59,6 +60,7 @@ async function runSuite() {
   const { CBS_RECORD_ACTION } = await import("@/lib/cbs-access");
   const { cbs } = await import("@/lib/cbs-client");
   const { registerCommandAdapter } = await import("@/lib/cbs-command");
+  const { ScreenShownContext, useCbsHotkeys } = await import("@/lib/cbs-hotkeys");
   const { CBS_SCREEN_MESSAGE, getTabInstanceId } = await import("@/lib/cbs-screen");
   const { clientConfig } = await import("@/lib/core-config");
   const { buildCoreReply } = await import("@/lib/data-schemas");
@@ -478,6 +480,84 @@ async function runSuite() {
     "leave clean · leave dirty + Keep Editing · leave dirty + Discard",
     { left, asked, closed },
     same(left, ["clean", "discarded"]) && asked && closed,
+  );
+
+  // Base UI marks an open dialog with `data-open`; the fake document answers for that element only
+  let openDialog: Readonly<Record<string, string>> | null = null;
+  const matches = (selector: string) =>
+    selector.split(",").some((part) => {
+      const wanted = [...part.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)];
+      return (
+        /^\s*\[/.test(part) &&
+        wanted.every(
+          ([, name, value]) =>
+            openDialog?.[name] !== undefined && (value === undefined || openDialog[name] === value),
+        )
+      );
+    });
+  Object.assign(document, {
+    querySelector: (selector: string) => (matches(selector) ? openDialog : null),
+  });
+  const pressed: string[] = [];
+  const hotkeys = await renderHook(() =>
+    useCbsHotkeys({
+      handlers: {
+        onAuthorize: () => void pressed.push("F8"),
+        onReturn: () => void pressed.push("Escape"),
+      },
+    }),
+  );
+  const press = (key: string) => browser.fire("keydown", { key, preventDefault: () => {} });
+  press("F8");
+  openDialog = { role: "dialog", "data-open": "" };
+  for (const key of ["F8", "Escape"]) press(key);
+  const whileOpen = pressed.length - 1;
+  openDialog = null;
+  press("Escape");
+  await hotkeys.unmount();
+  check(
+    "2.6 A hotkey never runs behind an open dialog: F8 can't authorize while Reject or Delete is being confirmed",
+    "F8 · dialog open: F8, Escape · dialog closed: Escape",
+    { pressed, whileOpen },
+    same(pressed, ["F8", "Escape"]) && whileOpen === 0,
+  );
+
+  // The dashboard keeps every tab mounted: two of them, then the same two with the other one on show
+  const ran: string[] = [];
+  let shownTab = "A";
+  const pressIn = async (name: string, wrapped = true) => {
+    const isShown = name === shownTab;
+    return renderHook(
+      () =>
+        useCbsHotkeys({
+          handlers: {
+            onCommit: () => void ran.push(`${name} F5`),
+            onAuthorize: () => void ran.push(`${name} F8`),
+          },
+        }),
+      wrapped
+        ? ({ children }: { children: React.ReactNode }) =>
+            React.createElement(ScreenShownContext.Provider, { value: isShown }, children)
+        : undefined,
+    );
+  };
+  const byShown: AnyRecord = {};
+  for (shownTab of ["A", "B"]) {
+    const mounted = [await pressIn("A"), await pressIn("B")];
+    ran.length = 0;
+    for (const key of ["F5", "F8"]) press(key);
+    byShown[shownTab] = [...ran];
+    for (const tabHook of mounted) await tabHook.unmount();
+  }
+  const popup = await pressIn("popup", false);
+  ran.length = 0;
+  press("F5");
+  await popup.unmount();
+  check(
+    "2.7 Only the tab on show answers a hotkey: F5 and F8 never save or authorize a record in a hidden tab; a popup, which has no tabs, answers",
+    "tabs A and B open: A on show, then B · F5, F8 · a popup: F5",
+    { byShown, popup: ran },
+    same(byShown, { A: ["A F5", "A F8"], B: ["B F5", "B F8"] }) && same(ran, ["popup F5"]),
   );
 
   const lookup = await renderHook(() => screen.useRecordLookup("ACCOUNT,"));

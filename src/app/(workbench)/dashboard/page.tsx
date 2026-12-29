@@ -3,6 +3,7 @@
 import Image from "next/image";
 import logo from "@/app/icon.png";
 import { ScreenLoader } from "@/features/workbench";
+import { ScreenShownContext } from "@/lib/cbs-hotkeys";
 import { cn } from "@/lib/core-utils";
 import { useWorkbenchStore } from "@/store";
 
@@ -20,7 +21,9 @@ export default function DashboardPage() {
               key={tab.id}
               className={cn("w-full h-full flex-col flex-1", isActive ? "flex" : "hidden")}
             >
-              <ScreenLoader command={targetCommand} tabId={tab.id} mode="panel" />
+              <ScreenShownContext value={isActive}>
+                <ScreenLoader command={targetCommand} tabId={tab.id} mode="panel" />
+              </ScreenShownContext>
             </div>
           );
         })}

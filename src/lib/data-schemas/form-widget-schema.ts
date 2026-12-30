@@ -62,7 +62,7 @@ const COMPATIBLE_WIDGETS_FOR_TYPE: Record<PropertyType, readonly FormWidgetType[
   Date: ["date"],
   DateTime: ["datetime", "date"],
   Time: ["time"],
-  Array: [],
+  Object: [],
 };
 
 /** The widget a new field of each column type starts with. */
@@ -73,7 +73,7 @@ const DEFAULT_WIDGET_FOR_TYPE: Record<PropertyType, FormWidgetType> = {
   Date: "date",
   DateTime: "datetime",
   Time: "time",
-  Array: "text",
+  Object: "text",
 };
 
 /** Shortest column a `textarea` may edit: shorter text belongs in a single-line input. */

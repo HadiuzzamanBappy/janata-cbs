@@ -131,7 +131,7 @@ async function runSuite() {
   );
 
   // ----------------------------------------------------------------------------
-  // 2. Audit stamp and maker (record.auditData, a list of one stamp in the core's names)
+  // 2. Audit stamp and maker (record.auditData, one stamp object in the core's names)
   // ----------------------------------------------------------------------------
   const withAudit = (auditData: unknown): CoreRecord => ({
     recordId: "C1",
@@ -149,27 +149,27 @@ async function runSuite() {
     department: 12,
   };
   const stamps = {
-    core: readAuditStamp([coreStamp]),
+    core: readAuditStamp(coreStamp),
     none: readAuditStamp(null),
-    empty: readAuditStamp([]),
-    bareObject: readAuditStamp(coreStamp),
-    twoStamps: readAuditStamp([coreStamp, coreStamp]),
+    emptyList: readAuditStamp([]),
+    listed: readAuditStamp([coreStamp]),
     text: readAuditStamp("INAU"),
-    unknownStatus: readAuditStamp([{ ...coreStamp, recordStatus: "AU" }]),
+    unknownStatus: readAuditStamp({ ...coreStamp, recordStatus: "AU" }),
   };
   const makers = {
-    inRecord: extractRecordInputter(withAudit([{ inputter: " MA0329900 " }])),
-    blank: extractRecordInputter(withAudit([{ inputter: "  " }])),
+    inRecord: extractRecordInputter(withAudit({ inputter: " MA0329900 " })),
+    blank: extractRecordInputter(withAudit({ inputter: "  " })),
     noAudit: extractRecordInputter({ recordId: "C1", record: {} }),
-    oldNames: extractRecordInputter(withAudit([{ recInputter: "X" }])),
+    listed: extractRecordInputter(withAudit([{ inputter: "X" }])),
+    oldNames: extractRecordInputter(withAudit({ recInputter: "X" })),
     besideRecord: extractRecordInputter(
-      readCoreRecord({ recordId: "C1", record: {}, auditData: [{ inputter: "X" }] }),
+      readCoreRecord({ recordId: "C1", record: {}, auditData: { inputter: "X" } }),
     ),
     noRecord: extractRecordInputter(undefined),
   };
   recordTest(
-    "2. Audit Stamp and Maker: the one stamp of the auditData list in the core's names (every core field kept, null fields read as missing, a display field that isn't text too); none for null, an empty list, a bare object, two stamps, text or an unknown status; the maker is its inputter (trimmed), none when blank, missing, under an old name, beside the record or without a record",
-    "stamp: core / null / empty / bare object / two / text / status AU · maker: in record / blank / no audit / recInputter / beside / none",
+    "2. Audit Stamp and Maker: the one stamp object in auditData in the core's names (every core field kept, null fields read as missing, a display field that isn't text too); none for null, a list (empty or with a stamp), text or an unknown status; the maker is its inputter (trimmed), none when blank, missing, in a list, under an old name, beside the record or without a record",
+    "stamp: core / null / [] / [stamp] / text / status AU · maker: in record / blank / no audit / [stamp] / recInputter / beside / none",
     { stamps, makers },
     same(stamps.core, {
       recordStatus: "",
@@ -182,14 +182,9 @@ async function runSuite() {
     }) &&
       stamps.core?.department === undefined &&
       stamps.core?.authorizer === undefined &&
-      [
-        stamps.none,
-        stamps.empty,
-        stamps.bareObject,
-        stamps.twoStamps,
-        stamps.text,
-        stamps.unknownStatus,
-      ].every((stamp) => stamp === undefined) &&
+      [stamps.none, stamps.emptyList, stamps.listed, stamps.text, stamps.unknownStatus].every(
+        (stamp) => stamp === undefined,
+      ) &&
       makers.inRecord === "MA0329900" &&
       [makers.blank, makers.noAudit, makers.oldNames, makers.besideRecord, makers.noRecord].every(
         (maker) => maker === undefined,
@@ -642,7 +637,7 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   // 9. No reshaping: the audit block stays inside record, its fields as the core sent them
   // ----------------------------------------------------------------------------
-  const audit = [{ recordStatus: "", inputter: "U1", authorizer: null, authDateTime: null }];
+  const audit = { recordStatus: "", inputter: "U1", authorizer: null, authDateTime: null };
   const asSent = { recordId: "C1", record: { name: "ALI", auditData: audit } };
   const kept = readCoreRecord(asSent);
   recordTest(
@@ -655,30 +650,19 @@ async function runSuite() {
   // ----------------------------------------------------------------------------
   // 10. Unauthorized copy (isPendingCopy: never cached, by the status the core sent)
   // ----------------------------------------------------------------------------
-  const pendingOf = (recordStatus: string) => isPendingCopy(withAudit([{ recordStatus }]));
+  const pendingOf = (recordStatus: string) => isPendingCopy(withAudit({ recordStatus }));
   const pendingCases = {
     pending: ["INAU", "VERF", "IHLD", "HNAU"].map(pendingOf),
     live: pendingOf(""),
     reversed: pendingOf("REVE"),
-    noStatus: isPendingCopy(withAudit([{ inputter: "U1" }])),
+    noStatus: isPendingCopy(withAudit({ inputter: "U1" })),
     noAudit: isPendingCopy(withAudit(null)),
-    unreadable: isPendingCopy(withAudit({ recordStatus: "" })),
+    unreadable: isPendingCopy(withAudit([{ recordStatus: "" }])),
     notARecord: isPendingCopy(undefined),
   };
   recordTest(
     "10. isPendingCopy: the core's pending statuses (INAU, VERF, IHLD, HNAU) and an audit block that can't be read are pending; LIVE, REVE, no status, no audit and no record are not",
-    [
-      "INAU",
-      "VERF",
-      "IHLD",
-      "HNAU",
-      "''",
-      "REVE",
-      "no status",
-      "no audit",
-      "a bare object",
-      "no record",
-    ],
+    ["INAU", "VERF", "IHLD", "HNAU", "''", "REVE", "no status", "no audit", "a list", "no record"],
     pendingCases,
     pendingCases.pending.every(Boolean) &&
       !pendingCases.live &&

@@ -20,6 +20,7 @@ import {
   type FormElement,
   type ModelProperty,
   type PropertyType,
+  resolvePhysicalStructure,
 } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
 import { AUTO_WIDTH, FIELD_GENERAL_PROPERTIES_SECTION } from "../../../fields/fc-field-fields";
@@ -52,11 +53,14 @@ export function FieldInspector({
   const physicalType = (matchedModelProp?.TYPE ||
     field.TYPE ||
     CBS_PROPERTY_TYPE.STRING) as PropertyType;
-  const isArrayField = physicalType === CBS_PROPERTY_TYPE.ARRAY;
+  const isObjectField = physicalType === CBS_PROPERTY_TYPE.OBJECT;
 
   const isPhysicalMulti = matchedModelProp?.STRUCTURE === CBS_PROPERTY_STRUCTURE.MULTI;
-  const fieldStructure =
-    field.STRUCTURE || matchedModelProp?.STRUCTURE || CBS_PROPERTY_STRUCTURE.SINGLE;
+  const fieldStructure = resolvePhysicalStructure(
+    physicalType,
+    matchedModelProp?.STRUCTURE,
+    field.STRUCTURE,
+  );
   const fieldLength = matchedModelProp?.LENGTH ?? field.LENGTH;
   const isDbRequired = Boolean(matchedModelProp?.REQUIRED);
   const lengthWidth = deriveSemanticWidth(undefined, fieldLength, physicalType);
@@ -127,7 +131,7 @@ export function FieldInspector({
   );
 
   const generalPropertiesSection = React.useMemo(() => {
-    const baseFields = isArrayField
+    const baseFields = isObjectField
       ? FIELD_GENERAL_PROPERTIES_SECTION.fields.filter(
           (f) => f.NAME !== "DEFAULTVALUE" && f.NAME !== "FIXEDVALUE",
         )
@@ -139,10 +143,12 @@ export function FieldInspector({
         if (f.NAME === "STRUCTURE") {
           return {
             ...f,
-            DISABLED: !isPhysicalMulti,
-            ENRICHTEXT: !isPhysicalMulti
-              ? "Physical DB column is single-valued (S) and cannot be changed to Multi-Value."
-              : "Physical DB column is multi-valued (M). You can keep as Multi (M) or capture a Single (S) item.",
+            DISABLED: isObjectField || !isPhysicalMulti,
+            ENRICHTEXT: isObjectField
+              ? "An object group takes its structure from the model: one object (S) or a list of them (M)."
+              : !isPhysicalMulti
+                ? "Physical DB column is single-valued (S) and cannot be changed to Multi-Value."
+                : "Physical DB column is multi-valued (M). You can keep as Multi (M) or capture a Single (S) item.",
           };
         }
         if (f.NAME === "WIDTH") {
@@ -161,16 +167,17 @@ export function FieldInspector({
         return f;
       }),
     };
-  }, [isArrayField, isPhysicalMulti, isDbRequired, lengthWidth]);
+  }, [isObjectField, isPhysicalMulti, isDbRequired, lengthWidth]);
 
   const effectiveFieldValues = React.useMemo(
     () =>
       ({
         ...field,
+        STRUCTURE: fieldStructure,
         WIDTH: field.WIDTH ?? AUTO_WIDTH,
         ...(isDbRequired ? { REQUIRED: true } : {}),
       }) as Record<string, unknown>,
-    [field, isDbRequired],
+    [field, fieldStructure, isDbRequired],
   );
 
   const contextualSection = React.useMemo(
@@ -180,7 +187,7 @@ export function FieldInspector({
 
   const isSelectionWidget = CHOICE_WIDGETS.has(currentWidget);
 
-  const hasWidgetConfig = !isArrayField && (isSelectionWidget || Boolean(contextualSection));
+  const hasWidgetConfig = !isObjectField && (isSelectionWidget || Boolean(contextualSection));
   const effectiveTab = !hasWidgetConfig && activeTab === "widget" ? "basics" : activeTab;
 
   return (
@@ -212,8 +219,8 @@ export function FieldInspector({
         )}
       </div>
 
-      {/* 1. Widget Presentation Selector (Inapplicable for Array object containers) */}
-      {!isArrayField && (
+      {/* 1. Widget Presentation Selector (not for object groups) */}
+      {!isObjectField && (
         <InspectorWidgetPicker
           currentWidget={currentWidget}
           physicalType={physicalType}

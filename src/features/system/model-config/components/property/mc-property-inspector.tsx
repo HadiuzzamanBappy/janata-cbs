@@ -14,13 +14,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ModelProperty } from "@/lib/data-schemas";
 import { CBS_EDIT_MODE, CBS_VIEW_MODE } from "@/types";
-import { getPropertyInspectorSections } from "../../fields/mc-property-fields";
+import { PROPERTY_INSPECTOR_SECTIONS } from "../../fields/mc-property-fields";
 import type { ModelValidationErrorItem } from "../../hooks/mc-validation";
 import { COMMITTED_LOCKED_KEYS } from "../../hooks/use-mc-property-ops";
 
 interface McPropertyInspectorProps {
   property?: ModelProperty;
-  isSubProperty?: boolean;
   isReadOnly: boolean;
   /** The saved copy of this column; undefined for a draft column. */
   committed?: ModelProperty;
@@ -33,7 +32,6 @@ interface McPropertyInspectorProps {
 
 export function McPropertyInspector({
   property,
-  isSubProperty = false,
   isReadOnly,
   committed,
   validationErrors = [],
@@ -46,10 +44,9 @@ export function McPropertyInspector({
   // A saved optional column can't become required: stored rows may hold nulls
   const requiredLocked = Boolean(committed && !committed.REQUIRED);
   const inspectorSections = React.useMemo(() => {
-    const base = getPropertyInspectorSections(isSubProperty);
-    if (!isCommitted) return base;
+    if (!isCommitted) return PROPERTY_INSPECTOR_SECTIONS;
 
-    return base.map((sec) => ({
+    return PROPERTY_INSPECTOR_SECTIONS.map((sec) => ({
       ...sec,
       fields: sec.fields.map((f) => {
         if (COMMITTED_LOCKED_KEYS.has(f.NAME)) {
@@ -75,7 +72,7 @@ export function McPropertyInspector({
         return f;
       }),
     }));
-  }, [committed?.LENGTH, isSubProperty, isCommitted, requiredLocked]);
+  }, [committed?.LENGTH, isCommitted, requiredLocked]);
   // Map external domain validation errors for this specific property
   const propertyErrors = React.useMemo(() => {
     const map: Record<string, string> = {};

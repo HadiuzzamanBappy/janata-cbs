@@ -19,7 +19,7 @@ interface McPropertyItemProps {
   isSub?: boolean;
 }
 
-/** Renders a top-level column or nested Array sub-property row in the property list. */
+/** Renders a top-level column or sub-property row in the property list. */
 export function McPropertyItem({
   prop,
   isSelected,

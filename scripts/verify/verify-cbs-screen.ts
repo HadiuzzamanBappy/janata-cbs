@@ -259,7 +259,7 @@ async function runSuite() {
     formId: "ACCOUNT,1.0.0",
     frmElements: [{ id: "sec1", title: "General", fields: [{ name: "title", colSpan: 6 }] }],
     INQSelectField: [{ fieldName: "branchCode", operand: "EQ", defaultValue: "" }],
-    PROPERTIES: [{ NAME: "jointHolders", TYPE: "Array", PROP: [{ NAME: "holderName" }] }],
+    PROPERTIES: [{ NAME: "jointHolders", TYPE: "Object", PROP: [{ NAME: "holderName" }] }],
   };
   let hydratedRead: unknown = null;
   let fallbackRead: unknown = null;

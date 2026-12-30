@@ -11,7 +11,7 @@
  * 10. Designer settings honoured by the engine (decimals, date offsets, ON_CHANGE, in / notIn lists,
  *    cascades, boolean wire values, trim on blur, root layout)
  * 11. Object groups: inner-field spec lookup by value key, and the designer's field tree
- *    (find / update / remove inner fields, model match by SN)
+ *    (find / update / remove inner fields, model match by SN); one object (S) or a list (M)
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-form-spec.ts
@@ -50,7 +50,7 @@ import {
   validateValues,
 } from "@/lib/cbs-form-spec";
 import { offsetIsoDate, todayIso } from "@/lib/core-utils";
-import type { FormConfigRecord, ModelConfigRecord } from "@/lib/data-schemas";
+import type { FormConfigRecord, ModelConfigRecord, PropertyType } from "@/lib/data-schemas";
 
 interface TestCase {
   title: string;
@@ -90,18 +90,16 @@ const testModel: ModelConfigRecord = {
   USERDEFINEID: false,
   READONLY: false,
   AUTHLEVEL: 1,
-  ASSOCIATES: [],
+  ASSOCIATES: {},
   _DEVBY: "SYSTEM",
   _DEVDATE: "2026-10-20",
-  IDDEF: [
-    {
-      IDPREFIX: "AC",
-      IDPATTERN: "AC{YYYY}{SEQ:6}",
-      SEQUENCELENGTH: 6,
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "AC",
+    IDPATTERN: "AC{YYYY}{SEQ:6}",
+    SEQUENCELENGTH: 6,
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -318,7 +316,7 @@ async function runSuite() {
       {
         SN: "6",
         NAME: "nominees",
-        TYPE: "Array",
+        TYPE: "Object",
         STRUCTURE: "M",
         LENGTH: 0,
         REQUIRED: false,
@@ -369,7 +367,7 @@ async function runSuite() {
               SN: "6",
               NAME: "nominees",
               LABEL: "Nominees",
-              TYPE: "Array",
+              TYPE: "Object",
               STRUCTURE: "M",
               LENGTH: 0,
               PROP: [
@@ -406,6 +404,40 @@ async function runSuite() {
     { runs: shape, nomineeNameRequired: orphanFields?.[1]?.PROP?.[0]?.REQUIRED },
     JSON.stringify(shape) === JSON.stringify(["accountNumber", "nominees[nomineeName]"]) &&
       orphanFields?.[1]?.PROP?.[0]?.REQUIRED === true,
+  );
+
+  // 3.4 The structure of an Object is the shape of its value ({ } or [{ }]), so a form can't change
+  // it; a multi-value scalar may still be captured as one value
+  const structureOf = (type: PropertyType, model: "S" | "M", form: "S" | "M") => {
+    const base = { SN: "1", NAME: "col", TYPE: type, LENGTH: 10 };
+    const spec = compileFormSpec(
+      {
+        ...testModel,
+        PROPERTIES: [{ ...base, STRUCTURE: model, REQUIRED: false, MODELNAME: "" }],
+      },
+      {
+        ...orphanLayout,
+        frmElements: {
+          sections: [{ id: "sec", containerType: "card", fields: [{ ...base, STRUCTURE: form }] }],
+        },
+      },
+    );
+    return spec.frmElements.sections[0]?.fields[0]?.STRUCTURE;
+  };
+  const structures = {
+    objectListAsOne: structureOf("Object", "M", "S"),
+    oneObjectAsList: structureOf("Object", "S", "M"),
+    valuesAsOne: structureOf("String", "M", "S"),
+    oneValueAsList: structureOf("String", "S", "M"),
+  };
+  recordTest(
+    "3.4 An Object always runs with its model's structure; a form may only narrow a multi-value scalar to one value",
+    "Object M as S · Object S as M · String M as S · String S as M",
+    structures,
+    structures.objectListAsOne === "M" &&
+      structures.oneObjectAsList === "S" &&
+      structures.valuesAsOne === "S" &&
+      structures.oneValueAsList === "S",
   );
 
   // ── 4. Headless Value Validation ──
@@ -524,7 +556,7 @@ async function runSuite() {
         {
           SN: "1",
           NAME: "AUDIT_DETAILS",
-          TYPE: "Array" as const,
+          TYPE: "Object" as const,
           STRUCTURE: "S" as const,
           LENGTH: 0,
           PROP: [
@@ -542,15 +574,15 @@ async function runSuite() {
       ],
     },
   ];
-  const nestedErrors = validateValues(nestedObjSection, { AUDIT_DETAILS: [{ reviewer: "" }] });
+  const nestedErrors = validateValues(nestedObjSection, { AUDIT_DETAILS: { reviewer: "" } });
   const neverFilled = validateValues(nestedObjSection, {});
-  const nestedFilled = validateValues(nestedObjSection, { AUDIT_DETAILS: [{ reviewer: "R1" }] });
+  const nestedFilled = validateValues(nestedObjSection, { AUDIT_DETAILS: { reviewer: "R1" } });
   recordTest(
-    "4.9 Validates the inner fields (PROP) of a single group, a list of one object, even before it is filled",
-    { blank: { AUDIT_DETAILS: [{ reviewer: "" }] }, neverFilled: {}, filled: "R1" },
+    "4.9 Validates the inner fields (PROP) of a single group, one object, even before it is filled",
+    { blank: { AUDIT_DETAILS: { reviewer: "" } }, neverFilled: {}, filled: "R1" },
     { nestedErrors, neverFilled, nestedFilled },
-    nestedErrors["AUDIT_DETAILS.0.reviewer"] === "Reviewer Name is required" &&
-      neverFilled["AUDIT_DETAILS.0.reviewer"] === "Reviewer Name is required" &&
+    nestedErrors["AUDIT_DETAILS.reviewer"] === "Reviewer Name is required" &&
+      neverFilled["AUDIT_DETAILS.reviewer"] === "Reviewer Name is required" &&
       Object.keys(nestedFilled).length === 0,
   );
 
@@ -680,12 +712,28 @@ async function runSuite() {
             {
               SN: "4",
               NAME: "rows",
-              TYPE: "Array" as const,
+              TYPE: "Object" as const,
               STRUCTURE: "M" as const,
               LENGTH: 0,
               PROP: [
                 {
                   SN: "1",
+                  NAME: "valueDate",
+                  TYPE: "Date" as const,
+                  STRUCTURE: "S" as const,
+                  LENGTH: 10,
+                },
+              ],
+            },
+            {
+              SN: "5",
+              NAME: "term",
+              TYPE: "Object" as const,
+              STRUCTURE: "S" as const,
+              LENGTH: 0,
+              PROP: [
+                {
+                  SN: "5_1",
                   NAME: "valueDate",
                   TYPE: "Date" as const,
                   STRUCTURE: "S" as const,
@@ -702,16 +750,19 @@ async function runSuite() {
     openDate: "2025-01-01",
     postedAt: "2026-10-27T11:22:52+06:00",
     refNo: "20250101",
-    rows: [{ valueDate: "2025-01-02" }],
+    // A date-time in a date column keeps its bank-time day
+    rows: [{ valueDate: "2025-01-01T20:00:00Z" }],
+    term: { valueDate: "2025-01-02T20:00:00Z" },
   });
   recordTest(
-    "4.15 A loaded record's Date / DateTime fields (nested rows too) preserve ISO; other fields untouched",
+    "4.15 A loaded record's Date / DateTime fields (the rows of a set and a single group too) are ISO; other fields untouched",
     { openDate: "2025-01-01", postedAt: "2026-10-27T11:22:52+06:00", refNo: "20250101" },
     loaded,
     loaded.openDate === "2025-01-01" &&
       loaded.postedAt === "2026-10-27T11:22:52+06:00" &&
       loaded.refNo === "20250101" &&
-      (loaded.rows as Array<{ valueDate: string }>)[0].valueDate === "2025-01-02",
+      (loaded.rows as Array<{ valueDate: string }>)[0].valueDate === "2025-01-02" &&
+      (loaded.term as { valueDate: string }).valueDate === "2025-01-03",
   );
 
   const repeatingSection = [
@@ -722,7 +773,7 @@ async function runSuite() {
         {
           SN: "1",
           NAME: "nominees",
-          TYPE: "Array" as const,
+          TYPE: "Object" as const,
           STRUCTURE: "M" as const,
           LENGTH: 0,
           PROP: [
@@ -751,6 +802,36 @@ async function runSuite() {
       emptyRowErrors["nominees.1.nomineeName"] === "Nominee Name is required" &&
       Object.keys(emptyRowErrors).length === 1 &&
       Object.keys(filledRowErrors).length === 0,
+  );
+
+  // An Object may hold objects: a single group with a repeating set of nominees inside
+  const groupInGroup = [
+    {
+      ...repeatingSection[0],
+      fields: [
+        {
+          SN: "9",
+          NAME: "family",
+          TYPE: "Object" as const,
+          STRUCTURE: "S" as const,
+          LENGTH: 0,
+          PROP: repeatingSection[0].fields,
+        },
+      ],
+    },
+  ];
+  const deepErrors = validateValues(groupInGroup, {
+    family: { nominees: [{ nomineeName: "A" }, {}] },
+  });
+  const deepKey = "family.nominees.1.nomineeName";
+  recordTest(
+    "4.17 An Object inside an Object: its fields are found, checked and written under the path of both",
+    { family: { nominees: [{ nomineeName: "A" }, {}] } },
+    { deepErrors, spec: findFieldSpecByKey(groupInGroup, deepKey)?.LABEL },
+    JSON.stringify(deepErrors) === JSON.stringify({ [deepKey]: "Nominee Name is required" }) &&
+      findFieldSpecByKey(groupInGroup, deepKey)?.LABEL === "Nominee Name" &&
+      JSON.stringify(setFieldValue({}, "family.nominees.0.nomineeName", "B")) ===
+        JSON.stringify({ family: { nominees: [{ nomineeName: "B" }] } }),
   );
 
   // ── 5. Reactive Field Condition Evaluation (evaluateFieldCondition) ──
@@ -991,49 +1072,42 @@ async function runSuite() {
       loadedWithGroup.nominees[0].nomineeName === "OLD",
   );
 
-  // The core keeps every Array column as a list, a single (S) one as a list of one: a path that
-  // gives no row number is its first item, for reads, writes, deletes and conditions alike.
-  const listed = {
-    IDDEF: [{ IDPREFIX: "AC", IDPATTERN: "PF#IS" }],
-    auditData: [{ inputter: "MAKER01" }],
+  // The core keeps a single (S) Object column as one object and a multi (M) one as a list, so the
+  // first is read and written by name, the second by row number.
+  const grouped = {
+    IDDEF: { IDPREFIX: "AC", IDPATTERN: "PF#IS" },
+    auditData: { inputter: "MAKER01" },
     nominees: loadedWithGroup.nominees,
-    EMPTY: [] as Record<string, unknown>[],
   };
-  const firstItem = {
-    read: getFieldValue(listed, "IDDEF.IDPREFIX"),
-    secondRow: getFieldValue(listed, "nominees.1.nomineeName"),
-    empty: getFieldValue(listed, "EMPTY.city"),
-    written: setFieldValue(listed, "IDDEF.IDPREFIX", "ZX").IDDEF,
-    writtenEmpty: setFieldValue(listed, "EMPTY.city", "Dhaka").EMPTY,
-    otherRows: setFieldValue(listed, "nominees.nomineeName", "NEW").nominees,
-    deleted: deleteFieldValue(listed, "IDDEF.IDPATTERN").IDDEF,
+  const byPath = {
+    read: getFieldValue(grouped, "IDDEF.IDPREFIX"),
+    secondRow: getFieldValue(grouped, "nominees.1.nomineeName"),
+    noRow: getFieldValue(grouped, "nominees.nomineeName"),
+    written: setFieldValue(grouped, "IDDEF.IDPREFIX", "ZX").IDDEF,
+    created: setFieldValue({}, "address.city", "Dhaka"),
+    deleted: deleteFieldValue(grouped, "IDDEF.IDPATTERN").IDDEF,
     condition: evaluateFieldCondition(
       { field: "auditData.inputter", operator: "eq", value: "MAKER01" },
-      listed,
+      grouped,
     ),
   };
   recordTest(
-    "9.5 A path into a list without a row number is its first item (read, write, delete, condition): the column stays a list, its other rows and the source are untouched, and an empty list gets its first item",
-    "IDDEF.IDPREFIX, nominees.1.nomineeName, EMPTY.city, auditData.inputter",
-    firstItem,
-    JSON.stringify(firstItem) ===
+    "9.5 A single group is one object, read, written, deleted and matched by name, and created as an object when missing; a list needs a row number; the source is untouched",
+    "IDDEF.IDPREFIX, nominees.1.nomineeName, nominees.nomineeName, address.city, auditData.inputter",
+    byPath,
+    JSON.stringify(byPath) ===
       JSON.stringify({
         read: "AC",
         secondRow: "SECOND",
-        // `empty` is undefined, so it isn't in the text
-        written: [{ IDPREFIX: "ZX", IDPATTERN: "PF#IS" }],
-        writtenEmpty: [{ city: "Dhaka" }],
-        otherRows: [
-          { nomineeName: "NEW", share: 60 },
-          { nomineeName: "SECOND", share: 40 },
-        ],
-        deleted: [{ IDPREFIX: "AC" }],
+        // `noRow` is undefined, so it isn't in the text
+        written: { IDPREFIX: "ZX", IDPATTERN: "PF#IS" },
+        created: { address: { city: "Dhaka" } },
+        deleted: { IDPREFIX: "AC" },
         condition: true,
       }) &&
-      firstItem.empty === undefined &&
-      listed.IDDEF[0].IDPREFIX === "AC" &&
-      listed.IDDEF[0].IDPATTERN === "PF#IS" &&
-      listed.EMPTY.length === 0,
+      byPath.noRow === undefined &&
+      grouped.IDDEF.IDPREFIX === "AC" &&
+      grouped.IDDEF.IDPATTERN === "PF#IS",
   );
 
   // Regression: a lookup condition in an unsupported form was skipped, so the dropdown showed every
@@ -1297,7 +1371,7 @@ async function runSuite() {
         {
           SN: "5",
           NAME: "addr",
-          TYPE: "Array" as const,
+          TYPE: "Object" as const,
           STRUCTURE: "S" as const,
           LENGTH: 0,
           PROP: [
@@ -1324,13 +1398,13 @@ async function runSuite() {
 
   const specs = {
     top: findFieldSpecByKey(groupSections, "code")?.SN,
-    single: findFieldSpecByKey(groupSections, "addr.0.city")?.TRANSFORM,
+    single: findFieldSpecByKey(groupSections, "addr.city")?.TRANSFORM,
     repeatingRow: findFieldSpecByKey(groupSections, "addr.2.city")?.SN,
-    missing: findFieldSpecByKey(groupSections, "addr.0.nope"),
+    missing: findFieldSpecByKey(groupSections, "addr.nope"),
   };
   recordTest(
     "11.1 findFieldSpecByKey resolves top-level, inner and repeating-row keys (so inner TRANSFORM / CASCADE / ON_CHANGE run)",
-    { keys: ["code", "addr.0.city", "addr.2.city", "addr.0.nope"] },
+    { keys: ["code", "addr.city", "addr.2.city", "addr.nope"] },
     specs,
     specs.top === "1" &&
       specs.single === "uppercase" &&
@@ -1377,7 +1451,7 @@ async function runSuite() {
       {
         SN: "5",
         NAME: "addr",
-        TYPE: "Array",
+        TYPE: "Object",
         STRUCTURE: "S",
         LENGTH: 0,
         PROP: [{ SN: "5_2", NAME: "city", TYPE: "String", STRUCTURE: "S", LENGTH: 30 }],
@@ -1394,22 +1468,22 @@ async function runSuite() {
 
   // Model Config's Other Tables: ticking its boxes through the engine's own readers and writers
   const tickCopy = (record: Record<string, unknown>, copy: string, on: boolean) => {
-    const key = `ASSOCIATES.0.${copy}`;
+    const key = `ASSOCIATES.${copy}`;
     const config = findFieldSpecByKey(MODEL_CONFIG_SECTIONS, key)?.BOOLEAN_CONFIG;
     return setFieldValue(record, key, toBooleanValue(on, config));
   };
   const allTicked = ["UNA", "HIS", "DEL"].reduce<Record<string, unknown>>(
     (record, copy) => tickCopy(record, copy, true),
-    { ASSOCIATES: [] },
+    { ASSOCIATES: {} },
   );
   const delUnticked = tickCopy(allTicked, "DEL", false);
-  const [keptCopies] = delUnticked.ASSOCIATES as Record<string, unknown>[];
+  const keptCopies = delUnticked.ASSOCIATES as Record<string, unknown>;
   recordTest(
-    "11.5 Model Config's Other Tables (a single Array field of checkboxes) writes the core's ASSOCIATES shape: a ticked copy with its value, an unticked one left out",
-    { from: "ASSOCIATES: []", tick: ["UNA", "HIS", "DEL"], untick: "DEL" },
+    "11.5 Model Config's Other Tables (a single Object field of checkboxes) writes the core's ASSOCIATES shape: a ticked copy with its value, an unticked one left out",
+    { from: "ASSOCIATES: {}", tick: ["UNA", "HIS", "DEL"], untick: "DEL" },
     { allTicked, delUnticked },
-    JSON.stringify(allTicked) === '{"ASSOCIATES":[{"UNA":"UNA","HIS":"HIS","DEL":"DEL"}]}' &&
-      JSON.stringify(delUnticked) === '{"ASSOCIATES":[{"UNA":"UNA","HIS":"HIS"}]}' &&
+    JSON.stringify(allTicked) === '{"ASSOCIATES":{"UNA":"UNA","HIS":"HIS","DEL":"DEL"}}' &&
+      JSON.stringify(delUnticked) === '{"ASSOCIATES":{"UNA":"UNA","HIS":"HIS"}}' &&
       !("DEL" in keptCopies),
   );
 

@@ -46,7 +46,7 @@ export function deriveSemanticWidth(
   }
 
   const normType = (type || "").trim();
-  if (normType === CBS_PROPERTY_TYPE.ARRAY) return "full";
+  if (normType === CBS_PROPERTY_TYPE.OBJECT) return "full";
   if (normType === CBS_PROPERTY_TYPE.BOOLEAN || normType === CBS_PROPERTY_TYPE.TIME) return "xs";
   if (normType === CBS_PROPERTY_TYPE.DATE || normType === CBS_PROPERTY_TYPE.DATETIME) return "sm";
 

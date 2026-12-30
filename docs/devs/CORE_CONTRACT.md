@@ -17,7 +17,7 @@ The Workbench talks to one backend, FinX Core, through `/api/proxy`. This page l
 
 The write samples (`putInsert`, `putUpdate`, `putUpsert`) are older than the core's record lifecycle. They show the shape of a write, not what the core does with it now (section 9).
 
-Three more enums matter to one screen each. `DataType` is what Model Config may write as a column's `TYPE` (`String`, `Number`, `Date`, `DateTime`, `Time`, `Boolean`, `Array`). `IdPatternToken` is what it may join with `#` in `IDPATTERN` (`PF`, `BS`, `IS`, `JD`, `RN`). `QueryOperator` (`com.jb.finx.db.query`) is what an inquiry may send (section 3).
+Three more enums matter to one screen each. `DataType` is what Model Config may write as a column's `TYPE` (`String`, `Number`, `Date`, `DateTime`, `Time`, `Boolean`, `Object`). `IdPatternToken` is what it may join with `#` in `IDPATTERN` (`PF`, `BS`, `IS`, `JD`, `RN`). `QueryOperator` (`com.jb.finx.db.query`) is what an inquiry may send (section 3).
 
 Not needed by the frontend: `FieldType`, `SqlExecutionStatus`, `TransactionEventType`, `TransactionSide` and the `lifecycle` enums. They describe the core's own processing.
 
@@ -238,16 +238,24 @@ The frontend reads these shapes as they come, with nothing reshaped on the way: 
 
 ---
 
-### `Array` columns
+### `Object` columns
 
-An `Array` column has its own fields in `PROP`. The form engine reads and writes it as a list of objects, and `STRUCTURE` says how many:
+An `Object` column has its own fields in `PROP`, which may be `Object` columns too. No other type has a `PROP`, and a save leaves the key out of them. `STRUCTURE` gives the shape of the value:
 
 | `STRUCTURE`  | Value                          | On the form                                          |
 | ------------ | ------------------------------ | ---------------------------------------------------- |
-| `S` (single) | `[{ "city": "Dhaka" }]`        | One group of fields                                  |
+| `S` (single) | `{ "city": "Dhaka" }`          | One group of fields                                  |
 | `M` (multi)  | `[{ "city": "Dhaka" }, { … }]` | One group per object, with buttons to add and remove |
 
-Every column with fields in `PROP` is an `Array`, and its value is always a list, never a plain object: `auditData`, `ASSOCIATES` and `IDDEF` hold one object, `PROPERTIES` holds many (the core's model of `MODEL.SCHEMA` still declares it `S`). `IDDEF` was a plain object before, and models saved then can still hold it that way: Model Config reads both and writes the list. A path into such a column needs no row number for its first item (`IDDEF.IDPREFIX`, `auditData.inputter`): `path-utils.ts` in `cbs-form-spec` reads and writes it there, for every column. A form built on a column that holds a plain object shows it empty. Section 12, question 14.
+`auditData`, `ASSOCIATES` and `IDDEF` are single: `{ }`. `PROPERTIES`, a column's own `PROP` and the stamp's `verifiers` are multi: `[{ }]`. A form can't change the structure of an `Object` column. A single group is read by name (`IDDEF.IDPREFIX`, `auditData.inputter`), a row of a multi one by number (`nominees.0.name`).
+
+The frontend reads only this format. The models in `mock/db/.rawResponse/schema/` show it; the samples in `mock/db/.rawResponse/rest/` were recorded before it and still hold lists. What the old format does on a screen:
+
+- A model with a column of type `Array`, or with a list in `IDDEF` or `ASSOCIATES`, can't be read, so neither can its forms.
+- An `auditData` list names no maker, so nobody can authorize or reject the record (section 9).
+- A single group stored as a list shows empty, and an edit to it is not saved.
+
+So models, form layouts (their fields carry `TYPE` too) and records must be converted together. Section 12, question 13.
 
 ---
 
@@ -290,7 +298,7 @@ A form can only lower the model's level, never raise it: a form saved with 1 nee
 
 ## 9. The audit block
 
-Every model ends with a column `auditData` (`SN` `"0"`, `TYPE` `Array`, `STRUCTURE` `S`) whose sub-columns are the core's `AuditDataField`, plus three for a delete (`0_16` to `0_18`) that the core's model of `MODEL.SCHEMA` declares and the enum doesn't have yet. None of the values reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`). Whether the core then stamps a new one depends on the save:
+Every model ends with a column `auditData` (`SN` `"0"`, `TYPE` `Object`, `STRUCTURE` `S`) whose sub-columns are the core's `AuditDataField`, plus three for a delete (`0_16` to `0_18`) that the core's model of `MODEL.SCHEMA` declares and the enum doesn't have yet. None of the values reaches the core from the browser: the proxy drops a write's `auditData` (`withoutClientAudit`, `src/app/api/_lib/record-guards.ts`). Whether the core then stamps a new one depends on the save:
 
 | Save                                 | Where it goes                             | Audit block                                             |
 | ------------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
@@ -303,23 +311,21 @@ Every model ends with a column `auditData` (`SN` `"0"`, `TYPE` `Array`, `STRUCTU
 > [!WARNING]
 > Today a `U` replaces the live record with no approval, no history copy and no check that someone else changed it in between, and it erases the record's audit stamp. After that the record names no maker, and the core can't replace it with a newly authorized copy: the authorize is refused with 437, because the live record it must archive has no valid stamp. `U` on a record that is only pending is 413.
 
-In the table and in a reply, `auditData` is **a list of one stamp** inside `record`:
+In the table and in a reply, `auditData` is **one object, the stamp,** inside `record`:
 
 ```json
-"auditData": [
-  {
-    "recordStatus": "",
-    "currNumber": 2,
-    "inputter": "MA0329900",
-    "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
-    "inputChannel": "postman",
-    "authorizer": "MA0329900",
-    "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
-    "authChannel": "postman",
-    "verifiers": [],
-    "branchCode": "JB9999"
-  }
-]
+"auditData": {
+  "recordStatus": "",
+  "currNumber": 2,
+  "inputter": "MA0329900",
+  "inputDateTime": "2026-12-22T14:38:27.913098882+06:00",
+  "inputChannel": "postman",
+  "authorizer": "MA0329900",
+  "authDateTime": "2026-12-22T14:38:27.913098882+06:00",
+  "authChannel": "postman",
+  "verifiers": [],
+  "branchCode": "JB9999"
+}
 ```
 
 | Field (`SN`)                                                                                                                                                              | Frontend use                                             |
@@ -336,7 +342,7 @@ In the table and in a reply, `auditData` is **a list of one stamp** inside `reco
 
 Dates have up to nine fractional digits. The core normally writes `inputDateTime` in UTC (`2026-12-24T04:55:02.913098882Z`) and the verify and authorize times with the server's offset (`+06:00`); older records can have no offset. The frontend reads all three, a time with no offset as bank time (`toIsoDateTime`), and converts them only to show them in the audit panel.
 
-The frontend keeps the list as it came and reads its one stamp with `readAuditStamp` (`auditDataSchema`). An audit block beside `record`, a bare object instead of the list, a list of more than one stamp, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
+The frontend keeps the object as it came and reads the stamp with `readAuditStamp` (`auditDataSchema`). An audit block beside `record`, a list instead of the object, or a stamp in other names reads as none: no status (so `LIVE`), no maker (so Four-Eyes refuses every authorize and reverse), no version.
 
 In a form layout, a condition on `auditData.inputter` (or any `auditData.*` field) tests that stamp. The `auditData` column of a model isn't edited: Model Config sends it back as the core sent it, and a form without a layout leaves it out.
 
@@ -355,15 +361,14 @@ Model Config edits `MODEL.DEFINITION`, whose record IDs are typed by the user. F
 
 So on `MODEL.SCHEMA` only `M` saves a model properly today, and the proxy sends every model save as `M` (`askCore`). This follows the core's source and has not been tried on a running core. A model saved there isn't used by the core until it is also in `MODEL.DEFINITION`. Which table Model Config should write is section 12, question 2.
 
-**The copies a model keeps (`ASSOCIATES`, "Other Tables" on the screen).** Shaped like a single (`S`) `Array` column (section 7): a list with one object, each key naming its own copy. `LIVE` is always there and needn't be named:
+**The copies a model keeps (`ASSOCIATES`, "Other Tables" on the screen).** A single (`S`) `Object` column (section 7): one object, each key naming its own copy. `LIVE` is always there and needn't be named:
 
 ```json
-"ASSOCIATES": [{ "UNA": "UNA", "HIS": "HIS", "DEL": "DEL" }]
+"ASSOCIATES": { "UNA": "UNA", "HIS": "HIS", "DEL": "DEL" }
 ```
 
-- A ticked copy is sent with its value. An unticked one is left out: with only `UNA` and `HIS` ticked, the core gets `[{ "UNA": "UNA", "HIS": "HIS" }]`.
+- A ticked copy is sent with its value. An unticked one is left out: with only `UNA` and `HIS` ticked, the core gets `{ "UNA": "UNA", "HIS": "HIS" }`.
 - The frontend refuses `true` and `false` as values. The core counts only text and would skip them, and a model without `UNA` saves straight to `LIVE`.
-- Some models still hold the older plain list, `["UNA", "HIS", "DEL"]`. The core still reads it, and so does the frontend, so their forms open. Model Config can't show it: every box looks unticked until the core rewrites the model (section 12, question 13).
 
 Each action, the core's answer, and what the frontend does with it today:
 
@@ -434,15 +439,14 @@ The frontend is ready for these, or can't settle them alone. Keep the code, but 
 10. **Readable errors.** Can `errors[].message` carry a short message instead of a stack trace, and can a refusal have its own code and message instead of 500 "Internal Server Error!"?
 11. **A record ID that is already taken.** `PUT` + `N` answers 500 "Database operation failed.", or saves a pending copy with version 1 when only a live copy exists. Can it have a code of its own?
 12. **Total count.** Can `L` and `Q` return how many records there are, so a table can show its last page?
-13. **Models with the old `ASSOCIATES` list.** Can they be rewritten to the object shape (section 10)? After that the frontend stops reading the list.
-14. **`IDDEF` as a list.** An `Array` column now always holds a list (section 7). In the source we have (24 December 2026), `ModelDefinitionService` still reads the ID prefix, pattern and sequence from a plain object: does the running core read them from the list? And can the models that hold the plain object be rewritten? After that the frontend stops reading it.
+13. **Data in the old format.** When will the stored models, form layouts and records be converted to `Object` columns, `{ }` for a single one (section 7)?
+14. **`auditData` as one object.** In the source we have (24 December 2026) the core stores and checks `auditData` as a list of one stamp. Does the running core write and read it as one object?
 15. **Validate without saving.** Validate should run the frontend's rules, then the core's. The core has an empty `validate` hook (`RecordLifecycle`) that nothing calls, and no request pair for it. Which pair will check a whole record without writing it, and how will the reply name the field of each error, so the form can mark it? Until then Validate runs only the frontend's rules ("Form Check Passed"), and the core first checks a record when it is saved.
 
 ### Answered by the core's source
 
 | Question asked before                               | Answer                                                                                                                       |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Can `auditData` hold more than one stamp?           | No. The core refuses a record with any other number of stamps (437)                                                          |
 | What does 207 answer with?                          | HTTP 202, category `TRANSACTION`                                                                                             |
 | `GET` + `I` on an unknown ID when IDs aren't typed? | 413 `FOURZ13`, when the model lists `UNA` and `DEL` in its `ASSOCIATES`                                                      |
 | `GET` + `ID` with a typed ID that exists?           | The typed ID is ignored; the core makes a new one                                                                            |

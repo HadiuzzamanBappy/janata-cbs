@@ -12,6 +12,7 @@ import * as React from "react";
 import { useContainerWidth } from "@/hooks";
 import { cn } from "@/lib/core-utils";
 import type { ModelProperty } from "@/lib/data-schemas";
+import { flattenProperties } from "../hooks/mc-property-tree";
 import type { ModelValidationErrorItem } from "../hooks/mc-validation";
 import type { CommittedPropertyLookup } from "../hooks/use-mc-property-ops";
 import { McPropertyInspector } from "./property/mc-property-inspector";
@@ -54,29 +55,19 @@ export function McPropertiesTab({
     }
   };
 
+  const selectedProperty = React.useMemo(
+    () => flattenProperties(properties).find((p) => p.SN === selectedSN),
+    [properties, selectedSN],
+  );
+
   // Keep the selection valid: fall back to the first property, or none when the list is empty
   React.useEffect(() => {
     if (properties.length === 0) {
       if (selectedSN !== null) onSelectSN(null);
       return;
     }
-    const currentExists = selectedSN
-      ? properties.some((p) => p.SN === selectedSN || p.PROP?.some((sub) => sub.SN === selectedSN))
-      : false;
-    if (!currentExists) onSelectSN(properties[0].SN);
-  }, [properties, selectedSN, onSelectSN]);
-
-  const { selectedProperty, isSubProperty } = React.useMemo(() => {
-    if (!selectedSN) return { selectedProperty: undefined, isSubProperty: false };
-    for (const p of properties) {
-      if (p.SN === selectedSN) return { selectedProperty: p, isSubProperty: false };
-      if (p.PROP) {
-        const sub = p.PROP.find((s) => s.SN === selectedSN);
-        if (sub) return { selectedProperty: sub, isSubProperty: true };
-      }
-    }
-    return { selectedProperty: undefined, isSubProperty: false };
-  }, [properties, selectedSN]);
+    if (!selectedProperty) onSelectSN(properties[0].SN);
+  }, [properties, selectedProperty, selectedSN, onSelectSN]);
 
   return (
     <div
@@ -136,7 +127,6 @@ export function McPropertiesTab({
         {selectedProperty ? (
           <McPropertyInspector
             property={selectedProperty}
-            isSubProperty={isSubProperty}
             isReadOnly={isReadOnly}
             committed={committedProperty(selectedProperty.SN)}
             validationErrors={validationErrors}

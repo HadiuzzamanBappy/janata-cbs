@@ -156,7 +156,7 @@ async function runSuite() {
       },
       {
         NAME: "auditInfo",
-        TYPE: "Array",
+        TYPE: "Object",
         STRUCTURE: "S",
         LENGTH: 0,
         PROP: [
@@ -233,12 +233,30 @@ async function runSuite() {
       {
         SN: "3",
         NAME: "items",
-        TYPE: "Array",
+        TYPE: "Object",
         LENGTH: 0,
         PROP: [
           { SN: "3_1", NAME: "code", TYPE: "String", LENGTH: 5, MODELNAME: "BAD NAME" },
-          { SN: "3_2", NAME: "code", TYPE: "Array", LENGTH: 0 },
+          { SN: "3_2", NAME: "code", TYPE: "Object", LENGTH: 0 },
+          {
+            SN: "3_3",
+            NAME: "rates",
+            TYPE: "Object",
+            STRUCTURE: "M",
+            LENGTH: 0,
+            PROP: [
+              { SN: "3_3_1", NAME: "rate", TYPE: "Number", LENGTH: 5 },
+              { SN: "3_3_2", NAME: "RATE", TYPE: "Number", LENGTH: 5 },
+            ],
+          },
         ],
+      },
+      {
+        SN: "4",
+        NAME: "remarks",
+        TYPE: "String",
+        LENGTH: 20,
+        PROP: [{ SN: "4_1", NAME: "line", TYPE: "String", LENGTH: 5 }],
       },
     ],
   };
@@ -250,13 +268,27 @@ async function runSuite() {
     "PROPERTIES.1.NAME",
     "PROPERTIES.2.PROP.0.MODELNAME",
     "PROPERTIES.2.PROP.1.NAME",
-    "PROPERTIES.2.PROP.1.TYPE",
+    "PROPERTIES.2.PROP.2.PROP.1.NAME",
+    "PROPERTIES.3.PROP",
   ];
+  const arrayType = modelConfigRecordSchema.safeParse({
+    ...propertyRuleModel,
+    PROPERTIES: [{ SN: "1", NAME: "items", TYPE: "Array", LENGTH: 0, PROP: [] }],
+  }).success;
   recordTest(
-    "4c. Model property rules: unique names, MODELNAME format, no nested Array on save; reads stay lenient; Number may reference a model",
-    { properties: ["branchCode (Number → BRANCH)", "branchCode", "items[code, code(Array)]"] },
-    { propertyReadOk, propertySaveIssues },
-    propertyReadOk && JSON.stringify(propertySaveIssues) === JSON.stringify(expectedPropertyIssues),
+    "4c. Model property rules: unique names at any depth, MODELNAME format, only an Object may have sub-properties, and it may have none; reads stay lenient but don't know the type Array; Number may reference a model",
+    {
+      properties: [
+        "branchCode (Number → BRANCH)",
+        "branchCode",
+        "items[code, code(Object, no PROP), rates[rate, RATE]]",
+        "remarks(String)[line]",
+      ],
+    },
+    { propertyReadOk, arrayType, propertySaveIssues },
+    propertyReadOk &&
+      !arrayType &&
+      JSON.stringify(propertySaveIssues) === JSON.stringify(expectedPropertyIssues),
   );
 
   // 4d. Saved-model rules: a save can't break the stored table (the screen and /api/proxy both run them)
@@ -269,7 +301,7 @@ async function runSuite() {
       {
         SN: "2",
         NAME: "lines",
-        TYPE: "Array",
+        TYPE: "Object",
         LENGTH: 0,
         PROP: [{ SN: "2_1", NAME: "txt", TYPE: "String", LENGTH: 20, REQUIRED: false }],
       },
@@ -379,23 +411,23 @@ async function runSuite() {
     const save = modelConfigSaveSchema.safeParse(model);
     return { read: read.data?.ASSOCIATES ?? "refused", save: save.data?.ASSOCIATES ?? "refused" };
   };
-  const coreShape = [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }];
+  const coreShape = { UNA: "UNA", HIS: "HIS", DEL: "DEL" };
   const associatesCases = {
     coreShape: withAssociates(coreShape),
-    unticked: withAssociates([{ UNA: "UNA" }]),
-    oldList: withAssociates(["UNA", "HIS"]),
-    trueValue: withAssociates([{ UNA: true }]),
-    falseValue: withAssociates([{ UNA: "UNA", DEL: false }]),
+    unticked: withAssociates({ UNA: "UNA" }),
+    list: withAssociates([coreShape]),
+    trueValue: withAssociates({ UNA: true }),
+    falseValue: withAssociates({ UNA: "UNA", DEL: false }),
   };
   recordTest(
-    "4e. Model ASSOCIATES: the core's object shape passes unchanged, with or without every copy, a plain list still reads, and true or false, which the core would skip, is refused",
-    { shapes: ["[{ UNA: 'UNA', … }]", "['UNA', 'HIS']", "[{ UNA: true }]", "[{ DEL: false }]"] },
+    "4e. Model ASSOCIATES: the core's object shape passes unchanged, with or without every copy; a list, and true or false, which the core would skip, are refused",
+    { shapes: ["{ UNA: 'UNA', … }", "[{ UNA: 'UNA', … }]", "{ UNA: true }", "{ DEL: false }"] },
     associatesCases,
     JSON.stringify(associatesCases) ===
       JSON.stringify({
         coreShape: { read: coreShape, save: coreShape },
-        unticked: { read: [{ UNA: "UNA" }], save: [{ UNA: "UNA" }] },
-        oldList: { read: ["UNA", "HIS"], save: ["UNA", "HIS"] },
+        unticked: { read: { UNA: "UNA" }, save: { UNA: "UNA" } },
+        list: { read: "refused", save: "refused" },
         trueValue: { read: "refused", save: "refused" },
         falseValue: { read: "refused", save: "refused" },
       }),
@@ -556,7 +588,7 @@ async function runSuite() {
                 SN: "9",
                 NAME: "address",
                 LABEL: "Address",
-                TYPE: "Array",
+                TYPE: "Object",
                 PROP: [
                   { ...mainField, SN: "9_1", NAME: "city", LABEL: "" },
                   { ...mainField, SN: "9_2", NAME: "city", LABEL: "City Again" },
@@ -575,7 +607,7 @@ async function runSuite() {
                 SN: "10",
                 NAME: "emptyGroup",
                 LABEL: "Empty",
-                TYPE: "Array",
+                TYPE: "Object",
                 PROP: [],
               },
             ],

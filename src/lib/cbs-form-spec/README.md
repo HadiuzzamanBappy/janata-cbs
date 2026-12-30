@@ -83,7 +83,7 @@ To maintain compact banking density and prevent inputs from stretching across ul
 3. **Numeric Bounds & Digits**: Accepts plain decimals only (`-5`, `12.50`; not `1e3`, `0x10`, `Infinity`), then checks maximum physical digits and `validation.min` / `validation.max` thresholds.
 4. **Temporal Standards**: `record-dates.ts` (`normalizeRecordDates`) converts a loaded record's Date / DateTime fields to ISO once. Dates are ISO only (`Date` / `DateTime`, the CBS wire contract): `20250101`, `01/05/2026` and impossible days such as `2026-02-30` are rejected; and 24-hour time strings (`HH:mm` or `HH:mm:ss`).
 5. **Pattern / Regex**: Safely evaluates custom `matches` regex patterns inside guarded blocks, returning author-defined `validation.message` strings.
-6. **Recursive Sub-Properties (`PROP`)**: Traverses the rows of an `Array` field (e.g. `ADDRESS.0.city`, `ITEMS.2.code`). Its value is always a list of objects: one for a single group (`S`), any number for a repeating set (`M`).
+6. **Recursive Sub-Properties (`PROP`)**: Traverses an `Object` field at any depth. A single group (`S`) is one object (`ADDRESS.city`), a repeating set (`M`) a list of them (`ITEMS.2.code`).
 7. **Multi-Value Items**: Each filled item of a multi-value (`M`) field meets the single-value rules above.
 8. **Hidden Fields Skipped**: A field hidden by `VISIBLE_WHEN` (the same check `FieldGrid` uses) is not validated, so a required field the operator can't see never blocks a save.
 9. **Widget Constraints**: `resolveFieldDecimals` (`NUMBER_CONFIG` / `RATE_CONFIG` `decimals`) caps decimal places, and `resolveFieldDateRange` turns `DATE_CONFIG` offsets (whole days from today in bank time) into an ISO range. The date widget uses the same range for its picker limits.
@@ -144,9 +144,9 @@ import { getFieldValue, setFieldValue, deleteFieldValue } from "@/lib/cbs-form-s
 // Safely read direct flat keys or nested dot-paths
 const name = getFieldValue(state.values, "CUSTOMER.profile.name");
 
-// A list met with a name instead of a row number is read (and written) at its first item: the
-// core keeps every Array column as a list, a single (S) one as a list of one
-const maker = getFieldValue(state.values, "auditData.inputter"); // auditData[0].inputter
+// A single (S) group is one object, read by name; a row of a list (M) is read by its number
+const maker = getFieldValue(state.values, "auditData.inputter");
+const code = getFieldValue(state.values, "ITEMS.2.code");
 
 // Immutably assign value without mutating the source record
 const nextValues = setFieldValue(state.values, "CUSTOMER.profile.name", "Jane Doe");

@@ -6,32 +6,12 @@
  * Core Invariants:
  * - Pure, non-mutating record accessors for flat keys ("AC_NO") and nested dot-paths ("CUSTOMER.profile.name").
  * - Returns a new object reference on writes/deletions without mutating source records.
- * - A list met with a name instead of a row number is read at its first item, on reads and writes:
- *   the core keeps every `Array` column as a list, a single (`S`) one as a list of one, so
- *   `IDDEF.IDPREFIX` is `IDDEF[0].IDPREFIX` and `auditData.inputter` the stamp's maker.
+ * - A list is read by row number ("ITEMS.0.code"); a single object group by name ("IDDEF.IDPREFIX").
  */
 
 import type { FormElement, FormSection } from "@/lib/data-schemas";
 
 const ROW_INDEX = /^\d+$/;
-
-/** The steps of a path through `values`, with the `0` of the first item where it names none. */
-function pathSegments(values: unknown, path: string): string[] {
-  const segments: string[] = [];
-  let current = values;
-  for (const segment of path.split(".")) {
-    if (Array.isArray(current) && !ROW_INDEX.test(segment)) {
-      segments.push("0");
-      current = current[0];
-    }
-    segments.push(segment);
-    current =
-      current && typeof current === "object"
-        ? (current as Record<string, unknown>)[segment]
-        : undefined;
-  }
-  return segments;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Value Readers
@@ -42,7 +22,7 @@ function pathSegments(values: unknown, path: string): string[] {
  * Checks for direct flat hit first, then performs dotted path traversal.
  *
  * @example
- * getFieldValue(values, "IDDEF.IDPREFIX") // values["IDDEF.IDPREFIX"] ?? values.IDDEF?.[0]?.IDPREFIX
+ * getFieldValue(values, "IDDEF.IDPREFIX") // values["IDDEF.IDPREFIX"] ?? values.IDDEF?.IDPREFIX
  *
  * @param values Source dictionary or record state.
  * @param path Direct key or dot-notated nested path.
@@ -61,7 +41,7 @@ export function getFieldValue(
 
   // 2. Nested path resolution (e.g. "CUSTOMER.name" -> values?.CUSTOMER?.name)
   if (path.includes(".")) {
-    const segments = pathSegments(values, path);
+    const segments = path.split(".");
     let current: unknown = values;
     for (const seg of segments) {
       if (current === null || current === undefined || typeof current !== "object") {
@@ -103,7 +83,7 @@ export function setFieldValue<T extends Record<string, unknown>>(
     return { ...record, [path]: value };
   }
 
-  const segments = pathSegments(record, path);
+  const segments = path.split(".");
   const root = { ...record };
   let current: Record<string, unknown> = root;
 
@@ -149,7 +129,7 @@ export function deleteFieldValue<T extends Record<string, unknown>>(record: T, p
     return next;
   }
 
-  const segments = pathSegments(record, path);
+  const segments = path.split(".");
   const root = { ...record };
   let current: Record<string, unknown> = root;
 
@@ -183,7 +163,7 @@ export function deleteFieldValue<T extends Record<string, unknown>>(record: T, p
 
 /**
  * The field spec behind a value key: a top-level `NAME`, or an inner field of an object group
- * (`ADDRESS.0.city`; numeric segments are row indexes).
+ * (`ADDRESS.city`, `ITEMS.0.code`; numeric segments are row indexes).
  */
 export function findFieldSpecByKey(sections: FormSection[], key: string): FormElement | undefined {
   const fields = sections.flatMap((s) => s.fields ?? []);
@@ -194,7 +174,7 @@ export function findFieldSpecByKey(sections: FormSection[], key: string): FormEl
   let current = fields.find((f) => f.NAME === head);
   for (const segment of rest) {
     if (!current) return undefined;
-    if (/^\d+$/.test(segment)) continue;
+    if (ROW_INDEX.test(segment)) continue;
     current = (current.PROP ?? []).find((f) => f.NAME === segment);
   }
   return current;

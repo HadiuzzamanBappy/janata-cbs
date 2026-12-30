@@ -40,10 +40,10 @@ export function McGeneralTab({
   // The pattern checkboxes are a UI helper over IDPATTERN ("PF#IS"): show the stored tokens as
   // ticked, so editing them extends the saved pattern instead of starting from nothing.
   const values = React.useMemo(() => {
-    const idDef: ModelConfigRecord["IDDEF"][0] & { idPatternSelect?: string[] } = formData.IDDEF[0];
+    const idDef: ModelConfigRecord["IDDEF"] & { idPatternSelect?: string[] } = formData.IDDEF;
     if (idDef.idPatternSelect) return formData;
     const tokens = idDef.IDPATTERN.split("#").filter(Boolean);
-    return { ...formData, IDDEF: [{ ...idDef, idPatternSelect: tokens }] };
+    return { ...formData, IDDEF: { ...idDef, idPatternSelect: tokens } };
   }, [formData]);
 
   return (

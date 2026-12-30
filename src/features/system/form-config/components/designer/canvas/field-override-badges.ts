@@ -40,8 +40,9 @@ export function fieldOverrideBadges(
     });
   }
 
-  // 4. Structure override (e.g. Model is M, but form chose S)
+  // 4. Structure override (e.g. Model is M, but form chose S); an object group can't override it
   if (
+    matchedProp?.TYPE !== CBS_PROPERTY_TYPE.OBJECT &&
     matchedProp?.STRUCTURE === CBS_PROPERTY_STRUCTURE.MULTI &&
     field.STRUCTURE === CBS_PROPERTY_STRUCTURE.SINGLE
   ) {

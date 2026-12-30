@@ -14,6 +14,7 @@ import {
   type ModelConfigRecord,
   type ModelProperty,
 } from "@/lib/data-schemas";
+import { flattenProperties, updatePropertyDeep } from "./mc-property-tree";
 
 /** Keys a committed (saved) column can never change: the stored data depends on them. */
 export const COMMITTED_LOCKED_KEYS: ReadonlySet<string> = new Set([
@@ -44,14 +45,10 @@ export function useMcPropertyOps(
   savedProperties: readonly ModelProperty[] | undefined,
 ) {
   // Committed columns and sub-columns by SN
-  const committed = React.useMemo(() => {
-    const map = new Map<string, ModelProperty>();
-    for (const p of savedProperties ?? []) {
-      map.set(p.SN, p);
-      for (const sub of p.PROP ?? []) map.set(sub.SN, sub);
-    }
-    return map;
-  }, [savedProperties]);
+  const committed = React.useMemo(
+    () => new Map(flattenProperties(savedProperties ?? []).map((p) => [p.SN, p])),
+    [savedProperties],
+  );
 
   // The latest columns, plus any added since the last render, so two quick adds get distinct SNs
   const propertiesRef = React.useRef(properties);
@@ -68,14 +65,14 @@ export function useMcPropertyOps(
 
   const addSubField = React.useCallback(
     (parentSn: string): string => {
-      const parent = propertiesRef.current.find((p) => p.SN === parentSn);
+      const parent = flattenProperties(propertiesRef.current).find((p) => p.SN === parentSn);
       if (!parent) return "";
-      // Sub-properties are only offered on Array properties, so the parent type is unchanged
+      // Sub-properties are only offered on Object properties, so the parent type is unchanged
       const newSub = createModelProperty(`${parentSn}_${maxSnSuffix(parent.PROP ?? []) + 1}`);
-      const withSub = (p: ModelProperty) =>
-        p.SN === parentSn ? { ...p, PROP: [...(p.PROP || []), newSub] } : p;
-      propertiesRef.current = propertiesRef.current.map(withSub);
-      setFormData((prev) => ({ ...prev, PROPERTIES: (prev.PROPERTIES || []).map(withSub) }));
+      const withSub = (props: readonly ModelProperty[]) =>
+        updatePropertyDeep(props, parentSn, (p) => ({ ...p, PROP: [...(p.PROP || []), newSub] }));
+      propertiesRef.current = withSub(propertiesRef.current);
+      setFormData((prev) => ({ ...prev, PROPERTIES: withSub(prev.PROPERTIES || []) }));
       return newSub.SN;
     },
     [setFormData],
@@ -96,21 +93,10 @@ export function useMcPropertyOps(
           )
         : patch;
 
-      setFormData((prev) => {
-        const updated = (prev.PROPERTIES || []).map((p) => {
-          if (p.SN === sn) {
-            return { ...p, ...safePatch };
-          }
-          if (p.PROP?.some((sub) => sub.SN === sn)) {
-            return {
-              ...p,
-              PROP: p.PROP.map((sub) => (sub.SN === sn ? { ...sub, ...safePatch } : sub)),
-            };
-          }
-          return p;
-        });
-        return { ...prev, PROPERTIES: updated };
-      });
+      setFormData((prev) => ({
+        ...prev,
+        PROPERTIES: updatePropertyDeep(prev.PROPERTIES || [], sn, (p) => ({ ...p, ...safePatch })),
+      }));
     },
     [committed, setFormData],
   );
@@ -127,23 +113,7 @@ export function useMcPropertyOps(
         if (committed.has(sn)) {
           return prev;
         }
-
-        const filtered = (prev.PROPERTIES || [])
-          .filter((p) => p.SN !== sn)
-          .map((p) => {
-            if (p.PROP?.some((sub) => sub.SN === sn)) {
-              return {
-                ...p,
-                PROP: p.PROP.filter((sub) => sub.SN !== sn),
-              };
-            }
-            return p;
-          });
-
-        return {
-          ...prev,
-          PROPERTIES: filtered,
-        };
+        return { ...prev, PROPERTIES: updatePropertyDeep(prev.PROPERTIES || [], sn, () => null) };
       });
     },
     [committed, setFormData],

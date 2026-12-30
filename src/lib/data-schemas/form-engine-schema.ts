@@ -104,7 +104,7 @@ const baseFormElementSchema = baseFieldSchema.extend({
   ...formWidgetShape,
 });
 
-/** One form field; an `Array` field has its child fields in `PROP`. */
+/** One form field; an `Object` field has its child fields in `PROP`. */
 export type FormElement = z.infer<typeof baseFormElementSchema> & {
   PROP?: FormElement[];
 };

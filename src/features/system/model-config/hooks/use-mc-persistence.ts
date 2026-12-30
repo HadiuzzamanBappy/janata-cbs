@@ -20,18 +20,16 @@ export const INITIAL_MODEL: ModelConfigRecord = {
   SEARCHABLE: false,
   READONLY: false,
   AUTHLEVEL: 1,
-  ASSOCIATES: [],
+  ASSOCIATES: {},
   _DEVBY: "",
   _DEVDATE: "",
-  IDDEF: [
-    {
-      IDPREFIX: "",
-      IDPATTERN: "",
-      SEQUENCELENGTH: "",
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "",
+    IDPATTERN: "",
+    SEQUENCELENGTH: "",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+  },
   PROPERTIES: [],
 };
 

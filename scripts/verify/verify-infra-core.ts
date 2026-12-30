@@ -566,13 +566,13 @@ async function runSuite() {
       ? (resolved.request.context.authLevel ?? "none")
       : resolved.refusal.status.name;
   };
-  const live = (authNumber?: unknown) => ({ authNumber, auditData: [{ recordStatus: "" }] });
+  const live = (authNumber?: unknown) => ({ authNumber, auditData: { recordStatus: "" } });
   const levels = {
     ofTheForm: await levelOf(live(2)),
     storedAsText: await levelOf(live("3")),
     formSetsNone: await levelOf(live()),
     formCleared: await levelOf(live("")),
-    pendingForm: await levelOf({ authNumber: 1, auditData: [{ recordStatus: "INAU" }] }),
+    pendingForm: await levelOf({ authNumber: 1, auditData: { recordStatus: "INAU" } }),
     zero: await levelOf(live(0)),
     aboveMax: await levelOf(live(6)),
     formMissing: await levelOf(null),

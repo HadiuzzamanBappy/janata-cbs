@@ -38,10 +38,10 @@ const canLinkModel = (type: PropertyType): boolean =>
   type === CBS_PROPERTY_TYPE.STRING || type === CBS_PROPERTY_TYPE.NUMBER;
 
 /**
- * The rules for a list of columns (a model's, or an Array column's sub-columns): unique names, a
+ * The rules for a list of columns (a model's, or an Object column's sub-columns, at any depth): unique names, a
  * length above 0 where the type has no fixed length, `MODELNAME` only where allowed and well formed,
- * at least one sub-column on an Array and none elsewhere, and no Array inside an Array. The core's
- * own `auditData` column is taken as it is (its `verifiers` is an Array inside an Array).
+ * and sub-columns only on an Object, which may have none (a column that nests itself, such as a menu
+ * tree, can't list them). The core's own `auditData` column is taken as it is.
  */
 function checkProperties(
   props: ModelProperty[],
@@ -83,22 +83,10 @@ function checkProperties(
       );
     }
 
-    const isArray = prop.TYPE === CBS_PROPERTY_TYPE.ARRAY;
-    if (parentName) {
-      if (isArray) {
-        issue(
-          "TYPE",
-          `Sub-property "${label}" cannot be of type Array. Nested arrays are not supported.`,
-        );
-      }
-      return;
-    }
-    const hasSubProps = Boolean(prop.PROP?.length);
-    if (isArray && !hasSubProps) {
-      issue("PROP", `Array property "${label}" must define at least one sub-property.`);
-    } else if (!isArray && hasSubProps) {
+    const isObject = prop.TYPE === CBS_PROPERTY_TYPE.OBJECT;
+    if (!isObject && prop.PROP?.length) {
       issue("PROP", `Property "${label}" of type ${prop.TYPE} cannot have sub-properties.`);
-    } else if (isArray && prop.NAME !== AUDIT_COLUMN) {
+    } else if (isObject && prop.NAME !== AUDIT_COLUMN) {
       checkProperties(prop.PROP ?? [], [...basePath, idx, "PROP"], ctx, label);
     }
   });
@@ -133,7 +121,7 @@ export const modelConfigSaveSchema = modelConfigRecordSchema.superRefine((data, 
     );
   }
   // The core stores 0 or "0" for no sequence length
-  const sequenceLength = data.IDDEF[0].SEQUENCELENGTH;
+  const sequenceLength = data.IDDEF.SEQUENCELENGTH;
   if (Number(sequenceLength) !== 0 && !isPositiveInteger(sequenceLength)) {
     issue(["IDDEF", "SEQUENCELENGTH"], "Sequence Length must be a whole number greater than 0.");
   }
@@ -211,7 +199,7 @@ function checkSavedColumns(
         `Saved optional column "${name}" can't become required: stored rows may be empty.`,
       );
     }
-    if (now.type === CBS_PROPERTY_TYPE.ARRAY) {
+    if (now.type === CBS_PROPERTY_TYPE.OBJECT) {
       checkSavedColumns(next[idx].PROP ?? [], old.PROP ?? [], [...basePath, idx, "PROP"], issues);
     }
   }

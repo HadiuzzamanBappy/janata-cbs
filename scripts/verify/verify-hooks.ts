@@ -64,6 +64,7 @@ async function runSuite() {
   const { ScreenShownContext, useCbsHotkeys } = await import("@/lib/cbs-hotkeys");
   const { CBS_SCREEN_MESSAGE, getTabInstanceId } = await import("@/lib/cbs-screen");
   const { clientConfig } = await import("@/lib/core-config");
+  const { readAuditStamp } = await import("@/lib/data-parsers");
   const { buildCoreReply } = await import("@/lib/data-schemas");
   const store = await import("@/store");
   const {
@@ -808,7 +809,11 @@ async function runSuite() {
   restored.newEntry = [since().sent, form.current.form.persistence.recordOrigin];
   await act(() => form.current.recordActions.commit());
   const { values } = form.current.form;
-  restored.newEntrySaved = [...stateOf(form), since().sent, Array.isArray(values.auditData)];
+  restored.newEntrySaved = [
+    ...stateOf(form),
+    since().sent,
+    Boolean(readAuditStamp(values.auditData)),
+  ];
   check(
     "3.4 A reopened tab or popup reads its record once with its own function and keeps unsaved edits; a new entry isn't read, and its Commit shows the saved copy, no longer unsaved",
     "AC1002 with A · IDLE · AC1003 with unsaved edits · new AC7001, then Commit",
@@ -1031,6 +1036,58 @@ async function runSuite() {
         ]),
     );
   }
+
+  // Model Config: a sub-property inside a sub-property. A column typed in this draft can change and
+  // go; a saved one keeps its name and stays.
+  restoreTab(null);
+  const modeler = await renderHook(() => useModelConfig(), Stores);
+  await act(() => modeler.current.openRecord("ACCOUNT", INPUT));
+  await act();
+  const savedSn = modeler.current.formData.PROPERTIES.find((p) => p.PROP?.length)?.PROP?.[0].SN;
+  let sns: string[] = [];
+  const column = () =>
+    modeler.current.formData.PROPERTIES.find((p) => p.SN === sns[0]) as AnyRecord | undefined;
+  await act(() => {
+    const group = modeler.current.addField();
+    const inner = modeler.current.addSubField(group);
+    sns = [group, inner, modeler.current.addSubField(inner), modeler.current.addSubField(inner)];
+    modeler.current.updateField(group, { NAME: "family", TYPE: "Object" });
+    modeler.current.updateField(inner, { NAME: "home", TYPE: "Object", STRUCTURE: "M" });
+    modeler.current.updateField(sns[2], { NAME: "city" });
+  });
+  const nestedErrors = await act(() => modeler.current.recordActions.validate()).then(() =>
+    modeler.current.validationErrors.map((e) => [e.sn, e.fieldKey]),
+  );
+  await act(() => {
+    modeler.current.removeField(sns[3]);
+    modeler.current.updateField(savedSn ?? "", { NAME: "renamed" });
+    modeler.current.removeField(savedSn ?? "");
+  });
+  const nestedModel = {
+    sns: sns.map((sn) => sn.replace(sns[0], "N")),
+    errors: nestedErrors.map(([sn, key]) => [sn?.replace(sns[0], "N"), key]),
+    column: column() && JSON.stringify(column(), ["NAME", "TYPE", "STRUCTURE", "PROP"]),
+    savedKept: Boolean(savedSn && !JSON.stringify(modeler.current.formData).includes("renamed")),
+    savedStays: JSON.stringify(modeler.current.formData).includes(`"SN":"${savedSn}"`),
+  };
+  await modeler.unmount();
+  check(
+    "4.6 Model Config edits a sub-property at any depth: added under its parent's SN, changed, checked (the error names its SN) and removed; a saved sub-property is never renamed or removed",
+    "ACCOUNT: add family { home [{ city, (unnamed) }] } · Validate · remove the unnamed one · rename and remove a saved sub-property",
+    nestedModel,
+    same(nestedModel, {
+      sns: ["N", "N_1", "N_1_1", "N_1_2"],
+      // Missing, and not a name
+      errors: [
+        ["N_1_2", "NAME"],
+        ["N_1_2", "NAME"],
+      ],
+      column:
+        '{"NAME":"family","TYPE":"Object","STRUCTURE":"S","PROP":[{"NAME":"home","TYPE":"Object","STRUCTURE":"M","PROP":[{"NAME":"city","TYPE":"String","STRUCTURE":"S"}]}]}',
+      savedKept: true,
+      savedStays: true,
+    }),
+  );
 
   // Form Design's "Copy from form": a new form of USERS starts from its saved version USERS,NEWUSER
   restoreTab(null);

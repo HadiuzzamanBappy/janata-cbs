@@ -308,7 +308,7 @@ async function runSuite() {
         record:
           recordStatus === undefined
             ? { formId: "ACCOUNT" }
-            : { formId: "ACCOUNT", auditData: [{ recordStatus }] },
+            : { formId: "ACCOUNT", auditData: { recordStatus } },
       },
     }) as Parameters<typeof isCacheableReply>[0];
   const cacheable = {
@@ -319,16 +319,23 @@ async function runSuite() {
     verifying: isCacheableReply(reply("VERF")),
     restored: isCacheableReply(reply("HNAU")),
     unreadable: isCacheableReply(reply("UA")),
+    listed: isCacheableReply({
+      ...reply(""),
+      data: {
+        recordId: "ACCOUNT",
+        record: { formId: "ACCOUNT", auditData: [{ recordStatus: "" }] },
+      },
+    }),
     failed: isCacheableReply(reply("", "ERROR")),
     noRecord: isCacheableReply({ ...reply(""), data: undefined }),
     notARecord: isCacheableReply({ ...reply(""), data: { formId: "ACCOUNT" } }),
     emptyRecord: isCacheableReply({
       ...reply(""),
-      data: { recordId: "ACCOUNT", record: { auditData: [{ recordStatus: "" }] } },
+      data: { recordId: "ACCOUNT", record: { auditData: { recordStatus: "" } } },
     }),
   };
   recordTest(
-    "10. isCacheableReply: a live record (LIVE or no audit) is kept; a pending copy (INAU, IHLD, VERF, HNAU), an audit block that can't be read, a failure, and a done reply without a record or with no column but auditData never are",
+    "10. isCacheableReply: a live record (LIVE or no audit) is kept; a pending copy (INAU, IHLD, VERF, HNAU), an audit block that can't be read (an unknown status, a list), a failure, and a done reply without a record or with no column but auditData never are",
     {
       recordStatus: [
         "''",
@@ -338,6 +345,7 @@ async function runSuite() {
         "VERF",
         "HNAU",
         "UA",
+        "a list",
         "'' + ERROR",
         "no data",
         "flat data",
@@ -354,6 +362,7 @@ async function runSuite() {
         verifying: false,
         restored: false,
         unreadable: false,
+        listed: false,
         failed: false,
         noRecord: false,
         notARecord: false,

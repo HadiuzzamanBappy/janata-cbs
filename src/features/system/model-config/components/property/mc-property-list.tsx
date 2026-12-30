@@ -85,6 +85,45 @@ export function McPropertyList({
     });
   }, [properties, searchFilter, activeTypeFilter]);
 
+  // A column with its sub-properties below it: an Object may hold objects, at any depth
+  const renderProperty = (prop: ModelProperty, isSub = false): React.ReactNode => (
+    <div key={prop.SN} className="flex flex-col">
+      <McPropertyItem
+        prop={prop}
+        isSelected={prop.SN === selectedSN}
+        isReadOnly={isReadOnly}
+        isCommitted={committedProperty ? Boolean(committedProperty(prop.SN)) : true}
+        validationErrors={validationErrors}
+        onSelect={onSelectSN}
+        onDelete={onDeleteField}
+        isSub={isSub}
+      />
+
+      {prop.TYPE === CBS_PROPERTY_TYPE.OBJECT && (
+        <div className="bg-muted/15 border-l-2 border-primary/30 ml-3.5 my-0.5 space-y-0.5">
+          {(prop.PROP || []).map((sub) => renderProperty(sub, true))}
+          {!isReadOnly && onAddSubField && (
+            <div className="px-2 py-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const newSn = onAddSubField(prop.SN);
+                  if (newSn) onSelectSN(newSn);
+                }}
+                className="h-5 text-3xs text-primary hover:text-primary hover:bg-primary/10 gap-1 px-1.5 w-full justify-start cursor-pointer font-medium"
+              >
+                <Plus className="size-3" />
+                <span>Add Sub-Property</span>
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div
       className={cn(
@@ -156,59 +195,7 @@ export function McPropertyList({
             <p>No columns match</p>
           </div>
         ) : (
-          filteredProperties.map((prop) => {
-            const isCommitted = committedProperty ? Boolean(committedProperty(prop.SN)) : true;
-
-            return (
-              <div key={prop.SN} className="flex flex-col">
-                <McPropertyItem
-                  prop={prop}
-                  isSelected={prop.SN === selectedSN}
-                  isReadOnly={isReadOnly}
-                  isCommitted={isCommitted}
-                  validationErrors={validationErrors}
-                  onSelect={onSelectSN}
-                  onDelete={onDeleteField}
-                />
-
-                {/* Sub-properties container when TYPE is Array */}
-                {prop.TYPE === CBS_PROPERTY_TYPE.ARRAY && (
-                  <div className="bg-muted/15 border-l-2 border-primary/30 ml-3.5 my-0.5 space-y-0.5">
-                    {(prop.PROP || []).map((sub) => (
-                      <McPropertyItem
-                        key={sub.SN}
-                        prop={sub}
-                        isSelected={sub.SN === selectedSN}
-                        isReadOnly={isReadOnly}
-                        isCommitted={committedProperty ? Boolean(committedProperty(sub.SN)) : true}
-                        validationErrors={validationErrors}
-                        onSelect={onSelectSN}
-                        onDelete={onDeleteField}
-                        isSub
-                      />
-                    ))}
-                    {!isReadOnly && onAddSubField && (
-                      <div className="px-2 py-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            const newSn = onAddSubField(prop.SN);
-                            if (newSn) onSelectSN(newSn);
-                          }}
-                          className="h-5 text-3xs text-primary hover:text-primary hover:bg-primary/10 gap-1 px-1.5 w-full justify-start cursor-pointer font-medium"
-                        >
-                          <Plus className="size-3" />
-                          <span>Add Sub-Property</span>
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })
+          filteredProperties.map((prop) => renderProperty(prop))
         )}
       </div>
     </div>

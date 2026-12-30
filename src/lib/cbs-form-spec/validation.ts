@@ -92,7 +92,7 @@ export function validateSingleField(
 
   // Multi-value (M) scalar field: every filled item meets the single-value rules
   if (Array.isArray(value)) {
-    if (ctx.type === CBS_PROPERTY_TYPE.ARRAY || !value.every(isScalar)) return null;
+    if (ctx.type === CBS_PROPERTY_TYPE.OBJECT || !value.every(isScalar)) return null;
     for (const item of value) {
       const itemError = validateSingleField({ ...ctx, required: false }, item);
       if (itemError) return itemError;
@@ -235,11 +235,13 @@ export function validateFormFields(
 
     // Recursive validation for nested sub-properties (e.g. object field or table sets)
     if (Array.isArray(field.PROP) && field.PROP.length > 0) {
-      // A single group always has its one row; a repeating set with no rows has nothing to check
+      // A single group is always checked; a repeating set only for the rows it has
       const isMulti = field.STRUCTURE === CBS_PROPERTY_STRUCTURE.MULTI;
-      const rowCount = isMulti ? (Array.isArray(val) ? val.length : 0) : 1;
-      for (let idx = 0; idx < rowCount; idx++) {
-        Object.assign(errors, validateFormFields(field.PROP, currentValues, `${fieldKey}.${idx}`));
+      const rowKeys = isMulti
+        ? (Array.isArray(val) ? val : []).map((_, idx) => `${fieldKey}.${idx}`)
+        : [fieldKey];
+      for (const rowKey of rowKeys) {
+        Object.assign(errors, validateFormFields(field.PROP, currentValues, rowKey));
       }
     }
   }

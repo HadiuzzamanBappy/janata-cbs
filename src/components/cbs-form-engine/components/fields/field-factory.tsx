@@ -298,7 +298,7 @@ export function UnifiedFieldFactory({
   errors,
   ...fieldProps
 }: UnifiedFieldFactoryProps) {
-  if (fieldProps.field.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
+  if (fieldProps.field.TYPE === CBS_PROPERTY_TYPE.OBJECT) {
     return (
       <ObjectField
         field={fieldProps.field}

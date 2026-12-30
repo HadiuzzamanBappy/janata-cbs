@@ -21,7 +21,7 @@ export function parseModelConfigRecord(data: unknown): ModelConfigRecord | null 
 
 /**
  * One column as the database stores it: its type's structure and length, `MODELNAME` only on a
- * `String` or `Number` column (upper case), and sub-columns only on an `Array` (`[]` elsewhere).
+ * `String` or `Number` column (upper case), and `PROP` only on an `Object`.
  * The core's own `auditData` column goes back as the core sent it.
  */
 function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
@@ -36,10 +36,9 @@ function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
     LENGTH: resolvePhysicalLength(prop.TYPE, prop.LENGTH),
     REQUIRED: prop.REQUIRED,
     MODELNAME: canLinkModel ? prop.MODELNAME.trim().toUpperCase() : "",
-    PROP:
-      prop.TYPE === CBS_PROPERTY_TYPE.ARRAY
-        ? (prop.PROP ?? []).map((sub) => sanitizeModelProperty(sub))
-        : [],
+    ...(prop.TYPE === CBS_PROPERTY_TYPE.OBJECT
+      ? { PROP: (prop.PROP ?? []).map((sub) => sanitizeModelProperty(sub)) }
+      : {}),
   };
 }
 
@@ -50,7 +49,7 @@ function sanitizeModelProperty(prop: ModelProperty): ModelProperty {
  * preview and the JSON tab; the proxy drops it before a save or hold reaches the core.
  */
 export function sanitizeModelConfigRecord(record: ModelConfigRecord): ModelConfigRecord {
-  const [idDef] = record.IDDEF;
+  const idDef = record.IDDEF;
   return {
     _DEVBY: record._DEVBY,
     _DEVDATE: record._DEVDATE,
@@ -64,16 +63,14 @@ export function sanitizeModelConfigRecord(record: ModelConfigRecord): ModelConfi
     ASSOCIATES: record.ASSOCIATES,
     AUTHLEVEL: storedAuthLevelSchema.parse(record.AUTHLEVEL),
     SERVICEPATH: record.SERVICEPATH.trim(),
-    IDDEF: [
-      {
-        IDPREFIX: idDef.IDPREFIX.trim(),
-        // A number column: no sequence length ("", "0") is stored as 0
-        SEQUENCELENGTH: Number(idDef.SEQUENCELENGTH) === 0 ? 0 : idDef.SEQUENCELENGTH,
-        SEQUENCERESET: idDef.SEQUENCERESET,
-        SEQRESETPERIOD: idDef.SEQRESETPERIOD,
-        IDPATTERN: idDef.IDPATTERN.trim(),
-      },
-    ],
+    IDDEF: {
+      IDPREFIX: idDef.IDPREFIX.trim(),
+      // A number column: no sequence length ("", "0") is stored as 0
+      SEQUENCELENGTH: Number(idDef.SEQUENCELENGTH) === 0 ? 0 : idDef.SEQUENCELENGTH,
+      SEQUENCERESET: idDef.SEQUENCERESET,
+      SEQRESETPERIOD: idDef.SEQRESETPERIOD,
+      IDPATTERN: idDef.IDPATTERN.trim(),
+    },
     PROPERTIES: record.PROPERTIES.map((prop) => sanitizeModelProperty(prop)),
     ...(record.auditData ? { auditData: record.auditData } : {}),
   };

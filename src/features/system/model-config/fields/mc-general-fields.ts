@@ -96,7 +96,7 @@ export const MODEL_CONFIG_SECTIONS: FormSection[] = [
         SN: "6",
         NAME: "ASSOCIATES",
         LABEL: "Other Tables",
-        TYPE: "Array",
+        TYPE: "Object",
         STRUCTURE: "S",
         LENGTH: 0,
         PROP: [

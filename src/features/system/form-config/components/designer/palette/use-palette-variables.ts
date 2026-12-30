@@ -1,6 +1,6 @@
 /**
  * @fileoverview Variables query and grouping hook for Form Designer Field Palette.
- * Resolves model property schemas and clusters nested Json object properties.
+ * Resolves model property schemas and clusters nested object properties.
  *
  * @module features/system/form-config/components/designer/palette/use-palette-variables
  */
@@ -11,9 +11,22 @@ import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { cbsQueries } from "@/lib/cbs-client";
 import { formatNameToLabel } from "@/lib/core-utils";
-import type { FormSection, ModelProperty } from "@/lib/data-schemas";
+import type { FormElement, FormSection, ModelProperty } from "@/lib/data-schemas";
 import { AUDIT_COLUMN, CBS_PROPERTY_TYPE } from "@/lib/data-schemas";
 import type { PaletteItem, PaletteTypeFilter } from "./palette-types";
+
+/** Whether a placed group lacks an inner field of its model, in the groups inside it too. */
+const lacksInnerField = (props: ModelProperty[], placed: FormElement[]): boolean =>
+  props.some((p) => {
+    const field = placed.find((f) => f.NAME === p.NAME);
+    return !field || lacksInnerField(p.PROP ?? [], field.PROP ?? []);
+  });
+
+/** Whether a property, or one inside it, has the search text in its name or label. */
+const matchesSearch = (p: ModelProperty, query: string): boolean =>
+  p.NAME.toLowerCase().includes(query) ||
+  formatNameToLabel(p.NAME).toLowerCase().includes(query) ||
+  (p.PROP ?? []).some((sub) => matchesSearch(sub, query));
 
 export interface UsePaletteVariablesOptions {
   targetModel?: string;
@@ -50,12 +63,12 @@ export function usePaletteVariables({
     [hasProps, propsModelProperties, fetchedRecord],
   );
 
-  const placedInnerNamesByParent = React.useMemo(() => {
-    const map = new Map<string, Set<string>>();
+  const placedInnerByParent = React.useMemo(() => {
+    const map = new Map<string, FormElement[]>();
     for (const sec of sections ?? []) {
       for (const f of sec.fields ?? []) {
-        if (f.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
-          map.set(f.NAME, new Set((f.PROP ?? []).map((p) => p.NAME)));
+        if (f.TYPE === CBS_PROPERTY_TYPE.OBJECT) {
+          map.set(f.NAME, f.PROP ?? []);
         }
       }
     }
@@ -71,7 +84,7 @@ export function usePaletteVariables({
     const childSet = new Set<string>();
 
     for (const p of modelProperties) {
-      if (p.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
+      if (p.TYPE === CBS_PROPERTY_TYPE.OBJECT) {
         const directChildren = Array.isArray(p.PROP) ? p.PROP : [];
         objectMap.set(p.SN, { parent: p, children: [...directChildren] });
         for (const child of directChildren) {
@@ -81,7 +94,7 @@ export function usePaletteVariables({
     }
 
     for (const p of modelProperties) {
-      if (p.TYPE !== CBS_PROPERTY_TYPE.ARRAY && p.SN.includes("_")) {
+      if (p.TYPE !== CBS_PROPERTY_TYPE.OBJECT && p.SN.includes("_")) {
         const parentSn = p.SN.substring(0, p.SN.lastIndexOf("_"));
         const parentEntry = objectMap.get(parentSn);
         if (parentEntry && !parentEntry.children.some((c) => c.SN === p.SN)) {
@@ -93,7 +106,7 @@ export function usePaletteVariables({
 
     const items: PaletteItem[] = [];
     for (const p of modelProperties) {
-      if (p.TYPE === CBS_PROPERTY_TYPE.ARRAY) {
+      if (p.TYPE === CBS_PROPERTY_TYPE.OBJECT) {
         const grp = objectMap.get(p.SN);
         if (grp) {
           items.push({ kind: "object-group", parent: grp.parent, children: grp.children });
@@ -117,10 +130,10 @@ export function usePaletteVariables({
         return !usedFieldNames.has(item.property.NAME);
       }
       if (!usedFieldNames.has(item.parent.NAME)) return true;
-      const placedInner = placedInnerNamesByParent.get(item.parent.NAME);
-      return placedInner ? item.children.some((c) => !placedInner.has(c.NAME)) : false;
+      const placedInner = placedInnerByParent.get(item.parent.NAME);
+      return placedInner ? lacksInnerField(item.children, placedInner) : false;
     },
-    [usedFieldNames, placedInnerNamesByParent],
+    [usedFieldNames, placedInnerByParent],
   );
 
   const totalCount = allItems.length;
@@ -139,21 +152,8 @@ export function usePaletteVariables({
     return allItems.filter((item) => {
       // 1. Text Search Filter (NAME and LABEL)
       if (query) {
-        if (item.kind === "single") {
-          const matchName = item.property.NAME.toLowerCase().includes(query);
-          const matchLabel = formatNameToLabel(item.property.NAME).toLowerCase().includes(query);
-          if (!matchName && !matchLabel) return false;
-        } else {
-          const matchParent =
-            item.parent.NAME.toLowerCase().includes(query) ||
-            formatNameToLabel(item.parent.NAME).toLowerCase().includes(query);
-          const matchChild = item.children.some(
-            (c) =>
-              c.NAME.toLowerCase().includes(query) ||
-              formatNameToLabel(c.NAME).toLowerCase().includes(query),
-          );
-          if (!matchParent && !matchChild) return false;
-        }
+        const props = item.kind === "single" ? [item.property] : [item.parent, ...item.children];
+        if (!props.some((p) => matchesSearch(p, query))) return false;
       }
 
       // 2. Placed Status Filter

@@ -48,7 +48,7 @@ export function PaletteObjectGroup({
 
   const objectFieldElement: FormElement = {
     ...modelPropToFormElement(parent),
-    TYPE: CBS_PROPERTY_TYPE.ARRAY,
+    TYPE: CBS_PROPERTY_TYPE.OBJECT,
     STRUCTURE:
       parent.STRUCTURE === CBS_PROPERTY_STRUCTURE.MULTI
         ? CBS_PROPERTY_STRUCTURE.MULTI
@@ -74,13 +74,41 @@ export function PaletteObjectGroup({
   };
 
   // Inner fields removed from the placed group, which can be added back to it
-  const placedInnerNames = new Set((placedObject?.PROP ?? []).map((f) => f.NAME));
-  const restoreInnerField = (sub: FormElement) => {
-    if (!placedObject || !onUpdatePlacedObject) return;
-    onUpdatePlacedObject(String(placedObject.SN || placedObject.NAME), {
-      PROP: [...(placedObject.PROP ?? []), sub],
+  const restoreInnerField = (group: FormElement, sub: FormElement) =>
+    onUpdatePlacedObject?.(String(group.SN || group.NAME), { PROP: [...(group.PROP ?? []), sub] });
+
+  // A group's inner fields, and those of the groups inside it; `placed` is the group on the canvas
+  const renderInnerFields = (fields: FormElement[], placed?: FormElement): React.ReactNode =>
+    fields.map((sub) => {
+      const placedSub = placed?.PROP?.find((f) => f.NAME === sub.NAME);
+      return (
+        <div key={sub.SN || sub.NAME} className="space-y-1">
+          <div className="flex items-center justify-between gap-1 text-3xs px-1 py-0.5 rounded text-muted-foreground">
+            <span className="truncate">{formatNameToLabel(sub.NAME)}</span>
+            <span className="flex items-center gap-1 shrink-0">
+              <span className="font-mono text-3xs opacity-70">{sub.TYPE}</span>
+              {placed && !placedSub && !disabled && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => restoreInnerField(placed, sub)}
+                  className="size-4 p-0 text-primary hover:bg-primary/20 rounded cursor-pointer"
+                  title={`Add ${sub.NAME} back to ${placed.NAME}`}
+                >
+                  <Plus className="size-3" />
+                </Button>
+              )}
+            </span>
+          </div>
+          {sub.PROP && (
+            <div className="ml-2 border-l border-border/60 pl-1 space-y-1">
+              {renderInnerFields(sub.PROP, placedSub)}
+            </div>
+          )}
+        </div>
+      );
     });
-  };
 
   return (
     <div
@@ -174,33 +202,7 @@ export function PaletteObjectGroup({
       {/* Sub-fields preview if expanded */}
       {!isCollapsed && childProperties.length > 0 && (
         <div className="border-t border-border/40 bg-muted/10 p-1.5 space-y-1">
-          {childProperties.map((child, idx) => {
-            const canRestore =
-              Boolean(placedObject) && !disabled && !placedInnerNames.has(child.NAME);
-            return (
-              <div
-                key={child.SN}
-                className="flex items-center justify-between gap-1 text-3xs px-1 py-0.5 rounded text-muted-foreground"
-              >
-                <span className="truncate">{formatNameToLabel(child.NAME)}</span>
-                <span className="flex items-center gap-1 shrink-0">
-                  <span className="font-mono text-3xs opacity-70">{child.TYPE}</span>
-                  {canRestore && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => restoreInnerField(childSubFields[idx])}
-                      className="size-4 p-0 text-primary hover:bg-primary/20 rounded cursor-pointer"
-                      title={`Add ${child.NAME} back to ${parent.NAME}`}
-                    >
-                      <Plus className="size-3" />
-                    </Button>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+          {renderInnerFields(childSubFields, placedObject)}
         </div>
       )}
     </div>

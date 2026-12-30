@@ -10,9 +10,11 @@ import { z } from "zod";
 import { auditDataSchema, storedAuthLevelSchema } from "./common-schema";
 
 /**
- * The 7 column types. Compare with this constant (`=== CBS_PROPERTY_TYPE.ARRAY`); declared values
- * (field-spec JSON, mock rows) use the plain literal (`TYPE: "Array"`), which TypeScript still
+ * The 7 column types. Compare with this constant (`=== CBS_PROPERTY_TYPE.OBJECT`); declared values
+ * (field-spec JSON, mock rows) use the plain literal (`TYPE: "Object"`), which TypeScript still
  * checks and which stays copy-paste-ready for the database.
+ * An `Object` column holds its nested columns (`PROP`): one object when single (`S`), a list of
+ * objects when multi (`M`).
  */
 export const CBS_PROPERTY_TYPE = {
   STRING: "String",
@@ -21,7 +23,7 @@ export const CBS_PROPERTY_TYPE = {
   DATE: "Date",
   DATETIME: "DateTime",
   TIME: "Time",
-  ARRAY: "Array",
+  OBJECT: "Object",
 } as const;
 
 const propertyTypeSchema = z.enum(CBS_PROPERTY_TYPE);
@@ -29,11 +31,6 @@ export type PropertyType = z.infer<typeof propertyTypeSchema>;
 
 /** The column types in order (the model designer's type list). */
 export const PROPERTY_TYPES = propertyTypeSchema.options;
-
-/** The types a nested column may have: all but `Array`. */
-export const SUB_PROPERTY_TYPES: readonly PropertyType[] = PROPERTY_TYPES.filter(
-  (t) => t !== CBS_PROPERTY_TYPE.ARRAY,
-);
 
 /** Whether a column holds one value (`S`) or a list of values (`M`). */
 export const CBS_PROPERTY_STRUCTURE = {
@@ -50,7 +47,7 @@ export const FIXED_PROPERTY_LENGTHS: Readonly<Partial<Record<PropertyType, numbe
   DateTime: 20,
   Time: 8,
   Boolean: 1,
-  Array: 0,
+  Object: 0,
 };
 
 /** The length of a `String` or `Number` column that sets none. */
@@ -67,7 +64,8 @@ export function resolvePhysicalLength(type: PropertyType, length?: number): numb
 
 /**
  * A field's structure on a form. `Boolean` is always single. A single column can never become
- * multi on a form (the table can't store a list); a multi column may be shown as single.
+ * multi on a form (the table can't store a list); a multi column may be shown as single, except an
+ * `Object` one: its structure decides whether the value is one object or a list of them.
  */
 export function resolvePhysicalStructure(
   type: PropertyType,
@@ -76,7 +74,9 @@ export function resolvePhysicalStructure(
 ): PropertyStructure {
   const { SINGLE, MULTI } = CBS_PROPERTY_STRUCTURE;
   if (type === CBS_PROPERTY_TYPE.BOOLEAN || modelStructure === SINGLE) return SINGLE;
-  if (modelStructure === MULTI) return formStructure === SINGLE ? SINGLE : MULTI;
+  if (modelStructure === MULTI) {
+    return formStructure === SINGLE && type !== CBS_PROPERTY_TYPE.OBJECT ? SINGLE : MULTI;
+  }
   return formStructure === MULTI ? MULTI : SINGLE;
 }
 
@@ -104,7 +104,7 @@ export const baseFieldSchema = z.object({
   MODELNAME: z.string().trim().toUpperCase().default(""),
 });
 
-/** One column; an `Array` column has its nested columns in `PROP`. */
+/** One column; only an `Object` column has `PROP`, its nested columns (at any depth). */
 export type ModelProperty = z.infer<typeof baseFieldSchema> & {
   PROP?: ModelProperty[];
 };
@@ -139,25 +139,14 @@ const idDefSchema = z.object({
   IDPATTERN: z.string().default(""),
 });
 
-/**
- * `IDDEF` as the core stores it: a list of one, like every single (`S`) `Array` column. The core still
- * sends a plain object for the models saved before that rule; it is read as the list, which a save
- * then writes. A missing or empty one is one set of empty ID rules.
- */
-const storedIdDefSchema = z.preprocess(
-  (val) => {
-    const list = Array.isArray(val) ? val : [val ?? {}];
-    return list.length > 0 ? list : [{}];
-  },
-  z.tuple([idDefSchema]),
-);
+/** `IDDEF` as the core stores it: one object. A missing one is a set of empty ID rules. */
+const storedIdDefSchema = z.preprocess((val) => val ?? {}, idDefSchema);
 
 /**
- * The copies a model keeps besides `LIVE`: `[{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }]`, without the
+ * The copies a model keeps besides `LIVE`: `{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }`, without the
  * unticked ones. Text only: the core skips `true`, and a model without `UNA` saves without approval.
- * The plain list (`["UNA", "HIS"]`) is how the core still sends the models saved before this shape.
  */
-const associatesSchema = z.array(z.union([z.record(z.string(), z.string()), z.string()]));
+const associatesSchema = z.record(z.string(), z.string());
 
 /** A `MODEL.DEFINITION` record: one table and its columns. */
 export const modelConfigRecordSchema = z.object({
@@ -171,7 +160,7 @@ export const modelConfigRecordSchema = z.object({
   ACCESS: z.enum(["G", "B"], "Table Type must be G (Global) or B (Branch)."),
   READONLY: z.boolean().default(false),
   SEARCHABLE: z.boolean().default(false),
-  ASSOCIATES: associatesSchema.default([]),
+  ASSOCIATES: associatesSchema.default({}),
   /** 0 (no authorization) to 9 on save. */
   AUTHLEVEL: storedAuthLevelSchema,
   SERVICEPATH: z.string().min(1, "Service Path is required"),

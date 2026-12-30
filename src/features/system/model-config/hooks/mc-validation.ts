@@ -43,18 +43,15 @@ function mapIssuesToValidationErrors(
 
     if (path[0] === "PROPERTIES") {
       tab = "properties";
-      const targetProp = typeof path[1] === "number" ? properties[path[1]] : undefined;
-
-      // Support nested sub-properties inside Array (e.g. PROPERTIES.0.PROP.1.NAME)
-      if (path[2] === "PROP" && typeof path[3] === "number") {
-        sn = targetProp?.PROP?.[path[3]]?.SN;
-        fieldKey = String(path[4] || "NAME");
-      } else {
-        sn = targetProp?.SN;
-        if (path[2] !== undefined) {
-          fieldKey = String(path[2]);
-        }
+      let prop = typeof path[1] === "number" ? properties[path[1]] : undefined;
+      // Descend into sub-properties of any depth (e.g. PROPERTIES.0.PROP.1.PROP.0.NAME)
+      let keyAt = 2;
+      while (path[keyAt] === "PROP" && typeof path[keyAt + 1] === "number") {
+        prop = prop?.PROP?.[path[keyAt + 1] as number];
+        keyAt += 2;
       }
+      sn = prop?.SN;
+      if (path[keyAt] !== undefined) fieldKey = String(path[keyAt]);
     }
 
     const labelPrefix = sn ? `Property #${sn}` : tab === "properties" ? "Properties" : "General";

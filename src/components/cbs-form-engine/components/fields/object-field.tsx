@@ -3,9 +3,9 @@
  * @module form-engine/object-field
  *
  * Core Invariants:
- * - Renders nested sub-properties (PROP?: FormElement[]). The value is always a list of objects:
- *   one for a single group (S), any number for a repeating set (M).
- * - Dot-notates child field paths with the row index (e.g. "ADDRESS.0.city", "ITEMS.2.code").
+ * - Renders nested sub-properties (PROP?: FormElement[]) at any depth. The value is one object for a
+ *   single group (S) and a list of objects for a repeating set (M).
+ * - Dot-notates child field paths: "ADDRESS.city" in a single group, "ITEMS.2.code" in a set.
  * - Delegates cell widths and value accessors purely to @/lib/cbs-form-spec.
  */
 
@@ -58,7 +58,7 @@ export function ObjectField({
     Boolean(child.FIXEDVALUE) ||
     (child.DISABLED_WHEN ? evaluateFieldCondition(child.DISABLED_WHEN, values) : false);
 
-  // Retrieve array value using pure dot-path accessor
+  // The rows of a repeating set; a single group is read and written by its children's paths
   const currentArray = useMemo(() => {
     const val = getFieldValue(values, groupKey);
     return Array.isArray(val) && val.length > 0 ? val : [{}];
@@ -167,7 +167,9 @@ export function ObjectField({
             <div className="space-y-2">
               {subFields.map((child) => {
                 if (!isChildVisible(child)) return null;
-                const fieldPath = `${groupKey}.${setIdx}.${child.NAME}`;
+                const fieldPath = isMulti
+                  ? `${groupKey}.${setIdx}.${child.NAME}`
+                  : `${groupKey}.${child.NAME}`;
                 const boundChild: FormElement = {
                   ...child,
                   SN: `${child.SN}_${setIdx}`,

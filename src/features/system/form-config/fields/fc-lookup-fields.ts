@@ -54,7 +54,7 @@ export const DROPDOWN_OPTIONS_SECTION: FormSection = {
       SN: "1",
       NAME: "PARAMETER.data",
       LABEL: "Options List",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: CBS_PROPERTY_STRUCTURE.MULTI,
       LENGTH: 0,
       WIDTH: "full",

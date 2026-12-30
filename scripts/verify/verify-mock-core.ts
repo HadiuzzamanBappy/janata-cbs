@@ -13,7 +13,7 @@
  * 7. Lifecycle: PUT N / U / H / A, DEL D, REV R, stamped from the request context
  * 8. Refusals: a pair outside CBS_REQUEST_PAIRS, an unknown table, a body read strictly
  * 9. End to end through dispatch (static): the core's record shape the screens read, any servicePath
- * 10. A model's IDDEF: a list of one from the read to the save and back, a plain object read as one
+ * 10. A model's IDDEF: one object from the read to the save and back, a list refused
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-mock-core.ts
@@ -107,9 +107,9 @@ async function runSuite() {
     ).reply;
   const dataOf = (reply: Reply) => (reply.data ?? {}) as Record<string, unknown>;
   const recordOf = (reply: Reply) => (dataOf(reply).record ?? {}) as Record<string, unknown>;
-  /** The one stamp in the record's `auditData` list, as the core sends it; `{}` when none. */
+  /** The record's `auditData` stamp, as the core sends it; `{}` when none. */
   const stampOf = (record: Record<string, unknown> | undefined) =>
-    (record?.auditData as Record<string, unknown>[] | undefined)?.[0] ?? {};
+    (record?.auditData as Record<string, unknown> | undefined) ?? {};
   const auditOf = (reply: Reply) => stampOf(recordOf(reply));
   const codeOf = (reply: Reply) => `${reply.status} ${reply.statusCode}`;
 
@@ -290,9 +290,9 @@ async function runSuite() {
         recordId: id,
         record: {
           accountTitle: "MOCK",
-          auditData: [{ recordStatus: CbsRecordStatus.LIVE, inputter: "FORGED" }],
+          auditData: { recordStatus: CbsRecordStatus.LIVE, inputter: "FORGED" },
         },
-        auditData: [],
+        auditData: {},
       },
       { idempotencyKey: key },
     ),
@@ -479,18 +479,22 @@ async function runSuite() {
       "accountTitle" in serviceRecord.record,
   );
 
-  // ── 10. A model's IDDEF, a single Array column: a list of one all the way ──
+  // ── 10. A model's IDDEF, a single Object column: one object all the way ──
   const storedModel = readCoreRecord(model.data)?.record ?? {};
-  const [storedRules] = storedModel.IDDEF as Record<string, unknown>[];
+  const storedRules = storedModel.IDDEF as Record<string, unknown>;
   const readRules = (IDDEF: unknown) => parseModelConfigRecord({ ...storedModel, IDDEF })?.IDDEF;
-  const emptyRules = [
-    { IDPREFIX: "", SEQUENCELENGTH: "", SEQUENCERESET: false, SEQRESETPERIOD: "", IDPATTERN: "" },
-  ];
+  const emptyRules = {
+    IDPREFIX: "",
+    SEQUENCELENGTH: "",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "",
+  };
   // As a save goes: the screen's record, checked by the proxy, which forwards it as parsed
   const toSave = modelConfigSaveSchema.parse(
     sanitizeModelConfigRecord({
       ...modelConfigSaveSchema.parse(storedModel),
-      IDDEF: [{ ...modelConfigSaveSchema.parse(storedModel).IDDEF[0], IDPREFIX: "ZX" }],
+      IDDEF: { ...modelConfigSaveSchema.parse(storedModel).IDDEF, IDPREFIX: "ZX" },
     }),
   );
   const { MODEL_DEFINITION } = CbsControlTable;
@@ -498,26 +502,22 @@ async function runSuite() {
   const reopened = tx("GET", "I", MODEL_DEFINITION, { recordId: "LIST.TEST" });
   const idRules = {
     stored: storedModel.IDDEF,
-    list: readRules([storedRules]),
     object: readRules(storedRules),
     missing: readRules(undefined),
-    emptyList: readRules([]),
-    two: readRules([storedRules, storedRules]),
+    list: readRules([storedRules]),
     saved: savedModel.status,
     reopened: readCoreRecord(reopened.data)?.record.IDDEF,
   };
   const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   recordTest(
-    "10. A model's IDDEF is a list of one from the read to the save and back; the plain object of an older model is read as that list, a missing or empty one as empty rules, and two sets are refused",
-    "GET S ACCOUNT's model; IDDEF as [rules], rules, missing, [], [rules, rules]; PUT M then GET I LIST.TEST with prefix ZX",
+    "10. A model's IDDEF is one object from the read to the save and back; a missing one is read as empty rules, and a list is refused",
+    "GET S ACCOUNT's model; IDDEF as rules, missing, [rules]; PUT M then GET I LIST.TEST with prefix ZX",
     idRules,
-    sameJson(idRules.list, [storedRules]) &&
-      sameJson(idRules.object, [storedRules]) &&
+    sameJson(idRules.object, storedRules) &&
       sameJson(idRules.missing, emptyRules) &&
-      sameJson(idRules.emptyList, emptyRules) &&
-      idRules.two === undefined &&
+      idRules.list === undefined &&
       idRules.saved === "SUCCESS" &&
-      sameJson(idRules.reopened, [{ ...storedRules, IDPREFIX: "ZX" }]),
+      sameJson(idRules.reopened, { ...storedRules, IDPREFIX: "ZX" }),
   );
 
   // ── Summary ──

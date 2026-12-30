@@ -36,7 +36,7 @@ import { useCbsAccess } from "@/hooks";
 import { CBS_RECORD_ACTION } from "@/lib/cbs-access";
 import { readAuditStamp } from "@/lib/data-parsers";
 
-const stamp = readAuditStamp(record?.auditData); // the one stamp in the core's list
+const stamp = readAuditStamp(record?.auditData); // the core's stamp, one object
 const access = useCbsAccess({
   recordStatus: stamp?.recordStatus, // CbsRecordStatus.INAU, LIVE (""), …
   recordInputter: stamp?.inputter,

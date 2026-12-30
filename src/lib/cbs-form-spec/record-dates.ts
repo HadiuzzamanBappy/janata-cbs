@@ -23,9 +23,10 @@ function normalizeFields(fields: readonly FormElement[], values: RecordValues): 
     let next = current;
     if (field.TYPE === CBS_PROPERTY_TYPE.DATE || field.TYPE === CBS_PROPERTY_TYPE.DATETIME) {
       next = convertScalar(field.TYPE, current);
-    } else if (field.PROP?.length && Array.isArray(current)) {
+    } else if (field.PROP?.length) {
       const sub = field.PROP;
-      next = current.map((row) => (isRecord(row) ? normalizeFields(sub, row) : row));
+      const convertRow = (row: unknown) => (isRecord(row) ? normalizeFields(sub, row) : row);
+      next = Array.isArray(current) ? current.map(convertRow) : convertRow(current);
     }
     if (JSON.stringify(next) !== JSON.stringify(current)) {
       result ??= { ...values };
@@ -36,7 +37,7 @@ function normalizeFields(fields: readonly FormElement[], values: RecordValues): 
 }
 
 /**
- * Converts a loaded record's Date and DateTime fields (nested rows included) to ISO, so the
+ * Converts a loaded record's Date and DateTime fields (nested groups included) to ISO, so the
  * screen, its validation and what it saves only ever see ISO. Run once, when the record loads.
  */
 export function normalizeRecordDates(spec: FormConfigRecord, record: RecordValues): RecordValues {

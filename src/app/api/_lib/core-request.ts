@@ -35,7 +35,6 @@ export function buildCoreRequest(
       userId: session.userId,
       branchCode: session.currUser.branchCode,
       ...(context.authLevel === undefined ? {} : { authLevel: context.authLevel }),
-      ...(context.association ? { association: context.association } : {}),
       channel: serverConfig.core.channel,
       dateTime: nowIsoDateTime(),
       ip: clientIp,

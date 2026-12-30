@@ -35,18 +35,17 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
 
   /**
    * Action 2: one page of record IDs from the core (`searchIds`, `GET` + `L`).
-   * The core handles prefix matching and sorting. `pending` lists the records waiting for approval
-   * instead of the live ones, for a checker to find. `failed` says the core didn't answer the
-   * list (some models keep no pending copies), so an empty list isn't read as "nothing there".
+   * The core handles prefix matching and sorting. `failed` says the core didn't answer the
+   * list, so an empty list isn't read as "nothing there".
    */
   const fetchRecordList = React.useCallback(
-    async (query?: string, pending = false) => {
+    async (query?: string) => {
       if (!cleanControl || loading) return;
 
       setLoading(true);
 
       try {
-        const payload = cbs.model(cleanControl).searchIds({ idQuery: query, pending });
+        const payload = cbs.model(cleanControl).searchIds({ idQuery: query });
         const res = await cbs.send<unknown>(payload, { silent: true });
         const mapped: RecordLookupItem[] = isReplyDone(res)
           ? readCoreRecordIds(res.data)
@@ -54,13 +53,13 @@ export function useRecordLookup(controlName?: string, staticItems?: RecordLookup
               .filter(Boolean)
               .map((id) => ({ id }))
           : [];
-        setItems(mapped.length > 0 || pending ? mapped : (staticItems ?? []));
+        setItems(mapped.length > 0 ? mapped : (staticItems ?? []));
         setFailed(!isReplyDone(res) && !isRecordMissing(res));
       } catch (err: unknown) {
         logger
           .withContext("RECORD_LOOKUP")
           .warn(`Failed to fetch records for ${cleanControl}`, err);
-        setItems(pending ? [] : (staticItems ?? []));
+        setItems(staticItems ?? []);
         setFailed(true);
       } finally {
         setLoading(false);

@@ -79,7 +79,7 @@ The core refuses a request without `controlName`, `servicePath`, `requestType`, 
 
 - **Pages** (`L` and `Q`): `curPage` starts at 1, `perPage` is at most 2000, both are numbers, and the reply carries no total count.
 - **`idQuery`** (`L`) matches anywhere in the record ID, not only at its start.
-- **Pending records** are listed only with `association: "UNA"`. The record finder's "Show pending" sends it; the proxy refuses an `association` from the browser on anything but `L`, and any value but `UNA`. On a model without `UNA` the core refuses the list, and the finder says it could not load it.
+- **Pending records** are listed only with `association: "UNA"`. The record finder never sends it, so it lists live records only, and the proxy refuses any `association` from the browser. The proxy adds it itself for an inquiry on a controller ending in `$UNA` (section 11).
 - **`queryData`** (`Q`) needs at least one condition, and a record must meet all of them. A condition is on a single-value column or on an `auditData` field (`auditData.recordStatus`).
 
 | `queryOperator`                    | `queryValue`                                                            |

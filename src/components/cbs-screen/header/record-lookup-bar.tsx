@@ -24,9 +24,6 @@ export interface RecordLookupBarProps {
   matchingItems: RecordLookupItem[];
   isDropdownOpen: boolean;
   onDropdownOpenChange: (open: boolean) => void;
-  /** The list shows the records waiting for approval instead of the live ones */
-  pendingOnly: boolean;
-  onPendingOnlyChange: (pending: boolean) => void;
   hasSearched: boolean;
   submitting?: boolean;
   loadingItems?: boolean;
@@ -40,7 +37,7 @@ export interface RecordLookupBarProps {
  * Record ID lookup bar with inline autocomplete dropdown and create-new (+) button.
  * Enforces CBS 3-Action Workflow:
  * 1. Enter key -> Loads the typed record.
- * 2. Chevron down -> Requests the record ID list (GET + L) from the core: the live records, or the ones waiting for approval. Selecting an item sets input field and awaits user prompt.
+ * 2. Chevron down -> Requests the record ID list (GET + L) from the core. Selecting an item sets input field and awaits user prompt.
  * 3. '+' Button -> Requests a new record ID (GET + ID) and opens it for input.
  */
 export function RecordLookupBar({
@@ -53,8 +50,6 @@ export function RecordLookupBar({
   matchingItems,
   isDropdownOpen,
   onDropdownOpenChange,
-  pendingOnly,
-  onPendingOnlyChange,
   hasSearched,
   submitting = false,
   loadingItems = false,
@@ -124,21 +119,9 @@ export function RecordLookupBar({
           className="w-56 max-h-56 overflow-auto text-xs p-1 shadow-lg border border-border/80 bg-popover"
         >
           <div className="px-2 py-1 text-3xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border/40 mb-1 flex items-center justify-between">
-            <span>
-              {pendingOnly ? "Pending IDs" : "Matching IDs"} ({matchingItems.length})
-            </span>
-            {loadingItems ? (
+            <span>Matching IDs ({matchingItems.length})</span>
+            {loadingItems && (
               <span className="animate-pulse text-3xs lowercase font-normal">fetching...</span>
-            ) : (
-              <Button
-                type="button"
-                variant="link"
-                size="xs"
-                onClick={() => onPendingOnlyChange(!pendingOnly)}
-                className="h-auto p-0 text-3xs normal-case font-medium"
-              >
-                {pendingOnly ? "Show live" : "Show pending"}
-              </Button>
             )}
           </div>
           {loadingItems && matchingItems.length === 0 ? (
@@ -149,11 +132,9 @@ export function RecordLookupBar({
             <div className="p-2 text-muted-foreground font-mono text-center text-xs">
               {loadFailed
                 ? "Could not load the list"
-                : pendingOnly
-                  ? "Nothing waiting for approval"
-                  : hasSearched
-                    ? "No matching records"
-                    : "Type to filter"}
+                : hasSearched
+                  ? "No matching records"
+                  : "Type to filter"}
             </div>
           ) : (
             matchingItems.map((item) => (

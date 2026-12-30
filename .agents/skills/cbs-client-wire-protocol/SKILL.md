@@ -55,7 +55,7 @@ await sendMutation(cbs.model("CUSTOMER").update(record, { recordId }), {
 
 ## 4. Server side
 
-- The proxy's steps are in `AGENTS.md` §4. The parts that matter on the client: the schema is strict (unknown keys are rejected in `context` and in `data`, whose shape is checked per record function), user and branch always come from the session, the proxy checks rights and, before every verify, authorize and reject, Four-Eyes against the pending copy, a write never names a copy (`association` is only for reading a list), and failed responses are never cached.
+- The proxy's steps are in `AGENTS.md` §4. The parts that matter on the client: the schema is strict (unknown keys are rejected in `context` and in `data`, whose shape is checked per record function), user and branch always come from the session, the proxy checks rights and, before every verify, authorize and reject, Four-Eyes against the pending copy, the browser never names a copy (`association` is the proxy's to add), and failed responses are never cached.
 - A new route or Server Action validates its input with a `data-schemas` schema, checks the session itself, and replies in the core's envelope: `sendDone`, `sendFailed` with the matching `CoreStatus` row, or `sendReply` for a reply the core sent (`src/app/api/_lib/response.ts`).
 - The wire contract (the REST `{ context, data }` body, request types, control and field names) is a production compatibility boundary (`.agents/rules/00-core-pillars.md` §1).
 

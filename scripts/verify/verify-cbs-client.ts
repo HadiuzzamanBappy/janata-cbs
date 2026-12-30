@@ -113,7 +113,7 @@ async function runSuite() {
           delete: "DEL D",
           reverse: "REV R",
         }) &&
-      methods.delete.context.association === undefined &&
+      !("association" in methods.delete.context) &&
       methods.get.data.recordId === " 10001 " &&
       requestRecordId(wire(methods.get)) === "10001" &&
       Object.values(methods).every((p) => p.context.controlName === "ACCOUNT") &&

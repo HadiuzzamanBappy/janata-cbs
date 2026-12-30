@@ -575,16 +575,16 @@ async function runSuite() {
   });
   const lookups = since();
   const listed: AnyRecord = {};
-  await act(() => lookup.current.fetchRecordList("", true));
+  await act(() => lookup.current.fetchRecordList(""));
   listed.answered = lookup.current.failed;
   nextStatus = CoreStatus.FIVEZ3;
-  await act(() => lookup.current.fetchRecordList("", true));
+  await act(() => lookup.current.fetchRecordList(""));
   listed.down = [lookup.current.failed, lookup.current.items.length];
   await lookup.unmount();
   listed.toasts = since().toasts;
   check(
-    "2.5b A pending list the core doesn't answer is marked failed, so it isn't shown as nothing waiting for approval",
-    "list pending · list pending with the core down",
+    "2.5b A list the core doesn't answer is marked failed, so it isn't shown as no records",
+    "list · list with the core down",
     listed,
     same(listed, { answered: false, down: [true, 0], toasts: [] }),
   );

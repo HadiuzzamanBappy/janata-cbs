@@ -832,17 +832,17 @@ async function runSuite() {
       Object.values(shapeRefused).every((ok) => !ok),
   );
 
-  // 7d. Which copy a write works on is the core's to decide, so only a list may name one
+  // 7d. The proxy and the core decide which copy a request works on; the browser never names one
   const copyOf = (context: Record<string, unknown>, association?: string) =>
-    wire({ ...context, association }, { recordId: "AC1001" }).success;
-  const listCopy = (association: string) =>
+    wire({ ...context, ...(association ? { association } : {}) }, { recordId: "AC1001" }).success;
+  const listCopy = (association?: string) =>
     wire(
-      { requestType: "GET", recordFunction: "L", association },
+      { requestType: "GET", recordFunction: "L", ...(association ? { association } : {}) },
       { queryData: { listMode: "IDS", idQuery: "", perPage: 10, curPage: 1 } },
     ).success;
   const copies = {
     delete: copyOf(write("D")),
-    listPending: listCopy("UNA"),
+    list: listCopy(),
     refused: [
       copyOf(write("D"), "LIVE"),
       copyOf(write("D"), "UNA"),
@@ -851,13 +851,14 @@ async function runSuite() {
       copyOf(read, "LIVE"),
       copyOf({ requestType: "GET", recordFunction: "D" }, "UNA"),
       listCopy("LIVE"),
+      listCopy("UNA"),
     ],
   };
   recordTest(
-    "7d. Wire Schema: only a list names a copy (UNA, the pending records); a delete, any other write and a read of one record never do",
-    "DEL · L UNA · refused: DEL LIVE / UNA, PUT A UNA, REV R UNA, GET S LIVE, GET D UNA, L LIVE",
+    "7d. Wire Schema: no request from the browser names a copy: not a write, a read of one record or a list",
+    "DEL · L · refused: DEL LIVE / UNA, PUT A UNA, REV R UNA, GET S LIVE, GET D UNA, L LIVE / UNA",
     copies,
-    copies.delete && copies.listPending && copies.refused.every((ok) => !ok),
+    copies.delete && copies.list && copies.refused.every((ok) => !ok),
   );
 
   // 8. Metamodel Inheritance Defense: FormElement inherits baseFieldSchema + presentation overrides

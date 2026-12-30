@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import {
-  CbsAssociation,
+  type CbsAssociation,
   CbsListMode,
   CbsRecordFunction,
   isAllowedPair,
@@ -63,7 +63,7 @@ const CORE_DATA_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
 
 /**
  * The browser's `context`: what it asks for. Strict, so it can't name a user, branch, channel,
- * time or address: the proxy adds those from the session.
+ * time or address: the proxy adds those from the session. Nor a copy of the record: `askCore` does.
  */
 const cbsWireContextSchema = z.strictObject({
   /** Missing only on an inquiry search (`GET` + `Q`): the proxy takes the saved inquiry's table. */
@@ -80,8 +80,6 @@ const cbsWireContextSchema = z.strictObject({
   authLevel: z.literal(0).optional(),
   /** On a write from an operational form: its FORM.SCHEMA record, whose level the proxy sends */
   formName: upperCodeSchema.min(1).optional(),
-  /** On a list (`L`): the records waiting for approval instead of the live ones */
-  association: z.literal(CbsAssociation.UNA).optional(),
   /** Writes only (`PUT`, `DEL`, `REV`), where it is required */
   idempotencyKey: z.uuid("Idempotency key must be a valid UUID").optional(),
 });
@@ -103,13 +101,6 @@ export const cbsWirePayloadSchema = z
         code: "custom",
         path: ["context", "recordFunction"],
         message: `Request type ${context.requestType} can't carry record function '${context.recordFunction}'`,
-      });
-    }
-    if (context.association && context.recordFunction !== CbsRecordFunction.LIST) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["context", "association"],
-        message: "Only a list names an association",
       });
     }
     if (isCbsMutationRequest(context.requestType) && !context.idempotencyKey) {

@@ -1,7 +1,6 @@
 import { clientConfig } from "@/lib/core-config";
 import type { CbsWirePayload } from "@/lib/data-schemas";
 import {
-  CbsAssociation,
   type CbsControlTable,
   CbsListMode,
   type CbsOpenFunction,
@@ -28,8 +27,6 @@ export interface ListOptions extends ModelOptions {
   curPage?: number;
   /** Record IDs starting with this ("" for all) */
   idQuery?: string;
-  /** The records waiting for approval instead of the live ones */
-  pending?: boolean;
 }
 
 /**
@@ -97,8 +94,8 @@ export function createModelPayloads<TData = Record<string, unknown>>(
     data,
   });
 
-  const listOf = (listMode: CbsListMode, opts?: ListOptions): CbsWirePayload => {
-    const payload = toPayload(
+  const listOf = (listMode: CbsListMode, opts?: ListOptions): CbsWirePayload =>
+    toPayload(
       CbsRequestType.GET,
       CbsRecordFunction.LIST,
       {
@@ -111,9 +108,6 @@ export function createModelPayloads<TData = Record<string, unknown>>(
       },
       opts,
     );
-    if (!opts?.pending) return payload;
-    return { ...payload, context: { ...payload.context, association: CbsAssociation.UNA } };
-  };
 
   /** A save or hold: the whole record under its ID */
   const saved = (recordId: string, data: TData) => ({

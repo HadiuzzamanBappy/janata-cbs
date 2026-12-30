@@ -15,6 +15,10 @@ export interface DesignerContextValue {
   rootLayout?: FormLayout;
   rootDensity?: FormDensity;
   onUpdateFormConfig?: (patch: FormRootPatch) => void;
+  /** The open form's ID; its part before the comma is the model */
+  formId?: string;
+  /** Fills the open draft from another saved form of the same model */
+  onCopyFromForm?: (sourceId: string) => Promise<void>;
   targetModel?: string;
   modelProperties?: ModelProperty[];
   sections: FormSection[];
@@ -80,6 +84,10 @@ export interface DesignerProviderProps {
   rootLayout?: FormLayout;
   rootDensity?: FormDensity;
   onUpdateFormConfig?: (patch: FormRootPatch) => void;
+  /** The open form's ID; its part before the comma is the model */
+  formId?: string;
+  /** Fills the open draft from another saved form of the same model */
+  onCopyFromForm?: (sourceId: string) => Promise<void>;
   isCompact?: boolean;
   targetModel?: string;
   modelProperties?: ModelProperty[];

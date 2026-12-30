@@ -61,6 +61,7 @@ export const cbsQueries = {
   formConfig: {
     schemaRootKey: SCHEMA_ROOT_KEYS.formConfig,
     schema: schemaQueries.formConfigSchema,
+    modelFormIds: lookupQueries.modelFormIds,
   },
   inquiryConfig: {
     schemaRootKey: SCHEMA_ROOT_KEYS.inquiryConfig,

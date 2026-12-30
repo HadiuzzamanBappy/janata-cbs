@@ -46,6 +46,7 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
     modelKey,
     rawRecord,
     updateFormRoot,
+    copyFromForm,
     addSection,
     updateSection,
     removeSection,
@@ -99,6 +100,8 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
             rootDensity={formData.frmElements?.density ?? DEFAULT_FORM_DENSITY}
             validationErrors={validationErrors}
             onUpdateFormConfig={updateFormRoot}
+            formId={recordId}
+            onCopyFromForm={copyFromForm}
             modelProperties={targetModelRecord?.PROPERTIES}
             targetModel={targetModelRecord?.TABLENAME}
             sections={formData.frmElements?.sections || []}
@@ -156,6 +159,8 @@ export function SysFormConfig({ tabId }: CbsScreenProps) {
       isReadOnly,
       targetModelRecord,
       updateFormRoot,
+      recordId,
+      copyFromForm,
       selectedSectionId,
       selectedFieldId,
       addSection,

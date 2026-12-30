@@ -11,7 +11,7 @@
  * 4. cbs.inquiry - Runtime inquiry search (GET + Q)
  * 6. cbs.send - Universal transport dispatcher (pre-flight validation, HTTP dispatch, 401 handling, cancellation,
  *    single notification per failure, one toast per outcome of the core's code), and form loading
- *    (one FORM.SCHEMA read per form, no model-only form)
+ *    (one FORM.SCHEMA read per form, no model-only form) and the list of a model's forms
  *
  * Usage:
  *   pnpm tsx scripts/verify/verify-cbs-client.ts
@@ -561,6 +561,70 @@ async function runSuite() {
         toasts.outage[0]?.startsWith("error: Service Unavailable") === true &&
         toasts.outage.length === 1 &&
         toasts.silent.length === 0,
+    );
+
+    // H. The forms of one model, for Form Design's "Copy from form": the core matches the text
+    // anywhere in an ID, so the client keeps only the model's own
+    const listForms = async (modelId: string, reply: CoreReply) => {
+      const sent: CbsWirePayload[] = [];
+      globalThis.fetch = async (_url, init) => {
+        sent.push(JSON.parse(String(init?.body || "{}")) as CbsWirePayload);
+        return new Response(JSON.stringify(reply), { status: 200 });
+      };
+      const query = cbsQueries.formConfig.modelFormIds(modelId).queryFn as unknown as () => Promise<
+        string[]
+      >;
+      try {
+        return { sent, ids: await query(), error: "" };
+      } catch (err: unknown) {
+        return { sent, ids: undefined, error: err instanceof Error ? err.message : String(err) };
+      }
+    };
+    const matches = buildCoreReply(CoreStatus.TWOZ0, {
+      data: {
+        recordIds: ["USERS,NEWUSER", "USER.MGT,AMEND", "USER,1.0.0", "USERS", "SUPERUSER", "USER"],
+      },
+    });
+    const formLists = {
+      user: await listForms("user", matches),
+      users: await listForms("USERS", matches),
+      dotted: await listForms("USER.MGT", matches),
+      none: await listForms("USERS", buildCoreReply(CoreStatus.FOURZ13)),
+      refused: await listForms(
+        "USERS",
+        buildCoreReply(CoreStatus.FOURZ22, { message: "No permission" }),
+      ),
+    };
+    const listRequest = formLists.user.sent[0];
+    recordTest(
+      "6.9 cbsQueries.formConfig.modelFormIds: one GET L on FORM.SCHEMA for IDs only; keeps the model's own forms, base first; none is an empty list, a refusal fails with the core's message",
+      "user · USERS · USER.MGT, each answered with every ID containing USER · 413 · 422",
+      {
+        request: listRequest,
+        user: formLists.user.ids,
+        users: formLists.users.ids,
+        dotted: formLists.dotted.ids,
+        none: formLists.none.ids,
+        refused: formLists.refused.error,
+      },
+      Object.values(formLists).every(({ sent }) => sent.length === 1) &&
+        listRequest.context.requestType === CbsRequestType.GET &&
+        listRequest.context.recordFunction === CbsRecordFunction.LIST &&
+        listRequest.context.controlName === CbsControlTable.FORM_CONFIG &&
+        JSON.stringify(listRequest.data) ===
+          JSON.stringify({
+            queryData: {
+              listMode: CbsListMode.IDS,
+              idQuery: "USER",
+              perPage: clientConfig.lookupPageSize,
+              curPage: 1,
+            },
+          }) &&
+        JSON.stringify(formLists.user.ids) === JSON.stringify(["USER", "USER,1.0.0"]) &&
+        JSON.stringify(formLists.users.ids) === JSON.stringify(["USERS", "USERS,NEWUSER"]) &&
+        JSON.stringify(formLists.dotted.ids) === JSON.stringify(["USER.MGT,AMEND"]) &&
+        JSON.stringify(formLists.none.ids) === "[]" &&
+        formLists.refused.error === "No permission",
     );
   } finally {
     globalThis.fetch = originalFetch;

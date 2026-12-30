@@ -14,8 +14,9 @@ import {
   toastValidationIssues,
   useRecordEditor,
 } from "@/components/cbs-screen";
+import { toast } from "@/components/ui/toast";
 import { cbs, cbsQueries } from "@/lib/cbs-client";
-import { serializeFormConfigRecord } from "@/lib/data-parsers";
+import { parseFormConfig, serializeFormConfigRecord } from "@/lib/data-parsers";
 import type { FormDensity, FormLayout, FormSection, ModelConfigRecord } from "@/lib/data-schemas";
 import { CbsControlTable, type CbsOpenFunction } from "@/types";
 import { readFormRecords } from "./fc-record-read";
@@ -80,6 +81,41 @@ export function useFormConfig(tabId?: string) {
       }));
     },
     [setFormData],
+  );
+
+  /**
+   * Fills the open draft from another saved form of its model (`GET` + `S`): the layout, routines
+   * and authorization level, never the title or description. The copy is dropped when the canvas
+   * or the open record changed while the form was read.
+   */
+  const copyFromForm = React.useCallback(
+    async (sourceId: string) => {
+      if (!targetModelRecord) return;
+      const sectionsBefore = sectionsRef.current;
+      try {
+        // `enabled` is observer-only, and `sourceId` comes from the core's list
+        const { enabled: _enabled, ...layoutQuery } = cbsQueries.formConfig.schema(sourceId);
+        const layout = await queryClient.query({ ...layoutQuery, staleTime: 0 });
+        const parsed = parseFormConfig(targetModelRecord, layout);
+        if (!parsed.success) throw new Error(parsed.error);
+        const { form } = parsed.data;
+        if (!form || sectionsRef.current !== sectionsBefore) return;
+        const { authNumber, frmRoutine, frmElements } = form;
+        setFormData((prev) => ({ ...prev, authNumber, frmRoutine, frmElements }));
+        toast.add({
+          title: "Form Copied",
+          description: `Layout, routines and authorization level copied from ${sourceId}.`,
+          type: "success",
+        });
+      } catch (err) {
+        toast.add({
+          title: "Form Not Copied",
+          description: err instanceof Error ? err.message : `Form ${sourceId} could not be read.`,
+          type: "error",
+        });
+      }
+    },
+    [targetModelRecord, queryClient, setFormData],
   );
 
   /** A new layout: the empty draft (the model was read with the miss). */
@@ -161,6 +197,7 @@ export function useFormConfig(tabId?: string) {
     modelKey,
     rawRecord,
     updateFormRoot,
+    copyFromForm,
     resetToIdle,
   };
 }

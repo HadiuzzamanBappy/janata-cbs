@@ -17,10 +17,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - On Windows the PowerShell tool is 5.1, which has no `&&`: run gate chains (`pnpm lint:fix && pnpm typecheck && pnpm verify:all`) in the Bash tool, or chain with `;` / `if ($?) { … }` in PowerShell.
 - `verify:all` runs the suites one after another and prints a failing suite's full output, so read that before rerunning anything. While fixing, run only that suite (`pnpm verify:<name>`, or `pnpm exec tsx scripts/verify/<file>.ts`). The suites are plain `tsx` scripts with no watch mode and no per-case filter; they don't depend on each other, so several can run at once.
-- To run all 18 offline suites faster, run them six at a time in the Bash tool. It prints a suite's output only on failure and exits non-zero if any suite fails; a new `verify-*.ts` file is picked up here by its name, but `verify:all` needs it added to `SUITES`.
+- To run every gate faster, use this in the Bash tool. `lint:fix` goes first because it writes files; typecheck and the 18 offline suites (six at a time) then run side by side. It prints a suite's output only on failure and ends with `gates exit 0` when all pass. For the suites alone, run just the `ls … | xargs …` part. A new `verify-*.ts` file is picked up here by its name, but `verify:all` needs it added to `SUITES`.
 
   ```bash
-  ls scripts/verify/verify-*.ts | grep -vE 'verify-(all|api-live)' | xargs -P 6 -I{} sh -c 'o=$(pnpm exec tsx {} 2>&1) && echo "PASS {}" || { echo "FAIL {}"; echo "$o"; exit 1; }'
+  pnpm lint:fix && {
+    pnpm typecheck & t=$!
+    ls scripts/verify/verify-*.ts | grep -vE 'verify-(all|api-live)' | xargs -P 6 -I{} sh -c 'o=$(pnpm exec tsx {} 2>&1) && echo "PASS {}" || { echo "FAIL {}"; echo "$o"; exit 1; }' & s=$!
+    r=0; wait $t || r=1; wait $s || r=1; echo "gates exit $r"; (exit $r)
+  }
   ```
 - A `pnpm lint` failure can be a layer violation, not a style one: `biome.json` mirrors the `LAYERS` ranks as per-directory `noRestrictedImports` overrides (L0 contracts, `core-*`/`infra-*`, `lib/cbs-*`, `store`, `hooks`, `components`). Fix the import direction or notify upward via the adapter bus — never relax `biome.json` or the `verify:layers` table.
 - Biome skips `src/components/ui/`, `src/hooks/use-mobile.ts`, `*.css` and `mock/db/.rawResponse`, so a clean `pnpm lint` says nothing about those. Add primitives with `pnpm ui:add`, never by hand.
@@ -31,7 +35,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Conventions Claude tends to get wrong here
 
 - The `node_modules/next/dist/docs/` guides are the Next.js 16 reference — check them instead of recalling older App Router behaviour.
-- The block `next dev` writes at the top of `AGENTS.md` is generated. Leave it in the diff rather than deleting it; deleting only re-creates the uncommitted change.
+- `next dev` generates two blocks in `AGENTS.md`, between `BEGIN:nextjs-agent-*` markers: the rules at the top and the upgrade reminders at the bottom. Leave them in the diff rather than deleting them; deleting only re-creates the uncommitted change.
 - `NEXT_PUBLIC_*` values are compiled into the browser bundle, and the `Dockerfile` build stage forces `DATA_SOURCE=static` only for `pnpm build`. After changing a `NEXT_PUBLIC_*` value, rebuild with `docker compose up -d --build`; a restart keeps the old value (`docs/devs/PRODUCTION_OPERATIONS.md` §8).
 - `next.config.ts` sets `output: "standalone"`, so `pnpm start` prints a warning that `next start` doesn't work with it. Production runs `node server.js` from `.next/standalone`, with `public/` and `.next/static` copied in beside it (see the `Dockerfile`).
 - The AGENTS.md commit rule overrides Claude Code's default: never add a `Co-Authored-By` trailer or a "Generated with Claude Code" line to commits or PRs.

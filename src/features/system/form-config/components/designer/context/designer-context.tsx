@@ -17,6 +17,8 @@ export function DesignerProvider({
   rootLayout,
   rootDensity,
   onUpdateFormConfig,
+  formId,
+  onCopyFromForm,
   isCompact = false,
   targetModel,
   modelProperties,
@@ -176,6 +178,8 @@ export function DesignerProvider({
       rootLayout,
       rootDensity,
       onUpdateFormConfig,
+      formId,
+      onCopyFromForm,
       targetModel,
       modelProperties,
       sections,
@@ -267,6 +271,8 @@ export function DesignerProvider({
       rootLayout,
       rootDensity,
       onUpdateFormConfig,
+      formId,
+      onCopyFromForm,
     ],
   );
 

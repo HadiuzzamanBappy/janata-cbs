@@ -40,6 +40,11 @@ The bespoke `FORM.CONFIG` screen (alias `FC`) is where layouts are authored for 
 
 Moving fields, cards and tab groups around the canvas uses `@dnd-kit`. Dragging from the palette, and dragging a tab out of its strip, uses native drag and drop: every such drag is written and read through `canvas/drag-payload.ts` (its own MIME type, checked with `designerDragPayloadSchema`), and `canvas/canvas-drop-dispatcher.ts` places it on its target (the canvas, a section or a new tab). Designer state is shared through `components/designer/context/designer-context.tsx`.
 
+**Starting a form.** While the canvas of a form open for editing is empty, it offers two ways to fill it:
+
+- **Import All Properties** places every model property except inner fields and the core's `auditData`.
+- **Copy from form** (`canvas/copy-from-form-menu.tsx`) lists the model's other live forms, base and versions (`cbsQueries.formConfig.modelFormIds`, `GET` + `L`, so it needs the `L` right on FORM.SCHEMA). Picking one reads it (`GET` + `S`) and copies its layout, routines and authorization level into the draft (`copyFromForm` in `use-form-config.ts`). The title and description stay as they are, and nothing is saved until the operator commits. It replaces any routines or authorization level already entered.
+
 ---
 
 ## Widgets
@@ -92,7 +97,7 @@ Which widgets a field may use depends on its model type. That rule lives in one 
 - `components/fc-general-tab.tsx`, `fc-designer-tab.tsx`, `fc-preview-tab.tsx`, `fc-json-tab.tsx`: the four tabs.
 - `components/designer/`:
   - `field-palette.tsx` + `palette/`: model variables, container presets, drag sources.
-  - `designer-canvas.tsx` + `canvas/`: section grid, card and tab-group blocks, drop zones (`canvas-drop-dispatcher.ts`, `use-canvas-drag.ts`).
+  - `designer-canvas.tsx` + `canvas/`: section grid, card and tab-group blocks, drop zones (`canvas-drop-dispatcher.ts`, `use-canvas-drag.ts`), `copy-from-form-menu.tsx`.
   - `property-inspector.tsx` + `inspector/`: `canvas-inspectors.tsx` (canvas and container), `field-inspector.tsx` (one field), `inspector-lookup-config.tsx` (options and lookups).
   - `context/`: designer state shared by the three panes.
 - `fields/`: the inspector's own form specs. `fc-general-fields.ts` (`FORM_CONFIG_SECTIONS`), `fc-canvas-fields.ts` (canvas and card), `fc-tab-fields.ts` (tab group and tab), `fc-widget-fields.ts`, `fc-field-fields.ts` and `fc-lookup-fields.ts`.

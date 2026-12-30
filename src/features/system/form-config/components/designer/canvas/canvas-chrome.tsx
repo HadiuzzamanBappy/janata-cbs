@@ -14,9 +14,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { modelPropToFormElement } from "@/lib/cbs-form-spec";
 import { cn } from "@/lib/core-utils";
-import type { FormElement, FormSection } from "@/lib/data-schemas";
+import { AUDIT_COLUMN, type FormElement, type FormSection } from "@/lib/data-schemas";
 import { useDesignerContext } from "../context/designer-context";
 import type { DesignerCanvasProps } from "./canvas-types";
+import { CopyFromFormMenu } from "./copy-from-form-menu";
 
 // ============================================================================
 // 1. GLOBAL DRAG RESET HOOK (Centralizes window dragend/drop listeners)
@@ -131,8 +132,10 @@ export function EmptyCanvasSplash(props: EmptyCanvasSplashProps) {
   const onAddSection = props.onAddSection ?? context.onAddSection;
   const disabled = props.disabled ?? context.disabled;
 
+  // The core's audit column isn't placed on a form, as in the palette: the audit section shows it
   const importableProperties = React.useMemo(
-    () => (context.modelProperties ?? []).filter((p) => !p.SN.includes("_")),
+    () =>
+      (context.modelProperties ?? []).filter((p) => !p.SN.includes("_") && p.NAME !== AUDIT_COLUMN),
     [context.modelProperties],
   );
 
@@ -194,6 +197,9 @@ export function EmptyCanvasSplash(props: EmptyCanvasSplashProps) {
               <Download className="size-3.5 text-primary" />
               Import All Properties ({importableProperties.length})
             </Button>
+          )}
+          {context.formId && context.onCopyFromForm && (
+            <CopyFromFormMenu formId={context.formId} onCopy={context.onCopyFromForm} />
           )}
         </div>
       )}

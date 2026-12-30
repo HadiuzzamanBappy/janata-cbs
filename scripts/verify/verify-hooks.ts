@@ -8,7 +8,8 @@
  * 2. Shared screen hooks: tab persistence, idempotency keys, the unsaved-changes guard, record
  *    lookup, hotkeys behind a dialog
  * 3. useRecordEditor on a form (OpsForm): opening, new entries, every action and its re-read, failures
- * 4. useRecordEditor on the four designers: the same steps, so no screen drifts from the others
+ * 4. useRecordEditor on the four designers: the same steps, so no screen drifts from the others;
+ *    and Form Design's "Copy from form"
  * 5. Each designer's General tab: the audit panel (the open record's own stamp, NEW for a new one)
  *    and Model Config's Other Tables
  * 6. The form header: the function and status badges, a tab whose first read failed, a disabled button
@@ -1030,6 +1031,73 @@ async function runSuite() {
         ]),
     );
   }
+
+  // Form Design's "Copy from form": a new form of USERS starts from its saved version USERS,NEWUSER
+  restoreTab(null);
+  const copier = await renderHook(() => useFormConfig(), Stores);
+  await act(() => copier.current.openRecord("USERS,COPY", INPUT));
+  await act();
+  await act(() =>
+    copier.current.setFormData((prev) => ({ ...prev, title: "Mine", description: "My form" })),
+  );
+  const readCopy = () => {
+    const { recordId, mode, recordOrigin, isDirty: dirty, formData } = copier.current;
+    return {
+      state: [recordId, mode, recordOrigin, dirty],
+      titles: [formData.title, formData.description],
+      authNumber: formData.authNumber,
+      sections: formData.frmElements.sections.map((section) => section.title),
+    };
+  };
+  since();
+  await act(() => copier.current.copyFromForm("USERS,GONE"));
+  const copyMissing = { ...readCopy(), ...since() };
+  await act(() => copier.current.copyFromForm("USERS,NEWUSER"));
+  const copied = { ...readCopy(), ...since() };
+  // The core's answer waits until a card is on the canvas
+  await act(() => copier.current.openRecord("USERS,LATE", INPUT));
+  await act();
+  since();
+  const answerNow = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    await held;
+    return answerNow(input, init);
+  }) as typeof fetch;
+  let copying: Promise<void> = Promise.resolve();
+  await act(() => {
+    copying = copier.current.copyFromForm("USERS,NEWUSER");
+  });
+  await act(() => copier.current.addSection("card", { title: "My Card" }));
+  await act(() => {
+    release();
+    return copying;
+  });
+  globalThis.fetch = answerNow;
+  const copyLate = { ...readCopy(), ...since() };
+  await copier.unmount();
+  const copyRead = [`GET+S ${FORM_CONFIG} USERS,NEWUSER`];
+  check(
+    "4.5 Copy from form fills the new draft with the saved form's layout and authorization level, keeps the title and description typed, and saves nothing; a form that can't be read changes nothing; a copy that answers after the canvas changed is dropped",
+    "USERS,COPY: copy USERS,GONE · copy USERS,NEWUSER · USERS,LATE: add a card while USERS,NEWUSER is read",
+    { copyMissing, copied, copyLate },
+    same(copyMissing.sections, []) &&
+      same(copyMissing.toasts, ["Form Not Copied"]) &&
+      same(copied, {
+        state: ["USERS,COPY", CBS_EDIT_MODE, NEW, true],
+        titles: ["Mine", "My form"],
+        authNumber: 1,
+        sections: ["User Identity", "Access & Sign-On", "Security"],
+        sent: copyRead,
+        toasts: ["Form Copied"],
+      }) &&
+      same(copyLate.sections, ["My Card"]) &&
+      same(copyLate.sent, copyRead) &&
+      same(copyLate.toasts, []),
+  );
 
   // ── 5. Each designer's General tab ──
   /** What a designer hands its scaffold, as far as these cases use it. */

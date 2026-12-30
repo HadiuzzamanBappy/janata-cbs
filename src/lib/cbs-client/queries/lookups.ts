@@ -4,20 +4,28 @@ import { logger } from "@/lib/core-logger";
 import {
   type BranchDirectoryItem,
   parseBranchDirectory,
+  readCoreRecordIds,
   readCoreRecords,
 } from "@/lib/data-parsers";
 import {
   type ControlCommand,
   type CoreRecord,
+  isRecordMissing,
   isReplyDone,
   type MenuAction,
   type MenuCatalogActionItem,
   type MenuType,
 } from "@/lib/data-schemas";
-import type { CbsControlTable } from "@/types";
+import { CbsControlTable } from "@/types";
 import { createModelPayloads } from "../payloads/base-model";
-import { branchPayloads, controlPayloads, menuPayloads } from "../payloads/system-directories";
+import {
+  branchPayloads,
+  controlPayloads,
+  formConfigPayloads,
+  menuPayloads,
+} from "../payloads/system-directories";
 import { sendCbsRequest } from "../transport/proxy-client";
+import { SCHEMA_ROOT_KEYS } from "./schemas";
 
 /**
  * A lookup reads one page of `clientConfig.lookupPageSize` rows (the factories' `list()` default).
@@ -69,6 +77,34 @@ export const lookupQueries = {
           throw new Error(res.message || `Failed to load ${cleanModel} lookup`);
         }
         return warnIfCutOff(readCoreRecords(res.data), cleanModel);
+      },
+    });
+  },
+
+  /**
+   * The IDs of a model's live forms, its base form first (`GET` + `L` on FORM.SCHEMA). The core
+   * matches the text anywhere in an ID (`USER` also finds `USERS` and `USER.MGT,AMEND`), so only
+   * IDs whose part before the comma is the model are kept.
+   */
+  modelFormIds: (modelId: string) => {
+    const cleanModel = modelId.trim().toUpperCase();
+    return queryOptions<string[]>({
+      queryKey: [...SCHEMA_ROOT_KEYS.formConfig, "ids", cleanModel] as const,
+      enabled: Boolean(cleanModel),
+      staleTime: 60 * 1000,
+      queryFn: async () => {
+        const res = await sendCbsRequest<unknown>(
+          formConfigPayloads.searchIds({ idQuery: cleanModel }),
+          { silent: true },
+        );
+        if (isRecordMissing(res)) return [];
+        if (!isReplyDone(res)) {
+          throw new Error(res.message || `Failed to list the forms of ${cleanModel}`);
+        }
+        return warnIfCutOff(readCoreRecordIds(res.data), CbsControlTable.FORM_CONFIG)
+          .map((id) => id.trim().toUpperCase())
+          .filter((id) => id.split(",")[0].trim() === cleanModel)
+          .sort();
       },
     });
   },

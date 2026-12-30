@@ -65,14 +65,14 @@ export function pageOf<T>(items: T[], query: Record<string, unknown>): T[] {
 
 /**
  * `GET` + `L`: one page of whole records (`RECORDS`) or of IDs (`IDS`), filtered by `idQuery`
- * (contained in the ID; Temenos wildcard dots ignored). `association` `UNA` lists only the
- * unauthorized copies.
+ * (contained in the ID; a run of dots is a Temenos wildcard and ignored, a single dot is part of
+ * the ID). `association` `UNA` lists only the unauthorized copies.
  */
 export function handleList(request: MockTransaction): CoreWireReply {
   const table = tableOf(request.context.controlName);
   if (isReply(table)) return table;
   const query = (request.data.queryData ?? {}) as Record<string, unknown>;
-  const pattern = String(query.idQuery ?? "").replace(/\.+/g, "");
+  const pattern = String(query.idQuery ?? "").replace(/\.{2,}/g, "");
   const rows =
     request.context.association === CbsAssociation.UNA ? table.entries("INAU") : allRecords(table);
   const matched = rows.filter(([id]) => !pattern || id.includes(pattern));

@@ -12,18 +12,16 @@ export const CONTROL: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 0,
   SERVICEPATH: "default",
-  IDDEF: [
-    {
-      IDPREFIX: "",
-      SEQUENCELENGTH: "",
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "",
+    SEQUENCELENGTH: "",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const CONTROL: StoredConfig<ModelConfigRecord> = {
       LENGTH: 35,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const CONTROL: StoredConfig<ModelConfigRecord> = {
       LENGTH: 80,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,7 +49,6 @@ export const CONTROL: StoredConfig<ModelConfigRecord> = {
       LENGTH: 20,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "4",
@@ -63,7 +58,6 @@ export const CONTROL: StoredConfig<ModelConfigRecord> = {
       LENGTH: 20,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "5",
@@ -73,22 +67,19 @@ export const CONTROL: StoredConfig<ModelConfigRecord> = {
       LENGTH: 20,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2025-09-04T00:00:00+06:00",
-      inputChannel: "web-client",
-      authorizer: "SYSTEM",
-      authDateTime: "2025-09-04T00:05:00+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 1,
+    inputter: "SYSTEM",
+    inputDateTime: "2025-09-04T00:00:00+06:00",
+    inputChannel: "web-client",
+    authorizer: "SYSTEM",
+    authDateTime: "2025-09-04T00:05:00+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

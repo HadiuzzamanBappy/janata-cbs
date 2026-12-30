@@ -44,7 +44,7 @@ A table holds a record's live copy (`LIVE`) and at most one unauthorized copy (`
 > The mock answers `GET` + `A` as a read. **The real core authorizes the record on it**, so the proxy never sends it (`askCore`). Code that calls `dispatch()` directly must not send it either.
 
 > [!IMPORTANT]
-> Like the core, the mock writes a record's `auditData` itself, a list of one stamp: `inputter`, `authorizer`, their channels and `branchCode` come from the request `context` (the session user, channel and branch), never from the request data, and any stamp sent is dropped. The mock itself doesn't check the maker: `/api/proxy` does, before the request reaches it, so offline a maker's own authorize is refused (`FOURZ22`, HTTP 403) as it is against the core.
+> Like the core, the mock writes a record's `auditData` itself, one stamp object: `inputter`, `authorizer`, their channels and `branchCode` come from the request `context` (the session user, channel and branch), never from the request data, and any stamp sent is dropped. The mock itself doesn't check the maker: `/api/proxy` does, before the request reaches it, so offline a maker's own authorize is refused (`FOURZ22`, HTTP 403) as it is against the core.
 
 ---
 

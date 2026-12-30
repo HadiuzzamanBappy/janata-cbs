@@ -12,18 +12,16 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: [
-    {
-      IDPREFIX: "JB",
-      SEQUENCELENGTH: 4,
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "JB{SEQ:4}",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "JB",
+    SEQUENCELENGTH: 4,
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "JB{SEQ:4}",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 80,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,12 +40,11 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 2,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "3",
       NAME: "branchContact",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "M",
       LENGTH: 0,
       REQUIRED: false,
@@ -62,7 +58,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
           LENGTH: 100,
           REQUIRED: false,
           MODELNAME: "",
-          PROP: [],
         },
         {
           SN: "3_2",
@@ -72,7 +67,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
           LENGTH: 80,
           REQUIRED: false,
           MODELNAME: "",
-          PROP: [],
         },
         {
           SN: "3_3",
@@ -82,7 +76,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
           LENGTH: 25,
           REQUIRED: false,
           MODELNAME: "",
-          PROP: [],
         },
       ],
     },
@@ -94,7 +87,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 10,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "5",
@@ -104,7 +96,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 1,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "6",
@@ -114,7 +105,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 15,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "7",
@@ -124,7 +114,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 10,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "8",
@@ -134,7 +123,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 10,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "9",
@@ -144,7 +132,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 5,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "10",
@@ -154,7 +141,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 3,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "11",
@@ -164,7 +150,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 9,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "12",
@@ -174,7 +159,6 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 11,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "13",
@@ -184,22 +168,19 @@ export const BRANCH: StoredConfig<ModelConfigRecord> = {
       LENGTH: 15,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 15,
-      inputter: "SYSUSER",
-      inputDateTime: "2026-10-06T04:55:17+06:00",
-      inputChannel: "web-client",
-      authorizer: "SYSUSER",
-      authDateTime: "2026-10-06T04:55:26+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 15,
+    inputter: "SYSUSER",
+    inputDateTime: "2026-10-06T04:55:17+06:00",
+    inputChannel: "web-client",
+    authorizer: "SYSUSER",
+    authDateTime: "2026-10-06T04:55:26+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

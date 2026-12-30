@@ -12,18 +12,16 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 0,
   SERVICEPATH: "default",
-  IDDEF: [
-    {
-      IDPREFIX: "SC",
-      SEQUENCELENGTH: "",
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "SC",
+    SEQUENCELENGTH: "",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
       LENGTH: 250,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
       LENGTH: 250,
       REQUIRED: true,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,7 +49,6 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
       LENGTH: 20,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "4",
@@ -63,7 +58,6 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
       LENGTH: 20,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "5",
@@ -73,7 +67,6 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
       LENGTH: 300,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     {
       SN: "6",
@@ -83,22 +76,19 @@ export const MENU: StoredConfig<ModelConfigRecord> = {
       LENGTH: 1,
       REQUIRED: false,
       MODELNAME: "",
-      PROP: [],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSADMIN",
-      inputDateTime: "2026-08-12T10:00:00+06:00",
-      inputChannel: "web-client",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-08-12T10:05:00+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 1,
+    inputter: "SYSADMIN",
+    inputDateTime: "2026-08-12T10:00:00+06:00",
+    inputChannel: "web-client",
+    authorizer: "SYSADMIN",
+    authDateTime: "2026-08-12T10:05:00+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

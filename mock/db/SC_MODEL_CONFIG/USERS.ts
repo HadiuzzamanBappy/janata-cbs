@@ -12,18 +12,16 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
   READONLY: false,
   SEARCHABLE: true,
   AUTHLEVEL: 1,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   _DEVBY: "AVIJIT SAHA",
   _DEVDATE: "2026-01-19",
-  IDDEF: [
-    {
-      IDPREFIX: "",
-      IDPATTERN: "",
-      SEQUENCELENGTH: 10,
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "",
+    IDPATTERN: "",
+    SEQUENCELENGTH: 10,
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 65,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 16,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,7 +49,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "4",
@@ -63,7 +58,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "M",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "5",
@@ -73,7 +67,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 4,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "6",
@@ -83,7 +76,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 80,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "7",
@@ -93,7 +85,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "8",
@@ -103,7 +94,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "9",
@@ -113,7 +103,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "10",
@@ -123,7 +112,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 5,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "11",
@@ -133,7 +121,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 5,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "12",
@@ -143,7 +130,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "13",
@@ -153,7 +139,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 2,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "14",
@@ -163,7 +148,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 1,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "15",
@@ -173,7 +157,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "M",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "16",
@@ -183,7 +166,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "M",
       LENGTH: 4,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "17",
@@ -193,7 +175,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 35,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "18",
@@ -203,7 +184,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "19",
@@ -213,7 +193,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 8,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "20",
@@ -223,7 +202,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "21",
@@ -233,7 +211,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "22",
@@ -243,7 +220,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 6,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "23",
@@ -253,7 +229,6 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "24",
@@ -263,22 +238,19 @@ export const USERS: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 2,
       REQUIRED: false,
-      PROP: [],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "IA0245820",
-      inputDateTime: "2026-10-12T09:12:09+06:00",
-      inputChannel: "web-client",
-      authorizer: "IA0245820",
-      authDateTime: "2026-10-12T09:12:47+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 2,
+    inputter: "IA0245820",
+    inputDateTime: "2026-10-12T09:12:09+06:00",
+    inputChannel: "web-client",
+    authorizer: "IA0245820",
+    authDateTime: "2026-10-12T09:12:47+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

@@ -1,7 +1,7 @@
 import type { AuditStamp } from "@/lib/data-schemas";
 
-/** A record's `auditData` column as the core stores it: a list of one stamp. */
-export type StoredAuditData = AuditStamp[];
+/** A record's `auditData` column as the core stores it: one object, the stamp. */
+export type StoredAuditData = AuditStamp;
 
 /** A config record as stored: its `auditData` with every field of the core's stamp. */
 export type StoredConfig<T> = Omit<T, "auditData"> & { auditData?: StoredAuditData };

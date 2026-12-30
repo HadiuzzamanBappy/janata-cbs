@@ -24,34 +24,28 @@ export const CUST_CUSTOMER: Record<string, CustomerRecord> = {
     postalCode: "1230",
     kycStatus: "VERIFIED",
     branchCode: "JB1001",
-    presentAddress: [
-      {
-        street: "House 24, Road 7, Sector 3",
-        city: "Uttara, Dhaka",
-        postalCode: "1230",
-      },
-    ],
-    permanentAddress: [
-      {
-        street: "Village: Rampur, Post: Sadar",
-        city: "Cumilla",
-        postalCode: "3500",
-      },
-    ],
-    auditData: [
-      {
-        recordStatus: "",
-        currNumber: 2,
-        inputter: "SYSADMIN",
-        inputDateTime: "2026-06-15T10:00:00+06:00",
-        inputChannel: "web-client",
-        authorizer: "SUPV01",
-        authDateTime: "2026-06-15T10:05:00+06:00",
-        authChannel: "web-client",
-        verifiers: [],
-        branchCode: "JB1001",
-      },
-    ],
+    presentAddress: {
+      street: "House 24, Road 7, Sector 3",
+      city: "Uttara, Dhaka",
+      postalCode: "1230",
+    },
+    permanentAddress: {
+      street: "Village: Rampur, Post: Sadar",
+      city: "Cumilla",
+      postalCode: "3500",
+    },
+    auditData: {
+      recordStatus: "",
+      currNumber: 2,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-06-15T10:00:00+06:00",
+      inputChannel: "web-client",
+      authorizer: "SUPV01",
+      authDateTime: "2026-06-15T10:05:00+06:00",
+      authChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB1001",
+    },
   },
   CUST1002: {
     nationalId: "19902699876543210",
@@ -70,34 +64,28 @@ export const CUST_CUSTOMER: Record<string, CustomerRecord> = {
     postalCode: "1209",
     kycStatus: "VERIFIED",
     branchCode: "JB1001",
-    presentAddress: [
-      {
-        street: "Flat 4A, Green Garden, Dhanmondi 27",
-        city: "Dhaka",
-        postalCode: "1209",
-      },
-    ],
-    permanentAddress: [
-      {
-        street: "House 12, Main Road",
-        city: "Sylhet",
-        postalCode: "3100",
-      },
-    ],
-    auditData: [
-      {
-        recordStatus: "",
-        currNumber: 1,
-        inputter: "SYSADMIN",
-        inputDateTime: "2026-01-02T11:30:00+06:00",
-        inputChannel: "web-client",
-        authorizer: "SUPV01",
-        authDateTime: "2026-01-02T11:35:00+06:00",
-        authChannel: "web-client",
-        verifiers: [],
-        branchCode: "JB1001",
-      },
-    ],
+    presentAddress: {
+      street: "Flat 4A, Green Garden, Dhanmondi 27",
+      city: "Dhaka",
+      postalCode: "1209",
+    },
+    permanentAddress: {
+      street: "House 12, Main Road",
+      city: "Sylhet",
+      postalCode: "3100",
+    },
+    auditData: {
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-01-02T11:30:00+06:00",
+      inputChannel: "web-client",
+      authorizer: "SUPV01",
+      authDateTime: "2026-01-02T11:35:00+06:00",
+      authChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB1001",
+    },
   },
 };
 
@@ -123,31 +111,25 @@ export const CUST_CUSTOMER_INAU: Record<string, CustomerRecord> = {
     postalCode: "1213",
     kycStatus: "PENDING",
     branchCode: "JB1001",
-    presentAddress: [
-      {
-        street: "House 12, Road 4, Banani",
-        city: "Dhaka",
-        postalCode: "1213",
-      },
-    ],
-    permanentAddress: [
-      {
-        street: "House 12, Road 4, Banani",
-        city: "Dhaka",
-        postalCode: "1213",
-      },
-    ],
-    auditData: [
-      {
-        recordStatus: "INAU",
-        currNumber: 1,
-        inputter: "ZZ_MAKER",
-        inputDateTime: "2026-11-15T13:45:00+06:00",
-        inputChannel: "web-client",
-        verifiers: [],
-        branchCode: "JB1001",
-      },
-    ],
+    presentAddress: {
+      street: "House 12, Road 4, Banani",
+      city: "Dhaka",
+      postalCode: "1213",
+    },
+    permanentAddress: {
+      street: "House 12, Road 4, Banani",
+      city: "Dhaka",
+      postalCode: "1213",
+    },
+    auditData: {
+      recordStatus: "INAU",
+      currNumber: 1,
+      inputter: "ZZ_MAKER",
+      inputDateTime: "2026-11-15T13:45:00+06:00",
+      inputChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB1001",
+    },
   },
 };
 export const CUST_CUSTOMER_HIS: Record<string, CustomerRecord[]> = {
@@ -169,20 +151,18 @@ export const CUST_CUSTOMER_HIS: Record<string, CustomerRecord[]> = {
       postalCode: "1212",
       kycStatus: "VERIFIED",
       branchCode: "JB1001",
-      auditData: [
-        {
-          recordStatus: "",
-          currNumber: 1,
-          inputter: "SYSADMIN",
-          inputDateTime: "2026-01-01T10:00:00+06:00",
-          inputChannel: "web-client",
-          authorizer: "SUPV01",
-          authDateTime: "2026-01-01T10:05:00+06:00",
-          authChannel: "web-client",
-          verifiers: [],
-          branchCode: "JB1001",
-        },
-      ],
+      auditData: {
+        recordStatus: "",
+        currNumber: 1,
+        inputter: "SYSADMIN",
+        inputDateTime: "2026-01-01T10:00:00+06:00",
+        inputChannel: "web-client",
+        authorizer: "SUPV01",
+        authDateTime: "2026-01-01T10:05:00+06:00",
+        authChannel: "web-client",
+        verifiers: [],
+        branchCode: "JB1001",
+      },
     },
   ],
 };
@@ -205,20 +185,18 @@ export const CUST_CUSTOMER_DEL: Record<string, CustomerRecord> = {
     postalCode: "1209",
     kycStatus: "REJECTED",
     branchCode: "JB1001",
-    auditData: [
-      {
-        recordStatus: "",
-        currNumber: 1,
-        inputter: "ZZ_MAKER",
-        inputDateTime: "2024-05-10T14:00:00+06:00",
-        inputChannel: "web-client",
-        authorizer: "CHECKER01",
-        authDateTime: "2024-05-10T14:20:00+06:00",
-        authChannel: "web-client",
-        verifiers: [],
-        branchCode: "JB1001",
-      },
-    ],
+    auditData: {
+      recordStatus: "",
+      currNumber: 1,
+      inputter: "ZZ_MAKER",
+      inputDateTime: "2024-05-10T14:00:00+06:00",
+      inputChannel: "web-client",
+      authorizer: "CHECKER01",
+      authDateTime: "2024-05-10T14:20:00+06:00",
+      authChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB1001",
+    },
   },
 };
 

@@ -12,18 +12,16 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: false,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 1,
   SERVICEPATH: "finxurm",
-  IDDEF: [
-    {
-      IDPREFIX: "UM",
-      SEQUENCELENGTH: "5",
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "PF#JD#BS",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "UM",
+    SEQUENCELENGTH: "5",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "PF#JD#BS",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 65,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 65,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,7 +49,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "4",
@@ -63,7 +58,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 35,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "5",
@@ -73,7 +67,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 12,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "6",
@@ -83,7 +76,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 5,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "7",
@@ -93,7 +85,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 35,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "8",
@@ -103,7 +94,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 6,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "9",
@@ -113,7 +103,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 11,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "10",
@@ -123,7 +112,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 80,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "11",
@@ -133,7 +121,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "12",
@@ -143,7 +130,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "13",
@@ -153,7 +139,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "14",
@@ -163,7 +148,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "15",
@@ -173,7 +157,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "16",
@@ -183,7 +166,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "17",
@@ -193,7 +175,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "18",
@@ -203,7 +184,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "19",
@@ -213,7 +193,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 65,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "20",
@@ -223,7 +202,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 12,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "21",
@@ -233,7 +211,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "22",
@@ -243,7 +220,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 25,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "23",
@@ -253,7 +229,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 25,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "24",
@@ -263,7 +238,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "25",
@@ -273,7 +247,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 11,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "26",
@@ -283,7 +256,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 65,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "27",
@@ -293,7 +265,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "28",
@@ -303,7 +274,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "29",
@@ -313,7 +283,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "30",
@@ -323,7 +292,6 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 11,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "31",
@@ -333,22 +301,19 @@ export const USER_MGT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "ADMIN02",
-      inputDateTime: "2026-08-02T09:30:06+06:00",
-      inputChannel: "web-client",
-      authorizer: "ADMIN02",
-      authDateTime: "2026-08-02T09:30:14+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 2,
+    inputter: "ADMIN02",
+    inputDateTime: "2026-08-02T09:30:06+06:00",
+    inputChannel: "web-client",
+    authorizer: "ADMIN02",
+    authDateTime: "2026-08-02T09:30:14+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

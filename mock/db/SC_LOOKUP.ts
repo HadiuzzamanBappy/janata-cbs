@@ -17,20 +17,18 @@ export interface LookupRecord {
  */
 export const SC_LOOKUP: Record<string, LookupRecord> = {
   GENDER: {
-    auditData: [
-      {
-        recordStatus: "",
-        currNumber: 2,
-        inputter: "SYSADMIN",
-        inputDateTime: "2026-11-23T08:17:17+06:00",
-        inputChannel: "web-client",
-        authorizer: "SYSADMIN",
-        authDateTime: "2026-11-23T08:17:42+06:00",
-        authChannel: "web-client",
-        verifiers: [],
-        branchCode: "JB9999",
-      },
-    ],
+    auditData: {
+      recordStatus: "",
+      currNumber: 2,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-11-23T08:17:17+06:00",
+      inputChannel: "web-client",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-11-23T08:17:42+06:00",
+      authChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB9999",
+    },
     itemArray: [
       {
         itemCode: "M",

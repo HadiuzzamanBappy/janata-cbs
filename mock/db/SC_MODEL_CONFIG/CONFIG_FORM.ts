@@ -12,18 +12,16 @@ export const CONFIG_FORM: StoredConfig<ModelConfigRecord> = {
   ACCESS: "G",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: [
-    {
-      IDPREFIX: "",
-      SEQUENCELENGTH: "",
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "",
+    SEQUENCELENGTH: "",
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const CONFIG_FORM: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 80,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const CONFIG_FORM: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 150,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,22 +49,19 @@ export const CONFIG_FORM: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 2,
       REQUIRED: false,
-      PROP: [],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 1,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-10-17T00:00:00+06:00",
-      inputChannel: "web-client",
-      authorizer: "SYSTEM",
-      authDateTime: "2026-10-17T00:05:00+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 1,
+    inputter: "SYSTEM",
+    inputDateTime: "2026-10-17T00:00:00+06:00",
+    inputChannel: "web-client",
+    authorizer: "SYSTEM",
+    authDateTime: "2026-10-17T00:05:00+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

@@ -328,20 +328,18 @@ export const SC_MENU_TREE: Record<string, StoredConfig<MenuTreeRecord>> = {
         ],
       },
     ],
-    auditData: [
-      {
-        recordStatus: "",
-        currNumber: 5,
-        inputter: "SYSADMIN",
-        inputDateTime: "2026-08-12T10:36:40+06:00",
-        inputChannel: "web-client",
-        authorizer: "SYSADMIN",
-        authDateTime: "2026-08-12T10:36:51+06:00",
-        authChannel: "web-client",
-        verifiers: [],
-        branchCode: "JB9999",
-      },
-    ],
+    auditData: {
+      recordStatus: "",
+      currNumber: 5,
+      inputter: "SYSADMIN",
+      inputDateTime: "2026-08-12T10:36:40+06:00",
+      inputChannel: "web-client",
+      authorizer: "SYSADMIN",
+      authDateTime: "2026-08-12T10:36:51+06:00",
+      authChannel: "web-client",
+      verifiers: [],
+      branchCode: "JB9999",
+    },
   },
 };
 

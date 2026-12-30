@@ -10,16 +10,14 @@ import { isReply, recordExists, recordIdRequired, recordNotFound, tableOf } from
 
 type StoredRecord = Record<string, unknown>;
 
-/** A stored record's stamp, the one item of its `auditData` list as the core keeps it; `{}` when none. */
-const stampOf = (stored?: StoredRecord): StoredRecord => {
-  const [stamp] = Array.isArray(stored?.auditData) ? stored.auditData : [];
-  return isObject(stamp) ? stamp : {};
-};
+/** A stored record's stamp, its `auditData` as the core keeps it; `{}` when none. */
+const stampOf = (stored?: StoredRecord): StoredRecord =>
+  isObject(stored?.auditData) ? stored.auditData : {};
 
 /** The record with `stamp` as its `auditData`. */
 const stamped = (stored: StoredRecord, stamp: StoredRecord): StoredRecord => ({
   ...stored,
-  auditData: [stamp],
+  auditData: stamp,
 });
 
 /**

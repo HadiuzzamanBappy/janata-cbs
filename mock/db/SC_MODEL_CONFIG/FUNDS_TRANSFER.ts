@@ -12,18 +12,16 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
   ACCESS: "B",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: [
-    {
-      IDPREFIX: "FT",
-      SEQUENCELENGTH: 6,
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "PF#IS",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "FT",
+    SEQUENCELENGTH: 6,
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "PF#IS",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,7 +49,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "4",
@@ -63,7 +58,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "5",
@@ -73,7 +67,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "6",
@@ -83,7 +76,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "7",
@@ -93,7 +85,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "8",
@@ -103,7 +94,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "9",
@@ -113,7 +103,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 200,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "10",
@@ -123,7 +112,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "11",
@@ -133,7 +121,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 100,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "12",
@@ -143,7 +130,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 100,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "13",
@@ -153,7 +139,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "14",
@@ -163,7 +148,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "15",
@@ -173,7 +157,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "16",
@@ -183,7 +166,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "17",
@@ -193,7 +175,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "18",
@@ -203,7 +184,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 12,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "19",
@@ -213,7 +193,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 35,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "20",
@@ -223,7 +202,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 35,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "21",
@@ -233,7 +211,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "22",
@@ -243,7 +220,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "23",
@@ -253,7 +229,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "24",
@@ -263,13 +238,12 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "25",
       MODELNAME: "",
       NAME: "instrument",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "S",
       LENGTH: 0,
       REQUIRED: false,
@@ -282,7 +256,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 10,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "25_2",
@@ -292,7 +265,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 20,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "25_3",
@@ -302,7 +274,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 10,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
@@ -310,7 +281,7 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       SN: "26",
       MODELNAME: "",
       NAME: "beneficiaryBank",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "S",
       LENGTH: 0,
       REQUIRED: false,
@@ -323,7 +294,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 100,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "26_2",
@@ -333,7 +303,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 100,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "26_3",
@@ -343,7 +312,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 9,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "26_4",
@@ -353,7 +321,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 11,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "26_5",
@@ -363,7 +330,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 35,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
@@ -371,7 +337,7 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
       SN: "27",
       MODELNAME: "",
       NAME: "overrides",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "M",
       LENGTH: 0,
       REQUIRED: false,
@@ -384,7 +350,6 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 20,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "27_2",
@@ -394,24 +359,21 @@ export const FUNDS_TRANSFER: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 200,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      inputChannel: "web-client",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 2,
+    inputter: "SYSTEM",
+    inputDateTime: "2026-11-22T10:00:00+06:00",
+    inputChannel: "web-client",
+    authorizer: "SYSADMIN",
+    authDateTime: "2026-11-22T10:05:00+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

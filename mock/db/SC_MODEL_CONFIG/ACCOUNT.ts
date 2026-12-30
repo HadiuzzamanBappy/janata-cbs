@@ -12,18 +12,16 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
   ACCESS: "B",
   READONLY: false,
   SEARCHABLE: true,
-  ASSOCIATES: [{ UNA: "UNA", HIS: "HIS", DEL: "DEL" }],
+  ASSOCIATES: { UNA: "UNA", HIS: "HIS", DEL: "DEL" },
   AUTHLEVEL: 1,
   SERVICEPATH: "default",
-  IDDEF: [
-    {
-      IDPREFIX: "AC",
-      SEQUENCELENGTH: 4,
-      SEQUENCERESET: false,
-      SEQRESETPERIOD: "",
-      IDPATTERN: "PF#IS",
-    },
-  ],
+  IDDEF: {
+    IDPREFIX: "AC",
+    SEQUENCELENGTH: 4,
+    SEQUENCERESET: false,
+    SEQRESETPERIOD: "",
+    IDPATTERN: "PF#IS",
+  },
   PROPERTIES: [
     {
       SN: "1",
@@ -33,7 +31,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "2",
@@ -43,7 +40,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 100,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "3",
@@ -53,7 +49,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "4",
@@ -63,7 +58,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 3,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "5",
@@ -73,7 +67,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "6",
@@ -83,7 +76,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "7",
@@ -93,7 +85,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: true,
-      PROP: [],
     },
     {
       SN: "8",
@@ -103,7 +94,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "9",
@@ -113,7 +103,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "10",
@@ -123,7 +112,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "11",
@@ -133,7 +121,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 5,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "12",
@@ -143,7 +130,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 1,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "13",
@@ -153,7 +139,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 1,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "14",
@@ -163,7 +148,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 1,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "15",
@@ -173,7 +157,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 100,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "16",
@@ -183,7 +166,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 50,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "17",
@@ -193,7 +175,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "18",
@@ -203,7 +184,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 250,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "19",
@@ -213,7 +193,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "20",
@@ -223,7 +202,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 20,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "21",
@@ -233,7 +211,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 50,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "22",
@@ -243,7 +220,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 5,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "23",
@@ -253,7 +229,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 1,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "24",
@@ -263,7 +238,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "25",
@@ -273,7 +247,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "26",
@@ -283,7 +256,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 18,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "27",
@@ -293,7 +265,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 15,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "28",
@@ -303,7 +274,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "29",
@@ -313,7 +283,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "30",
@@ -323,7 +292,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "31",
@@ -333,13 +301,12 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       STRUCTURE: "S",
       LENGTH: 10,
       REQUIRED: false,
-      PROP: [],
     },
     {
       SN: "32",
       MODELNAME: "",
       NAME: "presentAddress",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "S",
       LENGTH: 0,
       REQUIRED: false,
@@ -352,7 +319,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 100,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "32_2",
@@ -362,7 +328,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 50,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "32_3",
@@ -372,7 +337,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 30,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "32_4",
@@ -382,7 +346,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 10,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "32_5",
@@ -392,7 +355,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 3,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
@@ -400,7 +362,7 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       SN: "33",
       MODELNAME: "",
       NAME: "jointHolders",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "M",
       LENGTH: 0,
       REQUIRED: false,
@@ -413,7 +375,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 20,
           REQUIRED: true,
-          PROP: [],
         },
         {
           SN: "33_2",
@@ -423,7 +384,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 30,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
@@ -431,7 +391,7 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       SN: "34",
       MODELNAME: "",
       NAME: "signatories",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "M",
       LENGTH: 0,
       REQUIRED: false,
@@ -444,7 +404,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 20,
           REQUIRED: true,
-          PROP: [],
         },
         {
           SN: "34_2",
@@ -454,7 +413,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 30,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "34_3",
@@ -464,7 +422,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 5,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "34_4",
@@ -474,7 +431,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 18,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
@@ -482,7 +438,7 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       SN: "35",
       MODELNAME: "",
       NAME: "nominees",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "M",
       LENGTH: 0,
       REQUIRED: false,
@@ -495,7 +451,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 100,
           REQUIRED: true,
-          PROP: [],
         },
         {
           SN: "35_2",
@@ -505,7 +460,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 30,
           REQUIRED: true,
-          PROP: [],
         },
         {
           SN: "35_3",
@@ -515,7 +469,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 10,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "35_4",
@@ -525,7 +478,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 20,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "35_5",
@@ -535,7 +487,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 15,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "35_6",
@@ -545,7 +496,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 6,
           REQUIRED: true,
-          PROP: [],
         },
         {
           SN: "35_7",
@@ -555,7 +505,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 100,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
@@ -563,7 +512,7 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
       SN: "36",
       MODELNAME: "",
       NAME: "transactionProfile",
-      TYPE: "Array",
+      TYPE: "Object",
       STRUCTURE: "S",
       LENGTH: 0,
       REQUIRED: false,
@@ -576,7 +525,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 5,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "36_2",
@@ -586,7 +534,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 18,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "36_3",
@@ -596,7 +543,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 5,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "36_4",
@@ -606,7 +552,6 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 18,
           REQUIRED: false,
-          PROP: [],
         },
         {
           SN: "36_5",
@@ -616,24 +561,21 @@ export const ACCOUNT: StoredConfig<ModelConfigRecord> = {
           STRUCTURE: "S",
           LENGTH: 18,
           REQUIRED: false,
-          PROP: [],
         },
       ],
     },
     AUDIT_DATA_COLUMN,
   ],
-  auditData: [
-    {
-      recordStatus: "",
-      currNumber: 2,
-      inputter: "SYSTEM",
-      inputDateTime: "2026-11-22T10:00:00+06:00",
-      inputChannel: "web-client",
-      authorizer: "SYSADMIN",
-      authDateTime: "2026-11-22T10:05:00+06:00",
-      authChannel: "web-client",
-      verifiers: [],
-      branchCode: "JB9999",
-    },
-  ],
+  auditData: {
+    recordStatus: "",
+    currNumber: 2,
+    inputter: "SYSTEM",
+    inputDateTime: "2026-11-22T10:00:00+06:00",
+    inputChannel: "web-client",
+    authorizer: "SYSADMIN",
+    authDateTime: "2026-11-22T10:05:00+06:00",
+    authChannel: "web-client",
+    verifiers: [],
+    branchCode: "JB9999",
+  },
 };

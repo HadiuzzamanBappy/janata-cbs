@@ -1,0 +1,331 @@
+{
+    "_DEVBY": "MA0329900",
+    "_DEVDATE": "2026-12-29",
+    "DESCRIPTION": "USER PASS TABLE",
+    "PREFIX": "SC",
+    "TABLENAME": "USER_PASS_NEW",
+    "USERDEFINEID": true,
+    "ACCESS": "G",
+    "READONLY": false,
+    "SEARCHABLE": false,
+    "ASSOCIATES": {
+        "UNA": "UNA",
+        "HIS": "HIS",
+        "DEL": "DEL"
+    },
+    "AUTHLEVEL": 1,
+    "SERVICEPATH": "finxurm",
+    "IDDEF": {
+        "IDPREFIX": "",
+        "SEQUENCELENGTH": 0,
+        "SEQUENCERESET": false,
+        "SEQRESETPERIOD": "",
+        "IDPATTERN": ""
+    },
+    "PROPERTIES": [
+        {
+            "SN": "1",
+            "NAME": "password",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 512,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "2",
+            "NAME": "passwordExpiry",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "3",
+            "NAME": "userId",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 20,
+            "REQUIRED": false,
+            "MODELNAME": "USER"
+        },
+        {
+            "SN": "4",
+            "NAME": "mustChangePassword",
+            "TYPE": "Boolean",
+            "STRUCTURE": "S",
+            "LENGTH": 5,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "5",
+            "NAME": "passwordHistory",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 65,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "6",
+            "NAME": "passwordChangedAt",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "7",
+            "NAME": "loginAttempts",
+            "TYPE": "Number",
+            "STRUCTURE": "S",
+            "LENGTH": 1,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "8",
+            "NAME": "passwEndDate",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "9",
+            "NAME": "dateLastSignOn",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "10",
+            "NAME": "timeLastSignOn",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "0",
+            "NAME": "auditData",
+            "TYPE": "Object",
+            "STRUCTURE": "S",
+            "LENGTH": 0,
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "PROP": [
+                {
+                    "SN": "0_1",
+                    "NAME": "recordStatus",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 4,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_2",
+                    "NAME": "currNumber",
+                    "TYPE": "Number",
+                    "STRUCTURE": "S",
+                    "LENGTH": 8,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_3",
+                    "NAME": "inputter",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_4",
+                    "NAME": "inputDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 30,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_5",
+                    "NAME": "inputChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_6",
+                    "NAME": "authorizer",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_7",
+                    "NAME": "authDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 30,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_8",
+                    "NAME": "authChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_9",
+                    "NAME": "verifiers",
+                    "TYPE": "Object",
+                    "STRUCTURE": "M",
+                    "LENGTH": 0,
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "PROP": [
+                        {
+                            "SN": "0_9_1",
+                            "NAME": "verifier",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 30,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_2",
+                            "NAME": "verifiedDateTime",
+                            "TYPE": "DateTime",
+                            "STRUCTURE": "S",
+                            "LENGTH": 30,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_3",
+                            "NAME": "verificationChannel",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 65,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        }
+                    ]
+                },
+                {
+                    "SN": "0_10",
+                    "NAME": "auditor",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_11",
+                    "NAME": "auditDateTime",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_12",
+                    "NAME": "auditChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_13",
+                    "NAME": "branchCode",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_14",
+                    "NAME": "department",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_15",
+                    "NAME": "orgUnit",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_16",
+                    "NAME": "deletedBy",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_17",
+                    "NAME": "deleteDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 30,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_18",
+                    "NAME": "deleteChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                }
+            ]
+        }
+    ],
+    "auditData": {
+        "recordStatus": "",
+        "currNumber": 3,
+        "inputter": "MA0329900",
+        "inputDateTime": "2026-12-29T17:20:29.657062818+06:00",
+        "inputChannel": "postman",
+        "authorizer": "MA0329900",
+        "authDateTime": "2026-12-29T17:20:29.657062818+06:00",
+        "authChannel": "postman",
+        "verifiers": [],
+        "branchCode": "JB9999"
+    }
+}

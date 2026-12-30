@@ -1,0 +1,711 @@
+{
+    "_DEVBY": "IA0245820",
+    "_DEVDATE": "2026-12-30",
+    "DESCRIPTION": "USER TABLE",
+    "PREFIX": "UM",
+    "TABLENAME": "USERS",
+    "USERDEFINEID": true,
+    "ACCESS": "G",
+    "READONLY": false,
+    "SEARCHABLE": false,
+    "ASSOCIATES": {
+        "UNA": "UNA",
+        "HIS": "HIS",
+        "DEL": "DEL"
+    },
+    "AUTHLEVEL": 1,
+    "SERVICEPATH": "finxurm",
+    "IDDEF": {
+        "IDPREFIX": "",
+        "SEQUENCELENGTH": 0,
+        "SEQUENCERESET": false,
+        "SEQRESETPERIOD": "",
+        "IDPATTERN": ""
+    },
+    "PROPERTIES": [
+        {
+            "SN": "1",
+            "NAME": "userName",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 65,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "2",
+            "NAME": "signOnName",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 16,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "3",
+            "NAME": "classification",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 8,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "4",
+            "NAME": "branchCode",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 9,
+            "REQUIRED": false,
+            "MODELNAME": "BRANCH"
+        },
+        {
+            "SN": "5",
+            "NAME": "departmentCode",
+            "TYPE": "Number",
+            "STRUCTURE": "S",
+            "LENGTH": 4,
+            "REQUIRED": false,
+            "MODELNAME": "DEPARTMENT"
+        },
+        {
+            "SN": "6",
+            "NAME": "startDateProfile",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "7",
+            "NAME": "endDateProfile",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "8",
+            "NAME": "startTime",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 5,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "9",
+            "NAME": "endTime",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 5,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "10",
+            "NAME": "timeOutMinutes",
+            "TYPE": "Number",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "11",
+            "NAME": "maxAttempts",
+            "TYPE": "Number",
+            "STRUCTURE": "S",
+            "LENGTH": 1,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "12",
+            "NAME": "roleId",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 20,
+            "REQUIRED": false,
+            "MODELNAME": "USER.ROLE"
+        },
+        {
+            "SN": "13",
+            "NAME": "orgUnitId",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 20,
+            "REQUIRED": false,
+            "MODELNAME": "ORG.UNIT"
+        },
+        {
+            "SN": "14",
+            "NAME": "userPermission",
+            "TYPE": "Object",
+            "STRUCTURE": "M",
+            "LENGTH": 0,
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "PROP": [
+                {
+                    "SN": "14_1",
+                    "NAME": "permissionType",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 10,
+                    "REQUIRED": false,
+                    "MODELNAME": "LOOKUP"
+                },
+                {
+                    "SN": "14_2",
+                    "NAME": "companyRestr",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 10,
+                    "REQUIRED": false,
+                    "MODELNAME": "BRANCH"
+                },
+                {
+                    "SN": "14_3",
+                    "NAME": "application",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 40,
+                    "REQUIRED": false,
+                    "MODELNAME": "MODEL.CONFIGURE"
+                },
+                {
+                    "SN": "14_4",
+                    "NAME": "version",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 50,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "14_5",
+                    "NAME": "function",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 31,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "14_6",
+                    "NAME": "fieldNo",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 55,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "14_7",
+                    "NAME": "dataComparison",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 7,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "14_8",
+                    "NAME": "dataFrom",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 55,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "14_9",
+                    "NAME": "dataTo",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 55,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                }
+            ]
+        },
+        {
+            "SN": "15",
+            "NAME": "signOnOffLog",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "16",
+            "NAME": "securityMgmtL",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "17",
+            "NAME": "applicationLog",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "18",
+            "NAME": "functionIdLog",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "19",
+            "NAME": "inputDayMonth",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 4,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "20",
+            "NAME": "deactivationDate",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "21",
+            "NAME": "reactivationDate",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 10,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "22",
+            "NAME": "clearScreen",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "23",
+            "NAME": "dealerDesk",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": "DEALER.DESK"
+        },
+        {
+            "SN": "24",
+            "NAME": "maxSessions",
+            "TYPE": "Number",
+            "STRUCTURE": "S",
+            "LENGTH": 2,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "25",
+            "NAME": "featureAccess",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 20,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "26",
+            "NAME": "dispoOfficer",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 4,
+            "REQUIRED": false,
+            "MODELNAME": "DISPO.OFFICER"
+        },
+        {
+            "SN": "27",
+            "NAME": "dispoRights",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 4,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "28",
+            "NAME": "signOnItem",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "29",
+            "NAME": "signOffItem",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "30",
+            "NAME": "processDept",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 3,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "31",
+            "NAME": "othBookAccess",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "32",
+            "NAME": "othBookBlock",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "33",
+            "NAME": "allowedDays",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 1,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "34",
+            "NAME": "dayStTime",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 5,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "35",
+            "NAME": "dayEndTime",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 5,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "36",
+            "NAME": "dateFormat",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 1,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "37",
+            "NAME": "offlineSmsProfile",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "38",
+            "NAME": "signOnRtn",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "39",
+            "NAME": "empBankId",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 6,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "40",
+            "NAME": "mobileNumber",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 11,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "41",
+            "NAME": "email",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "42",
+            "NAME": "userMgt",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 35,
+            "REQUIRED": false,
+            "MODELNAME": "USER.MGT"
+        },
+        {
+            "SN": "43",
+            "NAME": "override",
+            "TYPE": "String",
+            "STRUCTURE": "M",
+            "LENGTH": 65,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "0",
+            "NAME": "auditData",
+            "TYPE": "Object",
+            "STRUCTURE": "S",
+            "LENGTH": 0,
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "PROP": [
+                {
+                    "SN": "0_1",
+                    "NAME": "recordStatus",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 4,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_2",
+                    "NAME": "currNumber",
+                    "TYPE": "Number",
+                    "STRUCTURE": "S",
+                    "LENGTH": 8,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_3",
+                    "NAME": "inputter",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_4",
+                    "NAME": "inputDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 30,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_5",
+                    "NAME": "inputChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_6",
+                    "NAME": "authorizer",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_7",
+                    "NAME": "authDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 30,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_8",
+                    "NAME": "authChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_9",
+                    "NAME": "verifiers",
+                    "TYPE": "Object",
+                    "STRUCTURE": "M",
+                    "LENGTH": 0,
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "PROP": [
+                        {
+                            "SN": "0_9_1",
+                            "NAME": "verifier",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 30,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_2",
+                            "NAME": "verifiedDateTime",
+                            "TYPE": "DateTime",
+                            "STRUCTURE": "S",
+                            "LENGTH": 30,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_3",
+                            "NAME": "verificationChannel",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 65,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        }
+                    ]
+                },
+                {
+                    "SN": "0_10",
+                    "NAME": "auditor",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_11",
+                    "NAME": "auditDateTime",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_12",
+                    "NAME": "auditChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_13",
+                    "NAME": "branchCode",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_14",
+                    "NAME": "department",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_15",
+                    "NAME": "orgUnit",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_16",
+                    "NAME": "deletedBy",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_17",
+                    "NAME": "deleteDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 30,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_18",
+                    "NAME": "deleteChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                }
+            ]
+        }
+    ],
+    "auditData": {
+        "recordStatus": "",
+        "currNumber": 5,
+        "inputter": "IA0245820",
+        "inputDateTime": "2026-12-30T06:23:13.298984770Z",
+        "inputChannel": "postman",
+        "authorizer": "IA0245820",
+        "authDateTime": "2026-12-30T06:23:13.298984770Z",
+        "authChannel": "postman",
+        "verifiers": [],
+        "branchCode": "JB9999"
+    }
+}

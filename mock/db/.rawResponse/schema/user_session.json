@@ -1,0 +1,291 @@
+{
+    "_DEVBY": "Mithun Kumer Ghose",
+    "_DEVDATE": "2026-10-06",
+    "DESCRIPTION": "User session or token store",
+    "PREFIX": "SC",
+    "TABLENAME": "USER_SESSION",
+    "USERDEFINEID": true,
+    "ACCESS": "G",
+    "READONLY": false,
+    "SEARCHABLE": false,
+    "ASSOCIATES": {},
+    "AUTHLEVEL": 0,
+    "SERVICEPATH": "default",
+    "IDDEF": {
+        "IDPREFIX": "",
+        "SEQUENCELENGTH": 0,
+        "SEQUENCERESET": false,
+        "SEQRESETPERIOD": "",
+        "IDPATTERN": ""
+    },
+    "PROPERTIES": [
+        {
+            "SN": "1",
+            "NAME": "sessionId",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 128,
+            "REQUIRED": true,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "2",
+            "NAME": "token",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 512,
+            "REQUIRED": true,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "3",
+            "NAME": "createdAt",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 64,
+            "REQUIRED": true,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "4",
+            "NAME": "expiresAt",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 64,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "5",
+            "NAME": "revokedAt",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 64,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "6",
+            "NAME": "lastSeenAt",
+            "TYPE": "Date",
+            "STRUCTURE": "S",
+            "LENGTH": 64,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "SN": "0",
+            "NAME": "auditData",
+            "TYPE": "Object",
+            "STRUCTURE": "S",
+            "LENGTH": 0,
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "PROP": [
+                {
+                    "SN": "0_1",
+                    "NAME": "recordStatus",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 4,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_2",
+                    "NAME": "currNumber",
+                    "TYPE": "Number",
+                    "STRUCTURE": "S",
+                    "LENGTH": 8,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_3",
+                    "NAME": "inputter",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_4",
+                    "NAME": "inputDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_5",
+                    "NAME": "inputChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_6",
+                    "NAME": "authorizer",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_7",
+                    "NAME": "authDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_8",
+                    "NAME": "authChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_9",
+                    "NAME": "verifiers",
+                    "TYPE": "Object",
+                    "STRUCTURE": "M",
+                    "LENGTH": 0,
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "PROP": [
+                        {
+                            "SN": "0_9_1",
+                            "NAME": "verifier",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 20,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_2",
+                            "NAME": "verifiedDateTime",
+                            "TYPE": "DateTime",
+                            "STRUCTURE": "S",
+                            "LENGTH": 20,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_3",
+                            "NAME": "verificationChannel",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 65,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        }
+                    ]
+                },
+                {
+                    "SN": "0_10",
+                    "NAME": "auditor",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_11",
+                    "NAME": "auditDateTime",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_12",
+                    "NAME": "auditChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_13",
+                    "NAME": "branchCode",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_14",
+                    "NAME": "department",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_15",
+                    "NAME": "orgUnit",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_16",
+                    "NAME": "deletedBy",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_17",
+                    "NAME": "deleteDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_18",
+                    "NAME": "deleteChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                }
+            ]
+        }
+    ],
+    "auditData": {
+        "recordStatus": "",
+        "currNumber": 1,
+        "inputter": "MA0329900",
+        "inputDateTime": "2026-12-24T08:06:13.854516732Z",
+        "inputChannel": "postman",
+        "verifiers": [],
+        "branchCode": "JB9999",
+        "authorizer": "MA0329900",
+        "authDateTime": "2026-12-24T08:06:13.854516732Z",
+        "authChannel": "postman"
+    }
+}

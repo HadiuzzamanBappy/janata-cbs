@@ -9,7 +9,7 @@ import {
 type MenuTreeRead = { success: true; data: MenuTreeRecord } | { success: false; error: string };
 
 /**
- * A `MENU.TREE` record from the core (the flat `data` of a `GET` reply), checked by the read
+ * A `MENU.MGT` record from the core (the flat `data` of a `GET` reply), checked by the read
  * schema. Every stored tree passed the proxy's save or hold check, so one that fails came from
  * outside the app and is fixed at the core.
  */
@@ -44,7 +44,7 @@ function visibleItems(items: MenuItem[]): MenuItem[] {
     }));
 }
 
-/** The sidebar's items from the active tree (`GET` + `S` on `MENU.ONE`), each with its type. */
+/** The sidebar's items from the active tree (`GET` + `S` on `ADMIN`), each with its type. */
 export function parseMNU(
   data: unknown,
 ): { success: true; data: MenuItem[] } | { success: false; error: string } {

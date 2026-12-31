@@ -129,11 +129,11 @@ janata-cbs/
     │   │   │   ├── components/designer/       # DnD canvas, field palette, property inspector, 12-col grid
     │   │   │   ├── hooks/                     # use-form-config, use-fc-field-movement, use-fc-persistence
     │   │   │   └── sys-form-config.tsx        # Form Designer screen entrypoint
-    │   │   ├── inquiry-config/                # Inquiry Designer Studio (INQUIRY records)
+    │   │   ├── inquiry-config/                # Inquiry Designer Studio (INQUIRY.SCHEMA records)
     │   │   │   ├── components/                # Column configurator, filter builder, actions, preview
     │   │   │   ├── hooks/                     # use-inquiry-config, use-ic-column-ops, use-ic-filter-ops
     │   │   │   └── sys-inquiry-config.tsx     # Inquiry Designer screen entrypoint
-    │   │   ├── menu-designer/                 # Menu Designer Studio (MENU.TREE records)
+    │   │   ├── menu-designer/                 # Menu Designer Studio (MENU.MGT records)
     │   │   │   ├── components/canvas/         # Catalog, tree canvas, node inspector, menu-tree/ subcomponents
     │   │   │   ├── fields/                    # Declarative form specs (md-general-fields, md-inspector-fields)
     │   │   │   ├── hooks/                     # use-menu-designer, use-canvas-dnd, use-md-tree-ops

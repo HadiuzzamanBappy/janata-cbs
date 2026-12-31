@@ -36,10 +36,10 @@ A record has the structure the core stores:
 | `SC_BRANCH`         | `BRANCH`                      | `JB0001`                                                      |
 | `SC_CONTROL`        | `CONTROL`                     | `ACCOUNT`, `BRANCH` (command names)                           |
 | `SC_FORM_CONFIG`    | `FORM.SCHEMA`                 | `ACCOUNT` (`<MODEL>`), `USER,1.0.0` (`<MODEL>,<VERSION>`)     |
-| `SC_INQUIRY_CONFIG` | `INQUIRY`                     | `GET.BRANCH`, `GET.EMP.INFO`                                  |
+| `SC_INQUIRY_CONFIG` | `INQUIRY.SCHEMA`              | `GET.BRANCH`, `GET.EMP.INFO`                                  |
 | `SC_LOOKUP`         | `LOOKUP`                      | `TITLE.MR`, `TITLE.MRS`                                       |
-| `SC_MENU`           | `MENU`                        | `1`, `2`                                                      |
-| `SC_MENU_TREE`      | `MENU.TREE`                   | `MENU.ONE`                                                    |
+| `SC_MENU`           | `MENU.ENTRY`                  | `1`, `2`                                                      |
+| `SC_MENU_TREE`      | `MENU.MGT`                    | `ADMIN`                                                       |
 | `SC_MODEL_CONFIG`   | `MODEL.SCHEMA`                | `ACCOUNT`, `FORM.SCHEMA`, … (one per model)                   |
 | `SC_USER`           | `USER`                        | `ZZ028459`, `CK028459` (sign-on fixtures with RIDASHL rights) |
 | `UM_USERS`          | `USERS`                       | `ZZ0284590`                                                   |

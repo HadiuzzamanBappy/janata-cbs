@@ -5,7 +5,7 @@ import type { CbsVersionedTable, StoredConfig } from "./types";
  * SC_MENU_TREE Table Master (PREFIX: SC, TABLE: MENU_TREE)
  */
 export const SC_MENU_TREE: Record<string, StoredConfig<MenuTreeRecord>> = {
-  "MENU.ONE": {
+  ADMIN: {
     treeDescription: "Primary Core Banking Navigation Tree",
     isActive: true,
     menuTree: [

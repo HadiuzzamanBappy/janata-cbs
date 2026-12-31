@@ -14,7 +14,7 @@ export type InquiryResolution =
   | { readonly ok: true; readonly request: CoreRequest }
   | { readonly ok: false; readonly status: CoreStatus; readonly message: string };
 
-/** Reads the saved inquiry (`GET INQUIRY S <id>`) through the proxy's cached dispatch. */
+/** Reads the saved inquiry (`GET` + `S` on `INQUIRY.SCHEMA`) through the proxy's cached dispatch. */
 export type InquiryDefinitionLoader = (request: CoreRequest) => Promise<CoreReply>;
 
 const refuse = (status: CoreStatus, message: string): InquiryResolution => ({

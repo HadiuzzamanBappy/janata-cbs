@@ -641,15 +641,15 @@ async function runSuite() {
         !dateOps.some((v) => ["CT", "SW", "EW", "LK"].includes(v)),
     );
 
-    const sizes = ["50", "0", "-3", "2.5", "abc", ""].map((perpageItem) =>
+    const sizes = [50, 0, -3, 2.5].map((perpageItem) =>
       inquiryPageSize({ perpageItem, showPagination: true }),
     );
-    const unpaged = inquiryPageSize({ perpageItem: "50", showPagination: false });
+    const unpaged = inquiryPageSize({ perpageItem: 50, showPagination: false });
     recordTest(
       "9.2 With paging on, the page size is perpageItem when it is a positive whole number, otherwise 30; with paging off, one page of INQUIRY_UNPAGED_MAX_ROWS",
-      { paged: ["50", "0", "-3", "2.5", "abc", ""], unpaged: "50, paging off" },
+      { paged: [50, 0, -3, 2.5], unpaged: "50, paging off" },
       { sizes, unpaged },
-      sizes.join() === "50,30,30,30,30,30" && unpaged === INQUIRY_UNPAGED_MAX_ROWS,
+      sizes.join() === "50,30,30,30" && unpaged === INQUIRY_UNPAGED_MAX_ROWS,
     );
   }
 

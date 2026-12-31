@@ -22,7 +22,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Branch directory and routing information",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -140,7 +140,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Get User Request List",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -258,7 +258,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "User Request Unauth List",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -370,7 +370,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Get Authorize User Request List",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -488,7 +488,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Authorise/Delete User List",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -592,7 +592,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Authorise/Delete User Password Reset List",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -650,7 +650,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Get Authorized User Mgt List",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -776,7 +776,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Operator list by sign-on name, employee ID, name and classification",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -936,7 +936,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Customer search by CIF, name, NID, mobile, branch and KYC status",
       pageOrientation: "Landscape",
-      perpageItem: "20",
+      perpageItem: 20,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -1132,7 +1132,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Account search by number, customer, type, currency, branch and status",
       pageOrientation: "Landscape",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -1329,7 +1329,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
       description:
         "Funds transfer journal for one business date, by account, channel, branch and status",
       pageOrientation: "Landscape",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,
@@ -1543,7 +1543,7 @@ export const SC_INQUIRY_CONFIG: Record<string, StoredConfig<InquiryConfigRecord>
     INQInfo: {
       description: "Today's transaction report: authorized funds transfers of one business date",
       pageOrientation: "Landscape",
-      perpageItem: "50",
+      perpageItem: 50,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,

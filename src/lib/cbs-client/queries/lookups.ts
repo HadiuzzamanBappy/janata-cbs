@@ -118,13 +118,15 @@ export const lookupQueries = {
         if (!isReplyDone(res)) {
           throw new Error(res.message || "Failed to load MENU catalog");
         }
-        return warnIfCutOff(readCoreRecords(res.data), "MENU").map(({ recordId, record }) => ({
-          id: recordId,
-          label: String(record.label || recordId),
-          command: String(record.command || ""),
-          menuType: (record.menuType ? String(record.menuType) : "FORM") as MenuType,
-          menuAction: (record.menuAction ? String(record.menuAction) : "SCREEN") as MenuAction,
-        }));
+        return warnIfCutOff(readCoreRecords(res.data), CbsControlTable.MENU).map(
+          ({ recordId, record }) => ({
+            id: recordId,
+            label: String(record.label || recordId),
+            command: String(record.command || ""),
+            menuType: (record.menuType ? String(record.menuType) : "FORM") as MenuType,
+            menuAction: (record.menuAction ? String(record.menuAction) : "SCREEN") as MenuAction,
+          }),
+        );
       },
     }),
 

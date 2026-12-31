@@ -667,7 +667,7 @@ async function runSuite() {
     resolved.ok &&
       loaded[0]?.context.requestType === "GET" &&
       loaded[0]?.context.recordFunction === "S" &&
-      loaded[0]?.context.controlName === "INQUIRY" &&
+      loaded[0]?.context.controlName === "INQUIRY.SCHEMA" &&
       loaded[0]?.context.servicePath === "default" &&
       JSON.stringify(loaded[0]?.data) === JSON.stringify({ recordId: "GET.USERS" }) &&
       resolved.request.context.requestType === "GET" &&
@@ -679,7 +679,7 @@ async function runSuite() {
       resolved.request.data.inqType === "DFT" &&
       // The fixture sets no paging, so one unpaged page applies
       resolved.request.data.perPage ===
-        inquiryPageSize({ perpageItem: "", showPagination: false }) &&
+        inquiryPageSize({ perpageItem: 30, showPagination: false }) &&
       resolved.request.data.curPage === 1 &&
       sentQuery.map((c) => `${c.queryField} ${c.queryOperator} ${c.queryValue}`).join("; ") ===
         "branchCode eq JB0001; branchType eq URBAN; fullName ct ali",

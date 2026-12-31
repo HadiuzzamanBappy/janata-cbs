@@ -6,7 +6,7 @@
  * (user and branch from the session) and `dispatch`. It writes nothing to the core: no `PUT`,
  * `DEL`, `REV`, and no `GET` + `I` (that opens a record for input and locks it).
  * 1. Login: the reply parses into the session user (`data.userId`) and a token
- * 2. Main menu (GET + S on MENU.TREE MENU.ONE) parses into menu nodes
+ * 2. Main menu (GET + S on MENU.MGT ADMIN) parses into menu nodes
  * 3. Lists (GET + L): USERS IDs and records, BRANCH records into the branch directory
  * 4. New ID (GET + ID on ACCOUNT) returns a record ID
  * 5. Optional: model and form of TEST_SCREEN (GET + S on MODEL.DEFINITION and FORM.SCHEMA) compile
@@ -172,9 +172,9 @@ async function runSuite() {
   const recordsOf = (data: unknown) => readCoreRecords(data).length;
 
   // ── 2. Main menu ──
-  console.log("\n── 2. Main Menu (GET + S on MENU.TREE) ──");
+  console.log("\n── 2. Main Menu (GET + S on MENU.MGT) ──");
   await send(
-    "2.1 The main menu MENU.ONE parses into its menuTree nodes",
+    "2.1 The main menu ADMIN parses into its menuTree nodes",
     cbs.menuTree.get(),
     (data) => {
       const menu = parseMNU(readCoreRecord(data)?.record);
@@ -274,7 +274,7 @@ async function runSuite() {
   const refused = await dispatch(buildCoreRequest(session, menuWire, CLIENT_IP), "not-a-token");
   recordTest(
     "7.1 A token the core refuses comes back with an AUTHENTICATION code (404 token not valid, 403 expired...), so the proxy ends the session",
-    "GET S MENU.TREE MENU.ONE with a made-up token",
+    "GET S MENU.MGT ADMIN with a made-up token",
     { status: refused.status, statusCode: refused.statusCode, message: refused.message },
     coreOutcome(refused.statusCode) === CoreOutcome.SESSION_ENDED,
   );

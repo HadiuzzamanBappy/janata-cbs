@@ -221,7 +221,7 @@ async function runSuite() {
       requestType: CbsRequestType.GET,
       controlName: CbsControlTable.MENU_TREE,
       recordFunction: CbsRecordFunction.SEE,
-      recordId: "MENU.ONE",
+      recordId: "ADMIN",
     }),
   );
   const menuWithoutId = resolveCacheDescriptor(
@@ -232,10 +232,10 @@ async function runSuite() {
     }),
   );
   recordTest(
-    "7. The menu tree read (GET + S MENU.TREE MENU.ONE) maps to its menu key with the menu TTL; a menu read with no ID isn't cached",
-    { control: CbsControlTable.MENU_TREE, recordId: ["MENU.ONE", "(none)"] },
+    "7. The menu tree read (GET + S MENU.MGT ADMIN) maps to its menu key with the menu TTL; a menu read with no ID isn't cached",
+    { control: CbsControlTable.MENU_TREE, recordId: ["ADMIN", "(none)"] },
     { menuDesc, menuWithoutId },
-    menuDesc?.key === serverConfig.redis.cacheKeys.menu("MENU.ONE") &&
+    menuDesc?.key === serverConfig.redis.cacheKeys.menu("ADMIN") &&
       menuDesc?.ttl === serverConfig.redis.menuTtlSeconds &&
       menuWithoutId === null,
   );

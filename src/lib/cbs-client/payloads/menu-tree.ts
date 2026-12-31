@@ -5,7 +5,7 @@ import { createModelPayloads, type OpenOptions } from "./base-model";
 const baseMenuTree = createModelPayloads<MenuTreeRecord>(CbsControlTable.MENU_TREE);
 
 /**
- * Navigation trees (`MENU.TREE`). Everyone reads the one main menu, `MENU.ONE`; the Menu
+ * Navigation trees (`MENU.MGT`). Everyone reads the one main menu, `ADMIN`; the Menu
  * Designer opens the tree it edits by its ID, with the function the operator chose.
  */
 export const menuTreePayloads = {

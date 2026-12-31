@@ -945,7 +945,7 @@ async function runSuite() {
   const designers = [
     {
       name: MENU_TREE,
-      id: "MENU.ONE",
+      id: "ADMIN",
       use: () => {
         const hook = useMenuDesigner();
         // The sample menu lists one command twice, which its save rules refuse: keep one branch
@@ -1240,7 +1240,7 @@ async function runSuite() {
     {
       name: MENU_TREE,
       Screen: SysMenuDesigner,
-      id: "MENU.ONE",
+      id: "ADMIN",
       newId: "MENU.NEW",
       stamp: ["LIVE", "SYSADMIN", "12 Aug 2026 10:36:40", "SYSADMIN", "12 Aug 2026 10:36:51"],
     },

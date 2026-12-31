@@ -42,6 +42,6 @@ export const INQUIRY_UNPAGED_MAX_ROWS = 1000;
  */
 export function inquiryPageSize(info: Pick<INQInfo, "perpageItem" | "showPagination">): number {
   if (!info.showPagination) return INQUIRY_UNPAGED_MAX_ROWS;
-  const size = Number(info.perpageItem);
+  const size = info.perpageItem;
   return Number.isInteger(size) && size > 0 ? size : DEFAULT_PAGE_SIZE;
 }

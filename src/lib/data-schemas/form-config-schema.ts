@@ -27,10 +27,6 @@ const formRoutineSchema = z.object({
 export const formConfigRecordSchema = z.object({
   title: z.string().default(""),
   description: z.string().default(""),
-  /**
-   * The form's authorization level: 1 to `MAX_AUTH_LEVEL` on save, never 0 (that is the model's "no
-   * authorization"). Missing = the model's own level.
-   */
   authNumber: storedFormAuthLevelSchema,
   frmRoutine: formRoutineSchema.prefault({}),
   frmElements: formElementsContainerSchema.prefault({}),

@@ -43,7 +43,7 @@ The app caches form, model and inquiry configs for `SPEC_TTL_SECONDS` (default 1
 curl -X DELETE "https://<host>/api/cache?control=ACCOUNT" -H "x-cache-token: $CACHE_INVALIDATE_TOKEN"
 
 # The main menu
-curl -X DELETE "https://<host>/api/cache?control=MENU.ONE" -H "x-cache-token: $CACHE_INVALIDATE_TOKEN"
+curl -X DELETE "https://<host>/api/cache?control=ADMIN" -H "x-cache-token: $CACHE_INVALIDATE_TOKEN"
 
 # Everything cached: every spec and menu key
 curl -X DELETE "https://<host>/api/cache" -H "x-cache-token: $CACHE_INVALIDATE_TOKEN"

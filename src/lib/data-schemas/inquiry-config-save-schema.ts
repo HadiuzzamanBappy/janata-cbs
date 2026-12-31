@@ -1,5 +1,5 @@
 /**
- * The fixed-selection grammar of an INQUIRY record and its save rules (PUT), on top of its read
+ * The fixed-selection grammar of an INQUIRY.SCHEMA record and its save rules (PUT), on top of its read
  * schema.
  */
 import { z } from "zod";
@@ -88,7 +88,6 @@ export function parseFixedSelection(fixedSelection: string): ParsedFixedSelectio
 
 const ROW_COL_PATTERN = /^\d+,\d+$/;
 const FIELD_LENGTH_PATTERN = /^\d+,[LRC]$/;
-const PAGE_SIZE_PATTERN = /^[1-9]\d*$/;
 
 /**
  * The record schema plus the designer's save rules. Reads and holds stay on
@@ -109,7 +108,7 @@ export const inquiryConfigSaveSchema = z
       issue(["INQInfo", "controllerName"], "Target Table / Controller is required");
     }
     if (!info.description) issue(["INQInfo", "description"], "Description is required");
-    if (!PAGE_SIZE_PATTERN.test(info.perpageItem)) {
+    if (!Number.isInteger(info.perpageItem) || info.perpageItem < 1) {
       issue(["INQInfo", "perpageItem"], "Rows per page must be a whole number greater than 0");
     }
     if (!SERVICE_NAME_PATTERN.test(info.inqServicePath)) {

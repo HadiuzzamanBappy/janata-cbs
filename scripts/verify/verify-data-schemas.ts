@@ -676,7 +676,7 @@ async function runSuite() {
 
   // 6. Navigation Menu Hierarchy Schema Contract
   const sampleMenuTree = {
-    recordId: "MENU.ONE",
+    recordId: "ADMIN",
     treeDescription: "Main Navigation Hierarchy",
     menuTree: [
       {
@@ -950,7 +950,7 @@ async function runSuite() {
       controllerName: "ACCOUNT",
       description: "Customer Account Ledger",
       pageOrientation: "Portrait",
-      perpageItem: "25",
+      perpageItem: 25,
       showSerial: true,
       showPagination: true,
       showBranchWise: true,
@@ -1022,7 +1022,7 @@ async function runSuite() {
       ...sampleInquiryWire,
       INQInfo: {
         ...sampleInquiryWire.INQInfo,
-        perpageItem: "abc",
+        perpageItem: 0,
         inqServicePath: "/api/x",
         fixedSelection: 'remarks EQ "a,b"; status XX AU',
       },
@@ -1057,13 +1057,24 @@ async function runSuite() {
     ...sampleInquiryWire,
     INQCmds: [{ cmdFor: "ACCOUNT S @ID", cmdButton: "View Account" }],
   });
+  // The page size is a number on the wire: text is refused, as the core would store it as text
+  const textPageSize = inquiryConfigRecordSchema.safeParse({
+    ...sampleInquiryWire,
+    INQInfo: { ...sampleInquiryWire.INQInfo, perpageItem: "25" },
+  }).success;
   recordTest(
-    "10b. Inquiry Save Schema: page size, service name, fixed selection, operator by type, position format (shared allowed), RIDASHL commands on columns",
+    "10b. Inquiry Save Schema: page size (a number), service name, fixed selection, operator by type, position format (shared allowed), RIDASHL commands on columns",
     { sampleCommand: sampleInquiryWire.INQCmds[0].cmdFor },
-    { sampleSaveIssues, badInquiryIssues, cleanInquirySave: cleanInquirySave.success },
+    {
+      sampleSaveIssues,
+      badInquiryIssues,
+      cleanInquirySave: cleanInquirySave.success,
+      textPageSize,
+    },
     JSON.stringify(sampleSaveIssues) === JSON.stringify(["INQCmds.0.cmdFor"]) &&
       JSON.stringify(badInquiryIssues) === JSON.stringify(expectedInquiryIssues) &&
-      cleanInquirySave.success,
+      cleanInquirySave.success &&
+      !textPageSize,
   );
 
   // 10c. Rules that keep a saved inquiry from widening: branch, fixed fields, locked operand, extra keys

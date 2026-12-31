@@ -8,7 +8,7 @@ export const INITIAL_INQUIRY_CONFIG: InquiryConfigRecord = {
   INQInfo: {
     description: "",
     pageOrientation: "Portrait",
-    perpageItem: "30",
+    perpageItem: 30,
     showSerial: true,
     showPagination: true,
     showBranchWise: false,

@@ -168,10 +168,10 @@ async function runSuite() {
   // ── 3. Reads ──
   const account = tx("GET", "S", "ACCOUNT", { recordId: "AC1001" });
   const configs = {
-    menu: tx("GET", "S", "MENU.TREE", { recordId: "MENU.ONE" }).status,
+    menu: tx("GET", "S", CbsControlTable.MENU_TREE, { recordId: "ADMIN" }).status,
     model: tx("GET", "S", CbsControlTable.MODEL_DEFINITION, { recordId: "ACCOUNT" }).status,
     form: tx("GET", "S", CbsControlTable.FORM_CONFIG, { recordId: "ACCOUNT" }).status,
-    inquiry: tx("GET", "S", "INQUIRY", { recordId: "GET.BRANCH" }).status,
+    inquiry: tx("GET", "S", CbsControlTable.INQUIRY_CONFIG, { recordId: "GET.BRANCH" }).status,
   };
   const missing = tx("GET", "S", "ACCOUNT", { recordId: "AC9999" });
   const notFoundOnEdit = tx("GET", "I", "ACCOUNT", { recordId: "AC9999" });
@@ -179,7 +179,7 @@ async function runSuite() {
   const freeError = freeId.errors?.[0];
   recordTest(
     '3. GET + S answers one record as { recordId, record } with the audit list inside record (a live record\'s stamp has status ""); the menu, model, form and inquiry configs read; a missing record is FOURZ13 (413); GET + I on a free ID is TWOZ7 (207, New ID Provided) with no data on a table with user-defined IDs, and FOURZ13 on one whose IDs the core makes',
-    "GET S ACCOUNT AC1001 · MENU.TREE · MODEL.DEFINITION · FORM.SCHEMA · INQUIRY · GET S / I AC9999 · GET I BRANCH JB7777",
+    "GET S ACCOUNT AC1001 · MENU.MGT · MODEL.DEFINITION · FORM.SCHEMA · INQUIRY.SCHEMA · GET S / I AC9999 · GET I BRANCH JB7777",
     {
       keys: Object.keys(dataOf(account)),
       configs,
@@ -234,11 +234,11 @@ async function runSuite() {
   const generated = tx("GET", "ID", "ACCOUNT", { recordId: "" });
   const candidate = tx("GET", "ID", "ACCOUNT", { recordId: "AC7777" });
   const taken = tx("GET", "ID", "ACCOUNT", { recordId: "AC1001" });
-  const userDefined = tx("GET", "ID", "MENU", { recordId: "" });
+  const userDefined = tx("GET", "ID", CbsControlTable.MENU, { recordId: "" });
   const newId = String(dataOf(generated).recordId ?? "");
   recordTest(
     "5. GET + ID answers the next free ID; a free candidate is accepted, a taken one is TWOZ3 (203, duplicate key); a table with user-defined IDs needs one (FOURZ18, 418)",
-    "ACCOUNT '' · AC7777 · AC1001 · MENU ''",
+    "ACCOUNT '' · AC7777 · AC1001 · MENU.ENTRY ''",
     {
       generated: newId,
       candidate: candidate.data,
@@ -449,7 +449,7 @@ async function runSuite() {
     },
     data: { recordId },
   });
-  const menu = await dispatch(read("MENU.TREE", "MENU.ONE"), TOKEN);
+  const menu = await dispatch(read(CbsControlTable.MENU_TREE, "ADMIN"), TOKEN);
   const model = await dispatch(read(CbsControlTable.MODEL_DEFINITION, "ACCOUNT"), TOKEN);
   const form = await dispatch(read(CbsControlTable.FORM_CONFIG, "ACCOUNT"), TOKEN);
   const viaService = await dispatch(read("ACCOUNT", "AC1001", "finxurm"), TOKEN);
@@ -461,7 +461,7 @@ async function runSuite() {
   const serviceRecord = readCoreRecord(viaService.data);
   recordTest(
     "9. Through dispatch the replies come back as the core sends them ({ recordId, record }): the menu tree (its `menuTree` nodes) and the ACCOUNT form parse from record; a microservice's request is answered offline too",
-    "dispatch GET S MENU.TREE · MODEL.DEFINITION + FORM.SCHEMA ACCOUNT · ACCOUNT via finxurm",
+    "dispatch GET S MENU.MGT · MODEL.DEFINITION + FORM.SCHEMA ACCOUNT · ACCOUNT via finxurm",
     {
       menu: parsedMenu.success
         ? parsedMenu.data.map((node) => [node.label, node.children.length])

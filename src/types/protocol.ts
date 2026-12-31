@@ -92,18 +92,18 @@ export const CbsAssociation = {
 } as const;
 export type CbsAssociation = (typeof CbsAssociation)[keyof typeof CbsAssociation];
 
-/** The `MENU.TREE` record everyone's menu is read from (one menu for everyone, for now). */
-export const CBS_MAIN_MENU_ID = "MENU.ONE";
+/** The `MENU.MGT` record everyone's menu is read from (one menu for everyone, for now). */
+export const CBS_MAIN_MENU_ID = "ADMIN";
 
 /** The core's system tables the app reads and writes by name (the request's control). */
 export const CbsControlTable = {
   BRANCH: "BRANCH",
   CONTROL: "CONTROL",
-  MENU: "MENU",
-  MENU_TREE: "MENU.TREE",
+  MENU: "MENU.ENTRY",
+  MENU_TREE: "MENU.MGT",
   MODEL_DEFINITION: "MODEL.SCHEMA",
   FORM_CONFIG: "FORM.SCHEMA",
-  INQUIRY_CONFIG: "INQUIRY",
+  INQUIRY_CONFIG: "INQUIRY.SCHEMA",
 } as const;
 
 export type CbsControlTable = (typeof CbsControlTable)[keyof typeof CbsControlTable];

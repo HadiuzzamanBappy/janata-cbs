@@ -1,7 +1,7 @@
 import { type InquiryConfigRecord, inquiryConfigRecordSchema } from "@/lib/data-schemas";
 
 /**
- * An `INQUIRY` record from the core (the flat `data` of a `GET` reply), checked by the read schema,
+ * An `INQUIRY.SCHEMA` record from the core (the flat `data` of a `GET` reply), checked by the read schema,
  * which trims the text settings once and fills the defaults. Every stored inquiry passed the
  * proxy's save or hold check, so one that fails came from outside the app and is fixed at the core.
  */

@@ -16,7 +16,7 @@ import {
   sanitizeInquiryConfigRecord,
 } from "@/lib/data-parsers";
 import { isReplyDone } from "@/lib/data-schemas";
-import type { CbsOpenFunction } from "@/types";
+import { CbsControlTable, type CbsOpenFunction } from "@/types";
 import { type InquiryValidationErrorItem, validateInquiryConfig } from "./ic-validation";
 import { useIcActionOps } from "./use-ic-action-ops";
 import { useIcColumnOps } from "./use-ic-column-ops";
@@ -84,7 +84,7 @@ export function useInquiryConfig(tabId?: string) {
   );
 
   const editor = useRecordEditor({
-    title: "INQUIRY",
+    title: CbsControlTable.INQUIRY_CONFIG,
     payloads: cbs.inquiryConfig,
     persistence,
     read,

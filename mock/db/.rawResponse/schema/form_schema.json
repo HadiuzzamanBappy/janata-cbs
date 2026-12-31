@@ -1,0 +1,325 @@
+{
+    "_DEVBY": "IA0245820",
+    "_DEVDATE": "2026-12-30",
+    "TABLENAME": "FORM_SCHEMA",
+    "DESCRIPTION": "FORM TEMPLATE TABLE",
+    "PREFIX": "SC",
+    "USERDEFINEID": true,
+    "ACCESS": "G",
+    "ASSOCIATES": {
+        "UNA": "UNA",
+        "HIS": "HIS",
+        "DEL": "DEL"
+    },
+    "SERVICEPATH": "default",
+    "READONLY": false,
+    "SEARCHABLE": false,
+    "AUTHLEVEL": 1,
+    "IDDEF": {
+        "IDPREFIX": "",
+        "SEQUENCELENGTH": "0",
+        "SEQRESETPERIOD": "",
+        "SEQUENCERESET": false,
+        "IDPATTERN": ""
+    },
+    "PROPERTIES": [
+        {
+            "NAME": "title",
+            "TYPE": "String",
+            "LENGTH": 65,
+            "STRUCTURE": "S",
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "SN": "1"
+        },
+        {
+            "NAME": "description",
+            "TYPE": "String",
+            "LENGTH": 65,
+            "STRUCTURE": "S",
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "SN": "2"
+        },
+        {
+            "NAME": "authNumber",
+            "TYPE": "Number",
+            "LENGTH": 1,
+            "STRUCTURE": "S",
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "SN": "3"
+        },
+        {
+            "NAME": "frmRoutine",
+            "LABEL": "Frm Routine",
+            "TYPE": "Object",
+            "LENGTH": 1,
+            "STRUCTURE": "S",
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "PROP": [
+                {
+                    "NAME": "rtnValidate",
+                    "TYPE": "String",
+                    "LENGTH": 65,
+                    "STRUCTURE": "M",
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "SN": "4_1"
+                },
+                {
+                    "NAME": "rtnBeforeAuth",
+                    "TYPE": "String",
+                    "LENGTH": 65,
+                    "STRUCTURE": "M",
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "SN": "4_2"
+                },
+                {
+                    "NAME": "rtnAfterAuth",
+                    "TYPE": "String",
+                    "LENGTH": 65,
+                    "STRUCTURE": "M",
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "SN": "4_3"
+                }
+            ],
+            "SN": "4"
+        },
+        {
+            "SN": "5",
+            "NAME": "frmElements",
+            "TYPE": "String",
+            "STRUCTURE": "S",
+            "LENGTH": 50000,
+            "REQUIRED": false,
+            "MODELNAME": ""
+        },
+        {
+            "NAME": "override",
+            "TYPE": "String",
+            "LENGTH": 65,
+            "STRUCTURE": "M",
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "SN": "6"
+        },
+        {
+            "SN": "0",
+            "NAME": "auditData",
+            "TYPE": "Object",
+            "STRUCTURE": "S",
+            "LENGTH": 0,
+            "REQUIRED": false,
+            "MODELNAME": "",
+            "PROP": [
+                {
+                    "SN": "0_1",
+                    "NAME": "recordStatus",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 4,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_2",
+                    "NAME": "currNumber",
+                    "TYPE": "Number",
+                    "STRUCTURE": "S",
+                    "LENGTH": 8,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_3",
+                    "NAME": "inputter",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_4",
+                    "NAME": "inputDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_5",
+                    "NAME": "inputChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_6",
+                    "NAME": "authorizer",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_7",
+                    "NAME": "authDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_8",
+                    "NAME": "authChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_9",
+                    "NAME": "verifiers",
+                    "TYPE": "Object",
+                    "STRUCTURE": "M",
+                    "LENGTH": 0,
+                    "REQUIRED": false,
+                    "MODELNAME": "",
+                    "PROP": [
+                        {
+                            "SN": "0_9_1",
+                            "NAME": "verifier",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 20,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_2",
+                            "NAME": "verifiedDateTime",
+                            "TYPE": "DateTime",
+                            "STRUCTURE": "S",
+                            "LENGTH": 20,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        },
+                        {
+                            "SN": "0_9_3",
+                            "NAME": "verificationChannel",
+                            "TYPE": "String",
+                            "STRUCTURE": "S",
+                            "LENGTH": 65,
+                            "REQUIRED": false,
+                            "MODELNAME": ""
+                        }
+                    ]
+                },
+                {
+                    "SN": "0_10",
+                    "NAME": "auditor",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_11",
+                    "NAME": "auditDateTime",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_12",
+                    "NAME": "auditChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_13",
+                    "NAME": "branchCode",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_14",
+                    "NAME": "department",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_15",
+                    "NAME": "orgUnit",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 9,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_16",
+                    "NAME": "deletedBy",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_17",
+                    "NAME": "deleteDateTime",
+                    "TYPE": "DateTime",
+                    "STRUCTURE": "S",
+                    "LENGTH": 20,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                },
+                {
+                    "SN": "0_18",
+                    "NAME": "deleteChannel",
+                    "TYPE": "String",
+                    "STRUCTURE": "S",
+                    "LENGTH": 65,
+                    "REQUIRED": false,
+                    "MODELNAME": ""
+                }
+            ]
+        }
+    ],
+    "auditData": {
+        "recordStatus": "",
+        "currNumber": 1,
+        "inputter": "IA0245820",
+        "inputDateTime": "2026-12-30T13:19:26.608169502Z",
+        "inputChannel": "postman",
+        "verifiers": [],
+        "branchCode": "JB9999",
+        "authorizer": "IA0245820",
+        "authDateTime": "2026-12-30T13:19:26.608169502Z",
+        "authChannel": "postman"
+    }
+}

@@ -12,7 +12,7 @@ Rendering lives one layer up in [`@/components/cbs-inquiry-engine`](../../compon
 browser                                         /api/proxy (resolveInquiryRequest)                  core
 INQSelectField[] ─► buildDefaultCriteria()
 operator input ──► serializeCriteriaToWire() ─► GET + Q { recordId: <inquiry ID>, queryString } ─►
-                                                 loads the saved inquiry (GET INQUIRY, spec cache)
+                                                 loads the saved inquiry (GET INQUIRY.SCHEMA, spec cache)
                                                  composeInquiryQuery() ─► branch · fixed · filters ─► controller table
 INQDef[] ────────► deriveInquiryColumnMeta()    rows ◄─ { records: [{ recordId, record }] } ◄─────────────
 rows ────────────► sortInquiryRows()

@@ -6,7 +6,7 @@
  * 1. cbs.model(control) - one method per request pair (get, list, searchIds, getNewId, insert,
  *    update, hold, authorize, delete, reverse), each the core's { context, data }; lists send
  *    queryData with lookupPageSize; IDs go as given and the wire schema upper-cases them once
- * 2. cbs.branch, cbs.control, cbs.menu, cbs.menuTree (the main menu is MENU.ONE)
+ * 2. cbs.branch, cbs.control, cbs.menu, cbs.menuTree (the main menu is ADMIN)
  * 3. cbs.modelConfig, cbs.formConfig, cbs.inquiryConfig - the same verbs on the config tables
  * 4. cbs.inquiry - Runtime inquiry search (GET + Q)
  * 6. cbs.send - Universal transport dispatcher (pre-flight validation, HTTP dispatch, 401 handling, cancellation,
@@ -213,7 +213,7 @@ async function runSuite() {
   const mainMenu = cbs.menuTree.get();
   const namedTree = cbs.menuTree.get(" tree.ops ");
   recordTest(
-    "2.2 cbs.menuTree: GET S on MENU.TREE; everyone reads the main menu MENU.ONE, the designer reads the tree it names",
+    "2.2 cbs.menuTree: GET S on MENU.MGT; everyone reads the main menu ADMIN, the designer reads the tree it names",
     'cbs.menuTree.get() · cbs.menuTree.get(" tree.ops ")',
     {
       mainMenu: [pairOf(mainMenu), requestRecordId(mainMenu)],

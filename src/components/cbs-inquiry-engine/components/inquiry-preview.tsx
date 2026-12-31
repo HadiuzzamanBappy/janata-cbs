@@ -12,7 +12,7 @@ import { InquiryFilterBar } from "./inquiry-filter-bar";
 import { InquiryTable } from "./inquiry-table";
 
 export interface InquiryPreviewProps {
-  /** The INQUIRY record ID whose saved definition the preview runs. */
+  /** The INQUIRY.SCHEMA record ID whose saved definition the preview runs. */
   inquiryId: string;
   /** The designer's draft: its filters, columns and actions shape the preview. */
   config: InquiryConfigRecord;

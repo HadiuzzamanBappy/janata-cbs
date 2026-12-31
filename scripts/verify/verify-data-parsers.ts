@@ -521,7 +521,7 @@ async function runSuite() {
       controllerName: "BRANCH",
       description: "Branch directory and routing information",
       pageOrientation: "Portrait",
-      perpageItem: "30",
+      perpageItem: 30,
       showSerial: true,
       showPagination: true,
       showBranchWise: false,

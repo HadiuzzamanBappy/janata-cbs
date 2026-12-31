@@ -519,7 +519,7 @@ A file-by-file pass over `src/types`, `src/lib/data-schemas` and the env setup (
 
 - [ ] Read the diff: `git diff 190d43d4 -- src/types src/lib/data-schemas scripts/verify src/app/api/proxy/route.ts src/lib/cbs-inquiry-spec/criteria-mapper.ts src/lib/data-parsers/menu-designer-parser.ts src/features/system/menu-designer`.
 - [ ] Rerun the L0 commands (section 4) and the gates (section 2).
-- [ ] Menu designer: Validate flags an empty folder, a command placed twice and a fifth level. The mock `MENU.ONE` places `INQ USER.MGT.NAU.LIST` twice: remove one copy, then save.
+- [ ] Menu designer: Validate flags an empty folder, a command placed twice and a fifth level. The mock `ADMIN` places `INQ USER.MGT.NAU.LIST` twice: remove one copy, then save.
 - [ ] Form designer: an Authorization Level of 0 or 6 can't be saved; clearing it saves none, so the model's level applies.
 - [ ] Run an inquiry with filters: results come back and the request body carries no mirror key.
 - [ ] Mark L0 done in the status table.

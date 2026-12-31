@@ -1,5 +1,5 @@
 /**
- * The sidebar menu: a MENU.TREE record (a tree of folders and screens) and the MENU catalog entries
+ * The sidebar menu: a MENU.MGT record (a tree of folders and screens) and the MENU.ENTRY catalog entries
  * the menu designer places in the tree. The save rules are in menu-designer-save-schema.
  */
 import { z } from "zod";
@@ -45,7 +45,7 @@ export function isMenuFolderNode(
 }
 
 /**
- * A `MENU` catalog entry the designer can place in the tree. It is also the designer's drag
+ * A `MENU.ENTRY` catalog entry the designer can place in the tree. It is also the designer's drag
  * payload, read back from `dataTransfer` (which any window can fill), so every drop is parsed
  * with this schema before it touches the tree.
  */

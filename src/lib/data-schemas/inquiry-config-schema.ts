@@ -1,5 +1,5 @@
 /**
- * Inquiries: the saved INQUIRY record (filters, columns, row buttons), the search the browser sends,
+ * Inquiries: the saved INQUIRY.SCHEMA record (filters, columns, row buttons), the search the browser sends,
  * the filter state carried between windows, and the result rows.
  */
 import { z } from "zod";
@@ -103,7 +103,7 @@ const inqInfoSchema = z.object({
   controllerName: trimmedText(),
   description: trimmedText(),
   pageOrientation: z.enum(["Portrait", "Landscape"]).default("Portrait"),
-  perpageItem: trimmedText("30"),
+  perpageItem: z.number().default(30),
   showSerial: z.boolean().default(false),
   showPagination: z.boolean().default(false),
   showBranchWise: z.boolean().default(false),

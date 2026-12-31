@@ -14,7 +14,7 @@ export const inquiryConfigPayloads = createModelPayloads(CbsControlTable.INQUIRY
  */
 export const inquiryPayloads = {
   /**
-   * Run a saved inquiry (`GET` + `Q`). The browser names the inquiry (its INQUIRY record ID) and
+   * Run a saved inquiry (`GET` + `Q`). The browser names the inquiry (its INQUIRY.SCHEMA record ID) and
    * sends the operator's filter values and the page; `/api/proxy` builds the search from the saved
    * definition (controller, service, fixed selection, branch, page size).
    */

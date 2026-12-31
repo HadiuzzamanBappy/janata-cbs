@@ -11,7 +11,7 @@ import {
 import { cbs, cbsQueries } from "@/lib/cbs-client";
 import { parseMenuTreeRecord, readCoreRecord, sanitizeMenuTreeRecord } from "@/lib/data-parsers";
 import { isReplyDone, type MenuItem, menuTreeSaveSchema } from "@/lib/data-schemas";
-import type { CbsOpenFunction } from "@/types";
+import { CbsControlTable, type CbsOpenFunction } from "@/types";
 import { type MenuDesignerValidationError, mapMdZodIssues } from "./md-validation";
 import { useMdCatalog } from "./use-md-catalog";
 import { INITIAL_MENU_TREE, useMdPersistence } from "./use-md-persistence";
@@ -97,7 +97,7 @@ export function useMenuDesigner(tabId?: string) {
   );
 
   const editor = useRecordEditor({
-    title: "MENU.TREE",
+    title: CbsControlTable.MENU_TREE,
     payloads: cbs.menuTree,
     persistence,
     read,

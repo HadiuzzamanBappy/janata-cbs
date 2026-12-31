@@ -1,4 +1,4 @@
-/** The save rules (PUT) of a MENU.TREE record, on top of its read schema. */
+/** The save rules (PUT) of a MENU.MGT record, on top of its read schema. */
 import { isMenuFolderNode, type MenuItem, menuTreeRecordSchema } from "./menu-designer-schema";
 
 /** The deepest a menu item may sit (top level is 1). */
@@ -8,7 +8,7 @@ const MAX_MENU_TREE_DEPTH = 4;
  * The record schema plus the designer's save rules: no item deeper than `MAX_MENU_TREE_DEPTH`, no
  * empty folder, and no command placed twice. Reads and holds stay on `menuTreeRecordSchema` (a held
  * tree still needs a description, and every item an ID and a label). Used
- * by the MENU.TREE designer before saving and by `/api/proxy` on every save (PUT) to MENU.TREE.
+ * by the MENU.MGT designer before saving and by `/api/proxy` on every save (PUT) to MENU.MGT.
  */
 export const menuTreeSaveSchema = menuTreeRecordSchema.superRefine((record, ctx) => {
   const placedCommands = new Map<string, string>(); // upper-case command -> label

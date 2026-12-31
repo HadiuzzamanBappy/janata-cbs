@@ -27,7 +27,7 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - cbs-net
+      - finx-network
 
   redis:
     image: redis:7-alpine
@@ -42,14 +42,11 @@ services:
       timeout: 3s
       retries: 5
     networks:
-      - cbs-net
+      - finx-network
 
 volumes:
   cbs-redis-data:
 
 networks:
-  cbs-net:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 10.250.250.0/24
+  finx-network:
+    external: true

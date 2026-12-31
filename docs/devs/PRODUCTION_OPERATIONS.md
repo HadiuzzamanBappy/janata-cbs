@@ -143,7 +143,7 @@ Login always goes to the core. Spec reads (forms, models, inquiries) from a micr
 
 ## 8. Deploying with Docker Compose
 
-The repository includes `Dockerfile`, `.dockerignore`, and `docker-compose.yml` (using `output: "standalone"` in `next.config.ts`). Compose runs two isolated containers on a private `cbs-net` bridge network:
+The repository includes `Dockerfile`, `.dockerignore`, and `docker-compose.yml` (using `output: "standalone"` in `next.config.ts`). Compose runs two isolated containers on the shared external `finx-network` (it must already exist: `docker network create finx-network`):
 
 - `web` (`cbs-web`, image `cbs:web`) — Next.js production server on host port `8181` (container port `3000`), reading runtime configuration from `.env` and connecting to `redis://redis:6379`.
 - `redis` (`cbs-redis`) — `redis:7-alpine` with persistent volume `cbs-redis-data` and **no host port `6379` published**, keeping it isolated from any existing Redis on the host.

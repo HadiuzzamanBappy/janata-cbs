@@ -38,6 +38,7 @@ export async function dispatch(request: CoreRequest, token: string): Promise<Cor
     });
   }
 
+  request = { ...request, context: { ...request.context, authLevel: 0 } }; // TEMPORARY: zero auth
   coreLogger.debug(`→ ${service.name} ${label}`, request);
   const reply = await sendToCore(CbsCorePath.TRANSACTION, request, token, service);
 

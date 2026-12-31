@@ -7,9 +7,10 @@
  * 1. @/hooks: access, activity, idle logout, single browser tab, container width
  * 2. Shared screen hooks: tab persistence, idempotency keys, the unsaved-changes guard, record
  *    lookup, hotkeys behind a dialog
- * 3. useRecordEditor on a form (OpsForm): opening, new entries, every action and its re-read, failures
+ * 3. useRecordEditor on a form (OpsForm): opening, new entries, every action and what it shows next,
+ *    failures
  * 4. useRecordEditor on the four designers: the same steps, so no screen drifts from the others;
- *    and Form Design's "Copy from form"
+ *    and Form Design's "Copy from form" and dropdown options
  * 5. Each designer's General tab: the audit panel (the open record's own stamp, NEW for a new one)
  *    and Model Config's Other Tables
  * 6. The form header: the function and status badges, a tab whose first read failed, a disabled button
@@ -48,6 +49,9 @@ async function runSuite() {
   const { useFormState } = await import("@/features/operations/forms/hooks/use-form-state");
   const { useFormConfig } = await import("@/features/system/form-config/hooks/use-form-config");
   const { SysFormConfig } = await import("@/features/system/form-config");
+  const { InspectorLookupConfig } = await import(
+    "@/features/system/form-config/components/designer/inspector/inspector-lookup-config"
+  );
   const { SysInquiryConfig } = await import("@/features/system/inquiry-config");
   const { SysMenuDesigner } = await import("@/features/system/menu-designer");
   const { SysModelConfig } = await import("@/features/system/model-config");
@@ -64,8 +68,8 @@ async function runSuite() {
   const { ScreenShownContext, useCbsHotkeys } = await import("@/lib/cbs-hotkeys");
   const { CBS_SCREEN_MESSAGE, getTabInstanceId } = await import("@/lib/cbs-screen");
   const { clientConfig } = await import("@/lib/core-config");
-  const { readAuditStamp } = await import("@/lib/data-parsers");
-  const { buildCoreReply } = await import("@/lib/data-schemas");
+  const { readAuditStamp, serializeFormConfigRecord } = await import("@/lib/data-parsers");
+  const { buildCoreReply, formConfigRecordSchema } = await import("@/lib/data-schemas");
   const store = await import("@/store");
   const {
     CBS_EDIT_MODE,
@@ -689,13 +693,16 @@ async function runSuite() {
   actions.hold = [...stateOf(form), since(), form.current.form.values.city];
   await act(() => form.current.form.setValue("city", "Sylhet"));
   await act(() => form.current.recordActions.commit());
-  actions.commit = [...stateOf(form), since(), form.current.form.values.city];
+  actions.commit = [...stateOf(form), since(), form.current.form.values];
+  await act(() => form.current.openRecord("AC1001", SEE));
+  actions.live = form.current.form.values.city;
+  since();
   nextStatus = CoreStatus.FIVEZ3;
   await act(() => form.current.recordActions.authorize());
   actions.coreDown = [...stateOf(form), since()];
   check(
-    "3.2 Hold sends the draft (PUT + H) and stays in EDIT; Commit sends the whole record (PUT + U) and shows what GET + S answers (the live copy until a checker authorizes); a failed action changes nothing",
-    "Hold with nothing open · edit, Hold · edit, Commit · Authorize with the core down",
+    "3.2 Hold sends the draft (PUT + H) and stays in EDIT; Commit sends the whole record (PUT + U) and goes to IDLE with no re-read (the live copy stays until a checker authorizes); a failed action changes nothing",
+    "Hold with nothing open · edit, Hold · edit, Commit · open with S · Authorize with the core down",
     actions,
     same(actions.nothingOpen, { sent: [], toasts: ["Record ID Required"] }) &&
       same(actions.hold, [
@@ -708,14 +715,15 @@ async function runSuite() {
         "Khulna",
       ]) &&
       same(actions.commit, [
-        "AC1001",
-        CBS_VIEW_MODE,
-        LOADED,
-        SEE,
+        "",
+        CBS_IDLE_MODE,
+        null,
+        null,
         false,
-        { sent: ["PUT+U ACCOUNT AC1001", "GET+S ACCOUNT AC1001"], toasts: ["Record Saved"] },
-        "Dhaka",
+        { sent: ["PUT+U ACCOUNT AC1001"], toasts: ["Record Saved"] },
+        {},
       ]) &&
+      actions.live === "Dhaka" &&
       same(actions.coreDown, [
         "AC1001",
         CBS_VIEW_MODE,
@@ -808,29 +816,27 @@ async function runSuite() {
   });
   restored.newEntry = [since().sent, form.current.form.persistence.recordOrigin];
   await act(() => form.current.recordActions.commit());
-  const { values } = form.current.form;
-  restored.newEntrySaved = [
-    ...stateOf(form),
-    since().sent,
-    Boolean(readAuditStamp(values.auditData)),
-  ];
+  restored.newEntrySaved = [...stateOf(form), since().sent];
+  await act(() => form.current.openRecord("AC7001", INPUT));
+  restored.savedCopy = Boolean(readAuditStamp(form.current.form.values.auditData));
+  since();
   check(
-    "3.4 A reopened tab or popup reads its record once with its own function and keeps unsaved edits; a new entry isn't read, and its Commit shows the saved copy, no longer unsaved",
-    "AC1002 with A · IDLE · AC1003 with unsaved edits · new AC7001, then Commit",
+    "3.4 A reopened tab or popup reads its record once with its own function and keeps unsaved edits; a new entry isn't read, and its Commit saves it and goes to IDLE",
+    "AC1002 with A · IDLE · AC1003 with unsaved edits · new AC7001, Commit, then open it",
     restored,
     same(restored.withFunction, ["GET+A ACCOUNT AC1002"]) &&
       same(restored.idle, []) &&
       same(restored.unsavedEdit, [["GET+I ACCOUNT AC1003"], "typed", true]) &&
       same(restored.newEntry, [[], NEW]) &&
       same(restored.newEntrySaved, [
-        "AC7001",
-        CBS_VIEW_MODE,
-        LOADED,
-        SEE,
+        "",
+        CBS_IDLE_MODE,
+        null,
+        null,
         false,
-        ["PUT+N ACCOUNT AC7001", "GET+S ACCOUNT AC7001"],
-        true,
-      ]),
+        ["PUT+N ACCOUNT AC7001"],
+      ]) &&
+      restored.savedCopy === true,
   );
 
   const told: unknown[] = [];
@@ -1010,7 +1016,7 @@ async function runSuite() {
     await designer.unmount();
     const read = (fn: string) => [...readsFirst, `GET+${fn} ${name} ${id}`];
     check(
-      `4.${index + 1} ${name}: open to edit, change, Validate (sends nothing), Hold (stays in EDIT), Commit (goes to VIEW), each showing the core's copy; nothing is sent with no record open`,
+      `4.${index + 1} ${name}: open to edit, change, Validate (sends nothing), Hold (stays in EDIT, showing the core's copy), Commit (goes to IDLE, no re-read); nothing is sent with no record open`,
       `${id}: open with I · change · Validate · Hold · Commit · Return · Authorize`,
       seen,
       same(seen.edit, [
@@ -1027,8 +1033,8 @@ async function runSuite() {
           { sent: [`PUT+H ${name} ${id}`, ...read("I")], toasts: ["Record Held"] },
         ]) &&
         same(seen.commit, [
-          [id, CBS_VIEW_MODE, LOADED, false],
-          { sent: [`PUT+U ${name} ${id}`, ...read("S")], toasts: ["Record Saved"] },
+          ["", CBS_IDLE_MODE, null, false],
+          { sent: [`PUT+U ${name} ${id}`], toasts: ["Record Saved"] },
         ]) &&
         same(seen.authorize, [
           ["", CBS_IDLE_MODE, null, false],
@@ -1154,6 +1160,56 @@ async function runSuite() {
       same(copyLate.sections, ["My Card"]) &&
       same(copyLate.sent, copyRead) &&
       same(copyLate.toasts, []),
+  );
+
+  // Form Design's "Options & Data": the editor is called as a hook, for the `onChange` it gives its form
+  const choiceField = {
+    ...{ SN: "1", NAME: "menuType", LABEL: "Menu Type", TYPE: "String" as const },
+    ...{ STRUCTURE: "S" as const, LENGTH: 65, WIDGET: "select" as const },
+  };
+  const optionsSaved = async (field: AnyRecord, key: string, value: unknown) => {
+    let patch: AnyRecord = {};
+    const editor = await renderHook(
+      () =>
+        InspectorLookupConfig({
+          selectedField: { ...choiceField, ...field },
+          modelName: String(field.MODELNAME ?? ""),
+          onUpdateField: (next) => {
+            patch = next;
+          },
+        }),
+      Stores,
+    );
+    const { children } = editor.current.props as {
+      children: React.ReactElement<{ onChange: (key: string, value: unknown) => void }>;
+    };
+    await act(() => children.props.onChange(key, value));
+    await editor.unmount();
+    // The patch goes in as the designer holds it: reading it again would fill in a missing `type`
+    const record = formConfigRecordSchema.parse({
+      title: "Menu",
+      frmElements: { elements: [{ ...choiceField, ...field }] },
+    });
+    Object.assign(record.frmElements.sections[0].fields[0], patch);
+    const { elements } = serializeFormConfigRecord(record).frmElements as { elements: AnyRecord[] };
+    return elements[0].PARAMETER;
+  };
+  const choices = [{ code: "FORM", label: "Form" }];
+  const list = { type: "A", modelName: "LOOKUP", data: [], recordId: "GENDER" };
+  const optionsKept = {
+    staticList: await optionsSaved({}, "PARAMETER.data", choices),
+    modelColumn: await optionsSaved({ MODELNAME: "BRANCH" }, "PARAMETER.displayField", "name"),
+    arrayList: await optionsSaved({ PARAMETER: list }, "PARAMETER.arrayField", "items"),
+  };
+  check(
+    "4.7 Dropdown options typed in Form Design are saved without choosing the source first: a static list as O, a model column's lookup as M; an array list stays A",
+    "type one option · BRANCH column: display field · array list: array field",
+    optionsKept,
+    same(optionsKept, {
+      staticList: { type: "O", data: choices },
+      modelColumn: { type: "M", modelName: "BRANCH", data: [], displayField: "name" },
+      arrayList: { ...list, arrayField: "items" },
+    }),
   );
 
   // ── 5. Each designer's General tab ──

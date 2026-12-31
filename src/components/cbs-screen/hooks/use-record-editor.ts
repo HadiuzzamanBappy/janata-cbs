@@ -164,7 +164,7 @@ export function useRecordEditor<TRecord extends Record<string, unknown>, TData>(
     setMode,
     setOpenFunction,
     reload: async (id, withFunction) => (await read(id, withFunction)).result !== "missing",
-    onGone: resetToIdle,
+    resetToIdle,
     onSuccess: (id) => {
       broadcastRecordMutation(payloads.controlName, id);
       onSuccess?.(id);

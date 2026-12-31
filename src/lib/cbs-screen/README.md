@@ -177,7 +177,7 @@ export function ModelConfigScreen({ command, tabId }: CbsScreenProps) {
 
 **A new kind of screen** declares its own states, as forms (`IDLE` / `VIEW` / `EDIT`) and inquiries (`SELECTION` / `RESULTS`) do. It never borrows record function letters as states.
 
-**A new screen that edits records** runs on `useRecordEditor` (`@/components/cbs-screen`): opening is one read, then `resolveLoadedState` from `@/lib/cbs-record` decides the origin and state; Commit (`PUT` + `N` / `U`), Hold, Verify, Authorize, Reject and Delete are each followed by the re-read. The screen passes the editor's `recordActions` to the scaffold whole. It never writes its own open, insert-or-update choice or re-read.
+**A new screen that edits records** runs on `useRecordEditor` (`@/components/cbs-screen`): opening is one read, then `resolveLoadedState` from `@/lib/cbs-record` decides the origin and state; Commit (`PUT` + `N` / `U`) is followed by IDLE; Hold, Verify, Authorize, Reject and Delete each by the re-read. The screen passes the editor's `recordActions` to the scaffold whole. It never writes its own open, insert-or-update choice or re-read.
 
 ---
 

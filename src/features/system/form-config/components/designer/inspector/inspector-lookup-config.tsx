@@ -110,11 +110,17 @@ export function InspectorLookupConfig({
       }
 
       const updated = setFieldValue(selectedField as Record<string, unknown>, fieldKey, value);
+      // The first edit creates the parameter: without its `type`, saving would drop it
       onUpdateField({
-        PARAMETER: updated.PARAMETER as FormElement["PARAMETER"],
+        PARAMETER: {
+          type: sourceMode,
+          data: [],
+          ...(hasModel ? { modelName: cleanModel } : {}),
+          ...(updated.PARAMETER as Partial<FormElement["PARAMETER"]>),
+        },
       });
     },
-    [selectedField, onUpdateField, hasModel, cleanModel, lookupType],
+    [selectedField, onUpdateField, hasModel, cleanModel, sourceMode, lookupType],
   );
 
   const sourceSection = React.useMemo(() => {

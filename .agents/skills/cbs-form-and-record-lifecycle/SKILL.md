@@ -39,14 +39,14 @@ const editor = useRecordEditor({
 });
 
 editor.openRecord(id, CbsRecordFunction.INPUT); // one GET + I, then EDIT
-editor.recordActions.commit(); // PUT + N (new) or U (loaded), the whole record; then re-read with S (VIEW)
+editor.recordActions.commit(); // PUT + N (new) or U (loaded), the whole record; then IDLE, no re-read
 editor.recordActions.hold(); // PUT + H, the whole draft; then re-read with I (EDIT goes on)
 ```
 
 `OpsForm` (`use-form-actions.ts`) and every designer (`use-<x>.ts`) run on it: the first read of a reopened tab, opening, new entries, Validate, Commit, Hold, Verify, Authorize, Reject, Delete and each re-read are written there once, and `recordActions` goes to `CbsScreenScaffold` whole. A screen passes only what is its own, never another open or save path. `verify:hooks` runs the same steps on all five.
 
 - Validate before saving with `validateValues(spec, values)` from `@/lib/cbs-form-spec`, and surface the errors in the validation checklist (`focusFormField` jumps to the field).
-- After a successful action, `useRecordEditor` tells the other windows, runs the screen's `onSuccess` (refetch what depends on the record) and re-reads the record: with `S` (VIEW) after a save or action, with `A` after Verify, with `I` (EDIT goes on) after Hold. The re-read becomes the new baseline.
+- After a successful action, `useRecordEditor` tells the other windows, runs the screen's `onSuccess` (refetch what depends on the record), then goes to IDLE after a Commit, with no re-read. After any other action it re-reads the record: with `A` after Verify, with `I` (EDIT goes on) after Hold, with `S` (VIEW) otherwise. The re-read becomes the new baseline.
 - Record IDs come from the operator or from the core (`getNewId()`, `GET` + `ID`), never from a timestamp.
 
 ## 4. Lifecycle

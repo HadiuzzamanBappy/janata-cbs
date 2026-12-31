@@ -74,7 +74,7 @@ You can also type a screen code with an action and a record number. For example,
 | Reject Record (✕✓)         | —   | Turns down a colleague's change, also after it was verified. An approved record stays as it was                     |
 | —                          | Esc | Returns to the record search                                                                                        |
 
-**Expected result:** after **Save / Commit Record**, the record's status becomes **Pending Approval** until a colleague with the Authorize right approves it. It then becomes **Authorized**. Some records must first be verified by one or more other colleagues; the status is then **In Verification**. Someone who verified a record can't also approve it.
+**Expected result:** after **Save / Commit Record**, the screen returns to the record search. The record's status becomes **Pending Approval** until a colleague with the Authorize right approves it. It then becomes **Authorized**. Some records must first be verified by one or more other colleagues; the status is then **In Verification**. Someone who verified a record can't also approve it.
 
 | Status           | Meaning                                                  |
 | ---------------- | -------------------------------------------------------- |

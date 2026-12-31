@@ -29,8 +29,8 @@ export interface RecordLifecycleOptions<TData> {
    * holds. Resolves false only when the core no longer has the record.
    */
   readonly reload: (recordId: string, openFunction: CbsOpenFunction) => Promise<boolean>;
-  /** The record is gone (after a Delete): the screen goes back to IDLE */
-  readonly onGone: () => void;
+  /** Back to IDLE with nothing open: after a Commit, or when the record is gone (after a Delete) */
+  readonly resetToIdle: () => void;
   /** Runs after every successful action, before the re-read (for example, tell other windows) */
   readonly onSuccess?: (recordId: string) => void;
 }
@@ -60,10 +60,11 @@ function answeredRecordId(data: unknown): string {
 
 /**
  * The record actions of a form, written once for `OpsForm` and every designer. Each sends one
- * request through `useIdempotentSend().sendMutation()`. On success it shows the core's message,
- * marks the record `loaded` and re-reads it: with `I` after Hold (EDIT goes on), with `A` after
- * Verify (the pending copy, still to authorize), with `S` after anything else (VIEW). When the record no longer exists, the origin is cleared and
- * `onGone` runs. A failure changes nothing (its toast comes from `cbs.send()`).
+ * request through `useIdempotentSend().sendMutation()`. On success it shows the core's message.
+ * A Commit then closes the record: IDLE, with no re-read. The others mark it `loaded` and re-read
+ * it: with `I` after Hold (EDIT goes on), with `A` after Verify (the pending copy, still to
+ * authorize), with `S` after anything else (VIEW), or go to IDLE when the record no longer exists.
+ * A failure changes nothing (its toast comes from `cbs.send()`).
  */
 export function useRecordLifecycle<TData>({
   payloads,
@@ -73,7 +74,7 @@ export function useRecordLifecycle<TData>({
   setMode,
   setOpenFunction,
   reload,
-  onGone,
+  resetToIdle,
   onSuccess,
 }: RecordLifecycleOptions<TData>) {
   const [submitting, setSubmitting] = React.useState(false);
@@ -84,7 +85,8 @@ export function useRecordLifecycle<TData>({
       recordId: string,
       payload: CbsWirePayload,
       done: DoneMessage,
-      reread: CbsOpenFunction,
+      /** The function to re-read the record with; `null` closes it */
+      reread: CbsOpenFunction | null,
     ): Promise<boolean> => {
       setSubmitting(true);
       try {
@@ -97,25 +99,26 @@ export function useRecordLifecycle<TData>({
           type: "success",
         });
         onSuccess?.(resolvedId);
-        setOrigin(CBS_RECORD_ORIGIN.LOADED);
-        setOpenFunction(reread);
-        setMode(modeOfOpenFunction(reread));
-        if (!(await reload(resolvedId, reread))) {
-          setOrigin(null);
-          setOpenFunction(null);
-          onGone();
+        if (reread) {
+          setOrigin(CBS_RECORD_ORIGIN.LOADED);
+          setOpenFunction(reread);
+          setMode(modeOfOpenFunction(reread));
+          if (await reload(resolvedId, reread)) return true;
         }
+        setOrigin(null);
+        setOpenFunction(null);
+        resetToIdle();
         return true;
       } finally {
         setSubmitting(false);
       }
     },
-    [sendMutation, title, onSuccess, setOrigin, setOpenFunction, setMode, reload, onGone],
+    [sendMutation, title, onSuccess, setOrigin, setOpenFunction, setMode, reload, resetToIdle],
   );
 
   const actions = React.useMemo(
     () => ({
-      /** Commit: `PUT` + `N` for a new record, `U` for a loaded one, the whole record; then VIEW */
+      /** Commit: `PUT` + `N` for a new record, `U` for a loaded one, the whole record; then IDLE */
       commit: (recordId: string, values: TData) =>
         run(
           recordId,
@@ -123,7 +126,7 @@ export function useRecordLifecycle<TData>({
             ? payloads.insert(values, { recordId })
             : payloads.update(values, { recordId }),
           DONE.SAVED,
-          CbsRecordFunction.SEE,
+          null,
         ),
       /** Hold: `PUT` + `H`, the whole draft; re-read with `I`, so the form stays in EDIT */
       hold: (recordId: string, values: TData) =>
